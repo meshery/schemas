@@ -335,7 +335,6 @@ const DesignSchema: Record<string, unknown> = {
                               "provider",
                               "email",
                               "firstName",
-                              "lastName",
                               "status",
                               "createdAt",
                               "updatedAt",
@@ -405,10 +404,10 @@ const DesignSchema: Record<string, unknown> = {
                               "lastName": {
                                 "type": "string",
                                 "maxLength": 300,
-                                "description": "User's last name",
+                                "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                                 "x-oapi-codegen-extra-tags": {
                                   "db": "last_name",
-                                  "json": "lastName"
+                                  "json": "lastName,omitempty"
                                 }
                               },
                               "avatarUrl": {
@@ -1087,7 +1086,7 @@ const DesignSchema: Record<string, unknown> = {
                           },
                           "visibility": {
                             "type": "string",
-                            "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
+                            "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
                             "enum": [
                               "private",
                               "public",
@@ -1097,6 +1096,24 @@ const DesignSchema: Record<string, unknown> = {
                             "maxLength": 32,
                             "x-oapi-codegen-extra-tags": {
                               "db": "visibility"
+                            }
+                          },
+                          "canEdit": {
+                            "type": "boolean",
+                            "readOnly": true,
+                            "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "-",
+                              "json": "canEdit,omitempty"
+                            }
+                          },
+                          "canShare": {
+                            "type": "boolean",
+                            "readOnly": true,
+                            "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "-",
+                              "json": "canShare,omitempty"
                             }
                           },
                           "designType": {
@@ -1208,11 +1225,115 @@ const DesignSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1397,7 +1518,7 @@ const DesignSchema: Record<string, unknown> = {
                       },
                       "visibility": {
                         "type": "string",
-                        "description": "Visibility scope of the design.",
+                        "description": "Who may view the design - private, public (anyone with the link, view-only) or published (listed in the catalog).\n",
                         "enum": [
                           "private",
                           "public",
@@ -1610,7 +1731,6 @@ const DesignSchema: Record<string, unknown> = {
                         "provider",
                         "email",
                         "firstName",
-                        "lastName",
                         "status",
                         "createdAt",
                         "updatedAt",
@@ -1680,10 +1800,10 @@ const DesignSchema: Record<string, unknown> = {
                         "lastName": {
                           "type": "string",
                           "maxLength": 300,
-                          "description": "User's last name",
+                          "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                           "x-oapi-codegen-extra-tags": {
                             "db": "last_name",
-                            "json": "lastName"
+                            "json": "lastName,omitempty"
                           }
                         },
                         "avatarUrl": {
@@ -2362,7 +2482,7 @@ const DesignSchema: Record<string, unknown> = {
                     },
                     "visibility": {
                       "type": "string",
-                      "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
+                      "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
                       "enum": [
                         "private",
                         "public",
@@ -2372,6 +2492,24 @@ const DesignSchema: Record<string, unknown> = {
                       "maxLength": 32,
                       "x-oapi-codegen-extra-tags": {
                         "db": "visibility"
+                      }
+                    },
+                    "canEdit": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canEdit,omitempty"
+                      }
+                    },
+                    "canShare": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canShare,omitempty"
                       }
                     },
                     "designType": {
@@ -2484,11 +2622,229 @@ const DesignSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -2571,11 +2927,115 @@ const DesignSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -2796,7 +3256,6 @@ const DesignSchema: Record<string, unknown> = {
                         "provider",
                         "email",
                         "firstName",
-                        "lastName",
                         "status",
                         "createdAt",
                         "updatedAt",
@@ -2866,10 +3325,10 @@ const DesignSchema: Record<string, unknown> = {
                         "lastName": {
                           "type": "string",
                           "maxLength": 300,
-                          "description": "User's last name",
+                          "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                           "x-oapi-codegen-extra-tags": {
                             "db": "last_name",
-                            "json": "lastName"
+                            "json": "lastName,omitempty"
                           }
                         },
                         "avatarUrl": {
@@ -3548,7 +4007,7 @@ const DesignSchema: Record<string, unknown> = {
                     },
                     "visibility": {
                       "type": "string",
-                      "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
+                      "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
                       "enum": [
                         "private",
                         "public",
@@ -3558,6 +4017,24 @@ const DesignSchema: Record<string, unknown> = {
                       "maxLength": 32,
                       "x-oapi-codegen-extra-tags": {
                         "db": "visibility"
+                      }
+                    },
+                    "canEdit": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canEdit,omitempty"
+                      }
+                    },
+                    "canShare": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canShare,omitempty"
                       }
                     },
                     "designType": {
@@ -3660,11 +4137,115 @@ const DesignSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -3722,11 +4303,115 @@ const DesignSchema: Record<string, unknown> = {
             "description": "Design deleted"
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -3968,7 +4653,6 @@ const DesignSchema: Record<string, unknown> = {
                         "provider",
                         "email",
                         "firstName",
-                        "lastName",
                         "status",
                         "createdAt",
                         "updatedAt",
@@ -4038,10 +4722,10 @@ const DesignSchema: Record<string, unknown> = {
                         "lastName": {
                           "type": "string",
                           "maxLength": 300,
-                          "description": "User's last name",
+                          "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                           "x-oapi-codegen-extra-tags": {
                             "db": "last_name",
-                            "json": "lastName"
+                            "json": "lastName,omitempty"
                           }
                         },
                         "avatarUrl": {
@@ -4720,7 +5404,7 @@ const DesignSchema: Record<string, unknown> = {
                     },
                     "visibility": {
                       "type": "string",
-                      "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
+                      "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
                       "enum": [
                         "private",
                         "public",
@@ -4730,6 +5414,24 @@ const DesignSchema: Record<string, unknown> = {
                       "maxLength": 32,
                       "x-oapi-codegen-extra-tags": {
                         "db": "visibility"
+                      }
+                    },
+                    "canEdit": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canEdit,omitempty"
+                      }
+                    },
+                    "canShare": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canShare,omitempty"
                       }
                     },
                     "designType": {
@@ -4842,11 +5544,115 @@ const DesignSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -4914,11 +5720,115 @@ const DesignSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -5001,11 +5911,229 @@ const DesignSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -5228,7 +6356,6 @@ const DesignSchema: Record<string, unknown> = {
                         "provider",
                         "email",
                         "firstName",
-                        "lastName",
                         "status",
                         "createdAt",
                         "updatedAt",
@@ -5298,10 +6425,10 @@ const DesignSchema: Record<string, unknown> = {
                         "lastName": {
                           "type": "string",
                           "maxLength": 300,
-                          "description": "User's last name",
+                          "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                           "x-oapi-codegen-extra-tags": {
                             "db": "last_name",
-                            "json": "lastName"
+                            "json": "lastName,omitempty"
                           }
                         },
                         "avatarUrl": {
@@ -5980,7 +7107,7 @@ const DesignSchema: Record<string, unknown> = {
                     },
                     "visibility": {
                       "type": "string",
-                      "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
+                      "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
                       "enum": [
                         "private",
                         "public",
@@ -5990,6 +7117,24 @@ const DesignSchema: Record<string, unknown> = {
                       "maxLength": 32,
                       "x-oapi-codegen-extra-tags": {
                         "db": "visibility"
+                      }
+                    },
+                    "canEdit": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canEdit,omitempty"
+                      }
+                    },
+                    "canShare": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canShare,omitempty"
                       }
                     },
                     "designType": {
@@ -6102,22 +7247,12 @@ const DesignSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
                   "required": [
                     "error"
                   ],
@@ -6155,6 +7290,183 @@ const DesignSchema: Record<string, unknown> = {
                       "description": "MeshKit's suggested remediations for the error.",
                       "items": {
                         "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
                       }
                     }
                   }
@@ -6198,7 +7510,7 @@ const DesignSchema: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
                   "required": [
                     "error"
                   ],
@@ -6236,6 +7548,69 @@ const DesignSchema: Record<string, unknown> = {
                       "description": "MeshKit's suggested remediations for the error.",
                       "items": {
                         "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
                       }
                     }
                   }
@@ -6485,7 +7860,6 @@ const DesignSchema: Record<string, unknown> = {
                         "provider",
                         "email",
                         "firstName",
-                        "lastName",
                         "status",
                         "createdAt",
                         "updatedAt",
@@ -6555,10 +7929,10 @@ const DesignSchema: Record<string, unknown> = {
                         "lastName": {
                           "type": "string",
                           "maxLength": 300,
-                          "description": "User's last name",
+                          "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                           "x-oapi-codegen-extra-tags": {
                             "db": "last_name",
-                            "json": "lastName"
+                            "json": "lastName,omitempty"
                           }
                         },
                         "avatarUrl": {
@@ -7237,7 +8611,7 @@ const DesignSchema: Record<string, unknown> = {
                     },
                     "visibility": {
                       "type": "string",
-                      "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
+                      "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
                       "enum": [
                         "private",
                         "public",
@@ -7247,6 +8621,24 @@ const DesignSchema: Record<string, unknown> = {
                       "maxLength": 32,
                       "x-oapi-codegen-extra-tags": {
                         "db": "visibility"
+                      }
+                    },
+                    "canEdit": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canEdit,omitempty"
+                      }
+                    },
+                    "canShare": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canShare,omitempty"
                       }
                     },
                     "designType": {
@@ -7359,22 +8751,12 @@ const DesignSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
                   "required": [
                     "error"
                   ],
@@ -7412,6 +8794,183 @@ const DesignSchema: Record<string, unknown> = {
                       "description": "MeshKit's suggested remediations for the error.",
                       "items": {
                         "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
                       }
                     }
                   }
@@ -7455,7 +9014,7 @@ const DesignSchema: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
                   "required": [
                     "error"
                   ],
@@ -7493,6 +9052,69 @@ const DesignSchema: Record<string, unknown> = {
                       "description": "MeshKit's suggested remediations for the error.",
                       "items": {
                         "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
                       }
                     }
                   }
@@ -7747,7 +9369,6 @@ const DesignSchema: Record<string, unknown> = {
                           "provider",
                           "email",
                           "firstName",
-                          "lastName",
                           "status",
                           "createdAt",
                           "updatedAt",
@@ -7817,10 +9438,10 @@ const DesignSchema: Record<string, unknown> = {
                           "lastName": {
                             "type": "string",
                             "maxLength": 300,
-                            "description": "User's last name",
+                            "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                             "x-oapi-codegen-extra-tags": {
                               "db": "last_name",
-                              "json": "lastName"
+                              "json": "lastName,omitempty"
                             }
                           },
                           "avatarUrl": {
@@ -8499,7 +10120,7 @@ const DesignSchema: Record<string, unknown> = {
                       },
                       "visibility": {
                         "type": "string",
-                        "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
+                        "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
                         "enum": [
                           "private",
                           "public",
@@ -8509,6 +10130,24 @@ const DesignSchema: Record<string, unknown> = {
                         "maxLength": 32,
                         "x-oapi-codegen-extra-tags": {
                           "db": "visibility"
+                        }
+                      },
+                      "canEdit": {
+                        "type": "boolean",
+                        "readOnly": true,
+                        "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
+                        "x-oapi-codegen-extra-tags": {
+                          "db": "-",
+                          "json": "canEdit,omitempty"
+                        }
+                      },
+                      "canShare": {
+                        "type": "boolean",
+                        "readOnly": true,
+                        "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
+                        "x-oapi-codegen-extra-tags": {
+                          "db": "-",
+                          "json": "canShare,omitempty"
                         }
                       },
                       "designType": {
@@ -8875,7 +10514,6 @@ const DesignSchema: Record<string, unknown> = {
                               "provider",
                               "email",
                               "firstName",
-                              "lastName",
                               "status",
                               "createdAt",
                               "updatedAt",
@@ -8945,10 +10583,10 @@ const DesignSchema: Record<string, unknown> = {
                               "lastName": {
                                 "type": "string",
                                 "maxLength": 300,
-                                "description": "User's last name",
+                                "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                                 "x-oapi-codegen-extra-tags": {
                                   "db": "last_name",
-                                  "json": "lastName"
+                                  "json": "lastName,omitempty"
                                 }
                               },
                               "avatarUrl": {
@@ -9627,7 +11265,7 @@ const DesignSchema: Record<string, unknown> = {
                           },
                           "visibility": {
                             "type": "string",
-                            "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
+                            "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
                             "enum": [
                               "private",
                               "public",
@@ -9637,6 +11275,24 @@ const DesignSchema: Record<string, unknown> = {
                             "maxLength": 32,
                             "x-oapi-codegen-extra-tags": {
                               "db": "visibility"
+                            }
+                          },
+                          "canEdit": {
+                            "type": "boolean",
+                            "readOnly": true,
+                            "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "-",
+                              "json": "canEdit,omitempty"
+                            }
+                          },
+                          "canShare": {
+                            "type": "boolean",
+                            "readOnly": true,
+                            "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "-",
+                              "json": "canShare,omitempty"
                             }
                           },
                           "designType": {
@@ -9758,11 +11414,115 @@ const DesignSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -10072,7 +11832,6 @@ const DesignSchema: Record<string, unknown> = {
                               "provider",
                               "email",
                               "firstName",
-                              "lastName",
                               "status",
                               "createdAt",
                               "updatedAt",
@@ -10142,10 +11901,10 @@ const DesignSchema: Record<string, unknown> = {
                               "lastName": {
                                 "type": "string",
                                 "maxLength": 300,
-                                "description": "User's last name",
+                                "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                                 "x-oapi-codegen-extra-tags": {
                                   "db": "last_name",
-                                  "json": "lastName"
+                                  "json": "lastName,omitempty"
                                 }
                               },
                               "avatarUrl": {
@@ -10824,7 +12583,7 @@ const DesignSchema: Record<string, unknown> = {
                           },
                           "visibility": {
                             "type": "string",
-                            "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
+                            "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
                             "enum": [
                               "private",
                               "public",
@@ -10834,6 +12593,24 @@ const DesignSchema: Record<string, unknown> = {
                             "maxLength": 32,
                             "x-oapi-codegen-extra-tags": {
                               "db": "visibility"
+                            }
+                          },
+                          "canEdit": {
+                            "type": "boolean",
+                            "readOnly": true,
+                            "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "-",
+                              "json": "canEdit,omitempty"
+                            }
+                          },
+                          "canShare": {
+                            "type": "boolean",
+                            "readOnly": true,
+                            "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "-",
+                              "json": "canShare,omitempty"
                             }
                           },
                           "designType": {
@@ -11041,7 +12818,7 @@ const DesignSchema: Record<string, unknown> = {
                           },
                           "metadata": {
                             "type": "object",
-                            "description": "Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent.\n",
+                            "description": "Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system).\n",
                             "additionalProperties": true,
                             "nullable": true,
                             "x-go-type": "core.Map",
@@ -11308,22 +13085,12 @@ const DesignSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
                   "required": [
                     "error"
                   ],
@@ -11361,6 +13128,183 @@ const DesignSchema: Record<string, unknown> = {
                       "description": "MeshKit's suggested remediations for the error.",
                       "items": {
                         "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
                       }
                     }
                   }
@@ -11394,7 +13338,7 @@ const DesignSchema: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
                   "required": [
                     "error"
                   ],
@@ -11432,6 +13376,69 @@ const DesignSchema: Record<string, unknown> = {
                       "description": "MeshKit's suggested remediations for the error.",
                       "items": {
                         "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
                       }
                     }
                   }
@@ -11574,22 +13581,12 @@ const DesignSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
                   "required": [
                     "error"
                   ],
@@ -11627,6 +13624,183 @@ const DesignSchema: Record<string, unknown> = {
                       "description": "MeshKit's suggested remediations for the error.",
                       "items": {
                         "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
                       }
                     }
                   }
@@ -11660,7 +13834,7 @@ const DesignSchema: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
                   "required": [
                     "error"
                   ],
@@ -11698,6 +13872,69 @@ const DesignSchema: Record<string, unknown> = {
                       "description": "MeshKit's suggested remediations for the error.",
                       "items": {
                         "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
                       }
                     }
                   }
@@ -12023,7 +14260,6 @@ const DesignSchema: Record<string, unknown> = {
                               "provider",
                               "email",
                               "firstName",
-                              "lastName",
                               "status",
                               "createdAt",
                               "updatedAt",
@@ -12093,10 +14329,10 @@ const DesignSchema: Record<string, unknown> = {
                               "lastName": {
                                 "type": "string",
                                 "maxLength": 300,
-                                "description": "User's last name",
+                                "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                                 "x-oapi-codegen-extra-tags": {
                                   "db": "last_name",
-                                  "json": "lastName"
+                                  "json": "lastName,omitempty"
                                 }
                               },
                               "avatarUrl": {
@@ -12775,7 +15011,7 @@ const DesignSchema: Record<string, unknown> = {
                           },
                           "visibility": {
                             "type": "string",
-                            "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
+                            "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
                             "enum": [
                               "private",
                               "public",
@@ -12785,6 +15021,24 @@ const DesignSchema: Record<string, unknown> = {
                             "maxLength": 32,
                             "x-oapi-codegen-extra-tags": {
                               "db": "visibility"
+                            }
+                          },
+                          "canEdit": {
+                            "type": "boolean",
+                            "readOnly": true,
+                            "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "-",
+                              "json": "canEdit,omitempty"
+                            }
+                          },
+                          "canShare": {
+                            "type": "boolean",
+                            "readOnly": true,
+                            "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "-",
+                              "json": "canShare,omitempty"
                             }
                           },
                           "designType": {
@@ -12966,7 +15220,7 @@ const DesignSchema: Record<string, unknown> = {
                             "x-go-type-skip-optional-pointer": true
                           },
                           "visibility": {
-                            "description": "Visibility scope (private, public, published).",
+                            "description": "Visibility scope (private, public, published). public is view-only; editing is reported by canEdit.",
                             "x-order": 7,
                             "type": "string",
                             "enum": [
@@ -13092,6 +15346,16 @@ const DesignSchema: Record<string, unknown> = {
                             "type": "string",
                             "format": "date-time",
                             "x-go-type-skip-optional-pointer": true
+                          },
+                          "canEdit": {
+                            "type": "boolean",
+                            "readOnly": true,
+                            "description": "Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "-",
+                              "json": "canEdit,omitempty"
+                            },
+                            "x-order": 11
                           }
                         }
                       },
@@ -13299,7 +15563,6 @@ const DesignSchema: Record<string, unknown> = {
                         "provider",
                         "email",
                         "firstName",
-                        "lastName",
                         "status",
                         "createdAt",
                         "updatedAt",
@@ -13369,10 +15632,10 @@ const DesignSchema: Record<string, unknown> = {
                         "lastName": {
                           "type": "string",
                           "maxLength": 300,
-                          "description": "User's last name",
+                          "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                           "x-oapi-codegen-extra-tags": {
                             "db": "last_name",
-                            "json": "lastName"
+                            "json": "lastName,omitempty"
                           }
                         },
                         "avatarUrl": {
@@ -14082,11 +16345,115 @@ const DesignSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -14277,7 +16644,6 @@ const DesignSchema: Record<string, unknown> = {
                         "provider",
                         "email",
                         "firstName",
-                        "lastName",
                         "status",
                         "createdAt",
                         "updatedAt",
@@ -14347,10 +16713,10 @@ const DesignSchema: Record<string, unknown> = {
                         "lastName": {
                           "type": "string",
                           "maxLength": 300,
-                          "description": "User's last name",
+                          "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                           "x-oapi-codegen-extra-tags": {
                             "db": "last_name",
-                            "json": "lastName"
+                            "json": "lastName,omitempty"
                           }
                         },
                         "avatarUrl": {
@@ -15060,11 +17426,115 @@ const DesignSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -15219,11 +17689,115 @@ const DesignSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -15288,11 +17862,115 @@ const DesignSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -15323,11 +18001,13 @@ const DesignSchema: Record<string, unknown> = {
         ],
         "summary": "Share a resource",
         "operationId": "handleResourceShare",
+        "description": "Grants access to the actors listed in grantAccess, revokes access from the actors listed in revokeAccess, and optionally notifies the affected actors. Both lists are carried on a single request so a caller can grant and revoke in the same call. An actor is a user or a team, and a grant lets that user, or every member of that team, edit the resource. Visibility never grants editing: public is view-only.\n\nSharing takes edit access to the resource and the share permission for its type. On a design whose editorsCanShare setting is false, only the owner or a provider administrator may share it.\n\nThis one operation spans multiple resource types (design, filter, view), chosen at call time by resourceType, so the generated RTK Query client cannot auto-invalidate the affected resource's list cache the way a single-resource-type operation would: RTK Query cache tags are static per operation, derived from this operation's own OpenAPI tag, not from a runtime path parameter. A caller of the generated mutation must invalidate or refetch the relevant resource list itself after a successful share.",
         "parameters": [
           {
             "name": "resourceType",
             "in": "path",
             "required": true,
+            "description": "Kind of resource being shared - pattern (a design), filter or view.",
             "schema": {
               "type": "string"
             }
@@ -15336,6 +18016,7 @@ const DesignSchema: Record<string, unknown> = {
             "name": "resourceId",
             "in": "path",
             "required": true,
+            "description": "ID of the resource being shared.",
             "schema": {
               "type": "string"
             }
@@ -15347,19 +18028,271 @@ const DesignSchema: Record<string, unknown> = {
             "application/json": {
               "schema": {
                 "type": "object",
-                "additionalProperties": true
+                "additionalProperties": false,
+                "description": "Request body for POST /api/resource/{resourceType}/share/{resourceId}. Send both lists, empty when there is nothing to grant or revoke, and notifyUsers. The server drops a key it does not know without an error, so a misspelled key reports success and changes nothing.",
+                "required": [
+                  "grantAccess",
+                  "revokeAccess",
+                  "notifyUsers"
+                ],
+                "properties": {
+                  "grantAccess": {
+                    "type": "array",
+                    "description": "Actors to grant access to. May be empty.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "description": "One grant or revoke target in a ResourceAccessMappingPayload.",
+                      "required": [
+                        "actorId",
+                        "actorType"
+                      ],
+                      "properties": {
+                        "actorId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "ActorId",
+                          "x-oapi-codegen-extra-tags": {
+                            "json": "actorId"
+                          }
+                        },
+                        "actorType": {
+                          "description": "Whether actorId names a user or a team.",
+                          "x-go-type": "ResourceAccessActorType",
+                          "x-go-name": "ActorType",
+                          "x-oapi-codegen-extra-tags": {
+                            "json": "actorType"
+                          },
+                          "type": "string",
+                          "enum": [
+                            "user",
+                            "team"
+                          ],
+                          "x-enum-varnames": [
+                            "ResourceAccessActorTypeUser",
+                            "ResourceAccessActorTypeTeam"
+                          ]
+                        }
+                      }
+                    },
+                    "x-go-name": "GrantAccess",
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "grantAccess"
+                    }
+                  },
+                  "revokeAccess": {
+                    "type": "array",
+                    "description": "Actors to revoke access from. May be empty.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "description": "One grant or revoke target in a ResourceAccessMappingPayload.",
+                      "required": [
+                        "actorId",
+                        "actorType"
+                      ],
+                      "properties": {
+                        "actorId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "ActorId",
+                          "x-oapi-codegen-extra-tags": {
+                            "json": "actorId"
+                          }
+                        },
+                        "actorType": {
+                          "description": "Whether actorId names a user or a team.",
+                          "x-go-type": "ResourceAccessActorType",
+                          "x-go-name": "ActorType",
+                          "x-oapi-codegen-extra-tags": {
+                            "json": "actorType"
+                          },
+                          "type": "string",
+                          "enum": [
+                            "user",
+                            "team"
+                          ],
+                          "x-enum-varnames": [
+                            "ResourceAccessActorTypeUser",
+                            "ResourceAccessActorTypeTeam"
+                          ]
+                        }
+                      }
+                    },
+                    "x-go-name": "RevokeAccess",
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "revokeAccess"
+                    }
+                  },
+                  "notifyUsers": {
+                    "type": "boolean",
+                    "description": "Whether to notify the affected actors of the change.",
+                    "x-go-name": "NotifyUsers",
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "notifyUsers"
+                    }
+                  },
+                  "editorsCanShare": {
+                    "type": "boolean",
+                    "description": "Sets the design's editorsCanShare setting; omit to leave it as stored. Designs only, and only the owner or a provider administrator may send it. A server refuses the whole request with 400 when the resource is not a design, and with 403 when the caller is anyone else. The answer lists access records only, so read the design to confirm the stored value.",
+                    "x-go-name": "EditorsCanShare",
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "editorsCanShare,omitempty"
+                    }
+                  }
+                }
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Resource access mapping",
+            "description": "The access records this request granted and revoked. Null when the request changed no record.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "type": "array",
+                  "nullable": true,
+                  "items": {
+                    "x-go-type": "ResourceAccessMapping",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "One access record - the grant of a resource to a user or team. A revoked record is kept, with deletedAt set.",
+                    "required": [
+                      "id",
+                      "actorId",
+                      "actorType",
+                      "resourceId",
+                      "resourceType",
+                      "owner",
+                      "createdAt",
+                      "updatedAt"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                        "x-go-type": "uuid.UUID",
+                        "x-go-type-import": {
+                          "path": "github.com/gofrs/uuid"
+                        },
+                        "x-go-name": "ID"
+                      },
+                      "actorId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                        "x-go-type": "uuid.UUID",
+                        "x-go-type-import": {
+                          "path": "github.com/gofrs/uuid"
+                        },
+                        "x-go-name": "ActorId",
+                        "x-oapi-codegen-extra-tags": {
+                          "db": "actor_id",
+                          "json": "actorId"
+                        }
+                      },
+                      "actorType": {
+                        "description": "Whether actorId names a user or a team.",
+                        "x-go-type": "ResourceAccessActorType",
+                        "x-oapi-codegen-extra-tags": {
+                          "db": "actor_type",
+                          "json": "actorType"
+                        },
+                        "type": "string",
+                        "enum": [
+                          "user",
+                          "team"
+                        ],
+                        "x-enum-varnames": [
+                          "ResourceAccessActorTypeUser",
+                          "ResourceAccessActorTypeTeam"
+                        ]
+                      },
+                      "resourceId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                        "x-go-type": "uuid.UUID",
+                        "x-go-type-import": {
+                          "path": "github.com/gofrs/uuid"
+                        },
+                        "x-go-name": "ResourceId",
+                        "x-oapi-codegen-extra-tags": {
+                          "db": "resource_id",
+                          "json": "resourceId"
+                        }
+                      },
+                      "resourceType": {
+                        "type": "string",
+                        "description": "Kind of the shared resource - pattern (a design), filter or view.",
+                        "maxLength": 255,
+                        "x-oapi-codegen-extra-tags": {
+                          "db": "resource_type",
+                          "json": "resourceType"
+                        }
+                      },
+                      "owner": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                        "x-go-type": "uuid.UUID",
+                        "x-go-type-import": {
+                          "path": "github.com/gofrs/uuid"
+                        },
+                        "x-oapi-codegen-extra-tags": {
+                          "db": "owner",
+                          "json": "owner"
+                        }
+                      },
+                      "createdAt": {
+                        "description": "When the record was created.",
+                        "x-oapi-codegen-extra-tags": {
+                          "db": "created_at",
+                          "json": "createdAt"
+                        },
+                        "type": "string",
+                        "format": "date-time",
+                        "x-go-type-skip-optional-pointer": true
+                      },
+                      "updatedAt": {
+                        "description": "When the record was last changed.",
+                        "x-oapi-codegen-extra-tags": {
+                          "db": "updated_at",
+                          "json": "updatedAt"
+                        },
+                        "type": "string",
+                        "format": "date-time",
+                        "x-go-type-skip-optional-pointer": true
+                      },
+                      "deletedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "description": "When access was revoked. Null or absent while the grant is live.",
+                        "x-go-type": "meshcore.NullTime",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/core",
+                          "name": "meshcore"
+                        },
+                        "x-oapi-codegen-extra-tags": {
+                          "db": "deleted_at",
+                          "json": "deletedAt,omitempty"
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -15375,11 +18308,229 @@ const DesignSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -15465,11 +18616,115 @@ const DesignSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -15507,7 +18762,7 @@ const DesignSchema: Record<string, unknown> = {
         ],
         "summary": "Share a design, view, or filter by email",
         "operationId": "shareDesign",
-        "description": "Shares a design (pattern), view, or filter with a list of email\naddresses. When `share` is true, the content's visibility is flipped to\npublic and an invitation email is sent to each recipient. When `share`\nis false, visibility is reverted to private. Only the owner of the\ncontent may change its sharing mode.\n",
+        "description": "Shares a design (pattern), view, or filter with a list of email\naddresses. When `share` is true, the content's visibility is flipped to\npublic, which lets anyone with the link view it and nobody else edit\nit, and an invitation email is sent to each recipient. When `share`\nis false, visibility is reverted to private. Changing the sharing\nmode takes edit access and the share permission; on a design whose\neditorsCanShare setting is false, only the owner or a provider\nadministrator may change it.\n",
         "requestBody": {
           "description": "Body for sharing a design, filter, or view with recipients by email.",
           "required": true,
@@ -15551,7 +18806,7 @@ const DesignSchema: Record<string, unknown> = {
                   },
                   "share": {
                     "type": "boolean",
-                    "description": "When true, flip visibility to public and send invitation emails to\nthe recipients. When false, revert visibility to private.\n"
+                    "description": "When true, flip visibility to public (view-only) and send\ninvitation emails to the recipients. When false, revert visibility to private.\n"
                   }
                 }
               }
@@ -15573,17 +18828,121 @@ const DesignSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
           },
           "403": {
-            "description": "Caller is not the owner of the content."
+            "description": "Caller may not change how this content is shared."
           },
           "404": {
             "description": "Result not found",
@@ -15812,7 +19171,6 @@ const DesignSchema: Record<string, unknown> = {
                               "provider",
                               "email",
                               "firstName",
-                              "lastName",
                               "status",
                               "createdAt",
                               "updatedAt",
@@ -15882,10 +19240,10 @@ const DesignSchema: Record<string, unknown> = {
                               "lastName": {
                                 "type": "string",
                                 "maxLength": 300,
-                                "description": "User's last name",
+                                "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                                 "x-oapi-codegen-extra-tags": {
                                   "db": "last_name",
-                                  "json": "lastName"
+                                  "json": "lastName,omitempty"
                                 }
                               },
                               "avatarUrl": {
@@ -16590,11 +19948,115 @@ const DesignSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -16672,13 +20134,13 @@ const DesignSchema: Record<string, unknown> = {
           }
         }
       },
-      "MeshkitError403": {
-        "description": "Forbidden",
+      "MeshkitError401": {
+        "description": "Expired or missing session, or insufficient privilege",
         "content": {
           "application/json": {
             "schema": {
               "type": "object",
-              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
               "required": [
                 "error"
               ],
@@ -16716,6 +20178,183 @@ const DesignSchema: Record<string, unknown> = {
                   "description": "MeshKit's suggested remediations for the error.",
                   "items": {
                     "type": "string"
+                  }
+                },
+                "planRequirement": {
+                  "type": "object",
+                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                  "required": [
+                    "organizationId",
+                    "currentPlans",
+                    "eligiblePlans",
+                    "upgradeRoles"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "OrganizationID",
+                      "description": "The organization whose plan was checked, the acting organization of the call."
+                    },
+                    "feature": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                    },
+                    "featureTitle": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                    },
+                    "currentPlans": {
+                      "type": "array",
+                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "eligiblePlans": {
+                      "type": "array",
+                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "upgradeUrl": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                    },
+                    "upgradeRoles": {
+                      "type": "array",
+                      "minItems": 1,
+                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "MeshkitError403": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+              "required": [
+                "error"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The sentence the caller is shown."
+                },
+                "code": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                },
+                "severity": {
+                  "type": "string",
+                  "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                  "enum": [
+                    "emergency",
+                    "alert",
+                    "critical",
+                    "fatal"
+                  ]
+                },
+                "probableCause": {
+                  "type": "array",
+                  "description": "MeshKit's probable causes of the error.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "suggestedRemediation": {
+                  "type": "array",
+                  "description": "MeshKit's suggested remediations for the error.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "planRequirement": {
+                  "type": "object",
+                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                  "required": [
+                    "organizationId",
+                    "currentPlans",
+                    "eligiblePlans",
+                    "upgradeRoles"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "OrganizationID",
+                      "description": "The organization whose plan was checked, the acting organization of the call."
+                    },
+                    "feature": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                    },
+                    "featureTitle": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                    },
+                    "currentPlans": {
+                      "type": "array",
+                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "eligiblePlans": {
+                      "type": "array",
+                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "upgradeUrl": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                    },
+                    "upgradeRoles": {
+                      "type": "array",
+                      "minItems": 1,
+                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
                   }
                 }
               }
@@ -16729,7 +20368,7 @@ const DesignSchema: Record<string, unknown> = {
           "application/json": {
             "schema": {
               "type": "object",
-              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
               "required": [
                 "error"
               ],
@@ -16767,6 +20406,69 @@ const DesignSchema: Record<string, unknown> = {
                   "description": "MeshKit's suggested remediations for the error.",
                   "items": {
                     "type": "string"
+                  }
+                },
+                "planRequirement": {
+                  "type": "object",
+                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                  "required": [
+                    "organizationId",
+                    "currentPlans",
+                    "eligiblePlans",
+                    "upgradeRoles"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "OrganizationID",
+                      "description": "The organization whose plan was checked, the acting organization of the call."
+                    },
+                    "feature": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                    },
+                    "featureTitle": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                    },
+                    "currentPlans": {
+                      "type": "array",
+                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "eligiblePlans": {
+                      "type": "array",
+                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "upgradeUrl": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                    },
+                    "upgradeRoles": {
+                      "type": "array",
+                      "minItems": 1,
+                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
                   }
                 }
               }
@@ -16926,6 +20628,15 @@ const DesignSchema: Record<string, unknown> = {
             "x-order": 5,
             "additionalProperties": true,
             "properties": {
+              "editorsCanShare": {
+                "description": "Whether people who can edit this design, besides its owner, may also share it and change its visibility. Absent means true. Only the owner or a provider administrator changes it, through handleResourceShare; a server keeps the stored value on every other write to an existing design, a refresh from its source included, and a clone starts without it.",
+                "type": "boolean",
+                "x-go-name": "EditorsCanShare",
+                "x-oapi-codegen-extra-tags": {
+                  "json": "editorsCanShare,omitempty",
+                  "yaml": "editorsCanShare,omitempty"
+                }
+              },
               "resolvedAliases": {
                 "description": "Map of resolved aliases present in the design",
                 "type": "object",
@@ -22194,7 +25905,6 @@ const DesignSchema: Record<string, unknown> = {
               "provider",
               "email",
               "firstName",
-              "lastName",
               "status",
               "createdAt",
               "updatedAt",
@@ -22264,10 +25974,10 @@ const DesignSchema: Record<string, unknown> = {
               "lastName": {
                 "type": "string",
                 "maxLength": 300,
-                "description": "User's last name",
+                "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                 "x-oapi-codegen-extra-tags": {
                   "db": "last_name",
-                  "json": "lastName"
+                  "json": "lastName,omitempty"
                 }
               },
               "avatarUrl": {
@@ -22946,7 +26656,7 @@ const DesignSchema: Record<string, unknown> = {
           },
           "visibility": {
             "type": "string",
-            "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
+            "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
             "enum": [
               "private",
               "public",
@@ -22956,6 +26666,24 @@ const DesignSchema: Record<string, unknown> = {
             "maxLength": 32,
             "x-oapi-codegen-extra-tags": {
               "db": "visibility"
+            }
+          },
+          "canEdit": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
+            "x-oapi-codegen-extra-tags": {
+              "db": "-",
+              "json": "canEdit,omitempty"
+            }
+          },
+          "canShare": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
+            "x-oapi-codegen-extra-tags": {
+              "db": "-",
+              "json": "canShare,omitempty"
             }
           },
           "designType": {
@@ -23238,7 +26966,6 @@ const DesignSchema: Record<string, unknown> = {
                     "provider",
                     "email",
                     "firstName",
-                    "lastName",
                     "status",
                     "createdAt",
                     "updatedAt",
@@ -23308,10 +27035,10 @@ const DesignSchema: Record<string, unknown> = {
                     "lastName": {
                       "type": "string",
                       "maxLength": 300,
-                      "description": "User's last name",
+                      "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                       "x-oapi-codegen-extra-tags": {
                         "db": "last_name",
-                        "json": "lastName"
+                        "json": "lastName,omitempty"
                       }
                     },
                     "avatarUrl": {
@@ -23990,7 +27717,7 @@ const DesignSchema: Record<string, unknown> = {
                 },
                 "visibility": {
                   "type": "string",
-                  "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
+                  "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
                   "enum": [
                     "private",
                     "public",
@@ -24000,6 +27727,24 @@ const DesignSchema: Record<string, unknown> = {
                   "maxLength": 32,
                   "x-oapi-codegen-extra-tags": {
                     "db": "visibility"
+                  }
+                },
+                "canEdit": {
+                  "type": "boolean",
+                  "readOnly": true,
+                  "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "-",
+                    "json": "canEdit,omitempty"
+                  }
+                },
+                "canShare": {
+                  "type": "boolean",
+                  "readOnly": true,
+                  "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "-",
+                    "json": "canShare,omitempty"
                   }
                 },
                 "designType": {
@@ -24295,7 +28040,7 @@ const DesignSchema: Record<string, unknown> = {
           },
           "visibility": {
             "type": "string",
-            "description": "Visibility scope of the design.",
+            "description": "Who may view the design - private, public (anyone with the link, view-only) or published (listed in the catalog).\n",
             "enum": [
               "private",
               "public",
@@ -24473,7 +28218,7 @@ const DesignSchema: Record<string, unknown> = {
               },
               "visibility": {
                 "type": "string",
-                "description": "Visibility scope of the design.",
+                "description": "Who may view the design - private, public (anyone with the link, view-only) or published (listed in the catalog).\n",
                 "enum": [
                   "private",
                   "public",
@@ -24947,7 +28692,6 @@ const DesignSchema: Record<string, unknown> = {
                     "provider",
                     "email",
                     "firstName",
-                    "lastName",
                     "status",
                     "createdAt",
                     "updatedAt",
@@ -25017,10 +28761,10 @@ const DesignSchema: Record<string, unknown> = {
                     "lastName": {
                       "type": "string",
                       "maxLength": 300,
-                      "description": "User's last name",
+                      "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                       "x-oapi-codegen-extra-tags": {
                         "db": "last_name",
-                        "json": "lastName"
+                        "json": "lastName,omitempty"
                       }
                     },
                     "avatarUrl": {
@@ -25699,7 +29443,7 @@ const DesignSchema: Record<string, unknown> = {
                 },
                 "visibility": {
                   "type": "string",
-                  "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
+                  "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
                   "enum": [
                     "private",
                     "public",
@@ -25709,6 +29453,24 @@ const DesignSchema: Record<string, unknown> = {
                   "maxLength": 32,
                   "x-oapi-codegen-extra-tags": {
                     "db": "visibility"
+                  }
+                },
+                "canEdit": {
+                  "type": "boolean",
+                  "readOnly": true,
+                  "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "-",
+                    "json": "canEdit,omitempty"
+                  }
+                },
+                "canShare": {
+                  "type": "boolean",
+                  "readOnly": true,
+                  "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "-",
+                    "json": "canShare,omitempty"
                   }
                 },
                 "designType": {
@@ -25916,7 +29678,7 @@ const DesignSchema: Record<string, unknown> = {
                 },
                 "metadata": {
                   "type": "object",
-                  "description": "Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent.\n",
+                  "description": "Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system).\n",
                   "additionalProperties": true,
                   "nullable": true,
                   "x-go-type": "core.Map",
@@ -26515,7 +30277,6 @@ const DesignSchema: Record<string, unknown> = {
                     "provider",
                     "email",
                     "firstName",
-                    "lastName",
                     "status",
                     "createdAt",
                     "updatedAt",
@@ -26585,10 +30346,10 @@ const DesignSchema: Record<string, unknown> = {
                     "lastName": {
                       "type": "string",
                       "maxLength": 300,
-                      "description": "User's last name",
+                      "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                       "x-oapi-codegen-extra-tags": {
                         "db": "last_name",
-                        "json": "lastName"
+                        "json": "lastName,omitempty"
                       }
                     },
                     "avatarUrl": {
@@ -27267,7 +31028,7 @@ const DesignSchema: Record<string, unknown> = {
                 },
                 "visibility": {
                   "type": "string",
-                  "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
+                  "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
                   "enum": [
                     "private",
                     "public",
@@ -27277,6 +31038,24 @@ const DesignSchema: Record<string, unknown> = {
                   "maxLength": 32,
                   "x-oapi-codegen-extra-tags": {
                     "db": "visibility"
+                  }
+                },
+                "canEdit": {
+                  "type": "boolean",
+                  "readOnly": true,
+                  "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "-",
+                    "json": "canEdit,omitempty"
+                  }
+                },
+                "canShare": {
+                  "type": "boolean",
+                  "readOnly": true,
+                  "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "-",
+                    "json": "canShare,omitempty"
                   }
                 },
                 "designType": {
@@ -27458,7 +31237,7 @@ const DesignSchema: Record<string, unknown> = {
                   "x-go-type-skip-optional-pointer": true
                 },
                 "visibility": {
-                  "description": "Visibility scope (private, public, published).",
+                  "description": "Visibility scope (private, public, published). public is view-only; editing is reported by canEdit.",
                   "x-order": 7,
                   "type": "string",
                   "enum": [
@@ -27584,6 +31363,16 @@ const DesignSchema: Record<string, unknown> = {
                   "type": "string",
                   "format": "date-time",
                   "x-go-type-skip-optional-pointer": true
+                },
+                "canEdit": {
+                  "type": "boolean",
+                  "readOnly": true,
+                  "description": "Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "-",
+                    "json": "canEdit,omitempty"
+                  },
+                  "x-order": 11
                 }
               }
             },
@@ -27757,7 +31546,6 @@ const DesignSchema: Record<string, unknown> = {
               "provider",
               "email",
               "firstName",
-              "lastName",
               "status",
               "createdAt",
               "updatedAt",
@@ -27827,10 +31615,10 @@ const DesignSchema: Record<string, unknown> = {
               "lastName": {
                 "type": "string",
                 "maxLength": 300,
-                "description": "User's last name",
+                "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                 "x-oapi-codegen-extra-tags": {
                   "db": "last_name",
-                  "json": "lastName"
+                  "json": "lastName,omitempty"
                 }
               },
               "avatarUrl": {
@@ -28671,7 +32459,6 @@ const DesignSchema: Record<string, unknown> = {
                     "provider",
                     "email",
                     "firstName",
-                    "lastName",
                     "status",
                     "createdAt",
                     "updatedAt",
@@ -28741,10 +32528,10 @@ const DesignSchema: Record<string, unknown> = {
                     "lastName": {
                       "type": "string",
                       "maxLength": 300,
-                      "description": "User's last name",
+                      "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                       "x-oapi-codegen-extra-tags": {
                         "db": "last_name",
-                        "json": "lastName"
+                        "json": "lastName,omitempty"
                       }
                     },
                     "avatarUrl": {
@@ -29461,9 +33248,313 @@ const DesignSchema: Record<string, unknown> = {
         },
         "additionalProperties": true
       },
+      "ResourceAccessActorType": {
+        "type": "string",
+        "description": "Kind of actor a resource is shared with - a single user, or a team, whose members share the access.",
+        "enum": [
+          "user",
+          "team"
+        ],
+        "x-enum-varnames": [
+          "ResourceAccessActorTypeUser",
+          "ResourceAccessActorTypeTeam"
+        ]
+      },
+      "Actor": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One grant or revoke target in a ResourceAccessMappingPayload.",
+        "required": [
+          "actorId",
+          "actorType"
+        ],
+        "properties": {
+          "actorId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+            "x-go-type": "uuid.UUID",
+            "x-go-type-import": {
+              "path": "github.com/gofrs/uuid"
+            },
+            "x-go-name": "ActorId",
+            "x-oapi-codegen-extra-tags": {
+              "json": "actorId"
+            }
+          },
+          "actorType": {
+            "description": "Whether actorId names a user or a team.",
+            "x-go-type": "ResourceAccessActorType",
+            "x-go-name": "ActorType",
+            "x-oapi-codegen-extra-tags": {
+              "json": "actorType"
+            },
+            "type": "string",
+            "enum": [
+              "user",
+              "team"
+            ],
+            "x-enum-varnames": [
+              "ResourceAccessActorTypeUser",
+              "ResourceAccessActorTypeTeam"
+            ]
+          }
+        }
+      },
+      "ResourceAccessMappingPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Request body for POST /api/resource/{resourceType}/share/{resourceId}. Send both lists, empty when there is nothing to grant or revoke, and notifyUsers. The server drops a key it does not know without an error, so a misspelled key reports success and changes nothing.",
+        "required": [
+          "grantAccess",
+          "revokeAccess",
+          "notifyUsers"
+        ],
+        "properties": {
+          "grantAccess": {
+            "type": "array",
+            "description": "Actors to grant access to. May be empty.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "One grant or revoke target in a ResourceAccessMappingPayload.",
+              "required": [
+                "actorId",
+                "actorType"
+              ],
+              "properties": {
+                "actorId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                  "x-go-type": "uuid.UUID",
+                  "x-go-type-import": {
+                    "path": "github.com/gofrs/uuid"
+                  },
+                  "x-go-name": "ActorId",
+                  "x-oapi-codegen-extra-tags": {
+                    "json": "actorId"
+                  }
+                },
+                "actorType": {
+                  "description": "Whether actorId names a user or a team.",
+                  "x-go-type": "ResourceAccessActorType",
+                  "x-go-name": "ActorType",
+                  "x-oapi-codegen-extra-tags": {
+                    "json": "actorType"
+                  },
+                  "type": "string",
+                  "enum": [
+                    "user",
+                    "team"
+                  ],
+                  "x-enum-varnames": [
+                    "ResourceAccessActorTypeUser",
+                    "ResourceAccessActorTypeTeam"
+                  ]
+                }
+              }
+            },
+            "x-go-name": "GrantAccess",
+            "x-oapi-codegen-extra-tags": {
+              "json": "grantAccess"
+            }
+          },
+          "revokeAccess": {
+            "type": "array",
+            "description": "Actors to revoke access from. May be empty.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "One grant or revoke target in a ResourceAccessMappingPayload.",
+              "required": [
+                "actorId",
+                "actorType"
+              ],
+              "properties": {
+                "actorId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                  "x-go-type": "uuid.UUID",
+                  "x-go-type-import": {
+                    "path": "github.com/gofrs/uuid"
+                  },
+                  "x-go-name": "ActorId",
+                  "x-oapi-codegen-extra-tags": {
+                    "json": "actorId"
+                  }
+                },
+                "actorType": {
+                  "description": "Whether actorId names a user or a team.",
+                  "x-go-type": "ResourceAccessActorType",
+                  "x-go-name": "ActorType",
+                  "x-oapi-codegen-extra-tags": {
+                    "json": "actorType"
+                  },
+                  "type": "string",
+                  "enum": [
+                    "user",
+                    "team"
+                  ],
+                  "x-enum-varnames": [
+                    "ResourceAccessActorTypeUser",
+                    "ResourceAccessActorTypeTeam"
+                  ]
+                }
+              }
+            },
+            "x-go-name": "RevokeAccess",
+            "x-oapi-codegen-extra-tags": {
+              "json": "revokeAccess"
+            }
+          },
+          "notifyUsers": {
+            "type": "boolean",
+            "description": "Whether to notify the affected actors of the change.",
+            "x-go-name": "NotifyUsers",
+            "x-oapi-codegen-extra-tags": {
+              "json": "notifyUsers"
+            }
+          },
+          "editorsCanShare": {
+            "type": "boolean",
+            "description": "Sets the design's editorsCanShare setting; omit to leave it as stored. Designs only, and only the owner or a provider administrator may send it. A server refuses the whole request with 400 when the resource is not a design, and with 403 when the caller is anyone else. The answer lists access records only, so read the design to confirm the stored value.",
+            "x-go-name": "EditorsCanShare",
+            "x-oapi-codegen-extra-tags": {
+              "json": "editorsCanShare,omitempty"
+            }
+          }
+        }
+      },
       "ResourceAccessMapping": {
         "type": "object",
-        "additionalProperties": true
+        "additionalProperties": false,
+        "description": "One access record - the grant of a resource to a user or team. A revoked record is kept, with deletedAt set.",
+        "required": [
+          "id",
+          "actorId",
+          "actorType",
+          "resourceId",
+          "resourceType",
+          "owner",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+            "x-go-type": "uuid.UUID",
+            "x-go-type-import": {
+              "path": "github.com/gofrs/uuid"
+            },
+            "x-go-name": "ID"
+          },
+          "actorId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+            "x-go-type": "uuid.UUID",
+            "x-go-type-import": {
+              "path": "github.com/gofrs/uuid"
+            },
+            "x-go-name": "ActorId",
+            "x-oapi-codegen-extra-tags": {
+              "db": "actor_id",
+              "json": "actorId"
+            }
+          },
+          "actorType": {
+            "description": "Whether actorId names a user or a team.",
+            "x-go-type": "ResourceAccessActorType",
+            "x-oapi-codegen-extra-tags": {
+              "db": "actor_type",
+              "json": "actorType"
+            },
+            "type": "string",
+            "enum": [
+              "user",
+              "team"
+            ],
+            "x-enum-varnames": [
+              "ResourceAccessActorTypeUser",
+              "ResourceAccessActorTypeTeam"
+            ]
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+            "x-go-type": "uuid.UUID",
+            "x-go-type-import": {
+              "path": "github.com/gofrs/uuid"
+            },
+            "x-go-name": "ResourceId",
+            "x-oapi-codegen-extra-tags": {
+              "db": "resource_id",
+              "json": "resourceId"
+            }
+          },
+          "resourceType": {
+            "type": "string",
+            "description": "Kind of the shared resource - pattern (a design), filter or view.",
+            "maxLength": 255,
+            "x-oapi-codegen-extra-tags": {
+              "db": "resource_type",
+              "json": "resourceType"
+            }
+          },
+          "owner": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+            "x-go-type": "uuid.UUID",
+            "x-go-type-import": {
+              "path": "github.com/gofrs/uuid"
+            },
+            "x-oapi-codegen-extra-tags": {
+              "db": "owner",
+              "json": "owner"
+            }
+          },
+          "createdAt": {
+            "description": "When the record was created.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "created_at",
+              "json": "createdAt"
+            },
+            "type": "string",
+            "format": "date-time",
+            "x-go-type-skip-optional-pointer": true
+          },
+          "updatedAt": {
+            "description": "When the record was last changed.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "updated_at",
+              "json": "updatedAt"
+            },
+            "type": "string",
+            "format": "date-time",
+            "x-go-type-skip-optional-pointer": true
+          },
+          "deletedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When access was revoked. Null or absent while the grant is live.",
+            "x-go-type": "meshcore.NullTime",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/core",
+              "name": "meshcore"
+            },
+            "x-oapi-codegen-extra-tags": {
+              "db": "deleted_at",
+              "json": "deletedAt,omitempty"
+            }
+          }
+        }
       },
       "ResourceAccessActorsResponse": {
         "type": "object",
@@ -29516,7 +33607,7 @@ const DesignSchema: Record<string, unknown> = {
           },
           "share": {
             "type": "boolean",
-            "description": "When true, flip visibility to public and send invitation emails to\nthe recipients. When false, revert visibility to private.\n"
+            "description": "When true, flip visibility to public (view-only) and send\ninvitation emails to the recipients. When false, revert visibility to private.\n"
           }
         }
       }
@@ -29539,7 +33630,129 @@ const DesignSchema: Record<string, unknown> = {
           "application/json": {
             "schema": {
               "type": "object",
-              "additionalProperties": true
+              "additionalProperties": false,
+              "description": "Request body for POST /api/resource/{resourceType}/share/{resourceId}. Send both lists, empty when there is nothing to grant or revoke, and notifyUsers. The server drops a key it does not know without an error, so a misspelled key reports success and changes nothing.",
+              "required": [
+                "grantAccess",
+                "revokeAccess",
+                "notifyUsers"
+              ],
+              "properties": {
+                "grantAccess": {
+                  "type": "array",
+                  "description": "Actors to grant access to. May be empty.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "One grant or revoke target in a ResourceAccessMappingPayload.",
+                    "required": [
+                      "actorId",
+                      "actorType"
+                    ],
+                    "properties": {
+                      "actorId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                        "x-go-type": "uuid.UUID",
+                        "x-go-type-import": {
+                          "path": "github.com/gofrs/uuid"
+                        },
+                        "x-go-name": "ActorId",
+                        "x-oapi-codegen-extra-tags": {
+                          "json": "actorId"
+                        }
+                      },
+                      "actorType": {
+                        "description": "Whether actorId names a user or a team.",
+                        "x-go-type": "ResourceAccessActorType",
+                        "x-go-name": "ActorType",
+                        "x-oapi-codegen-extra-tags": {
+                          "json": "actorType"
+                        },
+                        "type": "string",
+                        "enum": [
+                          "user",
+                          "team"
+                        ],
+                        "x-enum-varnames": [
+                          "ResourceAccessActorTypeUser",
+                          "ResourceAccessActorTypeTeam"
+                        ]
+                      }
+                    }
+                  },
+                  "x-go-name": "GrantAccess",
+                  "x-oapi-codegen-extra-tags": {
+                    "json": "grantAccess"
+                  }
+                },
+                "revokeAccess": {
+                  "type": "array",
+                  "description": "Actors to revoke access from. May be empty.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "One grant or revoke target in a ResourceAccessMappingPayload.",
+                    "required": [
+                      "actorId",
+                      "actorType"
+                    ],
+                    "properties": {
+                      "actorId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                        "x-go-type": "uuid.UUID",
+                        "x-go-type-import": {
+                          "path": "github.com/gofrs/uuid"
+                        },
+                        "x-go-name": "ActorId",
+                        "x-oapi-codegen-extra-tags": {
+                          "json": "actorId"
+                        }
+                      },
+                      "actorType": {
+                        "description": "Whether actorId names a user or a team.",
+                        "x-go-type": "ResourceAccessActorType",
+                        "x-go-name": "ActorType",
+                        "x-oapi-codegen-extra-tags": {
+                          "json": "actorType"
+                        },
+                        "type": "string",
+                        "enum": [
+                          "user",
+                          "team"
+                        ],
+                        "x-enum-varnames": [
+                          "ResourceAccessActorTypeUser",
+                          "ResourceAccessActorTypeTeam"
+                        ]
+                      }
+                    }
+                  },
+                  "x-go-name": "RevokeAccess",
+                  "x-oapi-codegen-extra-tags": {
+                    "json": "revokeAccess"
+                  }
+                },
+                "notifyUsers": {
+                  "type": "boolean",
+                  "description": "Whether to notify the affected actors of the change.",
+                  "x-go-name": "NotifyUsers",
+                  "x-oapi-codegen-extra-tags": {
+                    "json": "notifyUsers"
+                  }
+                },
+                "editorsCanShare": {
+                  "type": "boolean",
+                  "description": "Sets the design's editorsCanShare setting; omit to leave it as stored. Designs only, and only the owner or a provider administrator may send it. A server refuses the whole request with 400 when the resource is not a design, and with 403 when the caller is anyone else. The answer lists access records only, so read the design to confirm the stored value.",
+                  "x-go-name": "EditorsCanShare",
+                  "x-oapi-codegen-extra-tags": {
+                    "json": "editorsCanShare,omitempty"
+                  }
+                }
+              }
             }
           }
         }
@@ -29587,7 +33800,7 @@ const DesignSchema: Record<string, unknown> = {
                 },
                 "share": {
                   "type": "boolean",
-                  "description": "When true, flip visibility to public and send invitation emails to\nthe recipients. When false, revert visibility to private.\n"
+                  "description": "When true, flip visibility to public (view-only) and send\ninvitation emails to the recipients. When false, revert visibility to private.\n"
                 }
               }
             }

@@ -1,0 +1,648 @@
+openapi: 3.0.0
+info:
+  title: BlowhornDesktop
+  description: |
+    OpenAPI schema for the Blowhorn desktop's aggregate reads: the shell
+    (getBlowhornDesktopShell), the posts and routines activity
+    (listBlowhornDesktopActivity) and the revision token
+    (getBlowhornDesktopRevision). Each read answers, in one call, what the
+    desktop otherwise assembles from several existing routes, and embeds the
+    existing constructs those routes answer (Preferences, ScheduleStop,
+    Profile, SearchableUser, ContentItem, Schedule, Claim), so an embedded
+    object carries the same field values its own route serves. The existing
+    routes are unchanged; these reads are additive. Nothing is stored: every
+    call assembles its answer from the organization's rows, so the construct
+    is a read-through construct with no `id`, `createdAt`, `updatedAt` or
+    `deletedAt` of its own.
+    Organization scope: every operation acts only in the organization the
+    session resolved to (X-Current-Orgid, then the user's selected
+    organization), and only when the caller is a live member of it, checked
+    in the same SQL that reads the organization's rows. An X-Current-Orgid
+    naming an organization the caller is not a live member of, or one that
+    does not exist, answers the same 404. A guest (anonymous) session
+    answers 403.
+    Authorization: each part follows the permission key of the existing
+    route that serves it, checked in the session organization on every
+    request; no authorization decision is cached between requests or within
+    one. A part of the shell, or an embedded part of an activity row, that
+    the caller may not read is left out and named in `withheld`; the posts
+    and routines views themselves answer 403 without their route's key, as
+    listContentItems and listSchedules do. No answer carries a secret, a
+    token, a credential or key material.
+    Revision: the revision token changes whenever data the shell or the
+    activity read serves changes. Clients compare tokens for equality only.
+    Layer5 Cloud rate-limits these reads per user (429 with Retry-After).
+    See docs/blowhorn-desktop-contract.md.
+  version: v1beta3
+  contact:
+    name: Meshery Maintainers
+    email: maintainers@meshery.io
+    url: https://meshery.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+security:
+  - jwt: []
+tags:
+  - name: blowhornDesktop
+    description: Aggregate reads for the Blowhorn desktop shell and activity pages.
+
+paths:
+  /api/blowhorn/desktop/shell:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - blowhornDesktop
+      summary: Get the Blowhorn desktop shell
+      operationId: getBlowhornDesktopShell
+      description: |
+        Answers everything the desktop shell shows for the session
+        organization in one read: the organization's preferences (with its
+        schedule pause), its schedule stop, the profiles the caller can see
+        with their accounts and connection status, the organization's
+        members, the counts and the revision token.
+        Organization scope: the session organization (X-Current-Orgid, then
+        the user's selected organization). The caller must be a live member
+        of it, checked in SQL; any other organization answers the same 404
+        whether it exists or not.
+        Authorization, part by part, each from the route that serves it
+        today and checked on this request with no authorization cache:
+        - `preferences`: live membership, as getOrgPreferences serves the
+          schedule pause to a live member.
+        - `scheduleStop`: View Schedules (Workflow Management / Schedules),
+          as getOrgScheduleStop.
+        - `profiles`: getProfiles' visibility (owned profiles, the profile
+          representing the caller, profiles of the caller's workspaces with
+          View Profiles, every profile for an organization admin with View
+          Profiles). A profile's `accounts` follow
+          getProfileConnectionMappings: with View Profiles, every visible
+          profile's accounts; without it, only owned profiles' accounts. A
+          profile whose accounts the caller may not list has
+          `accountsVisible` false and an empty `accounts`.
+        - `members`: live membership, as getUsersForOrg.
+        - `counts.profiles` and `counts.members`: as their lists.
+          `counts.posts`: View Content Items (Catalog Management / Content
+          Items) and the organization's Blowhorn browser automation plan
+          feature, as listContentItems. `counts.routines`: View Schedules,
+          as listSchedules.
+        A part the caller may not read is left out and named in `withheld`;
+        a missing key never refuses the whole read. Every part is read in
+        one database snapshot, so `revision` describes exactly the data
+        answered. A part that fails to read fails the call with 500.
+        An `X-Current-Orgid` that is not a UUID answers 400.
+      parameters:
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: The desktop shell of the session organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlowhornDesktopShell"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/blowhorn/desktop/activity:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - blowhornDesktop
+      summary: List the Blowhorn desktop posts or routines activity
+      operationId: listBlowhornDesktopActivity
+      description: |
+        Answers one cursor page of the activity rows of the session
+        organization for the posts view or the routines view, each row with
+        its schedule and its live claim embedded, so the desktop does not
+        join content items, schedules and claims itself.
+        - `view` `posts`: one row per live content item, ordered by
+          `rowNumber`, then `id`, both ascending. `contentItem` is the item
+          as listContentItems answers it. `schedule` is the live schedule
+          whose `targetType` is `content_item` and `targetId` is the item
+          (the most recently updated one when several are), as
+          listSchedules answers it, with its live claim in `schedule.claim`;
+          left out when no live schedule targets the item. `claim` is the
+          item's own live claim (`resourceType` `content_item`), left out
+          when none is held.
+        - `view` `routines`: one row per live schedule, ordered by
+          `updatedAt`, then `id`, both descending. `schedule` is the
+          schedule as listSchedules answers it, with its live claim in
+          `schedule.claim` (left out when unclaimed); a routine row has no
+          `contentItem` and no `claim` of its own.
+        A live claim is one whose `status` is `active` and whose `expiresAt`
+        has not passed when the page is read.
+        Organization scope: the session organization (X-Current-Orgid, then
+        the user's selected organization). The caller must be a live member
+        of it, checked in SQL; any other organization answers the same 404
+        whether it exists or not.
+        Authorization, checked on this request with no authorization cache:
+        the posts view requires View Content Items (Catalog Management /
+        Content Items) and the organization's Blowhorn browser automation
+        plan feature, as listContentItems; the routines view requires View
+        Schedules (Workflow Management / Schedules), as listSchedules. A
+        caller without them receives 403 before any row is read. In the
+        posts view, the embedded `schedule` requires View Schedules and the
+        item's `claim` requires View Claims (Workflow Management / Claims),
+        as listSchedules and listClaims; a caller without one gets every
+        row without that part, and the page names it in `withheld`.
+        Paging is by cursor (docs/http-api-design.md, cursor paging):
+        `limit` is 1 to 500, 100 when omitted; send `nextCursor` back as
+        `cursor` with the same `view` until it is null. The cursor is
+        opaque and bound to its view. A row that changes while a client
+        pages can move in the routines order; the page's `revision` then
+        differs from the one the client started with, and the client
+        restarts from the first page.
+        A missing or unknown `view`, a `limit` out of range, a cursor the
+        server did not issue or issued for the other view, and an
+        `X-Current-Orgid` that is not a UUID answer 400.
+      parameters:
+        - $ref: "#/components/parameters/view"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: A page of activity rows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlowhornDesktopActivityPage"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/blowhorn/desktop/revision:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - blowhornDesktop
+      summary: Get the Blowhorn desktop revision token
+      operationId: getBlowhornDesktopRevision
+      description: |
+        Answers the revision token of the session organization's desktop
+        data, the same token getBlowhornDesktopShell answers in `revision`
+        and listBlowhornDesktopActivity in each page's `revision`. The token
+        changes whenever data the shell or the activity read serves changes,
+        including a live claim passing its `expiresAt`. A client keeps the
+        token it last read and refetches the larger reads only when this
+        read answers a different one; it compares tokens for equality and
+        never parses them. The read does a small, bounded amount of
+        database work and answers no record data.
+        Organization scope: the session organization (X-Current-Orgid, then
+        the user's selected organization). The caller must be a live member
+        of it, checked in SQL; any other organization answers the same 404
+        whether it exists or not.
+        Authorization: live membership only, checked on this request with no
+        authorization cache. The token carries no record data, so no
+        permission key is required; it changes for data the caller may not
+        read as well, which discloses only that the organization's desktop
+        data changed.
+        An `X-Current-Orgid` that is not a UUID answers 400.
+      parameters:
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: The revision token of the session organization's desktop data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlowhornDesktopRevision"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
+    400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/400"
+    403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/403"
+    404:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
+    MeshkitError429:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
+    500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/500"
+
+  parameters:
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
+    cursor:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/cursor"
+    limit:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/limit"
+    view:
+      name: view
+      in: query
+      required: true
+      description: >-
+        Which activity to list: `posts` (content items) or `routines`
+        (schedules). Required; any other value answers 400.
+      schema:
+        $ref: "#/components/schemas/BlowhornDesktopView"
+
+  schemas:
+    BlowhornDesktopShell:
+      $ref: "./blowhorn_desktop.yaml"
+
+    BlowhornDesktopRevisionToken:
+      type: string
+      description: >-
+        Opaque revision token of the session organization's desktop data. It
+        changes whenever data the shell or the activity read serves changes.
+        Clients compare tokens for equality only and never parse or order
+        them; two different tokens say only that something changed.
+      minLength: 1
+      maxLength: 128
+      pattern: "^[A-Za-z0-9._~-]+$"
+
+    BlowhornDesktopRevision:
+      type: object
+      description: The revision token of the session organization's desktop data.
+      additionalProperties: false
+      required:
+        - organizationId
+        - revision
+      properties:
+        organizationId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: The organization the token describes, the session organization the call resolved to.
+          x-go-name: OrganizationID
+          x-order: 1
+        revision:
+          $ref: "#/components/schemas/BlowhornDesktopRevisionToken"
+          x-order: 2
+
+    BlowhornDesktopShellPart:
+      type: string
+      description: >-
+        A part of the shell that can be withheld: `stop` (the `scheduleStop`
+        member, without View Schedules), `posts` (`counts.posts`, without View
+        Content Items or the organization's Blowhorn browser automation plan
+        feature) and `routines` (`counts.routines`, without View Schedules).
+      enum:
+        - stop
+        - posts
+        - routines
+      x-enum-varnames:
+        - BlowhornDesktopShellPartStop
+        - BlowhornDesktopShellPartPosts
+        - BlowhornDesktopShellPartRoutines
+
+    BlowhornDesktopProfile:
+      type: object
+      description: A profile the caller can see, with the accounts it acts through.
+      additionalProperties: false
+      required:
+        - profile
+        - accountsVisible
+        - accounts
+      properties:
+        profile:
+          $ref: "../profile/api.yml#/components/schemas/Profile"
+          description: The profile, as getProfiles answers it.
+          x-go-type: profilev1beta3.Profile
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/profile
+            name: profilev1beta3
+          x-go-type-skip-optional-pointer: true
+          x-order: 1
+        accountsVisible:
+          type: boolean
+          description: >-
+            Whether the caller may list this profile's accounts under
+            getProfileConnectionMappings' rules (with View Profiles, every
+            visible profile; without it, only owned profiles; a profile that
+            only represents the caller, never). When false, `accounts` is
+            empty because it was withheld, not because none are linked.
+          x-order: 2
+        accounts:
+          type: array
+          description: >-
+            The live connections linked to the profile by live
+            profile-to-connection links, ordered by connection `id`. Empty
+            when none are linked or when `accountsVisible` is false. At most
+            200; a profile with more lists the first 200 in that order, and
+            a client reads the rest from getProfileConnections.
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/BlowhornDesktopAccount"
+          x-go-type-skip-optional-pointer: true
+          x-order: 3
+
+    BlowhornDesktopAccount:
+      type: object
+      description: >-
+        An account a profile acts through: a secret-free projection of the
+        Connection the connection routes (getConnections,
+        getProfileConnections) answer. Every field carries the value the
+        Connection's field of the same name carries there, `status` included
+        (for a desktop connection, its heartbeat liveness as those routes
+        present it). It carries no secret: `credentialId` names the
+        credential that holds the account's secret, which stays readable only
+        through getCredentialById under its own rules, and `metadata` keeps
+        only the keys DestinationConnectionMetadata declares (`url`, `userId`
+        and `expiresAt`); every other metadata key a connection can hold
+        (install details, provider tokens) is left out. The connection's
+        `description`, `credentialSchema`, `connectionSchema`, `styles`,
+        `transitionMap`, `modelReference` and `environments` are not part
+        of it.
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - kind
+        - type
+        - subType
+        - status
+        - organizationId
+      properties:
+        id:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: Connection ID.
+          x-go-name: ID
+          x-order: 1
+        name:
+          type: string
+          description: Connection name, typically the account's handle.
+          minLength: 1
+          maxLength: 255
+          x-order: 2
+        kind:
+          type: string
+          description: Connection kind, the platform for an account (for example `linkedin` or `x`).
+          maxLength: 255
+          x-order: 3
+        type:
+          type: string
+          description: Connection type, for example `platform`.
+          maxLength: 255
+          x-order: 4
+        subType:
+          type: string
+          description: Connection subtype.
+          maxLength: 255
+          x-order: 5
+        status:
+          type: string
+          description: Connection status as the connection routes present it, for example `connected` or `disconnected`.
+          maxLength: 255
+          x-order: 6
+        url:
+          type: string
+          format: uri
+          description: The connection's `url`, when it has one.
+          maxLength: 2048
+          x-order: 7
+        credentialId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: >-
+            ID of the credential that holds the account's secret, when one is
+            associated. A reference only; the secret is read through
+            getCredentialById under that route's own rules and never appears
+            in this answer.
+          x-go-name: CredentialID
+          x-order: 8
+        metadata:
+          $ref: "#/components/schemas/BlowhornDesktopAccountMetadata"
+          x-order: 9
+        owner:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: ID of the user who registered the connection.
+          x-order: 10
+        organizationId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: The organization the connection belongs to.
+          x-go-name: OrganizationID
+          x-order: 11
+        createdAt:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Time"
+          description: When the connection was created.
+          x-order: 12
+        updatedAt:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Time"
+          description: When the connection was last updated.
+          x-order: 13
+
+    BlowhornDesktopAccountMetadata:
+      type: object
+      description: >-
+        The keys of the connection's `metadata` that DestinationConnectionMetadata
+        declares, with the values the connection holds; a key the connection
+        does not hold is left out. No other metadata key is carried.
+      additionalProperties: false
+      properties:
+        url:
+          type: string
+          description: The account's absolute https URL on its platform.
+          maxLength: 2048
+          x-order: 1
+        userId:
+          type: string
+          description: The platform's durable identifier of the account, when known.
+          x-id-format: external
+          minLength: 1
+          maxLength: 512
+          x-order: 2
+        expiresAt:
+          $ref: "../connection/api.yml#/components/schemas/SignInExpiresAt"
+          description: When the account's sign-in ends, as the client last read it; a time in the past means signed out.
+          x-go-type: connectionv1beta3.SignInExpiresAt
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/connection
+            name: connectionv1beta3
+          x-order: 3
+
+    BlowhornDesktopCounts:
+      type: object
+      description: >-
+        The counts the desktop shows, each the `totalCount` its list route
+        answers the caller. A count the caller may not read is left out and
+        named in the shell's `withheld`.
+      additionalProperties: false
+      required:
+        - profiles
+        - members
+      properties:
+        profiles:
+          type: integer
+          description: Live profiles the caller can see (getProfiles' `totalCount`).
+          minimum: 0
+          x-order: 1
+        members:
+          type: integer
+          description: Live members of the organization (getUsersForOrg's `totalCount`).
+          minimum: 0
+          x-order: 2
+        posts:
+          type: integer
+          description: Live content items of the organization (listContentItems' `totalCount`). Withheld as `posts`.
+          minimum: 0
+          x-order: 3
+        routines:
+          type: integer
+          description: Live schedules of the organization (listSchedules' `totalCount`). Withheld as `routines`.
+          minimum: 0
+          x-order: 4
+
+    BlowhornDesktopView:
+      type: string
+      description: The activity view, `posts` (content items) or `routines` (schedules).
+      enum:
+        - posts
+        - routines
+      x-enum-varnames:
+        - BlowhornDesktopViewPosts
+        - BlowhornDesktopViewRoutines
+
+    BlowhornDesktopActivityPart:
+      type: string
+      description: >-
+        An embedded part of a posts row that can be withheld: `schedule`
+        (without View Schedules) or `claim` (without View Claims).
+      enum:
+        - schedule
+        - claim
+      x-enum-varnames:
+        - BlowhornDesktopActivityPartSchedule
+        - BlowhornDesktopActivityPartClaim
+
+    BlowhornDesktopActivityRow:
+      type: object
+      description: >-
+        One activity row. In the posts view: `contentItem`, its `schedule`
+        when a live schedule targets it, and its own live `claim` when one is
+        held. In the routines view: `schedule` only, its live claim in
+        `schedule.claim`.
+      additionalProperties: false
+      properties:
+        contentItem:
+          $ref: "../content_item/api.yml#/components/schemas/ContentItem"
+          description: The content item, as listContentItems answers it. Posts view only, always present there.
+          x-go-type: "*content_itemv1beta3.ContentItem"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/content_item
+            name: content_itemv1beta3
+          x-oapi-codegen-extra-tags:
+            json: "contentItem,omitempty"
+          x-order: 1
+        schedule:
+          $ref: "../schedule/api.yml#/components/schemas/Schedule"
+          x-go-type: "*schedulev1beta3.Schedule"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/schedule
+            name: schedulev1beta3
+          x-oapi-codegen-extra-tags:
+            json: "schedule,omitempty"
+          description: >-
+            The schedule, as listSchedules answers it, its live claim in
+            `claim` when one is held. Always present in the routines view. In
+            the posts view, the live schedule targeting the item; left out
+            when none does or when withheld.
+          x-order: 2
+        claim:
+          $ref: "../claim/api.yml#/components/schemas/Claim"
+          x-go-type: "*claimv1beta3.Claim"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/claim
+            name: claimv1beta3
+          x-oapi-codegen-extra-tags:
+            json: "claim,omitempty"
+          description: >-
+            Posts view only: the content item's own live claim (`resourceType`
+            `content_item`), left out when none is held or when withheld.
+          x-order: 3
+
+    BlowhornDesktopActivityPage:
+      type: object
+      description: One cursor page of activity rows.
+      additionalProperties: false
+      required:
+        - organizationId
+        - view
+        - revision
+        - rows
+        - withheld
+        - nextCursor
+      properties:
+        organizationId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: The organization the page describes, the session organization the call resolved to.
+          x-go-name: OrganizationID
+          x-order: 1
+        view:
+          $ref: "#/components/schemas/BlowhornDesktopView"
+          x-order: 2
+        revision:
+          $ref: "#/components/schemas/BlowhornDesktopRevisionToken"
+          x-order: 3
+        rows:
+          type: array
+          description: The rows of this page, in the view's order.
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/BlowhornDesktopActivityRow"
+          x-go-type-skip-optional-pointer: true
+          x-order: 4
+        withheld:
+          type: array
+          description: >-
+            The embedded parts left out of every row of this page because the
+            caller may not read them, by name. Empty when nothing was left
+            out, and always empty in the routines view.
+          maxItems: 2
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/BlowhornDesktopActivityPart"
+          x-go-type-skip-optional-pointer: true
+          x-order: 5
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: Send it back as `cursor`, with the same `view`, for the next page; null on the last page.
+          x-order: 6

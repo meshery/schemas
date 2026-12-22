@@ -4,12 +4,22 @@
 package plan
 
 import (
+	"time"
+
+	"github.com/gofrs/uuid"
 	core "github.com/meshery/schemas/models/core"
+	platformv1beta3 "github.com/meshery/schemas/models/v1beta3/platform"
 )
 
 // Defines values for Currency.
 const (
 	Usd Currency = "usd"
+)
+
+// Defines values for EntitlementPlanStatus.
+const (
+	Active   EntitlementPlanStatus = "active"
+	Trialing EntitlementPlanStatus = "trialing"
 )
 
 // Defines values for PlanCadence.
@@ -35,6 +45,75 @@ const (
 
 // Currency Currency code for the plan pricing.
 type Currency string
+
+// EntitlementDailyUsage A per-UTC-day cap, how much of it is used today, and when the count resets.
+type EntitlementDailyUsage struct {
+	// Limit The cap per UTC day; null when there is no cap.
+	Limit *int `json:"limit" yaml:"limit"`
+
+	// ResetsAt When the count resets, the next 00:00 UTC.
+	ResetsAt time.Time `json:"resetsAt" yaml:"resetsAt"`
+
+	// Used How much was used since 00:00 UTC today.
+	Used int `json:"used" yaml:"used"`
+}
+
+// EntitlementPlan The plan that entitles the organization; null when no active or trialing subscription does.
+type EntitlementPlan struct {
+	// ID The plan ID.
+	ID uuid.UUID `json:"id" yaml:"id"`
+
+	// Name The plan's display name as the provider names it. Not limited to PlanName, which lists only some plans.
+	Name string `json:"name" yaml:"name"`
+
+	// Status The status of the subscription that entitles the organization.
+	Status EntitlementPlanStatus `json:"status" yaml:"status"`
+}
+
+// EntitlementPlanStatus The status of the subscription that entitles the organization.
+type EntitlementPlanStatus string
+
+// EntitlementSummary What the session organization's plan grants, the caps it and the server apply, and how much of each is in use. Computed per request; nothing is stored.
+type EntitlementSummary struct {
+	// BrowserAutomation Whether the plan lets the organization publish through browser automation.
+	BrowserAutomation bool `json:"browserAutomation" yaml:"browserAutomation"`
+
+	// ContentItemsPerDay The plan's `ContentItemsPerDay` quantity, how many content items the organization created since 00:00 UTC today (deleted ones included, whoever made them) and when the count resets.
+	ContentItemsPerDay EntitlementDailyUsage `json:"contentItemsPerDay" yaml:"contentItemsPerDay"`
+
+	// DevicesPerSeat Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none.
+	DevicesPerSeat *int `json:"devicesPerSeat" yaml:"devicesPerSeat"`
+
+	// MediaPendingPerMember The plan's `PendingMediaUploadsPerMember` quantity, and how many unfinished (`pending`) media uploads the calling member holds in the organization, whichever caller started them.
+	MediaPendingPerMember EntitlementUsage `json:"mediaPendingPerMember" yaml:"mediaPendingPerMember"`
+
+	// OrganizationID The organization the summary describes.
+	OrganizationID uuid.UUID `json:"organizationId" yaml:"organizationId"`
+
+	// Plan The plan that entitles the organization; null when no active or trialing subscription does.
+	Plan *EntitlementPlan `json:"plan" yaml:"plan"`
+
+	// Platforms The platforms the plan lets the organization publish to. Empty when no subscription entitles it.
+	Platforms []platformv1beta3.Platform `json:"platforms" yaml:"platforms"`
+
+	// Profiles A cap and how much of it is in use.
+	Profiles EntitlementUsage `json:"profiles" yaml:"profiles"`
+
+	// PublishApprovalRequired Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy, while an explicit approvalPolicy of required still holds it. False until a plan grants publish approval.
+	PublishApprovalRequired bool `json:"publishApprovalRequired" yaml:"publishApprovalRequired"`
+
+	// Scheduler Whether the plan lets the organization run scheduled publishes.
+	Scheduler bool `json:"scheduler" yaml:"scheduler"`
+}
+
+// EntitlementUsage A cap and how much of it is in use.
+type EntitlementUsage struct {
+	// Limit The cap; null when there is no cap, 0 when nothing is granted.
+	Limit *int `json:"limit" yaml:"limit"`
+
+	// Used How much is in use now. It can exceed `limit` when the cap was lowered.
+	Used int `json:"used" yaml:"used"`
+}
 
 // Plan Plan entity schema.
 type Plan struct {
@@ -83,3 +162,15 @@ type PlanPage struct {
 
 // PlanUnit Unit of consumption the plan charges against.
 type PlanUnit string
+
+// CurrentOrgId defines model for currentOrgId.
+type CurrentOrgId = string
+
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
+
+// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError429 = core.MeshkitError
+
+// CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
+type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError

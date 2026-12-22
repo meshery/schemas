@@ -139,9 +139,9 @@ func TestSchedulePayloadRefusesServerPauseFields(t *testing.T) {
 		body    map[string]any
 		wantErr bool
 	}{
-		{"client pauses with reason", map[string]any{"name": "nightly", "action": "sync", "paused": true, "pauseReason": "maintenance"}, false},
-		{"echoed pausedBy is refused", map[string]any{"name": "nightly", "action": "sync", "pausedBy": "mallory"}, true},
-		{"echoed pausedAt is refused", map[string]any{"name": "nightly", "action": "sync", "pausedAt": "2026-10-20T00:00:00Z"}, true},
+		{"client pauses with reason", map[string]any{"name": "nightly", "action": "report", "paused": true, "pauseReason": "maintenance"}, false},
+		{"echoed pausedBy is refused", map[string]any{"name": "nightly", "action": "report", "pausedBy": "mallory"}, true},
+		{"echoed pausedAt is refused", map[string]any{"name": "nightly", "action": "report", "pausedAt": "2026-10-20T00:00:00Z"}, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

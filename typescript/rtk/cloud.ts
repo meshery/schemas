@@ -19,22 +19,37 @@ export const addTagTypes = [
   "View_views",
   "Academy_API_Academy",
   "AccountSignup_accountSignups",
-  "BlowhornHealth_blowhornHealth",
+  "Activity_analytics",
+  "Activity_Metrics_analytics",
+  "Activity_Reading_analytics",
+  "ActivityResult_analytics",
+  "Analytics_History_analytics",
+  "Analytics_Take-out_analytics",
+  "BlowhornDesktop_blowhornDesktop",
   "Claim_claims",
   "Connection_API_Connections",
   "Connection_API_ConnectionDefinitions",
   "Connection_API_gdrive",
   "ContentItem_contentItems",
+  "Content_Metrics_analytics",
   "Design_designs",
   "Design_github",
   "Environment_environments",
   "Events_events",
   "Filter_filters",
+  "Follower_Demographics_analytics",
+  "Follower_Metrics_analytics",
   "GitHub_github",
+  "IdentityProvider_IdentityProviders",
   "Invitation_Invitation",
   "Ledger_ledgers",
   "MediaAsset_mediaAssets",
   "MentionAlias_mentionAliases",
+  "Metric_Daily_analytics",
+  "Metric_Definition_analytics",
+  "Metric_Rollup_analytics",
+  "Metric_Subject_analytics",
+  "Metric_Total_analytics",
   "OauthConsent_oauthConsents",
   "OauthConsentRequest_oauthConsentRequests",
   "OauthConsentRequest_oauthConsentDecisions",
@@ -45,9 +60,13 @@ export const addTagTypes = [
   "ProviderCapability_capabilities",
   "Recognition_recognition",
   "Request_requests",
+  "Run_Record_runs",
   "Schedule_schedules",
+  "Schedule_Stop_schedules",
   "Subscription_Subscriptions",
   "Subscription_Payment Processors",
+  "TenantEmailMessage_tenantEmailMessages",
+  "TenantEmailTemplate_tenantEmailTemplates",
   "token_tokens",
   "Workspace_workspaces",
   "Workspace_designs",
@@ -185,6 +204,38 @@ const injectedRtkApi = api
         SubmitAnonymousSupportRequestApiArg
       >({
         query: (queryArg) => ({ url: `/api/support/anonymous`, method: "POST", body: queryArg.body }),
+        invalidatesTags: ["Support_Support"],
+      }),
+      createSupportCase: build.mutation<CreateSupportCaseApiResponse, CreateSupportCaseApiArg>({
+        query: (queryArg) => ({
+          url: `/api/support/cases`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Support-Creation-Proof": queryArg["X-Support-Creation-Proof"],
+          },
+        }),
+        invalidatesTags: ["Support_Support"],
+      }),
+      getSupportCaseStatus: build.query<GetSupportCaseStatusApiResponse, GetSupportCaseStatusApiArg>({
+        query: (queryArg) => ({
+          url: `/api/support/cases/${queryArg.caseId}`,
+          headers: {
+            "X-Support-Case-Token": queryArg["X-Support-Case-Token"],
+          },
+        }),
+        providesTags: ["Support_Support"],
+      }),
+      uploadSupportCasePackage: build.mutation<UploadSupportCasePackageApiResponse, UploadSupportCasePackageApiArg>({
+        query: (queryArg) => ({
+          url: `/api/support/cases/${queryArg.caseId}/package`,
+          method: "PUT",
+          body: queryArg.body,
+          headers: {
+            "X-Support-Case-Token": queryArg["X-Support-Case-Token"],
+            "X-Content-SHA256": queryArg["X-Content-SHA256"],
+          },
+        }),
         invalidatesTags: ["Support_Support"],
       }),
       getSystemVersion: build.query<GetSystemVersionApiResponse, GetSystemVersionApiArg>({
@@ -377,6 +428,9 @@ const injectedRtkApi = api
       getOrgs: build.query<GetOrgsApiResponse, GetOrgsApiArg>({
         query: (queryArg) => ({
           url: `/api/identity/orgs`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -445,11 +499,23 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["Organization_Organizations"],
       }),
+      getOrgSchedulePause: build.query<GetOrgSchedulePauseApiResponse, GetOrgSchedulePauseApiArg>({
+        query: (queryArg) => ({
+          url: `/api/identity/orgs/${queryArg.orgId}/schedule-pause`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        providesTags: ["Organization_Organizations"],
+      }),
       updateOrgSchedulePause: build.mutation<UpdateOrgSchedulePauseApiResponse, UpdateOrgSchedulePauseApiArg>({
         query: (queryArg) => ({
           url: `/api/identity/orgs/${queryArg.orgId}/schedule-pause`,
           method: "PUT",
           body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
         }),
         invalidatesTags: ["Organization_Organizations"],
       }),
@@ -654,6 +720,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             filter: queryArg?.filter,
@@ -954,9 +1022,168 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["AccountSignup_accountSignups"],
       }),
-      getBlowhornHealth: build.query<GetBlowhornHealthApiResponse, GetBlowhornHealthApiArg>({
-        query: () => ({ url: `/api/blowhorn/health` }),
-        providesTags: ["BlowhornHealth_blowhornHealth"],
+      listActivities: build.query<ListActivitiesApiResponse, ListActivitiesApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/activities`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            subjectId: queryArg?.subjectId,
+            platform: queryArg?.platform,
+            kind: queryArg?.kind,
+            contentItemId: queryArg?.contentItemId,
+            platformRef: queryArg?.platformRef,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            rankBy: queryArg?.rankBy,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Activity_analytics"],
+      }),
+      upsertActivities: build.mutation<UpsertActivitiesApiResponse, UpsertActivitiesApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/activities`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Activity_analytics"],
+      }),
+      listActivityMetrics: build.query<ListActivityMetricsApiResponse, ListActivityMetricsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/activity-metrics`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            subject: queryArg?.subject,
+            platform: queryArg?.platform,
+            activityRef: queryArg?.activityRef,
+            contentItemId: queryArg?.contentItemId,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Activity_Metrics_analytics"],
+      }),
+      listActivityReadings: build.query<ListActivityReadingsApiResponse, ListActivityReadingsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/activity-readings`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            activityId: queryArg?.activityId,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Activity_Reading_analytics"],
+      }),
+      upsertActivityReadings: build.mutation<UpsertActivityReadingsApiResponse, UpsertActivityReadingsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/activity-readings`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Activity_Reading_analytics"],
+      }),
+      getActivityResult: build.query<GetActivityResultApiResponse, GetActivityResultApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/activity-results/${queryArg.contentItemId}`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            profile: queryArg?.profile,
+            platform: queryArg?.platform,
+            limit: queryArg?.limit,
+            since: queryArg?.since,
+            until: queryArg?.until,
+          },
+        }),
+        providesTags: ["ActivityResult_analytics"],
+      }),
+      listFollowerHistory: build.query<ListFollowerHistoryApiResponse, ListFollowerHistoryApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/follower-history`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            subject: queryArg?.subject,
+            kind: queryArg?.kind,
+            platform: queryArg?.platform,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Analytics_History_analytics"],
+      }),
+      listAnalyticsTakeOut: build.query<ListAnalyticsTakeOutApiResponse, ListAnalyticsTakeOutApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/take-out`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            table: queryArg?.table,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Analytics_Take-out_analytics"],
+      }),
+      getBlowhornDesktopShell: build.query<GetBlowhornDesktopShellApiResponse, GetBlowhornDesktopShellApiArg>({
+        query: (queryArg) => ({
+          url: `/api/blowhorn/desktop/shell`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        providesTags: ["BlowhornDesktop_blowhornDesktop"],
+      }),
+      listBlowhornDesktopActivity: build.query<
+        ListBlowhornDesktopActivityApiResponse,
+        ListBlowhornDesktopActivityApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/blowhorn/desktop/activity`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            view: queryArg?.view,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["BlowhornDesktop_blowhornDesktop"],
+      }),
+      getBlowhornDesktopRevision: build.query<GetBlowhornDesktopRevisionApiResponse, GetBlowhornDesktopRevisionApiArg>({
+        query: (queryArg) => ({
+          url: `/api/blowhorn/desktop/revision`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        providesTags: ["BlowhornDesktop_blowhornDesktop"],
       }),
       listClaims: build.query<ListClaimsApiResponse, ListClaimsApiArg>({
         query: (queryArg) => ({
@@ -1002,6 +1229,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             orgId: queryArg?.orgId,
@@ -1054,6 +1283,9 @@ const injectedRtkApi = api
       >({
         query: (queryArg) => ({
           url: `/api/integrations/connections/desktop`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -1102,6 +1334,36 @@ const injectedRtkApi = api
             handle: queryArg?.handle,
             state: queryArg?.state,
             installationId: queryArg?.installationId,
+          },
+        }),
+        providesTags: ["Connection_API_Connections"],
+      }),
+      reportDesktopChromeProfileMappings: build.mutation<
+        ReportDesktopChromeProfileMappingsApiResponse,
+        ReportDesktopChromeProfileMappingsApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/integrations/connections/desktop/${queryArg.installationId}/chrome-profile-mappings`,
+          method: "PUT",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Connection_API_Connections"],
+      }),
+      getChromeProfileMappings: build.query<GetChromeProfileMappingsApiResponse, GetChromeProfileMappingsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/integrations/chrome-profile-mappings`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            page: queryArg?.page,
+            pageSize: queryArg?.pageSize,
+            installationId: queryArg?.installationId,
+            ownerUserId: queryArg?.ownerUserId,
+            appProfileId: queryArg?.appProfileId,
           },
         }),
         providesTags: ["Connection_API_Connections"],
@@ -1188,6 +1450,7 @@ const injectedRtkApi = api
           url: `/api/integrations/gdrive/authorize`,
           params: {
             scope: queryArg?.scope,
+            returnTo: queryArg?.returnTo,
           },
         }),
         providesTags: ["Connection_API_gdrive"],
@@ -1213,10 +1476,11 @@ const injectedRtkApi = api
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
             pagesize: queryArg?.pagesize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             profile: queryArg?.profile,
-            threadId: queryArg?.threadId,
           },
         }),
         providesTags: ["ContentItem_contentItems"],
@@ -1262,6 +1526,45 @@ const injectedRtkApi = api
           },
         }),
         invalidatesTags: ["ContentItem_contentItems"],
+      }),
+      updateContentItemFields: build.mutation<UpdateContentItemFieldsApiResponse, UpdateContentItemFieldsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/content-items/${queryArg.contentItemId}/fields`,
+          method: "PUT",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["ContentItem_contentItems"],
+      }),
+      retractContentItem: build.mutation<RetractContentItemApiResponse, RetractContentItemApiArg>({
+        query: (queryArg) => ({
+          url: `/api/content-items/${queryArg.contentItemId}/retract`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["ContentItem_contentItems"],
+      }),
+      listContentMetrics: build.query<ListContentMetricsApiResponse, ListContentMetricsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/content-metrics`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            subject: queryArg?.subject,
+            platform: queryArg?.platform,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Content_Metrics_analytics"],
       }),
       getPatterns: build.query<GetPatternsApiResponse, GetPatternsApiArg>({
         query: (queryArg) => ({
@@ -1557,7 +1860,14 @@ const injectedRtkApi = api
         providesTags: ["Events_events"],
       }),
       createEvent: build.mutation<CreateEventApiResponse, CreateEventApiArg>({
-        query: (queryArg) => ({ url: `/api/events`, method: "POST", body: queryArg.body }),
+        query: (queryArg) => ({
+          url: `/api/events`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
         invalidatesTags: ["Events_events"],
       }),
       getEvents: build.query<GetEventsApiResponse, GetEventsApiArg>({
@@ -1569,6 +1879,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pagesize: queryArg?.pagesize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             filter: queryArg?.filter,
@@ -1660,6 +1972,41 @@ const injectedRtkApi = api
         query: (queryArg) => ({ url: `/api/content/filters/download/${queryArg.filterId}` }),
         providesTags: ["Filter_filters"],
       }),
+      listFollowerDemographics: build.query<ListFollowerDemographicsApiResponse, ListFollowerDemographicsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/follower-demographics`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            subject: queryArg?.subject,
+            platform: queryArg?.platform,
+            dimension: queryArg?.dimension,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Follower_Demographics_analytics"],
+      }),
+      listFollowerMetrics: build.query<ListFollowerMetricsApiResponse, ListFollowerMetricsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/follower-metrics`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            subject: queryArg?.subject,
+            platform: queryArg?.platform,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Follower_Metrics_analytics"],
+      }),
       getGithubAppStatus: build.query<GetGithubAppStatusApiResponse, GetGithubAppStatusApiArg>({
         query: () => ({ url: `/api/integrations/github/status` }),
         providesTags: ["GitHub_github"],
@@ -1713,6 +2060,15 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["GitHub_github"],
       }),
+      getGithubAppInstallation: build.query<GetGithubAppInstallationApiResponse, GetGithubAppInstallationApiArg>({
+        query: (queryArg) => ({
+          url: `/api/integrations/github/app`,
+          params: {
+            returnTo: queryArg?.returnTo,
+          },
+        }),
+        providesTags: ["GitHub_github"],
+      }),
       startGithubAuthorization: build.query<StartGithubAuthorizationApiResponse, StartGithubAuthorizationApiArg>({
         query: (queryArg) => ({
           url: `/api/integrations/github/authorize`,
@@ -1733,6 +2089,75 @@ const injectedRtkApi = api
           },
         }),
         providesTags: ["GitHub_github"],
+      }),
+      getIdentityProvidersEnvironment: build.query<
+        GetIdentityProvidersEnvironmentApiResponse,
+        GetIdentityProvidersEnvironmentApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/identity-providers` }),
+        providesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      createIdentityProvidersEnvironment: build.mutation<
+        CreateIdentityProvidersEnvironmentApiResponse,
+        CreateIdentityProvidersEnvironmentApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/identity-providers`, method: "POST" }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      deleteIdentityProvidersEnvironment: build.mutation<
+        DeleteIdentityProvidersEnvironmentApiResponse,
+        DeleteIdentityProvidersEnvironmentApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/identity-providers`, method: "DELETE" }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      listIdentityProviderConnections: build.query<
+        ListIdentityProviderConnectionsApiResponse,
+        ListIdentityProviderConnectionsApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections` }),
+        providesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      createIdentityProviderConnection: build.mutation<
+        CreateIdentityProviderConnectionApiResponse,
+        CreateIdentityProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections`,
+          method: "POST",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      getIdentityProviderConnection: build.query<
+        GetIdentityProviderConnectionApiResponse,
+        GetIdentityProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections/${queryArg.providerId}`,
+        }),
+        providesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      updateIdentityProviderConnection: build.mutation<
+        UpdateIdentityProviderConnectionApiResponse,
+        UpdateIdentityProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections/${queryArg.providerId}`,
+          method: "PUT",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      deleteIdentityProviderConnection: build.mutation<
+        DeleteIdentityProviderConnectionApiResponse,
+        DeleteIdentityProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections/${queryArg.providerId}`,
+          method: "DELETE",
+        }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
       }),
       getInvitation: build.query<GetInvitationApiResponse, GetInvitationApiArg>({
         query: (queryArg) => ({ url: `/api/organizations/invitations/${queryArg.invitationId}` }),
@@ -1852,6 +2277,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
           },
@@ -1911,6 +2338,40 @@ const injectedRtkApi = api
           },
         }),
         invalidatesTags: ["MediaAsset_mediaAssets"],
+      }),
+      importMediaAsset: build.mutation<ImportMediaAssetApiResponse, ImportMediaAssetApiArg>({
+        query: (queryArg) => ({
+          url: `/api/media-assets/import`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["MediaAsset_mediaAssets"],
+      }),
+      createMediaAssetPickerSession: build.mutation<
+        CreateMediaAssetPickerSessionApiResponse,
+        CreateMediaAssetPickerSessionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/media-assets/picker-sessions`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["MediaAsset_mediaAssets"],
+      }),
+      getMediaAssetPickerSession: build.query<GetMediaAssetPickerSessionApiResponse, GetMediaAssetPickerSessionApiArg>({
+        query: (queryArg) => ({
+          url: `/api/media-assets/picker-sessions/${queryArg.pickerSessionId}`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        providesTags: ["MediaAsset_mediaAssets"],
       }),
       getMediaAssetQuota: build.query<GetMediaAssetQuotaApiResponse, GetMediaAssetQuotaApiArg>({
         query: (queryArg) => ({
@@ -1983,6 +2444,9 @@ const injectedRtkApi = api
       getMentionAliases: build.query<GetMentionAliasesApiResponse, GetMentionAliasesApiArg>({
         query: (queryArg) => ({
           url: `/api/mention-aliases`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -2001,6 +2465,136 @@ const injectedRtkApi = api
       deleteMentionAlias: build.mutation<DeleteMentionAliasApiResponse, DeleteMentionAliasApiArg>({
         query: (queryArg) => ({ url: `/api/mention-aliases/${queryArg.mentionAliasId}`, method: "DELETE" }),
         invalidatesTags: ["MentionAlias_mentionAliases"],
+      }),
+      listMetricDaily: build.query<ListMetricDailyApiResponse, ListMetricDailyApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-daily`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            subjectId: queryArg?.subjectId,
+            platform: queryArg?.platform,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Metric_Daily_analytics"],
+      }),
+      upsertMetricDaily: build.mutation<UpsertMetricDailyApiResponse, UpsertMetricDailyApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-daily`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Metric_Daily_analytics"],
+      }),
+      listMetricDefinitions: build.query<ListMetricDefinitionsApiResponse, ListMetricDefinitionsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-definitions`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            platform: queryArg?.platform,
+            subjectKind: queryArg?.subjectKind,
+            scope: queryArg?.scope,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Metric_Definition_analytics"],
+      }),
+      listMetricRollups: build.query<ListMetricRollupsApiResponse, ListMetricRollupsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-rollups`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            grain: queryArg?.grain,
+            subjectId: queryArg?.subjectId,
+            platform: queryArg?.platform,
+            origin: queryArg?.origin,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            allRevisions: queryArg?.allRevisions,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Metric_Rollup_analytics"],
+      }),
+      upsertMetricRollups: build.mutation<UpsertMetricRollupsApiResponse, UpsertMetricRollupsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-rollups`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Metric_Rollup_analytics"],
+      }),
+      listMetricSubjects: build.query<ListMetricSubjectsApiResponse, ListMetricSubjectsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-subjects`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            platform: queryArg?.platform,
+            kind: queryArg?.kind,
+            profileId: queryArg?.profileId,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Metric_Subject_analytics"],
+      }),
+      upsertMetricSubjects: build.mutation<UpsertMetricSubjectsApiResponse, UpsertMetricSubjectsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-subjects`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Metric_Subject_analytics"],
+      }),
+      deleteMetricSubject: build.mutation<DeleteMetricSubjectApiResponse, DeleteMetricSubjectApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-subjects/${queryArg.metricSubjectId}`,
+          method: "DELETE",
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Metric_Subject_analytics"],
+      }),
+      listMetricTotals: build.query<ListMetricTotalsApiResponse, ListMetricTotalsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-totals`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            grain: queryArg?.grain,
+            subjectId: queryArg?.subjectId,
+            platform: queryArg?.platform,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Metric_Total_analytics"],
       }),
       getOauthConsents: build.query<GetOauthConsentsApiResponse, GetOauthConsentsApiArg>({
         query: (queryArg) => ({
@@ -2161,6 +2755,15 @@ const injectedRtkApi = api
         }),
         providesTags: ["Plan_Plans"],
       }),
+      getEntitlementSummary: build.query<GetEntitlementSummaryApiResponse, GetEntitlementSummaryApiArg>({
+        query: (queryArg) => ({
+          url: `/api/entitlement/summary`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        providesTags: ["Plan_Plans"],
+      }),
       createProfile: build.mutation<CreateProfileApiResponse, CreateProfileApiArg>({
         query: (queryArg) => ({ url: `/api/profiles`, method: "POST", body: queryArg.body }),
         invalidatesTags: ["Profile_profiles"],
@@ -2168,6 +2771,9 @@ const injectedRtkApi = api
       getProfiles: build.query<GetProfilesApiResponse, GetProfilesApiArg>({
         query: (queryArg) => ({
           url: `/api/profiles`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
           params: {
             search: queryArg?.search,
             name: queryArg?.name,
@@ -2175,6 +2781,8 @@ const injectedRtkApi = api
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
             pagesize: queryArg?.pagesize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             orgId: queryArg?.orgId,
             userId: queryArg?.userId,
           },
@@ -2187,6 +2795,9 @@ const injectedRtkApi = api
       >({
         query: (queryArg) => ({
           url: `/api/profiles/connections`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
           params: {
             orgId: queryArg?.orgId,
             page: queryArg?.page,
@@ -2196,7 +2807,12 @@ const injectedRtkApi = api
         providesTags: ["Profile_profiles"],
       }),
       getProfileById: build.query<GetProfileByIdApiResponse, GetProfileByIdApiArg>({
-        query: (queryArg) => ({ url: `/api/profiles/${queryArg.profileId}` }),
+        query: (queryArg) => ({
+          url: `/api/profiles/${queryArg.profileId}`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
         providesTags: ["Profile_profiles"],
       }),
       updateProfile: build.mutation<UpdateProfileApiResponse, UpdateProfileApiArg>({
@@ -2217,6 +2833,9 @@ const injectedRtkApi = api
       getProfileConnections: build.query<GetProfileConnectionsApiResponse, GetProfileConnectionsApiArg>({
         query: (queryArg) => ({
           url: `/api/profiles/${queryArg.profileId}/connections`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
           params: {
             kind: queryArg?.kind,
             search: queryArg?.search,
@@ -2317,6 +2936,62 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["Request_requests"],
       }),
+      listRuns: build.query<ListRunsApiResponse, ListRunsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/events/runs`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            profile: queryArg?.profile,
+            platform: queryArg?.platform,
+            status: queryArg?.status,
+            kind: queryArg?.kind,
+            command: queryArg?.command,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            scope: queryArg?.scope,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Run_Record_runs"],
+      }),
+      getRunSummary: build.query<GetRunSummaryApiResponse, GetRunSummaryApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/runs/summary`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            profile: queryArg?.profile,
+            platform: queryArg?.platform,
+            status: queryArg?.status,
+            kind: queryArg?.kind,
+            command: queryArg?.command,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            scope: queryArg?.scope,
+            groupBy: queryArg?.groupBy,
+          },
+        }),
+        providesTags: ["Run_Record_runs"],
+      }),
+      listRunKinds: build.query<ListRunKindsApiResponse, ListRunKindsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/run-kinds`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            kind: queryArg?.kind,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            scope: queryArg?.scope,
+          },
+        }),
+        providesTags: ["Run_Record_runs"],
+      }),
       listSchedules: build.query<ListSchedulesApiResponse, ListSchedulesApiArg>({
         query: (queryArg) => ({
           url: `/api/schedules`,
@@ -2326,6 +3001,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             workspaceId: queryArg?.workspaceId,
@@ -2341,6 +3018,7 @@ const injectedRtkApi = api
           body: queryArg.body,
           headers: {
             "Idempotency-Key": queryArg["Idempotency-Key"],
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
           },
         }),
         invalidatesTags: ["Schedule_schedules"],
@@ -2361,6 +3039,7 @@ const injectedRtkApi = api
           body: queryArg.body,
           headers: {
             "If-Match": queryArg["If-Match"],
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
           },
         }),
         invalidatesTags: ["Schedule_schedules"],
@@ -2408,6 +3087,26 @@ const injectedRtkApi = api
           },
         }),
         providesTags: ["Schedule_schedules"],
+      }),
+      getOrgScheduleStop: build.query<GetOrgScheduleStopApiResponse, GetOrgScheduleStopApiArg>({
+        query: (queryArg) => ({
+          url: `/api/identity/orgs/${queryArg.orgId}/schedule-stop`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        providesTags: ["Schedule_Stop_schedules"],
+      }),
+      updateOrgScheduleStop: build.mutation<UpdateOrgScheduleStopApiResponse, UpdateOrgScheduleStopApiArg>({
+        query: (queryArg) => ({
+          url: `/api/identity/orgs/${queryArg.orgId}/schedule-stop`,
+          method: "PUT",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Schedule_Stop_schedules"],
       }),
       getSubscriptions: build.query<GetSubscriptionsApiResponse, GetSubscriptionsApiArg>({
         query: (queryArg) => ({
@@ -2463,6 +3162,47 @@ const injectedRtkApi = api
       handleSubscriptionWebhook: build.mutation<HandleSubscriptionWebhookApiResponse, HandleSubscriptionWebhookApiArg>({
         query: (queryArg) => ({ url: `/api/entitlement/subscriptions/webhooks`, method: "POST", body: queryArg.body }),
         invalidatesTags: ["Subscription_Payment Processors"],
+      }),
+      sendTenantEmailMessage: build.mutation<SendTenantEmailMessageApiResponse, SendTenantEmailMessageApiArg>({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/email/messages`,
+          method: "POST",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["TenantEmailMessage_tenantEmailMessages"],
+      }),
+      getTenantEmailMessage: build.query<GetTenantEmailMessageApiResponse, GetTenantEmailMessageApiArg>({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/email/messages/${queryArg.emailMessageId}` }),
+        providesTags: ["TenantEmailMessage_tenantEmailMessages"],
+      }),
+      getTenantEmailTemplates: build.query<GetTenantEmailTemplatesApiResponse, GetTenantEmailTemplatesApiArg>({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/email/templates`,
+          params: {
+            page: queryArg?.page,
+            pageSize: queryArg?.pageSize,
+          },
+        }),
+        providesTags: ["TenantEmailTemplate_tenantEmailTemplates"],
+      }),
+      getTenantEmailTemplate: build.query<GetTenantEmailTemplateApiResponse, GetTenantEmailTemplateApiArg>({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/email/templates/${queryArg.templateSlug}` }),
+        providesTags: ["TenantEmailTemplate_tenantEmailTemplates"],
+      }),
+      upsertTenantEmailTemplate: build.mutation<UpsertTenantEmailTemplateApiResponse, UpsertTenantEmailTemplateApiArg>({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/email/templates/${queryArg.templateSlug}`,
+          method: "PUT",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["TenantEmailTemplate_tenantEmailTemplates"],
+      }),
+      deleteTenantEmailTemplate: build.mutation<DeleteTenantEmailTemplateApiResponse, DeleteTenantEmailTemplateApiArg>({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/email/templates/${queryArg.templateSlug}`,
+          method: "DELETE",
+        }),
+        invalidatesTags: ["TenantEmailTemplate_tenantEmailTemplates"],
       }),
       getUserTokens: build.query<GetUserTokensApiResponse, GetUserTokensApiArg>({
         query: (queryArg) => ({
@@ -2597,6 +3337,9 @@ const injectedRtkApi = api
       getWorkspaces: build.query<GetWorkspacesApiResponse, GetWorkspacesApiArg>({
         query: (queryArg) => ({
           url: `/api/workspaces`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
           params: {
             orgId: queryArg?.orgId,
             search: queryArg?.search,
@@ -2614,7 +3357,12 @@ const injectedRtkApi = api
         invalidatesTags: ["Workspace_workspaces"],
       }),
       getWorkspaceById: build.query<GetWorkspaceByIdApiResponse, GetWorkspaceByIdApiArg>({
-        query: (queryArg) => ({ url: `/api/workspaces/${queryArg.workspaceId}` }),
+        query: (queryArg) => ({
+          url: `/api/workspaces/${queryArg.workspaceId}`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
         providesTags: ["Workspace_workspaces"],
       }),
       updateWorkspace: build.mutation<UpdateWorkspaceApiResponse, UpdateWorkspaceApiArg>({
@@ -2721,6 +3469,9 @@ const injectedRtkApi = api
       getProfilesOfWorkspace: build.query<GetProfilesOfWorkspaceApiResponse, GetProfilesOfWorkspaceApiArg>({
         query: (queryArg) => ({
           url: `/api/workspaces/${queryArg.workspaceId}/profiles`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
           params: {
             search: queryArg?.search,
             order: queryArg?.order,
@@ -2831,7 +3582,7 @@ export type SubmitFailureDiagnosticApiArg = {
       /** Version of the client-server contract this report was built against. Kept a string so dotted versions and plain numbers both fit. */
       contractVersion: string;
     };
-    /** Optional per-install id, present only when the person has not opted out of failure reports. A random uuid4 minted once per install (the client's installationId, written beside cloud.yaml and reused), never a hardware id. Omitted entirely when opted out. */
+    /** Optional id for failure reports only: a random uuid4 the client mints for failure reports alone and keeps on its own. It is never the client's installationId, an account id or a hardware id. Omitted entirely when the person has opted out of failure reports. */
     installId?: string;
   };
 };
@@ -2876,7 +3627,13 @@ export type GetFeaturesApiResponse = /** status 200 Features response */ {
     | "BlowhornPlatformSlack"
     | "BlowhornPlatformBluesky"
     | "BlowhornPlatformGitHub"
-    | "BlowhornPlatformBlog";
+    | "BlowhornPlatformBlog"
+    | "SchedulesPerDay"
+    | "ContentItemsPerDay"
+    | "PendingMediaUploadsPerMember"
+    | "BlowhornAnalyticsHistoryDays"
+    | "BlowhornAnalyticsReports"
+    | "BlowhornAnalyticsRollup";
   /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
   quantity: number;
   /** Timestamp when the resource was created. */
@@ -2931,7 +3688,13 @@ export type GetFeaturesByOrganizationApiResponse = /** status 200 Features respo
     | "BlowhornPlatformSlack"
     | "BlowhornPlatformBluesky"
     | "BlowhornPlatformGitHub"
-    | "BlowhornPlatformBlog";
+    | "BlowhornPlatformBlog"
+    | "SchedulesPerDay"
+    | "ContentItemsPerDay"
+    | "PendingMediaUploadsPerMember"
+    | "BlowhornAnalyticsHistoryDays"
+    | "BlowhornAnalyticsReports"
+    | "BlowhornAnalyticsRollup";
   /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
   quantity: number;
   /** Timestamp when the resource was created. */
@@ -3013,7 +3776,7 @@ export type GetOrganizationSmtpConfigurationApiResponse = /** status 200 The org
   replyToAddress?: string;
   /** Lifecycle and transport verdict, carrying the connection status vocabulary because the configuration IS a connection. `registered` means configured but never proven - the from domain is unverified, or no message has yet been delivered - and mail takes the provider relay. `connected` means the last delivery attempt succeeded and mail is routed through this server. `disconnected` means the most recent delivery attempt did not succeed, and `fallbackToProvider` governs what becomes of that message. It is a verdict on the last attempt alone: a SINGLE failure records it, there is no failure threshold, and the status does not by itself stop the server being dialled for the next message. Read it as "the last attempt failed", not as "this server has been taken out of rotation" - the circuit breaker that would do the latter is planned, not built, and is tracked in meshery-cloud#6057. `ignored` means an administrator turned it off.
     
-    The writers are disjoint on purpose: only an administrator writes `ignored`, and only a delivery outcome writes `connected` or `disconnected`. That is what keeps a deliberate opt-out distinguishable from a failing relay. It also makes "enabled while the from domain is unverified" unrepresentable rather than merely forbidden, which is why this property replaces the separate `enabled` and `verificationState` pair it supersedes. */
+    `connected` and `disconnected` are written by a delivery outcome, by a successful or failed connection probe (the `to`-omitted mode of the test operation) and by a test delivery. Only an administrator writes `ignored`; the enable switch is separate from the verdict. That is what keeps a deliberate opt-out distinguishable from a failing relay. It also makes "enabled while the from domain is unverified" unrepresentable rather than merely forbidden, which is why this property replaces the separate `enabled` and `verificationState` pair it supersedes. */
   status: "registered" | "connected" | "disconnected" | "ignored";
   /** Whether a message that this server fails to accept is re-sent through the provider's shared relay. Disabling it means the organization owns delivery entirely and a failure is a dropped message, including account verification and password recovery. */
   fallbackToProvider: boolean;
@@ -3081,7 +3844,7 @@ export type CreateOrganizationSmtpConfigurationApiResponse = /** status 201 The 
   replyToAddress?: string;
   /** Lifecycle and transport verdict, carrying the connection status vocabulary because the configuration IS a connection. `registered` means configured but never proven - the from domain is unverified, or no message has yet been delivered - and mail takes the provider relay. `connected` means the last delivery attempt succeeded and mail is routed through this server. `disconnected` means the most recent delivery attempt did not succeed, and `fallbackToProvider` governs what becomes of that message. It is a verdict on the last attempt alone: a SINGLE failure records it, there is no failure threshold, and the status does not by itself stop the server being dialled for the next message. Read it as "the last attempt failed", not as "this server has been taken out of rotation" - the circuit breaker that would do the latter is planned, not built, and is tracked in meshery-cloud#6057. `ignored` means an administrator turned it off.
     
-    The writers are disjoint on purpose: only an administrator writes `ignored`, and only a delivery outcome writes `connected` or `disconnected`. That is what keeps a deliberate opt-out distinguishable from a failing relay. It also makes "enabled while the from domain is unverified" unrepresentable rather than merely forbidden, which is why this property replaces the separate `enabled` and `verificationState` pair it supersedes. */
+    `connected` and `disconnected` are written by a delivery outcome, by a successful or failed connection probe (the `to`-omitted mode of the test operation) and by a test delivery. Only an administrator writes `ignored`; the enable switch is separate from the verdict. That is what keeps a deliberate opt-out distinguishable from a failing relay. It also makes "enabled while the from domain is unverified" unrepresentable rather than merely forbidden, which is why this property replaces the separate `enabled` and `verificationState` pair it supersedes. */
   status: "registered" | "connected" | "disconnected" | "ignored";
   /** Whether a message that this server fails to accept is re-sent through the provider's shared relay. Disabling it means the organization owns delivery entirely and a failure is a dropped message, including account verification and password recovery. */
   fallbackToProvider: boolean;
@@ -3174,7 +3937,7 @@ export type UpdateOrganizationSmtpConfigurationApiResponse = /** status 200 The 
   replyToAddress?: string;
   /** Lifecycle and transport verdict, carrying the connection status vocabulary because the configuration IS a connection. `registered` means configured but never proven - the from domain is unverified, or no message has yet been delivered - and mail takes the provider relay. `connected` means the last delivery attempt succeeded and mail is routed through this server. `disconnected` means the most recent delivery attempt did not succeed, and `fallbackToProvider` governs what becomes of that message. It is a verdict on the last attempt alone: a SINGLE failure records it, there is no failure threshold, and the status does not by itself stop the server being dialled for the next message. Read it as "the last attempt failed", not as "this server has been taken out of rotation" - the circuit breaker that would do the latter is planned, not built, and is tracked in meshery-cloud#6057. `ignored` means an administrator turned it off.
     
-    The writers are disjoint on purpose: only an administrator writes `ignored`, and only a delivery outcome writes `connected` or `disconnected`. That is what keeps a deliberate opt-out distinguishable from a failing relay. It also makes "enabled while the from domain is unverified" unrepresentable rather than merely forbidden, which is why this property replaces the separate `enabled` and `verificationState` pair it supersedes. */
+    `connected` and `disconnected` are written by a delivery outcome, by a successful or failed connection probe (the `to`-omitted mode of the test operation) and by a test delivery. Only an administrator writes `ignored`; the enable switch is separate from the verdict. That is what keeps a deliberate opt-out distinguishable from a failing relay. It also makes "enabled while the from domain is unverified" unrepresentable rather than merely forbidden, which is why this property replaces the separate `enabled` and `verificationState` pair it supersedes. */
   status: "registered" | "connected" | "disconnected" | "ignored";
   /** Whether a message that this server fails to accept is re-sent through the provider's shared relay. Disabling it means the organization owns delivery entirely and a failure is a dropped message, including account verification and password recovery. */
   fallbackToProvider: boolean;
@@ -3263,7 +4026,7 @@ export type RotateOrganizationSmtpCredentialApiResponse =
     replyToAddress?: string;
     /** Lifecycle and transport verdict, carrying the connection status vocabulary because the configuration IS a connection. `registered` means configured but never proven - the from domain is unverified, or no message has yet been delivered - and mail takes the provider relay. `connected` means the last delivery attempt succeeded and mail is routed through this server. `disconnected` means the most recent delivery attempt did not succeed, and `fallbackToProvider` governs what becomes of that message. It is a verdict on the last attempt alone: a SINGLE failure records it, there is no failure threshold, and the status does not by itself stop the server being dialled for the next message. Read it as "the last attempt failed", not as "this server has been taken out of rotation" - the circuit breaker that would do the latter is planned, not built, and is tracked in meshery-cloud#6057. `ignored` means an administrator turned it off.
     
-    The writers are disjoint on purpose: only an administrator writes `ignored`, and only a delivery outcome writes `connected` or `disconnected`. That is what keeps a deliberate opt-out distinguishable from a failing relay. It also makes "enabled while the from domain is unverified" unrepresentable rather than merely forbidden, which is why this property replaces the separate `enabled` and `verificationState` pair it supersedes. */
+    `connected` and `disconnected` are written by a delivery outcome, by a successful or failed connection probe (the `to`-omitted mode of the test operation) and by a test delivery. Only an administrator writes `ignored`; the enable switch is separate from the verdict. That is what keeps a deliberate opt-out distinguishable from a failing relay. It also makes "enabled while the from domain is unverified" unrepresentable rather than merely forbidden, which is why this property replaces the separate `enabled` and `verificationState` pair it supersedes. */
     status: "registered" | "connected" | "disconnected" | "ignored";
     /** Whether a message that this server fails to accept is re-sent through the provider's shared relay. Disabling it means the organization owns delivery entirely and a failure is a dropped message, including account verification and password recovery. */
     fallbackToProvider: boolean;
@@ -3335,7 +4098,7 @@ export type SetOrganizationSmtpEnablementApiResponse = /** status 200 The stored
   replyToAddress?: string;
   /** Lifecycle and transport verdict, carrying the connection status vocabulary because the configuration IS a connection. `registered` means configured but never proven - the from domain is unverified, or no message has yet been delivered - and mail takes the provider relay. `connected` means the last delivery attempt succeeded and mail is routed through this server. `disconnected` means the most recent delivery attempt did not succeed, and `fallbackToProvider` governs what becomes of that message. It is a verdict on the last attempt alone: a SINGLE failure records it, there is no failure threshold, and the status does not by itself stop the server being dialled for the next message. Read it as "the last attempt failed", not as "this server has been taken out of rotation" - the circuit breaker that would do the latter is planned, not built, and is tracked in meshery-cloud#6057. `ignored` means an administrator turned it off.
     
-    The writers are disjoint on purpose: only an administrator writes `ignored`, and only a delivery outcome writes `connected` or `disconnected`. That is what keeps a deliberate opt-out distinguishable from a failing relay. It also makes "enabled while the from domain is unverified" unrepresentable rather than merely forbidden, which is why this property replaces the separate `enabled` and `verificationState` pair it supersedes. */
+    `connected` and `disconnected` are written by a delivery outcome, by a successful or failed connection probe (the `to`-omitted mode of the test operation) and by a test delivery. Only an administrator writes `ignored`; the enable switch is separate from the verdict. That is what keeps a deliberate opt-out distinguishable from a failing relay. It also makes "enabled while the from domain is unverified" unrepresentable rather than merely forbidden, which is why this property replaces the separate `enabled` and `verificationState` pair it supersedes. */
   status: "registered" | "connected" | "disconnected" | "ignored";
   /** Whether a message that this server fails to accept is re-sent through the provider's shared relay. Disabling it means the organization owns delivery entirely and a failure is a dropped message, including account verification and password recovery. */
   fallbackToProvider: boolean;
@@ -3382,8 +4145,8 @@ export type SetOrganizationSmtpEnablementApiArg = {
   };
 };
 export type TestOrganizationSmtpConfigurationApiResponse =
-  /** status 200 The classified outcome of the delivery attempt. */ {
-    /** What happened. `delivered` means the server accepted the message; every other value names the stage that refused it. */
+  /** status 200 The classified outcome of the test, whether a delivery attempt or a connection probe. */ {
+    /** What happened. `delivered` means every stage that ran succeeded. With `sentTo` present it means the server accepted the message for that recipient. In the `to`-omitted probe mode it means the connection, encryption negotiation and authentication succeeded and no message was sent. A successful probe also records `connected` (the transport verdict), as a successful delivery does. Every other value names the stage that refused. */
     outcome:
       | "delivered"
       | "blocked_target"
@@ -3399,16 +4162,20 @@ export type TestOrganizationSmtpConfigurationApiResponse =
       | "credential_unreadable";
     /** Human-readable summary of the outcome, drawn from a fixed set of phrasings. */
     message?: string;
-    /** Address the test message was addressed to. */
+    /** Address the test message was addressed to. Present if and only if the request supplied `to`, whatever the outcome; absent in the `to`-omitted probe mode, together with `messageId`. */
     sentTo?: string;
-    /** When the delivery was attempted. */
+    /** When the test was attempted. */
     testedAt: string;
+    /** RFC 5322 Message-ID, without angle brackets, the server minted for the test message; the part after `@` is the domain of the configured from address, never a Layer5 host name. Present if and only if the request supplied `to`, whatever the outcome (so exactly when `sentTo` is present); absent in the `to`-omitted probe mode. */
+    messageId?: string;
+    /** The mail server's final reply to the end of DATA (for example `250 2.0.0 Ok: queued as 4FJ2K1`). Printable ASCII (0x20-0x7E) only, with control characters removed; a multi-line reply is joined with single spaces and the result is truncated to 200 characters. Present only when `sentTo` is present and `outcome` is `delivered`. Returned once in this response, never stored and never re-served by a read; clients must render it as plain text. */
+    serverReply?: string;
   };
 export type TestOrganizationSmtpConfigurationApiArg = {
   /** Organization ID */
   orgId: string;
   body?: {
-    /** Recipient of the test message. Defaults to the calling administrator's own address. */
+    /** Recipient of the test message. While the configuration's from domain is not yet verified (`fromDomainVerifiedAt` unset) it must be the calling administrator's own account address; any other recipient is refused with `400` and nothing is sent. Once the from domain is verified any single address is allowed. When supplied, a real, clearly-labelled test message is delivered to this single address through the organization's configured mail server, even before the configuration is enabled or its from domain is verified. When omitted, nothing is sent: the server only connects, negotiates encryption and authenticates, and hangs up (`sentTo` and `messageId` are then absent in the result). The API does not guess a recipient. */
     to?: string;
   };
 };
@@ -3485,6 +4252,100 @@ export type SubmitAnonymousSupportRequestApiArg = {
     /** Optional id of the FailureDiagnostic submitted for the same incident (schemas/constructs/v1beta1/diagnostics/api.yml), linking the human report to the automatic diagnostic. */
     diagnosticId?: string;
   };
+};
+export type CreateSupportCaseApiResponse =
+  /** status 200 A case with this `caseId` already exists; its current state. It carries the `managementToken` when the request's creation proof is the case's, and omits it otherwise. */
+    | {
+        /** The case's id, echoed. */
+        caseId: string;
+        /** Where the case is in filing. A new case is `pending`, then `issue-created` or straight to `awaiting-package` or `submitted` once its issue exists. A case that named a package waits in `awaiting-package` until it arrives. */
+        state: "pending" | "issue-created" | "awaiting-package" | "submitted";
+        /** Path of the case on the API, `/api/support/cases/{caseId}`. */
+        caseUrl: string;
+        /** Credential for the package upload (uploadSupportCasePackage) and status read (getSupportCaseStatus) of this case, sent as their `X-Support-Case-Token` header. It lasts 7 days from the case's creation. Present when the request's `X-Support-Creation-Proof` is the case's: on the 201 that created it and on a replay with the same proof. Omitted otherwise. */
+        managementToken?: string;
+        /** Address of the private issue, once one exists. Cloud sends it on every answer, replay included, whatever proof the request carried: a caller needs the client-minted `caseId` and either a client key or a signed-in session to reach it, and the issue itself is readable only by the support team. */
+        issueUrl?: string;
+      }
+    | /** status 201 Case created; always carries the `managementToken`. */ ({
+        /** The case's id, echoed. */
+        caseId: string;
+        /** Where the case is in filing. A new case is `pending`, then `issue-created` or straight to `awaiting-package` or `submitted` once its issue exists. A case that named a package waits in `awaiting-package` until it arrives. */
+        state: "pending" | "issue-created" | "awaiting-package" | "submitted";
+        /** Path of the case on the API, `/api/support/cases/{caseId}`. */
+        caseUrl: string;
+        /** Credential for the package upload (uploadSupportCasePackage) and status read (getSupportCaseStatus) of this case, sent as their `X-Support-Case-Token` header. It lasts 7 days from the case's creation. Present when the request's `X-Support-Creation-Proof` is the case's: on the 201 that created it and on a replay with the same proof. Omitted otherwise. */
+        managementToken?: string;
+        /** Address of the private issue, once one exists. Cloud sends it on every answer, replay included, whatever proof the request carried: a caller needs the client-minted `caseId` and either a client key or a signed-in session to reach it, and the issue itself is readable only by the support team. */
+        issueUrl?: string;
+      } & object);
+export type CreateSupportCaseApiArg = {
+  /** Required to create a new case, which Cloud refuses with a 400 without it; optional on a replay, which answers 200 without a `managementToken` when it is absent or not the case's. Random 256-bit secret, as 64 lowercase hex characters, that the client generates once per case and keeps for retries. It is folded into the management token, so only the creating client can later upload a package or read the status. Never derive it from the case's content: anyone who sees that content could then reproduce the token. */
+  "X-Support-Creation-Proof"?: string;
+  body: {
+    /** Client-generated id of the case. */
+    caseId: string;
+    /** Why the person is writing. */
+    reason: "issue" | "feedback" | "product" | "pricing" | "connect";
+    /** What the person wrote, at most 20000 characters. Cloud trims surrounding whitespace before it counts, but this schema counts the string as sent, so send the trimmed text. */
+    message: string;
+    /** `anonymous` stores no address. `reply` asks for an answer to this case. `fix-update` asks the support team to send an update once a fix ships; it is one request, not a subscription. */
+    contactPreference: "anonymous" | "reply" | "fix-update";
+    /** Bare address, no display name. Required when `contactPreference` is `reply` or `fix-update`. */
+    email?: string;
+    /** Optional name, without control characters. */
+    name?: string;
+    /** Lowercase hex SHA-256 of the diagnostics package the client will upload. Omit it for a case sent without a package. */
+    packageSha256?: string;
+    /** Version of the app that sent the case, as the app reports it, for example `1.4.2`. It is an opaque label for the support team, not parsed or compared. Optional so a client that cannot read its own version still sends the case. */
+    appVersion?: string;
+    /** Checksum of the exact text the person agreed to share. */
+    consentChecksum?: string;
+    /** When the person agreed to share it, RFC 3339. */
+    consentTime?: string;
+  };
+};
+export type GetSupportCaseStatusApiResponse = /** status 200 The case's current status. */ {
+  /** The case's id. */
+  caseId: string;
+  /** Where the case is in filing, as in SupportCaseState. */
+  state: "pending" | "issue-created" | "awaiting-package" | "submitted";
+  /** The reason the case was sent with. */
+  reason: "issue" | "feedback" | "product" | "pricing" | "connect";
+  /** When Cloud stored the case, RFC 3339 in UTC, whole seconds. */
+  createdAt: string;
+  /** Whether Cloud holds a reply address for the case. Always false for an anonymous case. */
+  hasContact: boolean;
+  /** Address of the case's private issue, readable only by the support team; null until the issue is filed. */
+  issueUrl: string | null;
+  /** Where the stored archive is kept, as in SupportCasePackageReceipt; null until a package is stored, for a case sent without one, and once Cloud's retention period has removed the package. */
+  packageReference: string | null;
+};
+export type GetSupportCaseStatusApiArg = {
+  /** The client-minted id of the case. */
+  caseId: string;
+  /** The case's `managementToken`, from createSupportCase. Opaque to clients. It lasts 7 days from the case's creation. */
+  "X-Support-Case-Token": string;
+};
+export type UploadSupportCasePackageApiResponse =
+  /** status 200 The package is stored, by this request or an earlier one with the same archive. */ {
+    /** The case's id, echoed. */
+    caseId: string;
+    /** Lowercase hex SHA-256 of the stored archive. On a replay it is the stored digest, not the request's header. */
+    sha256: string;
+    /** The case's state after the upload: `pending` while its private issue is not filed yet, which is usual for a new case, and `submitted` once it is. Both mean the package is stored. */
+    state: "pending" | "issue-created" | "awaiting-package" | "submitted";
+    /** Where the stored archive is kept, as Cloud's storage names it. Opaque to clients; the support team uses it. */
+    packageReference: string;
+  };
+export type UploadSupportCasePackageApiArg = {
+  /** The client-minted id of the case. */
+  caseId: string;
+  /** The case's `managementToken`, from createSupportCase. Opaque to clients. It lasts 7 days from the case's creation. */
+  "X-Support-Case-Token": string;
+  /** Lowercase hex SHA-256 of the archive bytes as sent. A missing value, or one that is not 64 hex characters or does not match the bytes, is 422. Cloud lowercases the value before comparing, but this schema takes only the lowercase form, so send it lowercase. */
+  "X-Content-SHA256": string;
+  body: Blob;
 };
 export type GetSystemVersionApiResponse = /** status 200 Server version metadata */ {
   /** Meshery Cloud deployment version. */
@@ -3614,9 +4475,7 @@ export type GetAvailableBadgesApiArg = {
   /** Organization ID to scope the badge listing to. */
   orgId?: string;
 };
-export type AssignBadgesApiResponse = /** status 200 Badge assignment result */ {
-  [key: string]: any;
-};
+export type AssignBadgesApiResponse = unknown;
 export type AssignBadgesApiArg = {
   body: {
     /** Labels of the badges being assigned to the user. */
@@ -3642,6 +4501,8 @@ export type GetUserCredentialsApiResponse = /** status 200 Credentials response 
     type: string;
     /** Key-value pairs containing the sensitive credential data. */
     secret?: object;
+    /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+    fingerprint?: string;
     /** Timestamp when the credential was created. */
     createdAt: string;
     /** Timestamp when the credential was last updated. */
@@ -3683,6 +4544,8 @@ export type SaveUserCredentialApiResponse = /** status 201 Credential saved */ {
   type: string;
   /** Key-value pairs containing the sensitive credential data. */
   secret?: object;
+  /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+  fingerprint?: string;
   /** Timestamp when the credential was created. */
   createdAt: string;
   /** Timestamp when the credential was last updated. */
@@ -3704,6 +4567,8 @@ export type SaveUserCredentialApiArg = {
     type: string;
     /** Key-value pairs containing the sensitive credential data. */
     secret?: object;
+    /** The `fingerprint` of the credential as last read. Honored on update only: when supplied, the update applies only while the stored fingerprint still matches, and is refused with a 409 otherwise. Omit it for an unconditional write. Ignored on create. */
+    expectedFingerprint?: string;
   };
 };
 export type UpdateUserCredentialApiResponse = /** status 200 Credential updated */ {
@@ -3719,6 +4584,8 @@ export type UpdateUserCredentialApiResponse = /** status 200 Credential updated 
   type: string;
   /** Key-value pairs containing the sensitive credential data. */
   secret?: object;
+  /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+  fingerprint?: string;
   /** Timestamp when the credential was created. */
   createdAt: string;
   /** Timestamp when the credential was last updated. */
@@ -3740,6 +4607,8 @@ export type UpdateUserCredentialApiArg = {
     type: string;
     /** Key-value pairs containing the sensitive credential data. */
     secret?: object;
+    /** The `fingerprint` of the credential as last read. Honored on update only: when supplied, the update applies only while the stored fingerprint still matches, and is refused with a 409 otherwise. Omit it for an unconditional write. Ignored on create. */
+    expectedFingerprint?: string;
   };
 };
 export type DeleteUserCredentialApiResponse = unknown;
@@ -3760,6 +4629,8 @@ export type GetCredentialByIdApiResponse = /** status 200 Credential response */
   type: string;
   /** Key-value pairs containing the sensitive credential data. */
   secret?: object;
+  /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+  fingerprint?: string;
   /** Timestamp when the credential was created. */
   createdAt: string;
   /** Timestamp when the credential was last updated. */
@@ -3784,6 +4655,8 @@ export type TransferCredentialOwnershipApiResponse = /** status 200 Credential o
   type: string;
   /** Key-value pairs containing the sensitive credential data. */
   secret?: object;
+  /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+  fingerprint?: string;
   /** Timestamp when the credential was created. */
   createdAt: string;
   /** Timestamp when the credential was last updated. */
@@ -4707,6 +5580,114 @@ export type GetOrgsApiResponse = /** status 200 Organizations response */ {
           /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
           pausedBy?: string;
         };
+        /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+        riskDefaults?: {
+          /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+          platforms: {
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            linkedin?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            x?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            bluesky?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            reddit?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            hn?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            slack?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            github?: "cautious" | "standard" | "brisk";
+          };
+          /** Time the map last changed. Server-managed. */
+          updatedAt?: string;
+          /** Identity that last changed the map. Server-managed. */
+          updatedBy?: string;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -4718,6 +5699,8 @@ export type GetOrgsApiResponse = /** status 200 Organizations response */ {
   }[];
 };
 export type GetOrgsApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
   /** Zero-based index of the result page to return. */
   page?: number;
   /** Maximum number of items returned on each page. */
@@ -4852,6 +5835,114 @@ export type CreateOrgApiResponse = /** status 201 Single-organization page respo
           /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
           pausedBy?: string;
         };
+        /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+        riskDefaults?: {
+          /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+          platforms: {
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            linkedin?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            x?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            bluesky?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            reddit?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            hn?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            slack?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            github?: "cautious" | "standard" | "brisk";
+          };
+          /** Time the map last changed. Server-managed. */
+          updatedAt?: string;
+          /** Identity that last changed the map. Server-managed. */
+          updatedBy?: string;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -4968,6 +6059,110 @@ export type CreateOrgApiArg = {
         paused: boolean;
         /** Reason given for the pause. Cleared when the pause is lifted. */
         reason?: string;
+      };
+      /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+      riskDefaults?: {
+        /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+        platforms: {
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          linkedin?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          x?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          bluesky?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          reddit?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          hn?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          slack?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          github?: "cautious" | "standard" | "brisk";
+        };
       };
     };
   };
@@ -5123,6 +6318,114 @@ export type GetOrgApiResponse = /** status 200 Single-organization page response
           /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
           pausedBy?: string;
         };
+        /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+        riskDefaults?: {
+          /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+          platforms: {
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            linkedin?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            x?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            bluesky?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            reddit?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            hn?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            slack?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            github?: "cautious" | "standard" | "brisk";
+          };
+          /** Time the map last changed. Server-managed. */
+          updatedAt?: string;
+          /** Identity that last changed the map. Server-managed. */
+          updatedBy?: string;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -5265,6 +6568,114 @@ export type UpdateOrgApiResponse = /** status 200 Single-organization page respo
           /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
           pausedBy?: string;
         };
+        /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+        riskDefaults?: {
+          /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+          platforms: {
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            linkedin?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            x?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            bluesky?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            reddit?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            hn?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            slack?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            github?: "cautious" | "standard" | "brisk";
+          };
+          /** Time the map last changed. Server-managed. */
+          updatedAt?: string;
+          /** Identity that last changed the map. Server-managed. */
+          updatedBy?: string;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -5383,6 +6794,110 @@ export type UpdateOrgApiArg = {
         paused: boolean;
         /** Reason given for the pause. Cleared when the pause is lifted. */
         reason?: string;
+      };
+      /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+      riskDefaults?: {
+        /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+        platforms: {
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          linkedin?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          x?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          bluesky?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          reddit?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          hn?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          slack?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          github?: "cautious" | "standard" | "brisk";
+        };
       };
     };
   };
@@ -5544,6 +7059,114 @@ export type CreateChildOrgApiResponse =
             /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
             pausedBy?: string;
           };
+          /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+          riskDefaults?: {
+            /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+            platforms: {
+              /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+              linkedin?: "cautious" | "standard" | "brisk";
+              /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+              x?: "cautious" | "standard" | "brisk";
+              /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+              bluesky?: "cautious" | "standard" | "brisk";
+              /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+              reddit?: "cautious" | "standard" | "brisk";
+              /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+              hn?: "cautious" | "standard" | "brisk";
+              /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+              slack?: "cautious" | "standard" | "brisk";
+              /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+              github?: "cautious" | "standard" | "brisk";
+            };
+            /** Time the map last changed. Server-managed. */
+            updatedAt?: string;
+            /** Identity that last changed the map. Server-managed. */
+            updatedBy?: string;
+          };
         };
       };
       /** Timestamp when the organization was created. */
@@ -5663,6 +7286,110 @@ export type CreateChildOrgApiArg = {
         /** Reason given for the pause. Cleared when the pause is lifted. */
         reason?: string;
       };
+      /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+      riskDefaults?: {
+        /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+        platforms: {
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          linkedin?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          x?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          bluesky?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          reddit?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          hn?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          slack?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          github?: "cautious" | "standard" | "brisk";
+        };
+      };
     };
   };
 };
@@ -5764,6 +7491,114 @@ export type GetOrgPreferencesApiResponse = /** status 200 Organization metadata,
       pausedAt?: string;
       /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
       pausedBy?: string;
+    };
+    /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+    riskDefaults?: {
+      /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+      platforms: {
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        linkedin?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        x?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        bluesky?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        reddit?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        hn?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        slack?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        github?: "cautious" | "standard" | "brisk";
+      };
+      /** Time the map last changed. Server-managed. */
+      updatedAt?: string;
+      /** Identity that last changed the map. Server-managed. */
+      updatedBy?: string;
     };
   };
 };
@@ -5870,6 +7705,114 @@ export type PatchOrgPreferencesApiResponse = /** status 200 Organization metadat
       /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
       pausedBy?: string;
     };
+    /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+    riskDefaults?: {
+      /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+      platforms: {
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        linkedin?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        x?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        bluesky?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        reddit?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        hn?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        slack?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        github?: "cautious" | "standard" | "brisk";
+      };
+      /** Time the map last changed. Server-managed. */
+      updatedAt?: string;
+      /** Identity that last changed the map. Server-managed. */
+      updatedBy?: string;
+    };
   };
 };
 export type PatchOrgPreferencesApiArg = {
@@ -5970,7 +7913,127 @@ export type PatchOrgPreferencesApiArg = {
       /** Reason given for the pause. Cleared when the pause is lifted. */
       reason?: string;
     };
+    /** The organization's Risk Profile preset per platform, replaced as a whole when present. Changing it requires organization admin; a write from anyone else that changes it is refused with 403. Omitted keeps the current value unchanged. */
+    riskDefaults?: {
+      /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+      platforms: {
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        linkedin?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        x?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        bluesky?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        reddit?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        hn?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        slack?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        github?: "cautious" | "standard" | "brisk";
+      };
+    };
   };
+};
+export type GetOrgSchedulePauseApiResponse = /** status 200 The organization schedule pause */ {
+  /** Whether every schedule in the organization is paused. */
+  paused?: boolean;
+  /** Reason given for the pause. Cleared when the pause is lifted. */
+  reason?: string;
+  /** Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+  pausedAt?: string;
+  /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+  pausedBy?: string;
+};
+export type GetOrgSchedulePauseApiArg = {
+  /** Organization ID. */
+  orgId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
 };
 export type UpdateOrgSchedulePauseApiResponse = /** status 200 The organization schedule pause after the change */ {
   /** Whether every schedule in the organization is paused. */
@@ -5985,6 +8048,8 @@ export type UpdateOrgSchedulePauseApiResponse = /** status 200 The organization 
 export type UpdateOrgSchedulePauseApiArg = {
   /** Organization ID. */
   orgId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
   body: {
     /** Whether every schedule in the organization is paused. */
     paused: boolean;
@@ -6616,8 +8681,8 @@ export type GetUsersForOrgApiResponse = /** status 200 Paginated list of organiz
     email: string;
     /** User's first name */
     firstName: string;
-    /** User's last name */
-    lastName: string;
+    /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+    lastName?: string;
     /** URL to user's avatar image */
     avatarUrl?: string;
     /** User account status */
@@ -6781,6 +8846,8 @@ export type GetUsersForOrgApiResponse = /** status 200 Paginated list of organiz
       totalCount?: number | null;
     };
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetUsersForOrgApiArg = {
   /** Organization ID */
@@ -6789,6 +8856,10 @@ export type GetUsersForOrgApiArg = {
   page?: number;
   /** Get responses by page size */
   pageSize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -6809,8 +8880,8 @@ export type GetUserProfileByIdApiResponse = /** status 200 User profile for the 
   email: string;
   /** User's first name */
   firstName: string;
-  /** User's last name */
-  lastName: string;
+  /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+  lastName?: string;
   /** URL to user's avatar image */
   avatarUrl?: string;
   /** User account status */
@@ -6989,8 +9060,8 @@ export type GetUserApiResponse = /** status 200 Current user profile and role co
   email: string;
   /** User's first name */
   firstName: string;
-  /** User's last name */
-  lastName: string;
+  /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+  lastName?: string;
   /** URL to user's avatar image */
   avatarUrl?: string;
   /** User account status */
@@ -7225,7 +9296,7 @@ export type UpdateUserPreferencesApiArg = {
     remoteProviderPreferences?: {
       [key: string]: any;
     };
-    /** Interim rule (temporary): until the upstream platform, workspace and profile policies exist, inherit (including absent) resolves to required, and this field is stored but not consulted by approval resolution (see Preference.agentsActWithoutApproval; the hierarchy proposal is https://github.com/layer5io/meshery-cloud/issues/6365). Target model, once the hierarchy places the profile level: one profile-level source for agent writes, consulted only for an AI-app activity whose approvalPolicy is inherit or absent, and only when no higher-level setting (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365) has decided (see Preference.agentsActWithoutApproval): true means not_required, false means required, and absent sets nothing. Three states on write: true or false stores that value; null clears the stored value back to absent (inherit); omitted keeps the stored value. No schema default is declared. An API token, of any kind, cannot set this field: a token-authenticated request whose payload names this field, with any value including null and whatever the stored state is, is answered 403 and no part of the payload is applied. Only a request authenticated by the signed-in session can set it. A token client doing read-modify-write must omit this field: echoing the value it read, or null, answers 403 for the whole payload. See docs/agent-approval-preference.md. */
+    /** Interim rule (temporary): until the upstream platform, workspace and profile policies exist, inherit (including absent) resolves by the organization's plan (to required when the plan has publish approval and the writer lacks Decide Content Item Approvals, narrowed by the token's scopes; to not_required otherwise), and this field is stored but not consulted by approval resolution (see Preference.agentsActWithoutApproval; the hierarchy proposal is https://github.com/layer5io/meshery-cloud/issues/6365). Target model, once the hierarchy places the profile level: one profile-level source for agent writes, consulted only for an AI-app activity whose approvalPolicy is inherit or absent, and only when no higher-level setting (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365) has decided (see Preference.agentsActWithoutApproval): true means not_required, false means required, and absent sets nothing. Three states on write: true or false stores that value; null clears the stored value back to absent (inherit); omitted keeps the stored value. No schema default is declared. An API token, of any kind, cannot set this field: a token-authenticated request whose payload names this field, with any value including null and whatever the stored state is, is answered 403 and no part of the payload is applied. Only a request authenticated by the signed-in session can set it. A token client doing read-modify-write must omit this field: echoing the value it read, or null, answers 403 for the whole payload. See docs/agent-approval-preference.md. */
     agentsActWithoutApproval?: boolean | null;
   };
 };
@@ -7573,8 +9644,8 @@ export type CreateViewApiResponse = /** status 201 Created view */ {
   id: string;
   /** Display name of the view. */
   name: string;
-  /** Visibility level of the view. */
-  visibility: string;
+  /** Who may view the view. public is view-only; editing is reported by canEdit. */
+  visibility: "private" | "public" | "published";
   /** Filter configuration that defines which resources this view displays. */
   filters?: {
     /** Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
@@ -7603,9 +9674,11 @@ export type CreateViewApiResponse = /** status 201 Created view */ {
   updatedAt: string;
   /** Timestamp when the view was soft deleted. Null while the view remains active. */
   deletedAt?: string | null;
+  /** Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+  canEdit?: boolean;
 };
 export type CreateViewApiArg = {
-  /** Body for creating or updating a view */
+  /** Body for creating a view */
   body: {
     /** Display name of the view. */
     name: string;
@@ -7625,8 +9698,8 @@ export type CreateViewApiArg = {
       search?: string;
       [key: string]: any;
     };
-    /** Visibility level of the view. */
-    visibility?: string;
+    /** Who may view the view. public is view-only. */
+    visibility?: "private" | "public" | "published";
     /** Metadata associated with the view. */
     metadata?: {
       [key: string]: any;
@@ -7645,8 +9718,8 @@ export type GetViewsApiResponse = /** status 200 Views page */ {
     id?: string;
     /** Display name of the view. */
     name?: string;
-    /** Visibility level of the view. */
-    visibility?: string;
+    /** Who may view the view. public is view-only. */
+    visibility?: "private" | "public" | "published";
     /** Filter configuration for this view. */
     filters?: {
       /** Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
@@ -7677,6 +9750,8 @@ export type GetViewsApiResponse = /** status 200 Views page */ {
     organizationId: string;
     /** Name of the organization this view belongs to. */
     organizationName?: string;
+    /** Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+    canEdit?: boolean;
     /** Timestamp when the view was created. */
     createdAt?: string;
     /** Timestamp when the view was last updated. */
@@ -7719,8 +9794,8 @@ export type ShareViewApiArg = {
     contentType: "view";
     /** Email addresses of the recipients to share this view with. */
     emails: string[];
-    /** When true, flip the view's visibility to public and send invitation
-        emails to the recipients. When false, revert visibility to private.
+    /** When true, flip the view's visibility to public (view-only) and send
+        invitation emails to the recipients. When false, revert visibility to private.
          */
     share: boolean;
   };
@@ -7730,8 +9805,8 @@ export type GetViewByIdApiResponse = /** status 200 View */ {
   id: string;
   /** Display name of the view. */
   name: string;
-  /** Visibility level of the view. */
-  visibility: string;
+  /** Who may view the view. public is view-only; editing is reported by canEdit. */
+  visibility: "private" | "public" | "published";
   /** Filter configuration that defines which resources this view displays. */
   filters?: {
     /** Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
@@ -7760,6 +9835,8 @@ export type GetViewByIdApiResponse = /** status 200 View */ {
   updatedAt: string;
   /** Timestamp when the view was soft deleted. Null while the view remains active. */
   deletedAt?: string | null;
+  /** Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+  canEdit?: boolean;
 };
 export type GetViewByIdApiArg = {
   /** View ID */
@@ -7770,8 +9847,8 @@ export type UpdateViewApiResponse = /** status 200 Updated view */ {
   id: string;
   /** Display name of the view. */
   name: string;
-  /** Visibility level of the view. */
-  visibility: string;
+  /** Who may view the view. public is view-only; editing is reported by canEdit. */
+  visibility: "private" | "public" | "published";
   /** Filter configuration that defines which resources this view displays. */
   filters?: {
     /** Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
@@ -7800,15 +9877,17 @@ export type UpdateViewApiResponse = /** status 200 Updated view */ {
   updatedAt: string;
   /** Timestamp when the view was soft deleted. Null while the view remains active. */
   deletedAt?: string | null;
+  /** Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+  canEdit?: boolean;
 };
 export type UpdateViewApiArg = {
   /** View ID */
   viewId: string;
-  /** Body for creating or updating a view */
+  /** The properties of a view to change */
   body: {
-    /** Display name of the view. */
-    name: string;
-    /** Filter configuration for this view. */
+    /** New display name of the view. */
+    name?: string;
+    /** New filter configuration for this view. */
     filters?: {
       /** Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
       k8sclusterIds?: string[];
@@ -7824,9 +9903,9 @@ export type UpdateViewApiArg = {
       search?: string;
       [key: string]: any;
     };
-    /** Visibility level of the view. */
-    visibility?: string;
-    /** Metadata associated with the view. */
+    /** New visibility. public is view-only. */
+    visibility?: "private" | "public" | "published";
+    /** New metadata of the view. */
     metadata?: {
       [key: string]: any;
     };
@@ -9946,6 +12025,8 @@ export type VerifyAccountSignupApiResponse =
           expiresAt?: string | null;
           /** Whether the token is limited to the keys of its keychains. Set by the server at creation: true when the create has a non-empty `keychainIds`. A re-consent that narrows an unrestricted token (false) changes it to true; no other operation changes it, and it is never reset to false. It is read-only to clients. It is stored on the token and never reset, so a scoped token whose keychains have all been deleted stays scoped and holds no keys; a non-empty set of keychain mappings also always means scoped. A token is unrestricted only when keychainScoped is false or absent and keychainIds is empty or absent. A true flag is never unrestricted, even with an empty list. */
           keychainScoped?: boolean;
+          /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+          organizationId?: string;
         };
       }
     | /** status 202 The account is still being provisioned. Repeat the request after `Retry-After` seconds. */ {
@@ -10024,17 +12105,1663 @@ export type ResendAccountSignupCodeApiArg = {
     codeVerifier: string;
   };
 };
-export type GetBlowhornHealthApiResponse = /** status 200 Blowhorn health response */ {
-  /** Frozen Blowhorn contract version the server speaks. */
-  contractVersion: string;
-  /** Whether the organization is bound for Blowhorn operations. */
-  bound: boolean;
-  /** Organization whose binding was checked. */
-  organizationId?: string;
-  /** Time the binding was checked. */
-  checkedAt?: string;
+export type ListActivitiesApiResponse = /** status 200 A page of activities */ {
+  /** The rows on this page, in the order the operation states. */
+  activities: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+    platformRef: string;
+    /** What the activity is. A message is a `post`. */
+    kind: "post" | "video" | "submission" | "comment";
+    /** When the activity was published; null when the source does not say. */
+    publishedAt?: string | null;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    contentItemId?: string;
+    /** The post's title or opening text, for display; omitted when unknown. */
+    title?: string;
+    /** Address of the post, for display; omitted when unknown. */
+    link?: string;
+    /** Each figure's value in the newest reading that carries it; empty before the first reading. */
+    latestValues: {
+      [key: string]: number;
+    };
+    /** Day of the newest reading; null before the first reading. */
+    latestReadingDate?: string | null;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
+  historyWindow: {
+    /** The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited. */
+    days: number;
+    /** The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned. */
+    earliestShown: string;
+    /** The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window. */
+    earliestKept: string | null;
+    /** True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+    narrowed: boolean;
+    /** The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one. */
+    followersAtStart: number | null;
+  };
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
 };
-export type GetBlowhornHealthApiArg = void;
+export type ListActivitiesApiArg = {
+  /** Only rows of these subjects (repeatable). */
+  subjectId?: string[];
+  /** Only rows of subjects on this platform. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only activities of this kind. */
+  kind?: "post" | "video" | "submission" | "comment";
+  /** Only activities this content item posted. */
+  contentItemId?: string;
+  /** Only the activity with this identifier on its platform. */
+  platformRef?: string;
+  /** Only rows published on or after this day (inclusive); a day is a UTC calendar day. */
+  since?: string;
+  /** Only rows published on or before this day (inclusive); a day is a UTC calendar day. */
+  until?: string;
+  /** Order by this figure of `latestValues` (a catalog key) instead of by `publishedAt`. Requires `since`. A ranked read is not a snapshot: a row whose figure changes between two pages can be skipped or read twice. */
+  rankBy?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpsertActivitiesApiResponse = /** status 200 The stored activities */ {
+  /** The rows. */
+  activities: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+    platformRef: string;
+    /** What the activity is. A message is a `post`. */
+    kind: "post" | "video" | "submission" | "comment";
+    /** When the activity was published; null when the source does not say. */
+    publishedAt?: string | null;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    contentItemId?: string;
+    /** The post's title or opening text, for display; omitted when unknown. */
+    title?: string;
+    /** Address of the post, for display; omitted when unknown. */
+    link?: string;
+    /** Each figure's value in the newest reading that carries it; empty before the first reading. */
+    latestValues: {
+      [key: string]: number;
+    };
+    /** Day of the newest reading; null before the first reading. */
+    latestReadingDate?: string | null;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+};
+export type UpsertActivitiesApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The rows. */
+    activities: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      subjectId: string;
+      /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+      platformRef: string;
+      /** What the activity is. A message is a `post`. */
+      kind: "post" | "video" | "submission" | "comment";
+      /** When the activity was published; null when the source does not say. */
+      publishedAt?: string | null;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      contentItemId?: string;
+      /** The post's title or opening text, for display; omitted when unknown. */
+      title?: string;
+      /** Address of the post, for display; omitted when unknown. */
+      link?: string;
+    }[];
+  };
+};
+export type ListActivityMetricsApiResponse = /** status 200 A page of per-post reception readings */ {
+  /** The rows on this page, in the order the operation states. */
+  activityMetrics: {
+    /** Owning organization ID. */
+    organizationId: string;
+    /** The platform the activity was posted to (today only `linkedin` produces these exports). */
+    platform: string;
+    /** The activity's platform identifier, normalized to its URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`) so the encoded and plain spellings of one link agree. The URN kind is kept, so one post reached as both an activity URN and a share URN is two activityRefs; the exports name each post by one link, so readings of the same post line up across exports. */
+    activityRef: string;
+    /** The export's date - the day the figures were read as of, as an ISO calendar date. */
+    readingDate: string;
+    /** The page the export belongs to, named as the source export names it. */
+    subject: string;
+    /** The post link as the export spelled it, before normalization to `activityRef`. */
+    link: string;
+    /** The post's title as the export gives it; null when the export names none. */
+    title?: string | null;
+    /** The post's type as the export gives it (for example `Organic`); null when the export names none. */
+    postType?: string | null;
+    /** Who the export says posted the activity; null when the export names none. */
+    postedBy?: string | null;
+    /** The day the activity was created, as an ISO calendar date; null when the export names none. */
+    createdDate?: string | null;
+    /** The audience the export names for the activity; null when it names none. */
+    audience?: string | null;
+    /** The content type the export names for the activity; null when it names none. */
+    contentType?: string | null;
+    /** Impressions the activity had gathered by the reading date; null when the export's cell is blank. */
+    impressions?: number | null;
+    /** Views the activity had gathered by the reading date; null when the export's cell is blank. */
+    views?: number | null;
+    /** Offsite views the activity had gathered by the reading date; null when the export's cell is blank. */
+    offsiteViews?: number | null;
+    /** Clicks the activity had gathered by the reading date; null when the export's cell is blank. */
+    clicks?: number | null;
+    /** Click-through rate as a fraction (0.05 is 5%); null when the export's cell is blank. */
+    clickThroughRate?: number | null;
+    /** Likes the activity had gathered by the reading date; null when the export's cell is blank. */
+    likes?: number | null;
+    /** Comments the activity had gathered by the reading date; null when the export's cell is blank. */
+    comments?: number | null;
+    /** Reposts the activity had gathered by the reading date; null when the export's cell is blank. */
+    reposts?: number | null;
+    /** Follows the activity had produced by the reading date; null when the export's cell is blank. */
+    follows?: number | null;
+    /** Engagement rate as a fraction (0.05 is 5%); null when the export's cell is blank. */
+    engagementRate?: number | null;
+    /** Whether the activity's link resolved to a stored content activity at import. */
+    matched: boolean;
+    /** The content row the activity matched, when it matched; null for an unmatched activity. */
+    contentRow?: number | null;
+    /** The profile whose promotion link matched, for a matched activity shared by several profiles; null when no single profile matched. */
+    contentProfile?: string | null;
+    /** The export file the row was read from; empty when the row did not come from a file export. */
+    sourceFile: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+  /** When the newest reading matching every filter but `since`, `until` and the cursor was recorded; null when there is none. Rows exist only when a computer imported the page's analytics export, so this says how fresh the figures are. */
+  latestReadingAt: string | null;
+};
+export type ListActivityMetricsApiArg = {
+  /** Only rows of this page, by its exact name as the export names it. */
+  subject?: string;
+  /** Only rows on this platform (for example `linkedin`). */
+  platform?: string;
+  /** Only readings of this post, by its URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`) or by its link, which the server normalizes to the URN the same way the import does. */
+  activityRef?: string;
+  /** Only readings of the post this content item's `promotion_link` names. A content item that has not posted (no link) matches no rows; an ID that names no live content item of the organization answers 404. */
+  contentItemId?: string;
+  /** Only rows whose `readingDate` is on or after this day (an ISO calendar date). */
+  since?: string;
+  /** Only rows whose `readingDate` is on or before this day (an ISO calendar date). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type ListActivityReadingsApiResponse = /** status 200 A page of readings */ {
+  /** The rows on this page, in the order the operation states. */
+  activityReadings: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    activityId: string;
+    /** The day the figures were true as of. */
+    readingDate: string;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** How the figures were obtained. */
+    source: "export" | "api" | "page";
+    /** Where the collector ran. */
+    collector?: "service" | "desktop";
+    /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+    readAt: string;
+    /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+    runId?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
+  historyWindow: {
+    /** The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited. */
+    days: number;
+    /** The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned. */
+    earliestShown: string;
+    /** The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window. */
+    earliestKept: string | null;
+    /** True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+    narrowed: boolean;
+    /** The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one. */
+    followersAtStart: number | null;
+  };
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListActivityReadingsApiArg = {
+  /** The activity whose readings to return. */
+  activityId: string;
+  /** Only rows on or after this day (inclusive). */
+  since?: string;
+  /** Only rows on or before this day (inclusive). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpsertActivityReadingsApiResponse = /** status 200 The stored readings */ {
+  /** The rows. */
+  activityReadings: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    activityId: string;
+    /** The day the figures were true as of. */
+    readingDate: string;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** How the figures were obtained. */
+    source: "export" | "api" | "page";
+    /** Where the collector ran. */
+    collector?: "service" | "desktop";
+    /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+    readAt: string;
+    /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+    runId?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+};
+export type UpsertActivityReadingsApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The rows. */
+    activityReadings: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      activityId: string;
+      /** The day the figures were true as of. */
+      readingDate: string;
+      /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+      values: {
+        [key: string]: number;
+      };
+      /** How the figures were obtained. */
+      source: "export" | "api" | "page";
+      /** Where the collector ran. */
+      collector?: "service" | "desktop";
+      /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+      readAt: string;
+      /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+      runId?: string;
+    }[];
+  };
+};
+export type GetActivityResultApiResponse = /** status 200 The result of the content item */ {
+  /** Identifier of the activity the result describes (for a content item, its row number as a string). */
+  activityId: string;
+  /** What the activity does, such as post, repost, comment, like, connect or invite. */
+  kind: string;
+  /** Platform the activity targets (for example linkedin, x, bluesky). */
+  platform: string;
+  /** Short human-readable preview of the activity. */
+  title?: string;
+  /** The activity's queue state when the result was read (for example done, partial, pending, scheduled, draft). */
+  state?: string;
+  /** When this result was assembled. */
+  generatedAt: string;
+  /** The content item the result describes, when the activity is a content item. A client that assembles a result locally may leave it out. */
+  contentItemId?: string;
+  /** One entry per profile and platform the activity is addressed to. */
+  entries: {
+    /** Profile the entry is for. */
+    profile: string;
+    /** Platform the entry is for. */
+    platform: string;
+    /** Whether the activity went out for this profile and platform, from the
+        recorded outcome and the run log. Measured, never derived.
+         */
+    delivery: {
+      /** delivered (it went out), unconfirmed (the action was taken but its
+            outcome could not be read), failed (the last attempt failed and it
+            has not gone out), scheduled (due later), pending (due and not yet
+            run), draft (not approved, so it will not run).
+             */
+      status: "delivered" | "unconfirmed" | "failed" | "scheduled" | "pending" | "draft";
+      /** What the status rests on: recorded (the outcome stored on the
+            activity), run (a run log entry), or none (nothing has happened yet).
+             */
+      evidence: "recorded" | "run" | "none";
+      /** When it went out, as recorded. */
+      deliveredAt?: string | null;
+      /** When it is due, for a scheduled or pending activity. */
+      scheduledFor?: string | null;
+      /** Link to the live item on the platform. */
+      link?: string | null;
+      /** Host name of the computer whose run delivered or attempted it. */
+      computer?: string | null;
+      /** The browser profile a run used on its computer, when one was mapped. Null when unknown. */
+      browserProfile?: {
+        /** Browser profile directory name. */
+        directory: string;
+        /** Name the browser showed for the profile. */
+        displayName?: string;
+      } | null;
+      /** Run log identifier of the run that delivered or attempted it. */
+      runId?: string | null;
+      /** When the matched run ended. */
+      attemptedAt?: string | null;
+      /** How long the matched run took. */
+      durationSeconds?: number | null;
+      /** The error the last failed attempt reported. */
+      error?: string | null;
+      /** What to do about a failed delivery. Null when nothing failed. */
+      fix?: {
+        /** One plain sentence saying what to do next. */
+        summary: string;
+        /** A command line that performs the fix, when there is one. */
+        command?: string | null;
+      } | null;
+      /** Log file of the matched run, on the computer that ran it. */
+      logPath?: string | null;
+    };
+    /** How the activity was received. Measured figures with the date they were
+        read, or collected false with a reason. Never zeros for missing data.
+         */
+    reception: {
+      /** Whether any reception figures exist for this entry. */
+      collected: boolean;
+      /** Always true; reception figures are read from the platform, not computed. */
+      measured: boolean;
+      /** Why reception is not collected: platform (nothing collects reception
+            for this platform yet), notdelivered (it has not gone out),
+            nolink (no live link to match on), notmatched (no collected figures
+            match its link yet), unavailable (the store does not hold reception
+            figures).
+             */
+      reason?: "platform" | "notdelivered" | "nolink" | "notmatched" | "unavailable";
+      /** One plain sentence for a person explaining the reason. */
+      message?: string;
+      /** Account or page the figures belong to. */
+      subject?: string;
+      /** Where the figures came from, for example a platform analytics export. */
+      source?: string;
+      /** Date the figures were read; they do not change after it. */
+      asOf?: string | null;
+      /** Per-activity engagement figures. The known keys are declared and are
+            null when the source did not report them, never zero. A
+            platform-specific figure not listed here is carried under its own key
+            only when it was reported, and its value is a number. The schema
+            leaves the extra keys untyped (`additionalProperties: true`) because
+            a typed index signature cannot hold the declared optional, nullable
+            keys in generated TypeScript; readers check an extra figure is a
+            number before using it.
+             */
+      metrics?: {
+        /** Times the activity was shown. */
+        impressions?: number | null;
+        /** Views, for media activities. */
+        views?: number | null;
+        /** Views outside the platform. */
+        offsiteViews?: number | null;
+        /** Clicks on the activity. */
+        clicks?: number | null;
+        /** Clicks divided by impressions, as a fraction. */
+        clickThroughRate?: number | null;
+        /** Likes or reactions. */
+        likes?: number | null;
+        /** Comments. */
+        comments?: number | null;
+        /** Reposts or shares. */
+        reposts?: number | null;
+        /** Follows attributed to the activity. */
+        follows?: number | null;
+        /** Engagements divided by impressions, as a fraction. */
+        engagementRate?: number | null;
+        [key: string]: any;
+      };
+      /** Derived. How this activity's figures compare with the same subject's
+            other activities: the median of each figure and this activity's ratio
+            to it. Null when there are too few other activities to compare with.
+             */
+      comparison?: {
+        /** How the typical activity is computed. */
+        basis: "median";
+        /** How many other activities the median is taken over. */
+        sampleSize: number;
+        /** Per-activity engagement figures. The known keys are declared and are
+                null when the source did not report them, never zero. A
+                platform-specific figure not listed here is carried under its own key
+                only when it was reported, and its value is a number. The schema
+                leaves the extra keys untyped (`additionalProperties: true`) because
+                a typed index signature cannot hold the declared optional, nullable
+                keys in generated TypeScript; readers check an extra figure is a
+                number before using it.
+                 */
+        median: {
+          /** Times the activity was shown. */
+          impressions?: number | null;
+          /** Views, for media activities. */
+          views?: number | null;
+          /** Views outside the platform. */
+          offsiteViews?: number | null;
+          /** Clicks on the activity. */
+          clicks?: number | null;
+          /** Clicks divided by impressions, as a fraction. */
+          clickThroughRate?: number | null;
+          /** Likes or reactions. */
+          likes?: number | null;
+          /** Comments. */
+          comments?: number | null;
+          /** Reposts or shares. */
+          reposts?: number | null;
+          /** Follows attributed to the activity. */
+          follows?: number | null;
+          /** Engagements divided by impressions, as a fraction. */
+          engagementRate?: number | null;
+          [key: string]: any;
+        };
+        /** Per-activity engagement figures. The known keys are declared and are
+                null when the source did not report them, never zero. A
+                platform-specific figure not listed here is carried under its own key
+                only when it was reported, and its value is a number. The schema
+                leaves the extra keys untyped (`additionalProperties: true`) because
+                a typed index signature cannot hold the declared optional, nullable
+                keys in generated TypeScript; readers check an extra figure is a
+                number before using it.
+                 */
+        ratio: {
+          /** Times the activity was shown. */
+          impressions?: number | null;
+          /** Views, for media activities. */
+          views?: number | null;
+          /** Views outside the platform. */
+          offsiteViews?: number | null;
+          /** Clicks on the activity. */
+          clicks?: number | null;
+          /** Clicks divided by impressions, as a fraction. */
+          clickThroughRate?: number | null;
+          /** Likes or reactions. */
+          likes?: number | null;
+          /** Comments. */
+          comments?: number | null;
+          /** Reposts or shares. */
+          reposts?: number | null;
+          /** Follows attributed to the activity. */
+          follows?: number | null;
+          /** Engagements divided by impressions, as a fraction. */
+          engagementRate?: number | null;
+          [key: string]: any;
+        };
+      } | null;
+    };
+    /** Derived. The subject's follower count at the reading before the activity
+        and the first reading at least the stated number of days after it.
+        Correlation only; it does not claim the activity caused the change.
+         */
+    followerChange: {
+      /** Whether follower readings exist on both sides of the activity. */
+      collected: boolean;
+      /** Always true; the change is computed from two measured readings. */
+      derived: boolean;
+      /** Why there is no change: platform (followers are not collected for
+            this subject's platform), notdelivered, noreadings (no reading on
+            one side of the activity yet).
+             */
+      reason?: "platform" | "notdelivered" | "noreadings";
+      /** One plain sentence for a person explaining the reason. */
+      message?: string;
+      /** Account or page whose followers were read. */
+      subject?: string;
+      /** How the change is computed. */
+      formula?: string;
+      /** Days after the activity the later reading is taken from, at least. */
+      windowDays?: number;
+      /** One measured follower reading. Null when there is none. */
+      before?: {
+        /** Date of the reading. */
+        date: string;
+        /** Followers at that reading. */
+        followers: number;
+      } | null;
+      /** One measured follower reading. Null when there is none. */
+      after?: {
+        /** Date of the reading. */
+        date: string;
+        /** Followers at that reading. */
+        followers: number;
+      } | null;
+      /** after.followers minus before.followers. */
+      change?: number | null;
+    };
+  }[];
+};
+export type GetActivityResultApiArg = {
+  /** The content item ID. */
+  contentItemId: string;
+  /** Only the entry of this profile, by the profile the item names. */
+  profile?: string;
+  /** Only the entry on this platform (for example `linkedin`). */
+  platform?: string;
+  /** Most entries to answer, 1 to 500: the first that many in the order entries are always answered. Omitted, every entry is answered, as before this parameter existed. A result with exactly `limit` entries may have been cut. */
+  limit?: number;
+  /** Only run records whose `ts` is at or after this time (RFC 3339), and readings on or after its UTC day, join. Omitted, the join's own windows alone apply, as before this parameter existed. */
+  since?: string;
+  /** Only run records whose `ts` is at or before this time (RFC 3339), and readings on or before its UTC day, join. Omitted, the join's own windows alone apply, as before this parameter existed. A `since` after it answers 400. */
+  until?: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type ListFollowerHistoryApiResponse = /** status 200 A page of follower readings */ {
+  /** The readings on this page, oldest day first. */
+  followerHistory: {
+    /** Owning organization ID. */
+    organizationId: string;
+    /** The profile name or the page display name the reading is of. */
+    subject: string;
+    /** Whether the subject is a page (a company or showcase page) or a posting profile's own account. */
+    kind: "page" | "profile";
+    /** The platform the account or page is on (`linkedin`, `x` and `youtube` record readings today). */
+    platform: string;
+    /** The day the reading was taken, as an ISO calendar date. */
+    readingDate: string;
+    /** The account's handle on the platform; empty when the collector did not read one. */
+    username: string;
+    /** Followers at the reading (a running total, not a change); null when the platform did not show it. */
+    followers?: number | null;
+    /** Accounts the subject follows at the reading; null when the platform does not report it. */
+    following?: number | null;
+    /** New followers over the 30 days before the reading, as the platform measures them (LinkedIn pages). Net of unfollows, so it can be negative. Null when the platform does not report it. */
+    new30d?: number | null;
+    /** The subject's impressions total at the reading, where the platform reports one; null otherwise. */
+    impressions?: number | null;
+    /** The subject's reactions total at the reading, where the platform reports one; null otherwise. */
+    reactions?: number | null;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+  /** When the newest reading matching `subject`, `kind` and `platform` was recorded, whatever the days and the cursor; null when there is none. Readings exist only when a computer collected analytics, so this says how fresh the figures are. */
+  latestReadingAt: string | null;
+};
+export type ListFollowerHistoryApiArg = {
+  /** Only readings of this profile or page, by its exact name. */
+  subject?: string;
+  /** Only readings of pages (`page`) or of profiles' own accounts (`profile`). */
+  kind?: "page" | "profile";
+  /** Only readings on this platform (for example `linkedin`). */
+  platform?: string;
+  /** Only readings taken on or after this day (an ISO calendar date). */
+  since?: string;
+  /** Only readings taken on or before this day (an ISO calendar date). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type ListAnalyticsTakeOutApiResponse = /** status 200 A page of one table's rows */ {
+  /** The table the rows are from, as asked. */
+  table: "metricSubjects" | "metricDaily" | "activities" | "activityReadings" | "metricRollups";
+  /** The rows when `table` is `metricSubjects`. */
+  metricSubjects?: {
+    /** Server-generated subject ID. */
+    id: string;
+    /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+    organizationId: string;
+    /** The platform the subject is on. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
+    /** Whether the subject is a page or a person's profile. */
+    kind: "page" | "profile";
+    /** The platform's stable identifier of the subject (a page URN, a channel ID, a DID, a handle). Where only a name is known, as for readings taken from an export, that name. */
+    externalRef: string;
+    /** The organization's posting profile this subject is measured for (`profiles.id`); omitted when none. */
+    profileId?: string;
+    /** Name shown for the subject. */
+    displayName: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** The rows when `table` is `metricDaily`. */
+  metricDaily?: {
+    /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+    organizationId: string;
+    /** The measured subject (`metric_subjects.id`). */
+    subjectId: string;
+    /** The platform's reporting day the figures are of. */
+    day: string;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** How the figures were obtained. */
+    source: "export" | "api" | "page";
+    /** Where the collector ran. */
+    collector?: "service" | "desktop";
+    /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+    readAt: string;
+    /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+    runId?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** The rows when `table` is `activities`. */
+  activities?: {
+    /** Server-generated activity ID. */
+    id: string;
+    /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+    organizationId: string;
+    /** The measured subject (`metric_subjects.id`). */
+    subjectId: string;
+    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+    platformRef: string;
+    /** What the activity is. A message is a `post`. */
+    kind: "post" | "video" | "submission" | "comment";
+    /** When the activity was published; null when the source does not say. */
+    publishedAt?: string | null;
+    /** The organization's content item that posted it (`content_items.id`); omitted for an activity made outside the queue. */
+    contentItemId?: string;
+    /** The post's title or opening text, for display; omitted when unknown. */
+    title?: string;
+    /** Address of the post, for display; omitted when unknown. */
+    link?: string;
+    /** Each figure's value in the newest reading that carries it; empty before the first reading. */
+    latestValues: {
+      [key: string]: number;
+    };
+    /** Day of the newest reading; null before the first reading. */
+    latestReadingDate?: string | null;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** The rows when `table` is `activityReadings`. */
+  activityReadings?: {
+    /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+    organizationId: string;
+    /** The activity read (`activities.id`). */
+    activityId: string;
+    /** The day the figures were true as of. */
+    readingDate: string;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** How the figures were obtained. */
+    source: "export" | "api" | "page";
+    /** Where the collector ran. */
+    collector?: "service" | "desktop";
+    /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+    readAt: string;
+    /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+    runId?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** The rows when `table` is `metricRollups`, every revision. */
+  metricRollups?: {
+    /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+    organizationId: string;
+    /** The measured subject (`metric_subjects.id`). */
+    subjectId: string;
+    /** Length of the period. A week starts on Monday; quarters and years are calendar. `window` is a span of `windowDays` days that the platform reported. */
+    grain: "week" | "month" | "quarter" | "year" | "window";
+    /** First day of the period. */
+    periodStart: string;
+    /** Whether the figures were computed from the daily rows or reported by the platform. */
+    origin: "computed" | "reported";
+    /** Days in the reported window; 0 unless `grain` is `window`. */
+    windowDays: number;
+    /** Revision of the row for its period, from 1. */
+    revision: number;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** Days of the period with collected figures. */
+    daysCovered: number;
+    /** Days the period has. */
+    daysExpected: number;
+    /** When the period was closed; null while it can still change. */
+    closedAt?: string | null;
+    /** Version of the arithmetic that computed the row; omitted on a reported row. */
+    kernelVersion?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListAnalyticsTakeOutApiArg = {
+  /** The history table to take out. */
+  table: "metricSubjects" | "metricDaily" | "activities" | "activityReadings" | "metricRollups";
+  /** Only rows on or after this day (inclusive), by the table's dated column. */
+  since?: string;
+  /** Only rows on or before this day (inclusive), by the table's dated column. */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type GetBlowhornDesktopShellApiResponse = /** status 200 The desktop shell of the session organization */ {
+  /** The organization the answer describes, the session organization the call resolved to. */
+  organizationId: string;
+  /** The revision token of the organization's desktop data, read in the same database snapshot as every other part, so it describes exactly the data answered. getBlowhornDesktopRevision answers the same token while that data is unchanged. */
+  revision: string;
+  /** The organization's preferences, byte for byte the `preferences` member getOrgPreferences answers a live member of the organization: the branding members, `riskDefaults` and the organization-wide `schedulePause`. Like that route it never carries the schedule stop, which is `scheduleStop` here. */
+  preferences: {
+    /** UI theme configured for an organization. */
+    theme: {
+      /** Theme identifier. */
+      id: string;
+      /** Themed logo assets used across light and dark, desktop and mobile presentations. */
+      logo: {
+        /** Image asset anchored to a named location within an organization theme. */
+        desktopView: {
+          /** SVG markup for the asset. */
+          svg: string;
+          /** Named location of the asset (e.g. header, footer). */
+          location: string;
+        };
+        /** Image asset anchored to a named location within an organization theme. */
+        mobileView: {
+          /** SVG markup for the asset. */
+          svg: string;
+          /** Named location of the asset (e.g. header, footer). */
+          location: string;
+        };
+        /** Image asset anchored to a named location within an organization theme. */
+        darkDesktopView: {
+          /** SVG markup for the asset. */
+          svg: string;
+          /** Named location of the asset (e.g. header, footer). */
+          location: string;
+        };
+        /** Image asset anchored to a named location within an organization theme. */
+        darkMobileView: {
+          /** SVG markup for the asset. */
+          svg: string;
+          /** Named location of the asset (e.g. header, footer). */
+          location: string;
+        };
+      };
+      /** Arbitrary theme variables keyed by name. */
+      vars?: {
+        [key: string]: any;
+      };
+    };
+    /** Preferences specific to dashboard behavior. */
+    dashboard: {
+      [key: string]: any;
+    };
+    /** Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+    authBranding?: {
+      /** Ordered slides rendered in the auth-page feature carousel. */
+      carousel?: {
+        /** URL of the slide image asset. */
+        imageUrl: string;
+        /** Slide title. */
+        title: string;
+        /** Slide description text. */
+        description: string;
+      }[];
+      /** FAQ entries rendered on the auth pages. */
+      faqs?: {
+        /** The question text. */
+        question: string;
+        /** The answer text. */
+        answer: string;
+      }[];
+    };
+    /** Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
+    links?: {
+      /** URL of the organization's Terms of Service page. */
+      termsOfService?: string;
+      /** URL of the organization's Privacy Policy page. */
+      privacy?: string;
+      /** Open-ended set of named support contacts/links rendered on the auth and error pages, keyed by display name with a value that is a URL, a mailto:/tel: link, or free text. For example a "slack" entry pointing at https://slack.meshery.io, a "discussion forum" entry, or a "support desk" entry holding a phone number. */
+      support?: {
+        [key: string]: string;
+      };
+      /** The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+      social?: {
+        /** URL of the organization's LinkedIn profile. */
+        linkedin?: string;
+        /** URL of the organization's X (formerly Twitter) profile. */
+        x?: string;
+        /** URL of the organization's YouTube channel. */
+        youtube?: string;
+      };
+    };
+    /** Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it. */
+    showAuthCarousel?: boolean;
+    /** Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+    schedulePause?: {
+      /** Whether every schedule in the organization is paused. */
+      paused?: boolean;
+      /** Reason given for the pause. Cleared when the pause is lifted. */
+      reason?: string;
+      /** Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+      pausedAt?: string;
+      /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+      pausedBy?: string;
+    };
+    /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+    riskDefaults?: {
+      /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+      platforms: {
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        linkedin?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        x?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        bluesky?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        reddit?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        hn?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        slack?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        github?: "cautious" | "standard" | "brisk";
+      };
+      /** Time the map last changed. Server-managed. */
+      updatedAt?: string;
+      /** Identity that last changed the map. Server-managed. */
+      updatedBy?: string;
+    };
+  };
+  /** The organization-wide schedule stop, as getOrgScheduleStop answers it (unset reads as `stopped` false). Present when the caller holds View Schedules (Workflow Management / Schedules) in the organization, the key getOrgScheduleStop requires; otherwise left out and `stop` is in `withheld`. */
+  scheduleStop?: {
+    /** Whether every acting process in the organization is stopped. */
+    stopped: boolean;
+    /** Reason given for the stop. Cleared when the stop is lifted. */
+    reason?: string;
+    /** Whether this stop raised the organization-wide schedule pause. Recorded by the server when the stop is set; cleared when the stop is lifted. */
+    raisedPause?: boolean;
+    /** Time the stop was set. Server-managed; recorded when `stopped` turns true and cleared when it is lifted. */
+    stoppedAt?: string;
+    /** Identity that set the stop. Server-managed; recorded when `stopped` turns true and cleared when it is lifted. */
+    stoppedBy?: string;
+  };
+  /** The live profiles the caller can see in the organization under getProfiles' rules, each with the accounts it acts through, newest `updatedAt` first, then by `id`. At most 1000; when `counts.profiles` is larger, the list holds the first 1000 in that order and a client reads the rest from getProfiles. */
+  profiles: {
+    /** The profile, as getProfiles answers it. */
+    profile: {
+      /** Server-generated profile ID. */
+      id: string;
+      /** Specifies the version of the schema to which the profile conforms. */
+      schemaVersion: string;
+      /** Name of the profile, typically its short handle. Not unique; like environment names, two profiles may share one. */
+      name: string;
+      /** Description of the profile. */
+      description?: string;
+      /** Owning organization ID. Fixed at creation. */
+      organizationId: string;
+      /** ID of the user who owns the profile. Defaults to the creating user. The owner, or a holder of the Edit Profile key in a workspace the profile is assigned to, may transfer it. When the owner's account is deleted, ownership passes on by the same succession rule that applies to designs. */
+      owner: string;
+      /** ID of the user this profile represents, when it represents a user. Absent for a profile that represents no user account, such as a brand. Not unique: a user may be represented by more than one profile. */
+      userId?: string;
+      /** Free-form settings of the profile, stored as a JSON blob. */
+      metadata?: object;
+      /** Timestamp when the profile was created. */
+      createdAt: string;
+      /** Timestamp when the profile was last updated. */
+      updatedAt: string;
+      /** Timestamp when the profile was soft-deleted. Null while the profile remains active. */
+      deletedAt?: string | null;
+    };
+    /** Whether the caller may list this profile's accounts under getProfileConnectionMappings' rules (with View Profiles, every visible profile; without it, only owned profiles; a profile that only represents the caller, never). When false, `accounts` is empty because it was withheld, not because none are linked. */
+    accountsVisible: boolean;
+    /** The live connections linked to the profile by live profile-to-connection links, ordered by connection `id`. Empty when none are linked or when `accountsVisible` is false. At most 200; a profile with more lists the first 200 in that order, and a client reads the rest from getProfileConnections. */
+    accounts: {
+      /** Connection ID. */
+      id: string;
+      /** Connection name, typically the account's handle. */
+      name: string;
+      /** Connection kind, the platform for an account (for example `linkedin` or `x`). */
+      kind: string;
+      /** Connection type, for example `platform`. */
+      type: string;
+      /** Connection subtype. */
+      subType: string;
+      /** Connection status as the connection routes present it, for example `connected` or `disconnected`. */
+      status: string;
+      /** The connection's `url`, when it has one. */
+      url?: string;
+      /** ID of the credential that holds the account's secret, when one is associated. A reference only; the secret is read through getCredentialById under that route's own rules and never appears in this answer. */
+      credentialId?: string;
+      /** The keys of the connection's `metadata` that DestinationConnectionMetadata declares, with the values the connection holds; a key the connection does not hold is left out. No other metadata key is carried. */
+      metadata?: {
+        /** The account's absolute https URL on its platform. */
+        url?: string;
+        /** The platform's durable identifier of the account, when known. */
+        userId?: string;
+        /** When the account's sign-in ends, as the client last read it; a time in the past means signed out. */
+        expiresAt?: string;
+      };
+      /** ID of the user who registered the connection. */
+      owner?: string;
+      /** The organization the connection belongs to. */
+      organizationId: string;
+      /** When the connection was created. */
+      createdAt?: string;
+      /** When the connection was last updated. */
+      updatedAt?: string;
+    }[];
+  }[];
+  /** The live members of the organization, as getUsersForOrg lists them to a live member, each in the SearchableUser projection (id, name, username, email, avatar), most recent `lastLoginTime` first, then by `id`. A member's roles, preferences and login metadata are not part of it. At most 1000; when `counts.members` is larger, the list holds the first 1000 in that order and a client reads the rest from getUsersForOrg. */
+  members: {
+    /** Unique identifier for the user */
+    id: string;
+    /** Deprecated duplicate of id kept for consumers that predate the retirement of the legacy user_id column; always equals id. */
+    userId?: string;
+    /** Public username of the user */
+    username?: string;
+    /** User's first name */
+    firstName?: string;
+    /** User's last name */
+    lastName?: string;
+    /** User's email address */
+    email?: string;
+    /** URL to user's avatar image */
+    avatarUrl?: string;
+    /** Timestamp when the user record was soft-deleted (null if not deleted) */
+    deletedAt?: string | null;
+  }[];
+  /** The counts the desktop shows; a count the caller may not read is left out and named in `withheld`. */
+  counts: {
+    /** Live profiles the caller can see (getProfiles' `totalCount`). */
+    profiles: number;
+    /** Live members of the organization (getUsersForOrg's `totalCount`). */
+    members: number;
+    /** Live content items of the organization (listContentItems' `totalCount`). Withheld as `posts`. */
+    posts?: number;
+    /** Live schedules of the organization (listSchedules' `totalCount`). Withheld as `routines`. */
+    routines?: number;
+  };
+  /** The parts left out because the caller may not read them from the route that serves them today, by name. Empty when nothing was left out. A part named here is absent, never null and never an empty stand-in. */
+  withheld: ("stop" | "posts" | "routines")[];
+};
+export type GetBlowhornDesktopShellApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type ListBlowhornDesktopActivityApiResponse = /** status 200 A page of activity rows */ {
+  /** The organization the page describes, the session organization the call resolved to. */
+  organizationId: string;
+  /** The activity view, `posts` (content items) or `routines` (schedules). */
+  view: "posts" | "routines";
+  /** Opaque revision token of the session organization's desktop data. It changes whenever data the shell or the activity read serves changes. Clients compare tokens for equality only and never parse or order them; two different tokens say only that something changed. */
+  revision: string;
+  /** The rows of this page, in the view's order. */
+  rows: {
+    /** The content item, as listContentItems answers it. Posts view only, always present there. */
+    contentItem?: {
+      /** Server-generated content item ID. */
+      id: string;
+      /** Owning organization ID. Derived from the authenticated session, never client-settable. */
+      organizationId: string;
+      /** ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name.
+       */
+      profile: string;
+      /** Row number of the content item, unique across the live content items of the organization. */
+      rowNumber: number;
+      /** Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates.
+       */
+      fingerprint: string;
+      /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
+       */
+      data?: {
+        /** The platform an item posts to: the platforms the posting client
+                publishes to, each spelled once in canonical lower case. Bluesky is
+                `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+                `layer5` and `meshery` name blog platforms the posting run does not
+                publish to: such an item stays queued and is refused at posting time.
+                The enum lists only these canonical values, which generated clients
+                and the hosted MCP server send. Matching is case-insensitive: on
+                create, replace and merge the server accepts a listed platform in
+                any case, and `bsky`, and stores the canonical value (lowercased,
+                `bsky` as `bluesky`); a stored value is answered in that form. An
+                unknown platform is refused with 400.
+                 */
+        platform?:
+          | "linkedin"
+          | "x"
+          | "twitter"
+          | "reddit"
+          | "hn"
+          | "slack"
+          | "bluesky"
+          | "github"
+          | "youtube"
+          | "layer5"
+          | "meshery";
+        /** Marked ready: the first posting gate. `true` lets the posting
+                client post the item once no hold is open (the typed `approved`
+                of the item is true); absent, `null` or `false` keeps it a draft
+                that never posts. Only a boolean is accepted: a text value such
+                as "no" would read as ready to an older posting client.
+                 */
+        approved?: boolean | null;
+        /** The earliest time the item may post, an RFC 3339 time with a
+                zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+                or `null`, the item posts at the next posting run once both
+                gates are open.
+                 */
+        promote_on?: string | null;
+        /** The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+                (a text post) and Slack, the comment text when `comment_on` is
+                set, the description of a YouTube upload, and the text of a
+                Hacker News text submission.
+                 */
+        message_text?: string | null;
+        /** The title of a Hacker News submission, a Reddit post or a
+                YouTube upload. Unused on the other platforms.
+                 */
+        title?: string | null;
+        /** Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+                a person (`@name`) or a Slack link on Slack; the link a Hacker
+                News submission points at; on LinkedIn, the name of one of the
+                profile's configured Group or Page destinations. Absent, the
+                item posts to the profile's own feed.
+                 */
+        destination?: string | null;
+        /** The pre-encoded form of a LinkedIn feed post, when the item
+                carries one; the posting client passes it with `message_text`.
+                Unused on the other platforms.
+                 */
+        encoded_post?: string | null;
+        /** An http or https link to the image to attach on X or LinkedIn,
+                fetched without credentials when the item posts.
+                 */
+        image_url?: string | null;
+        /** An http or https link to the video to attach on X or LinkedIn,
+                or to upload to YouTube, fetched without credentials.
+                 */
+        video_url?: string | null;
+        /** A shared Google Drive link to the image, used when `image_url`
+                is empty; the posting client turns it into a direct download
+                link and fetches it without credentials.
+                 */
+        gdrive_link?: string | null;
+        /** The post to amplify instead of writing a new one: a link to an
+                X or LinkedIn post to repost (with `message_text` as the
+                repost's own words when set), or the GitHub issue or pull
+                request to react to. A profile never amplifies its own post.
+                 */
+        amplify?: string | null;
+        /** A link to the post to comment on with `message_text`, on
+                LinkedIn, X, Reddit, Hacker News or YouTube.
+                 */
+        comment_on?: string | null;
+        /** Result key, written by the posting client: when the item was
+                posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+                zone, `<profile>: <time>` entries joined by `; ` for an item
+                addressed to every profile, or `clicked, outcome not read
+                <time>` when a submission's outcome could not be read. Set means
+                posted: the item is not posted again. An AI app may send it only
+                as stored.
+                 */
+        date_promoted?: string | null;
+        /** Result key, written by the posting client: the link of the
+                published post, or `<profile>: <link>` entries joined by `; ` for
+                an item addressed to every profile. An AI app may send it only
+                as stored.
+                 */
+        promotion_link?: string | null;
+        /** Values beside the posting columns: the YouTube settings, the record
+                of who marked the item ready, and any key a writer keeps for itself
+                (kept as given). In a merge (`updateContentItemFields`) it is merged
+                one level down, and a key sent as `null` is removed.
+                 */
+        extra?: {
+          /** YouTube only. Who can see the upload. */
+          Visibility?: ("private" | "unlisted" | "public") | null;
+          /** YouTube only. Whether the upload is a Short. */
+          Short?: ("yes" | "no") | null;
+          /** YouTube only. Whether the upload is shared to the channel's community. */
+          Community?: ("yes" | "no") | null;
+          /** Record key: who marked the item ready and when, as
+                    `<who> at <time>`, written when a person marks it ready in the
+                    app. Display only; it approves nothing. An AI app may send it
+                    only as stored.
+                     */
+          "Approved by"?: string | null;
+          [key: string]: any;
+        } | null;
+        [key: string]: any;
+      };
+      /** Timestamp of content item creation. */
+      createdAt: string;
+      /** Timestamp of last content item modification. */
+      updatedAt: string;
+      /** Timestamp when the content item was soft-deleted. */
+      deletedAt?: string | null;
+      /** ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
+       */
+      createdBy?: string;
+      /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
+       */
+      mediaAssetIds?: string[];
+      /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
+       */
+      approved?: boolean;
+      /** OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
+       */
+      createdByClient?: string;
+      /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+       */
+      approvalPolicy?: "required" | "not_required" | "inherit";
+      /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
+       */
+      approvalRequired?: boolean;
+      /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+       */
+      approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
+      /** When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
+       */
+      retractedAt?: string | null;
+      /** ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.
+       */
+      retractedBy?: string;
+      /** OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted.
+       */
+      retractedByClient?: string;
+      /** The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent.
+       */
+      retractionReason?: string;
+    };
+    /** The schedule, as listSchedules answers it, its live claim in `claim` when one is held. Always present in the routines view. In the posts view, the live schedule targeting the item; left out when none does or when withheld. */
+    schedule?: {
+      /** Server-generated schedule ID. */
+      id: string;
+      /** Owning organization ID. Derived from the authenticated session, never client-settable. */
+      organizationId: string;
+      /** Workspace the schedule is linked to. Omitted when the schedule is not linked to a workspace. */
+      workspaceId?: string;
+      /** ID of the user who owns the schedule: the user whose session created it, until that user is deleted. The schedule then passes to a live admin of the organization, else to another live member; with neither left it is soft-deleted. Server-managed, never client-settable.
+       */
+      createdBy?: string;
+      /** Human-readable name for the schedule. */
+      name: string;
+      /** The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid.
+       */
+      action: string;
+      /** Type of the resource the schedule acts on, named the way a claim's
+            `resourceType` is (lowercase snake_case construct name, for example
+            `content_item` or `profile`). A server verifies the target types it
+            serves and refuses others with 400. Set together with `targetId` or
+            not at all.
+             */
+      targetType?: string;
+      /** ID of the resource the schedule acts on, of type `targetType`, in the schedule's organization. Set together with `targetType` or not at all.
+       */
+      targetId?: string;
+      /** The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here.
+       */
+      params?: {
+        /** The schedule's activity number: assigned by the server in the
+                create transaction (one more than the highest number the
+                organization's schedules have used, soft-deleted ones included)
+                and unique among the live schedules of the organization. Never
+                client-settable and never changed by an update.
+                 */
+        rowNumber: number;
+        /** Name of the publishing profile the action runs as. */
+        profile?: string;
+        /** The platform a schedule's action runs on. `all` runs it on every
+                platform the action supports; an omitted `params.platform` reads as
+                `all`. `tiktok` is accepted for `post` only. Which platforms each
+                action accepts is the `x-platforms` map on `ScheduleAction`.
+                 */
+        platform?:
+          | "all"
+          | "bluesky"
+          | "github"
+          | "hn"
+          | "layer5"
+          | "linkedin"
+          | "meshery"
+          | "reddit"
+          | "slack"
+          | "x"
+          | "youtube"
+          | "tiktok";
+        /** How the desktop app drives the browser for the run. `default` (the
+                value an omitted `params.driverMode` reads as) lets the app choose.
+                 */
+        driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
+        /** The action's own options, in camelCase; the posting client maps
+                each key to its command's flag (`olderThan` to `--older-than`).
+                This schema is the union of every action's keys; the keys one
+                action accepts, and the ones it requires, are the component
+                `x-args-schema` names for it on `ScheduleAction`, and a server
+                refuses a key the action does not accept with 400. The run's Posture
+                and visibility are not arguments: they are the schedule's `posture`
+                and `visibility`.
+                 */
+        args?: {
+          /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+          target?: string;
+          /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
+          amplify?: string;
+          /** The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
+          message?: string;
+          /** The page `invite` invites connections to follow. */
+          page?: string;
+          /** Where `invite` finds the people to invite. The client's default is `scrape`. */
+          source?: string;
+          /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
+          limit?: number;
+          /** For `withdraw`, the age in days an invitation must exceed. */
+          olderThan?: number;
+          /** For `analytics`, how many days back to collect. */
+          lookback?: number;
+          /** How many roster entries `connect` or `reconcile` samples. */
+          sample?: number;
+          /** For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
+          apply?: boolean;
+          /** For `connect`, reconcile the roster first. */
+          reconcile?: boolean;
+          /** File name of a connections export in the desktop app's own data
+                    folder, where the app resolves it. A name only: a path (a `/` or
+                    `\`, or a leading `.`) is refused, so a write cannot point the app
+                    at any other file on the computer that runs the schedule.
+                     */
+          connections?: string;
+          /** Comma-separated accounts or items the run leaves alone. */
+          exclude?: string;
+          /** Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
+          headless?: boolean;
+          /** Write a detailed run log. */
+          verbose?: boolean;
+          /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+          query?: string;
+          /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+          subreddit?: string;
+          /** The order a `watch` ranks results in. The posting client reads `top`
+                    or `latest` on every platform, and `latest` when it is left out; its
+                    Reddit and GitHub searches refuse any other value.
+                     */
+          sort?: "top" | "latest";
+          /** The time window of a `watch` on `platform` `reddit` that sorts by
+                    `top`. A write that sets it with any other platform, or without
+                    `sort` `top`, is refused with 400.
+                     */
+          window?: "hour" | "day" | "week" | "month" | "year" | "all";
+          /** Deprecated and ignored: it grants nothing and withholds nothing.
+                    Still accepted so existing clients are not refused, and slated
+                    for removal in a later API version. Whether Reddit is read is
+                    decided by the Read Reddit permission key (scope `platforms:read`)
+                    alone; see docs/schedule-contract.md.
+                     */
+          redditConsent?: boolean;
+        };
+        /** Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
+        heldMaxRetries?: number;
+      };
+      /** Whether the schedule is eligible to run. A disabled schedule is never claimed. */
+      enabled: boolean;
+      /** Time the schedule first becomes due. */
+      runAt?: string | null;
+      /** Next time the schedule becomes due. Null when it is never due again. */
+      nextRunAt?: string | null;
+      /** How the schedule repeats once it has run. Empty, `once` and `none`
+            mean run once. `hourly` repeats every hour; `daily`, `weekly` and
+            `monthly` repeat at the same wall-clock time one calendar day, week
+            or month later in the schedule's `timezone`, so a daily schedule
+            keeps its local time across daylight-saving changes. `every:<n>`
+            repeats every `n` minutes (1 to 999999). Occurrences are counted
+            from `runAt` (else from the current `nextRunAt`); the next due time
+            is the first occurrence after the run is released, so missed runs
+            are not replayed.
+             */
+      recurrence?: string;
+      /** IANA time zone name (for example `UTC` or `America/Chicago`) in which
+            `daily`, `weekly` and `monthly` recurrences keep their wall-clock
+            time. Instants (`runAt`, `nextRunAt`) are always absolute. The server
+            refuses a name it does not know with 400.
+             */
+      timezone: string;
+      /** Lifecycle status of a schedule. `pending`: created, not yet
+            due-scheduled. `scheduled`: waiting for its due time. `assigned`:
+            designated for a particular worker but not yet claimed. `claimed`: a
+            worker holds the claim and has not started. `running`: a worker
+            took the claim (the claim sets it) and has not released it; once
+            that claim is stale the schedule is claimable again whatever its
+            stored `running`. `retrying`: the last attempt failed and
+            another is due. `completed` and `failed` are terminal for a run-once
+            schedule; a recurring schedule returns to `scheduled` when its claim
+            is released. `cancelled` is set by a client (it needs the Cancel
+            schedule key) or by a run-once release with a `cancelled` outcome; a
+            cancelled schedule is never claimed until a client re-arms it with
+            `scheduled`.
+             */
+      status:
+        | "pending"
+        | "scheduled"
+        | "assigned"
+        | "claimed"
+        | "running"
+        | "retrying"
+        | "completed"
+        | "failed"
+        | "cancelled";
+      /** Attempts already retried for the current run. */
+      retryCount: number;
+      /** Maximum retries before the run is marked failed. */
+      maxRetries: number;
+      /** Minutes to wait before a retry becomes due. */
+      retryDelayMinutes?: number;
+      /** Time the most recent attempt ended (the release time of its claim). Server-managed. */
+      lastRunAt?: string | null;
+      /** Error reported by the most recent attempt; empty after a successful one. Server-managed. */
+      lastError?: string;
+      /** The schedule's live claim, when one is held. A read-only view of the claim construct; omitted when the schedule is unclaimed. */
+      claim?: {
+        /** Server-generated claim ID. */
+        id: string;
+        /** Owning organization ID. Derived from the authenticated session, never client-settable. */
+        organizationId: string;
+        /** Type of the claimed resource, the construct name in snake_case, for example `content_item` or `schedule`. */
+        resourceType: string;
+        /** ID of the claimed resource. */
+        resourceId: string;
+        /** ID of the connection that holds the claim (`connections.id`): the claiming user's own live connection in the organization, for example the connection a desktop client registered for its machine. Always set when the claim is taken; omitted only on a history row whose connection was later purged.
+         */
+        claimantConnectionId?: string;
+        /** ID of the user whose session took the claim. Derived from the authenticated session, never client-settable. Omitted only on a history row whose user was later purged.
+         */
+        claimantUserId?: string;
+        /** Lifecycle of the claim. `active` while held, `released` once the holder (or a member allowed to release it) lets it go, `expired` once `expiresAt` passed without a renewal or the holding connection was deleted. Expiry is evaluated when the claim is read, so a claim never reads `active` past its `expiresAt`.
+         */
+        status: "active" | "released" | "expired";
+        /** Time the claim was taken. */
+        claimedAt: string;
+        /** Time the claim lapses unless the holder renews it. Always set by the server; a claim past this time is stale. */
+        expiresAt: string;
+        /** Time of the last renewal. Null until the claim is first renewed. */
+        renewedAt?: string | null;
+        /** Time the claim was released. Null while the claim is active or after it expired. */
+        releasedAt?: string | null;
+        /** What the releaser reported when the claim was released: `completed` when the work behind it finished, `failed` when it was attempted and did not succeed, `cancelled` when it was let go without the work being done (including a release by another member). Omitted while the claim is active and on an expired claim.
+         */
+        outcome?: "completed" | "failed" | "cancelled";
+        /** Error reported with a `failed` outcome. Omitted otherwise. */
+        outcomeError?: string;
+        /** ID of the event that records the run behind the outcome (see the event construct). Omitted when none was reported, or when that event was later deleted.
+         */
+        outcomeEventId?: string;
+        /** ID of the user who released the claim. Equal to `claimantUserId` when the holder released it; another member's ID when an authorized member released someone else's hold. Derived from the session; omitted while the claim is not released.
+         */
+        releasedBy?: string;
+        /** Timestamp of claim creation. */
+        createdAt: string;
+        /** Timestamp of last claim modification. */
+        updatedAt: string;
+      };
+      /** Time the schedule was paused. Null when the schedule is not paused. Server-managed. */
+      pausedAt?: string | null;
+      /** ID of the user who paused the schedule. Omitted when the schedule is not paused, or when that user was later purged. Server-managed. */
+      pausedBy?: string;
+      /** Reason given for pausing the schedule, set with `paused` on create or update. Empty when not paused. */
+      pauseReason?: string;
+      /** Timestamp of schedule creation. */
+      createdAt: string;
+      /** Timestamp of last schedule modification. */
+      updatedAt: string;
+      /** Timestamp when the schedule was soft-deleted. Null while live. */
+      deletedAt?: string | null;
+      /** Optional Posture this schedule runs under, resolved above the
+            profile x platform resolution and below an explicit per-run flag.
+            Omitted when the schedule has no override: it then runs under whatever
+            profile x platform, configuration, environment, account or default
+            resolves to, exactly as before. Any value outside the Posture
+            enum is refused with 400.
+             */
+      posture?: "cautious" | "standard" | "brisk";
+      /** Visibility of the schedule: `public` (the default) allows completed runs
+            to appear on the unauthenticated public activity feed (subject to user
+            preferences), `org` restricts visibility to members of the schedule's
+            organization, and `private` restricts it to the schedule owner.
+             */
+      visibility: "public" | "org" | "private";
+      /** Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
+       */
+      dryRun?: boolean;
+      /** OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.
+       */
+      createdByClient?: string;
+      /** The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
+       */
+      lastOutcome?: "completed" | "failed" | "cancelled";
+      /** ID of the event that records the most recent attempt (the `outcomeEventId` its claim release reported; see the event construct), so the run's detail is one read away. Omitted when the release reported none, or when that event was later deleted. Server-managed.
+       */
+      lastOutcomeEventId?: string;
+    };
+    /** Posts view only: the content item's own live claim (`resourceType` `content_item`), left out when none is held or when withheld. */
+    claim?: {
+      /** Server-generated claim ID. */
+      id: string;
+      /** Owning organization ID. Derived from the authenticated session, never client-settable. */
+      organizationId: string;
+      /** Type of the claimed resource, the construct name in snake_case, for example `content_item` or `schedule`. */
+      resourceType: string;
+      /** ID of the claimed resource. */
+      resourceId: string;
+      /** ID of the connection that holds the claim (`connections.id`): the claiming user's own live connection in the organization, for example the connection a desktop client registered for its machine. Always set when the claim is taken; omitted only on a history row whose connection was later purged.
+       */
+      claimantConnectionId?: string;
+      /** ID of the user whose session took the claim. Derived from the authenticated session, never client-settable. Omitted only on a history row whose user was later purged.
+       */
+      claimantUserId?: string;
+      /** Lifecycle of the claim. `active` while held, `released` once the holder (or a member allowed to release it) lets it go, `expired` once `expiresAt` passed without a renewal or the holding connection was deleted. Expiry is evaluated when the claim is read, so a claim never reads `active` past its `expiresAt`.
+       */
+      status: "active" | "released" | "expired";
+      /** Time the claim was taken. */
+      claimedAt: string;
+      /** Time the claim lapses unless the holder renews it. Always set by the server; a claim past this time is stale. */
+      expiresAt: string;
+      /** Time of the last renewal. Null until the claim is first renewed. */
+      renewedAt?: string | null;
+      /** Time the claim was released. Null while the claim is active or after it expired. */
+      releasedAt?: string | null;
+      /** What the releaser reported when the claim was released: `completed` when the work behind it finished, `failed` when it was attempted and did not succeed, `cancelled` when it was let go without the work being done (including a release by another member). Omitted while the claim is active and on an expired claim.
+       */
+      outcome?: "completed" | "failed" | "cancelled";
+      /** Error reported with a `failed` outcome. Omitted otherwise. */
+      outcomeError?: string;
+      /** ID of the event that records the run behind the outcome (see the event construct). Omitted when none was reported, or when that event was later deleted.
+       */
+      outcomeEventId?: string;
+      /** ID of the user who released the claim. Equal to `claimantUserId` when the holder released it; another member's ID when an authorized member released someone else's hold. Derived from the session; omitted while the claim is not released.
+       */
+      releasedBy?: string;
+      /** Timestamp of claim creation. */
+      createdAt: string;
+      /** Timestamp of last claim modification. */
+      updatedAt: string;
+    };
+  }[];
+  /** The embedded parts left out of every row of this page because the caller may not read them, by name. Empty when nothing was left out, and always empty in the routines view. */
+  withheld: ("schedule" | "claim")[];
+  /** Send it back as `cursor`, with the same `view`, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListBlowhornDesktopActivityApiArg = {
+  /** Which activity to list: `posts` (content items) or `routines` (schedules). Required; any other value answers 400. */
+  view: "posts" | "routines";
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type GetBlowhornDesktopRevisionApiResponse =
+  /** status 200 The revision token of the session organization's desktop data */ {
+    /** The organization the token describes, the session organization the call resolved to. */
+    organizationId: string;
+    /** Opaque revision token of the session organization's desktop data. It changes whenever data the shell or the activity read serves changes. Clients compare tokens for equality only and never parse or order them; two different tokens say only that something changed. */
+    revision: string;
+  };
+export type GetBlowhornDesktopRevisionApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
 export type ListClaimsApiResponse = /** status 200 Claims page */ {
   /** Current page number of the result set. */
   page: number;
@@ -10621,6 +14348,8 @@ export type GetConnectionsApiResponse = /** status 200 Paginated list of connect
   page: number;
   /** Number of elements per page */
   pageSize: number;
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
   /** Aggregate count of connections grouped by status */
   statusSummary?: {
     [key: string]: number;
@@ -10631,6 +14360,10 @@ export type GetConnectionsApiArg = {
   page?: number;
   /** Number of items per page */
   pageSize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Search term */
   search?: string;
   /** Sort order */
@@ -12183,6 +15916,8 @@ export type GetDesktopConnectionsOfOrganizationApiResponse = /** status 200 Desk
   pageSize: number;
 };
 export type GetDesktopConnectionsOfOrganizationApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
   /** Page number */
   page?: number;
   /** Number of items per page */
@@ -12215,9 +15950,18 @@ export type ReportDesktopPlatformSessionsApiResponse = /** status 200 The stored
     state: "signed_in" | "signed_out" | "unknown";
     /** When the install last checked this sign-in, as the install read it. */
     lastVerifiedAt: string;
-    /** The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. */
+    /** The mapping of the same install that holds this sign-in. New clients should send it; when present, readers use it and ignore `blowhornProfile` and `chromeProfile`. All three are echoed exactly as sent and none is derived from another. See `ChromeProfileMappingRef` for "no longer mapped".
+     */
+    mapping?: {
+      /** The `appProfile.id` of the mapping. Never an email address. */
+      appProfileId: string;
+      /** Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.
+       */
+      directory: string;
+    };
+    /** The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. Kept for clients that predate `mapping`. */
     blowhornProfile?: string;
-    /** The Chrome profile on the computer that holds the sign-in. The Google account email is never part of it. */
+    /** Kept for clients that predate `mapping`. */
     chromeProfile?: {
       /** Chrome's profile directory name, for example `Profile 1`. */
       directory: string;
@@ -12229,6 +15973,8 @@ export type ReportDesktopPlatformSessionsApiResponse = /** status 200 The stored
     identity?: "ok" | "drift" | "missing" | "unknown";
     /** The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection. */
     socialConnectionId?: string;
+    /** When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out. */
+    expiresAt?: string;
   }[];
 };
 export type ReportDesktopPlatformSessionsApiArg = {
@@ -12249,9 +15995,18 @@ export type ReportDesktopPlatformSessionsApiArg = {
       state: "signed_in" | "signed_out" | "unknown";
       /** When the install last checked this sign-in, as the install read it. */
       lastVerifiedAt: string;
-      /** The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. */
+      /** The mapping of the same install that holds this sign-in. New clients should send it; when present, readers use it and ignore `blowhornProfile` and `chromeProfile`. All three are echoed exactly as sent and none is derived from another. See `ChromeProfileMappingRef` for "no longer mapped".
+       */
+      mapping?: {
+        /** The `appProfile.id` of the mapping. Never an email address. */
+        appProfileId: string;
+        /** Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.
+         */
+        directory: string;
+      };
+      /** The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. Kept for clients that predate `mapping`. */
       blowhornProfile?: string;
-      /** The Chrome profile on the computer that holds the sign-in. The Google account email is never part of it. */
+      /** Kept for clients that predate `mapping`. */
       chromeProfile?: {
         /** Chrome's profile directory name, for example `Profile 1`. */
         directory: string;
@@ -12263,6 +16018,8 @@ export type ReportDesktopPlatformSessionsApiArg = {
       identity?: "ok" | "drift" | "missing" | "unknown";
       /** The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection. */
       socialConnectionId?: string;
+      /** When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out. */
+      expiresAt?: string;
     }[];
   };
 };
@@ -12305,9 +16062,18 @@ export type GetPlatformSessionsApiResponse = /** status 200 Where the matching a
       state: "signed_in" | "signed_out" | "unknown";
       /** When the install last checked this sign-in, as the install read it. */
       lastVerifiedAt: string;
-      /** The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. */
+      /** The mapping of the same install that holds this sign-in. New clients should send it; when present, readers use it and ignore `blowhornProfile` and `chromeProfile`. All three are echoed exactly as sent and none is derived from another. See `ChromeProfileMappingRef` for "no longer mapped".
+       */
+      mapping?: {
+        /** The `appProfile.id` of the mapping. Never an email address. */
+        appProfileId: string;
+        /** Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.
+         */
+        directory: string;
+      };
+      /** The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. Kept for clients that predate `mapping`. */
       blowhornProfile?: string;
-      /** The Chrome profile on the computer that holds the sign-in. The Google account email is never part of it. */
+      /** Kept for clients that predate `mapping`. */
       chromeProfile?: {
         /** Chrome's profile directory name, for example `Profile 1`. */
         directory: string;
@@ -12319,6 +16085,8 @@ export type GetPlatformSessionsApiResponse = /** status 200 Where the matching a
       identity?: "ok" | "drift" | "missing" | "unknown";
       /** The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection. */
       socialConnectionId?: string;
+      /** When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out. */
+      expiresAt?: string;
     };
   }[];
   /** Total number of matches on all pages. */
@@ -12344,6 +16112,177 @@ export type GetPlatformSessionsApiArg = {
   state?: "signed_in" | "signed_out" | "unknown";
   /** Only sessions reported by this desktop install. */
   installationId?: string;
+};
+export type ReportDesktopChromeProfileMappingsApiResponse = /** status 200 The stored report */ {
+  /** Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter. */
+  installationId: string;
+  /** The `desktop` connection of the install. */
+  connectionId: string;
+  /** The user who owns the install. */
+  ownerUserId: string;
+  /** The organization of the connection. */
+  organizationId: string;
+  hostname?: string;
+  /** `reported` or `cleared`; a stored report is never `not_reported`. */
+  reportState: "reported" | "cleared" | "not_reported";
+  /** Server time the report was stored. */
+  reportedAt: string;
+  /** Chrome profile mappings of one install, at most one per `appProfile.id` and `chromeProfile.directory`. Mappings with the same `appProfile.id` carry the same `appProfile.name`, and mappings with the same `chromeProfile.directory` carry the same `chromeProfile.displayName`; servers refuse a report that breaks either with `400`. Always an array, `[]` when empty, never `null`. */
+  mappings: {
+    /** The desktop app's own profile that a Chrome profile is mapped to. */
+    appProfile: {
+      /** The id of the app profile, stable across renames and the same on every install of the user: when the app profile is a Cloud profile (the v1beta3 `profile` construct) it is that profile's id. Never an email address. */
+      id: string;
+      /** The name the app profile has now. A rename changes only this. Never an email address. */
+      name?: string;
+    };
+    /** The Chrome profile on the computer that was registered. The Google account email is never part of it. */
+    chromeProfile: {
+      /** Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.
+       */
+      directory: string;
+      /** The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported. */
+      displayName?: string;
+    };
+    /** Which platforms a mapping serves. `isDefault` is `true` when the mapping applies to every platform that no other mapping of the same app profile names; then `platforms` is absent or empty. `isDefault` is `false` when the mapping serves only the listed platforms; then `platforms` lists at least one. Servers must refuse with `400` a `mappedFor` that breaks this rule, and store a default with `platforms` absent. Across the mappings of one app profile, overlap is legal and recorded as sent: two mappings may name the same platform and more than one may be `isDefault`; Cloud does not choose between them.
+     */
+    mappedFor: {
+      /** `true` for the default mapping of the app profile, which names no platform. */
+      isDefault: boolean;
+      /** The platforms this mapping serves. Absent or empty on the wire only when `isDefault` is `true` (stored and returned absent); at least one otherwise. */
+      platforms?: string[];
+    };
+    /** When the user registered the mapping, as the install read its own clock. */
+    mappedAt?: string;
+    /** When the mapping last changed, as the install read its own clock. */
+    updatedAt?: string;
+  }[];
+};
+export type ReportDesktopChromeProfileMappingsApiArg = {
+  /** Installation identifier from `metadata.installationId`. */
+  installationId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** Chrome profile mappings of one install, at most one per `appProfile.id` and `chromeProfile.directory`. Mappings with the same `appProfile.id` carry the same `appProfile.name`, and mappings with the same `chromeProfile.directory` carry the same `chromeProfile.displayName`; servers refuse a report that breaks either with `400`. Always an array, `[]` when empty, never `null`. */
+    mappings: {
+      /** The desktop app's own profile that a Chrome profile is mapped to. */
+      appProfile: {
+        /** The id of the app profile, stable across renames and the same on every install of the user: when the app profile is a Cloud profile (the v1beta3 `profile` construct) it is that profile's id. Never an email address. */
+        id: string;
+        /** The name the app profile has now. A rename changes only this. Never an email address. */
+        name?: string;
+      };
+      /** The Chrome profile on the computer that was registered. The Google account email is never part of it. */
+      chromeProfile: {
+        /** Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.
+         */
+        directory: string;
+        /** The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported. */
+        displayName?: string;
+      };
+      /** Which platforms a mapping serves. `isDefault` is `true` when the mapping applies to every platform that no other mapping of the same app profile names; then `platforms` is absent or empty. `isDefault` is `false` when the mapping serves only the listed platforms; then `platforms` lists at least one. Servers must refuse with `400` a `mappedFor` that breaks this rule, and store a default with `platforms` absent. Across the mappings of one app profile, overlap is legal and recorded as sent: two mappings may name the same platform and more than one may be `isDefault`; Cloud does not choose between them.
+       */
+      mappedFor: {
+        /** `true` for the default mapping of the app profile, which names no platform. */
+        isDefault: boolean;
+        /** The platforms this mapping serves. Absent or empty on the wire only when `isDefault` is `true` (stored and returned absent); at least one otherwise. */
+        platforms?: string[];
+      };
+      /** When the user registered the mapping, as the install read its own clock. */
+      mappedAt?: string;
+      /** When the mapping last changed, as the install read its own clock. */
+      updatedAt?: string;
+    }[];
+  };
+};
+export type GetChromeProfileMappingsApiResponse = /** status 200 Where the Chrome profiles are mapped */ {
+  /** Installs on this page. Always an array, `[]` for an empty page, never `null`. */
+  installs: {
+    /** The `desktop` connection of the install. */
+    connectionId: string;
+    /** Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter. */
+    installationId: string;
+    /** The user who owns the install. */
+    ownerUserId: string;
+    /** The organization of the connection. */
+    organizationId: string;
+    hostname?: string;
+    os?: string;
+    /** The same digest as `DesktopConnectionMetadata.computerId`, shared by every install on one computer. */
+    computerId?: string;
+    /** Version of the desktop app, as the install registered it (`DesktopConnectionMetadata.appVersion`). Tells an install whose build predates the mappings report from one that has not reported yet. */
+    appVersion?: string;
+    /** Identifier of the desktop app, as the install registered it (`DesktopConnectionMetadata.clientName`). */
+    clientName?: string;
+    /** Connection Status Value */
+    status:
+      | "discovered"
+      | "registered"
+      | "connected"
+      | "ignored"
+      | "maintenance"
+      | "disconnected"
+      | "deleted"
+      | "not found";
+    /** Server time of the connection's last registration or heartbeat. */
+    lastSeenAt?: string;
+    /** What the install last told Cloud about its mappings: `reported` (the last report listed at least one mapping), `cleared` (the last report was empty) or `not_reported` (the install never reported mappings). `not_reported` exactly when `chromeProfileMappingsReportedAt` is absent; otherwise `cleared` when the stored list is empty, else `reported`.
+     */
+    reportState: "reported" | "cleared" | "not_reported";
+    /** Server time of the mappings report. Present exactly when `reportState` is `reported` or `cleared`, absent when it is `not_reported`. */
+    reportedAt?: string;
+    /** Chrome profile mappings of one install, at most one per `appProfile.id` and `chromeProfile.directory`. Mappings with the same `appProfile.id` carry the same `appProfile.name`, and mappings with the same `chromeProfile.directory` carry the same `chromeProfile.displayName`; servers refuse a report that breaks either with `400`. Always an array, `[]` when empty, never `null`. */
+    mappings: {
+      /** The desktop app's own profile that a Chrome profile is mapped to. */
+      appProfile: {
+        /** The id of the app profile, stable across renames and the same on every install of the user: when the app profile is a Cloud profile (the v1beta3 `profile` construct) it is that profile's id. Never an email address. */
+        id: string;
+        /** The name the app profile has now. A rename changes only this. Never an email address. */
+        name?: string;
+      };
+      /** The Chrome profile on the computer that was registered. The Google account email is never part of it. */
+      chromeProfile: {
+        /** Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.
+         */
+        directory: string;
+        /** The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported. */
+        displayName?: string;
+      };
+      /** Which platforms a mapping serves. `isDefault` is `true` when the mapping applies to every platform that no other mapping of the same app profile names; then `platforms` is absent or empty. `isDefault` is `false` when the mapping serves only the listed platforms; then `platforms` lists at least one. Servers must refuse with `400` a `mappedFor` that breaks this rule, and store a default with `platforms` absent. Across the mappings of one app profile, overlap is legal and recorded as sent: two mappings may name the same platform and more than one may be `isDefault`; Cloud does not choose between them.
+       */
+      mappedFor: {
+        /** `true` for the default mapping of the app profile, which names no platform. */
+        isDefault: boolean;
+        /** The platforms this mapping serves. Absent or empty on the wire only when `isDefault` is `true` (stored and returned absent); at least one otherwise. */
+        platforms?: string[];
+      };
+      /** When the user registered the mapping, as the install read its own clock. */
+      mappedAt?: string;
+      /** When the mapping last changed, as the install read its own clock. */
+      updatedAt?: string;
+    }[];
+  }[];
+  /** Total number of installs on all pages. */
+  totalCount: number;
+  /** Current page number. */
+  page: number;
+  /** Number of elements per page. */
+  pageSize: number;
+};
+export type GetChromeProfileMappingsApiArg = {
+  /** Page number */
+  page?: number;
+  /** Number of items per page */
+  pageSize?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  /** Only this desktop install. */
+  installationId?: string;
+  /** Only installs owned by this user, compared as lowercase canonical UUID text. For a caller who is not the organization's owner or an organization admin, another user's id matches nothing. */
+  ownerUserId?: string;
+  /** Only installs that hold at least one mapping of this app profile (`appProfile.id`, the same on every install of the user; for a Cloud profile it is that profile's id). Their `mappings` hold only those mappings. */
+  appProfileId?: string;
 };
 export type RecordConnectionHeartbeatApiResponse = /** status 200 Connection after the heartbeat */ {
   /** Connection ID */
@@ -13194,8 +17133,10 @@ export type DeleteConnectionDefinitionApiArg = {
 };
 export type StartGDriveAuthorizationApiResponse = unknown;
 export type StartGDriveAuthorizationApiArg = {
-  /** Space-separated extra OAuth scopes to request, each of which must be allowlisted. The server always requests `drive.file`, `openid` and `email`. An unknown scope redirects to `/connect/gdrive` with `gdriveError=authorization-failed` and does not call Google. */
+  /** Space-separated extra OAuth scopes to request, each of which must be allowlisted. The server always requests `drive.file`, `openid` and `email`. An unknown scope redirects to the return path with `gdriveError=authorization-failed` and does not call Google. */
   scope?: string;
+  /** Same-site path, with any query of its own, that the browser returns to with the outcome. When it is absent, or the server refuses it as unsafe (for example another site, a sign-in page or a static image), the browser returns to `/spaces/integrations`. */
+  returnTo?: string;
 };
 export type HandleGDriveCallbackApiResponse = unknown;
 export type HandleGDriveCallbackApiArg = {
@@ -13215,84 +17156,182 @@ export type ListContentItemsApiResponse = /** status 200 Content item page */ {
   totalCount?: number;
   /** Content items included on this page of results. */
   contentItems?: {
-    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    /** Server-generated content item ID. */
     id: string;
-    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    /** Owning organization ID. Derived from the authenticated session, never client-settable. */
     organizationId: string;
-    /** Subject of the owning profile. */
+    /** ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name.
+     */
     profile: string;
     /** Row number of the content item, unique across the live content items of the organization. */
     rowNumber: number;
-    /** Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `rulesOfEngagement` and `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without them hashes exactly as it did before the fields existed. The thread fields are fixed at insert and are not part of it. Server-computed; used for conditional updates.
+    /** Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates.
      */
     fingerprint: string;
-    /** Content values, stored as a JSON blob. */
-    data?: object;
+    /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
+     */
+    data?: {
+      /** The platform an item posts to: the platforms the posting client
+            publishes to, each spelled once in canonical lower case. Bluesky is
+            `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+            `layer5` and `meshery` name blog platforms the posting run does not
+            publish to: such an item stays queued and is refused at posting time.
+            The enum lists only these canonical values, which generated clients
+            and the hosted MCP server send. Matching is case-insensitive: on
+            create, replace and merge the server accepts a listed platform in
+            any case, and `bsky`, and stores the canonical value (lowercased,
+            `bsky` as `bluesky`); a stored value is answered in that form. An
+            unknown platform is refused with 400.
+             */
+      platform?:
+        | "linkedin"
+        | "x"
+        | "twitter"
+        | "reddit"
+        | "hn"
+        | "slack"
+        | "bluesky"
+        | "github"
+        | "youtube"
+        | "layer5"
+        | "meshery";
+      /** Marked ready: the first posting gate. `true` lets the posting
+            client post the item once no hold is open (the typed `approved`
+            of the item is true); absent, `null` or `false` keeps it a draft
+            that never posts. Only a boolean is accepted: a text value such
+            as "no" would read as ready to an older posting client.
+             */
+      approved?: boolean | null;
+      /** The earliest time the item may post, an RFC 3339 time with a
+            zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+            or `null`, the item posts at the next posting run once both
+            gates are open.
+             */
+      promote_on?: string | null;
+      /** The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+            (a text post) and Slack, the comment text when `comment_on` is
+            set, the description of a YouTube upload, and the text of a
+            Hacker News text submission.
+             */
+      message_text?: string | null;
+      /** The title of a Hacker News submission, a Reddit post or a
+            YouTube upload. Unused on the other platforms.
+             */
+      title?: string | null;
+      /** Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+            a person (`@name`) or a Slack link on Slack; the link a Hacker
+            News submission points at; on LinkedIn, the name of one of the
+            profile's configured Group or Page destinations. Absent, the
+            item posts to the profile's own feed.
+             */
+      destination?: string | null;
+      /** The pre-encoded form of a LinkedIn feed post, when the item
+            carries one; the posting client passes it with `message_text`.
+            Unused on the other platforms.
+             */
+      encoded_post?: string | null;
+      /** An http or https link to the image to attach on X or LinkedIn,
+            fetched without credentials when the item posts.
+             */
+      image_url?: string | null;
+      /** An http or https link to the video to attach on X or LinkedIn,
+            or to upload to YouTube, fetched without credentials.
+             */
+      video_url?: string | null;
+      /** A shared Google Drive link to the image, used when `image_url`
+            is empty; the posting client turns it into a direct download
+            link and fetches it without credentials.
+             */
+      gdrive_link?: string | null;
+      /** The post to amplify instead of writing a new one: a link to an
+            X or LinkedIn post to repost (with `message_text` as the
+            repost's own words when set), or the GitHub issue or pull
+            request to react to. A profile never amplifies its own post.
+             */
+      amplify?: string | null;
+      /** A link to the post to comment on with `message_text`, on
+            LinkedIn, X, Reddit, Hacker News or YouTube.
+             */
+      comment_on?: string | null;
+      /** Result key, written by the posting client: when the item was
+            posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+            zone, `<profile>: <time>` entries joined by `; ` for an item
+            addressed to every profile, or `clicked, outcome not read
+            <time>` when a submission's outcome could not be read. Set means
+            posted: the item is not posted again. An AI app may send it only
+            as stored.
+             */
+      date_promoted?: string | null;
+      /** Result key, written by the posting client: the link of the
+            published post, or `<profile>: <link>` entries joined by `; ` for
+            an item addressed to every profile. An AI app may send it only
+            as stored.
+             */
+      promotion_link?: string | null;
+      /** Values beside the posting columns: the YouTube settings, the record
+            of who marked the item ready, and any key a writer keeps for itself
+            (kept as given). In a merge (`updateContentItemFields`) it is merged
+            one level down, and a key sent as `null` is removed.
+             */
+      extra?: {
+        /** YouTube only. Who can see the upload. */
+        Visibility?: ("private" | "unlisted" | "public") | null;
+        /** YouTube only. Whether the upload is a Short. */
+        Short?: ("yes" | "no") | null;
+        /** YouTube only. Whether the upload is shared to the channel's community. */
+        Community?: ("yes" | "no") | null;
+        /** Record key: who marked the item ready and when, as
+                `<who> at <time>`, written when a person marks it ready in the
+                app. Display only; it approves nothing. An AI app may send it
+                only as stored.
+                 */
+        "Approved by"?: string | null;
+        [key: string]: any;
+      } | null;
+      [key: string]: any;
+    };
     /** Timestamp of content item creation. */
     createdAt: string;
     /** Timestamp of last content item modification. */
     updatedAt: string;
     /** Timestamp when the content item was soft-deleted. */
     deletedAt?: string | null;
-    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    /** ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
+     */
     createdBy?: string;
-    /** The item's own rules of engagement, set by the order that wrote it. They can only tighten: the client that runs the item applies the stricter of these and the rules that apply to the item's profile and platform without them, and the warm-up and the pause after a sign-in challenge always apply. The server validates the shape and stores the value; it does not resolve it. Omitted when the item has none, in which case the item runs under the rules that apply without them.
-     */
-    rulesOfEngagement?: {
-      /** The preset the item asks for. It applies only when it is at
-            least as cautious as the preset its profile and platform
-            resolve to.
-             */
-      preset: "cautious" | "standard" | "brisk";
-      /** Dials changed for this item only. Omitted when none were
-            changed; present, the item's rules read as adjusted.
-             */
-      dials?: {
-        /** Typing and interaction pace. */
-        pace?: "slow" | "normal" | "fast";
-        /** Least time, in seconds, between two public actions on one platform for one profile. */
-        minDelaySeconds?: number;
-        /** Local hours with no public actions. */
-        quietHours?: {
-          /** Local hour the window opens. */
-          start: number;
-          /** Local hour the window closes. */
-          end: number;
-        };
-        /** Share of each built-in daily cap the item may use, above 0 and at most 1. */
-        capFraction?: number;
-        /** Whether the item runs without pointer movement. */
-        noMouseMove?: boolean;
-      };
-    };
-    /** ID of the root item of the thread this item belongs to: the first post of a split thread, or the first transmission of a conversation between profiles. Omitted on a standalone item and on a root itself; a root is the item other items name here. Set on insert only.
-     */
-    threadId?: string;
-    /** ID of the item this item answers directly: the thread root or another item of the same thread. A split thread's part names the part before it; a reply in a conversation between profiles names the transmission above it. Omitted when the item answers nothing. Never set without `threadId`. Set on insert only.
-     */
-    replyToId?: string;
-    /** Position of the item in its thread, counting the root as 0. Present exactly when `threadId` is, unique among the live items of the thread, and greater than the position of the item named by `replyToId`. Set on insert only.
-     */
-    threadIndex?: number;
     /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
      */
     mediaAssetIds?: string[];
-    /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item. The client that runs the queue reads this field. For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
+    /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
      */
     approved?: boolean;
-    /** OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
+    /** OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
      */
     createdByClient?: string;
-    /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves to `required`. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent in the interim, which resolves to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+    /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
      */
     approvalPolicy?: "required" | "not_required" | "inherit";
-    /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves to `true` (approval source `fallback`). Absent on items inserted before this field shipped.
+    /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
      */
     approvalRequired?: boolean;
-    /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and approval is required. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+    /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
      */
     approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
+    /** When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
+     */
+    retractedAt?: string | null;
+    /** ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.
+     */
+    retractedBy?: string;
+    /** OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted.
+     */
+    retractedByClient?: string;
+    /** The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent.
+     */
+    retractionReason?: string;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type ListContentItemsApiArg = {
   /** Get responses by page */
@@ -13303,97 +17342,193 @@ export type ListContentItemsApiArg = {
     canonical `pageSize` wins when both are present.
      */
   pagesize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
   order?: string;
   /** Filter by owning profile subject (exact match). */
   profile?: string;
-  /** Return one thread: the root item this ID names and every live item
-    whose `threadId` names it.
-     */
-  threadId?: string;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
 export type InsertContentItemApiResponse = /** status 201 Content item created */ {
-  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  /** Server-generated content item ID. */
   id: string;
-  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  /** Owning organization ID. Derived from the authenticated session, never client-settable. */
   organizationId: string;
-  /** Subject of the owning profile. */
+  /** ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name.
+   */
   profile: string;
   /** Row number of the content item, unique across the live content items of the organization. */
   rowNumber: number;
-  /** Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `rulesOfEngagement` and `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without them hashes exactly as it did before the fields existed. The thread fields are fixed at insert and are not part of it. Server-computed; used for conditional updates.
+  /** Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates.
    */
   fingerprint: string;
-  /** Content values, stored as a JSON blob. */
-  data?: object;
+  /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
+   */
+  data?: {
+    /** The platform an item posts to: the platforms the posting client
+        publishes to, each spelled once in canonical lower case. Bluesky is
+        `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+        `layer5` and `meshery` name blog platforms the posting run does not
+        publish to: such an item stays queued and is refused at posting time.
+        The enum lists only these canonical values, which generated clients
+        and the hosted MCP server send. Matching is case-insensitive: on
+        create, replace and merge the server accepts a listed platform in
+        any case, and `bsky`, and stores the canonical value (lowercased,
+        `bsky` as `bluesky`); a stored value is answered in that form. An
+        unknown platform is refused with 400.
+         */
+    platform?:
+      | "linkedin"
+      | "x"
+      | "twitter"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "youtube"
+      | "layer5"
+      | "meshery";
+    /** Marked ready: the first posting gate. `true` lets the posting
+        client post the item once no hold is open (the typed `approved`
+        of the item is true); absent, `null` or `false` keeps it a draft
+        that never posts. Only a boolean is accepted: a text value such
+        as "no" would read as ready to an older posting client.
+         */
+    approved?: boolean | null;
+    /** The earliest time the item may post, an RFC 3339 time with a
+        zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+        or `null`, the item posts at the next posting run once both
+        gates are open.
+         */
+    promote_on?: string | null;
+    /** The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+        (a text post) and Slack, the comment text when `comment_on` is
+        set, the description of a YouTube upload, and the text of a
+        Hacker News text submission.
+         */
+    message_text?: string | null;
+    /** The title of a Hacker News submission, a Reddit post or a
+        YouTube upload. Unused on the other platforms.
+         */
+    title?: string | null;
+    /** Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+        a person (`@name`) or a Slack link on Slack; the link a Hacker
+        News submission points at; on LinkedIn, the name of one of the
+        profile's configured Group or Page destinations. Absent, the
+        item posts to the profile's own feed.
+         */
+    destination?: string | null;
+    /** The pre-encoded form of a LinkedIn feed post, when the item
+        carries one; the posting client passes it with `message_text`.
+        Unused on the other platforms.
+         */
+    encoded_post?: string | null;
+    /** An http or https link to the image to attach on X or LinkedIn,
+        fetched without credentials when the item posts.
+         */
+    image_url?: string | null;
+    /** An http or https link to the video to attach on X or LinkedIn,
+        or to upload to YouTube, fetched without credentials.
+         */
+    video_url?: string | null;
+    /** A shared Google Drive link to the image, used when `image_url`
+        is empty; the posting client turns it into a direct download
+        link and fetches it without credentials.
+         */
+    gdrive_link?: string | null;
+    /** The post to amplify instead of writing a new one: a link to an
+        X or LinkedIn post to repost (with `message_text` as the
+        repost's own words when set), or the GitHub issue or pull
+        request to react to. A profile never amplifies its own post.
+         */
+    amplify?: string | null;
+    /** A link to the post to comment on with `message_text`, on
+        LinkedIn, X, Reddit, Hacker News or YouTube.
+         */
+    comment_on?: string | null;
+    /** Result key, written by the posting client: when the item was
+        posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+        zone, `<profile>: <time>` entries joined by `; ` for an item
+        addressed to every profile, or `clicked, outcome not read
+        <time>` when a submission's outcome could not be read. Set means
+        posted: the item is not posted again. An AI app may send it only
+        as stored.
+         */
+    date_promoted?: string | null;
+    /** Result key, written by the posting client: the link of the
+        published post, or `<profile>: <link>` entries joined by `; ` for
+        an item addressed to every profile. An AI app may send it only
+        as stored.
+         */
+    promotion_link?: string | null;
+    /** Values beside the posting columns: the YouTube settings, the record
+        of who marked the item ready, and any key a writer keeps for itself
+        (kept as given). In a merge (`updateContentItemFields`) it is merged
+        one level down, and a key sent as `null` is removed.
+         */
+    extra?: {
+      /** YouTube only. Who can see the upload. */
+      Visibility?: ("private" | "unlisted" | "public") | null;
+      /** YouTube only. Whether the upload is a Short. */
+      Short?: ("yes" | "no") | null;
+      /** YouTube only. Whether the upload is shared to the channel's community. */
+      Community?: ("yes" | "no") | null;
+      /** Record key: who marked the item ready and when, as
+            `<who> at <time>`, written when a person marks it ready in the
+            app. Display only; it approves nothing. An AI app may send it
+            only as stored.
+             */
+      "Approved by"?: string | null;
+      [key: string]: any;
+    } | null;
+    [key: string]: any;
+  };
   /** Timestamp of content item creation. */
   createdAt: string;
   /** Timestamp of last content item modification. */
   updatedAt: string;
   /** Timestamp when the content item was soft-deleted. */
   deletedAt?: string | null;
-  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  /** ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
+   */
   createdBy?: string;
-  /** The item's own rules of engagement, set by the order that wrote it. They can only tighten: the client that runs the item applies the stricter of these and the rules that apply to the item's profile and platform without them, and the warm-up and the pause after a sign-in challenge always apply. The server validates the shape and stores the value; it does not resolve it. Omitted when the item has none, in which case the item runs under the rules that apply without them.
-   */
-  rulesOfEngagement?: {
-    /** The preset the item asks for. It applies only when it is at
-        least as cautious as the preset its profile and platform
-        resolve to.
-         */
-    preset: "cautious" | "standard" | "brisk";
-    /** Dials changed for this item only. Omitted when none were
-        changed; present, the item's rules read as adjusted.
-         */
-    dials?: {
-      /** Typing and interaction pace. */
-      pace?: "slow" | "normal" | "fast";
-      /** Least time, in seconds, between two public actions on one platform for one profile. */
-      minDelaySeconds?: number;
-      /** Local hours with no public actions. */
-      quietHours?: {
-        /** Local hour the window opens. */
-        start: number;
-        /** Local hour the window closes. */
-        end: number;
-      };
-      /** Share of each built-in daily cap the item may use, above 0 and at most 1. */
-      capFraction?: number;
-      /** Whether the item runs without pointer movement. */
-      noMouseMove?: boolean;
-    };
-  };
-  /** ID of the root item of the thread this item belongs to: the first post of a split thread, or the first transmission of a conversation between profiles. Omitted on a standalone item and on a root itself; a root is the item other items name here. Set on insert only.
-   */
-  threadId?: string;
-  /** ID of the item this item answers directly: the thread root or another item of the same thread. A split thread's part names the part before it; a reply in a conversation between profiles names the transmission above it. Omitted when the item answers nothing. Never set without `threadId`. Set on insert only.
-   */
-  replyToId?: string;
-  /** Position of the item in its thread, counting the root as 0. Present exactly when `threadId` is, unique among the live items of the thread, and greater than the position of the item named by `replyToId`. Set on insert only.
-   */
-  threadIndex?: number;
   /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
    */
   mediaAssetIds?: string[];
-  /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item. The client that runs the queue reads this field. For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
+  /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
    */
   approved?: boolean;
-  /** OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
+  /** OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
    */
   createdByClient?: string;
-  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves to `required`. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent in the interim, which resolves to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
    */
   approvalPolicy?: "required" | "not_required" | "inherit";
-  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves to `true` (approval source `fallback`). Absent on items inserted before this field shipped.
+  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
    */
   approvalRequired?: boolean;
-  /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and approval is required. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+  /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
    */
   approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
+  /** When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
+   */
+  retractedAt?: string | null;
+  /** ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.
+   */
+  retractedBy?: string;
+  /** OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted.
+   */
+  retractedByClient?: string;
+  /** The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent.
+   */
+  retractionReason?: string;
 };
 export type InsertContentItemApiArg = {
   /** Client-chosen key that makes a create safe to retry. The server keeps the organization, the user, the key, a hash of the request and the final response for 24 hours. Only a final response that is not a 5xx is stored. The server answers a 5xx only after it has rolled back the write; a 5xx it answers is not stored and releases the key's claim, so a retry with the same key is processed as new. A response the server has committed is final and is stored, even if a gateway in front of the server later fails the client's connection. A retry with the same key and the same request hash returns the stored response without creating anything again. A retry with the same key and a different request hash answers 422 and creates nothing. A retry with the same key that arrives while the earlier request with that key is still being processed answers 409 with the body `code` `idempotency_key_in_flight` and creates nothing. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new. Precedence: while the first request with a key is in flight, every retry with that key answers 409 whatever its body; only once the first request has finished does a retry with a different body answer 422. The in-flight claim of a request that never finished expires 24 hours after it was taken, the same TTL as the stored response; no shorter in-flight lease applies. A retry after that expiry is processed as new. Omitted, the create is not deduplicated. Use a fresh random value (a UUID) per intended create. */
@@ -13401,9 +17536,13 @@ export type InsertContentItemApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
   body: {
-    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    /** Existing content item ID for updates; ignored on insert. */
     id?: string;
-    /** Subject of the owning profile. */
+    /** ID of the owning profile: a live profile of the session
+        organization. A write that sets it, or changes it, to a value
+        that names no such profile is refused with a 400; a write that
+        sends back the stored value is never refused for it.
+         */
     profile: string;
     /** Row number of the content item, unique across the live content
         items of the organization. Optional: omitted on insert, the
@@ -13411,61 +17550,136 @@ export type InsertContentItemApiArg = {
         on update, the stored row number is kept.
          */
     rowNumber?: number;
-    /** Content values, stored as a JSON blob. */
-    data?: object;
+    /** The content values (`ContentItemData`). On insert, the item's
+        values; on update, a sent `data` replaces the stored blob whole
+        and an omitted one keeps it.
+         */
+    data?: {
+      /** The platform an item posts to: the platforms the posting client
+            publishes to, each spelled once in canonical lower case. Bluesky is
+            `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+            `layer5` and `meshery` name blog platforms the posting run does not
+            publish to: such an item stays queued and is refused at posting time.
+            The enum lists only these canonical values, which generated clients
+            and the hosted MCP server send. Matching is case-insensitive: on
+            create, replace and merge the server accepts a listed platform in
+            any case, and `bsky`, and stores the canonical value (lowercased,
+            `bsky` as `bluesky`); a stored value is answered in that form. An
+            unknown platform is refused with 400.
+             */
+      platform?:
+        | "linkedin"
+        | "x"
+        | "twitter"
+        | "reddit"
+        | "hn"
+        | "slack"
+        | "bluesky"
+        | "github"
+        | "youtube"
+        | "layer5"
+        | "meshery";
+      /** Marked ready: the first posting gate. `true` lets the posting
+            client post the item once no hold is open (the typed `approved`
+            of the item is true); absent, `null` or `false` keeps it a draft
+            that never posts. Only a boolean is accepted: a text value such
+            as "no" would read as ready to an older posting client.
+             */
+      approved?: boolean | null;
+      /** The earliest time the item may post, an RFC 3339 time with a
+            zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+            or `null`, the item posts at the next posting run once both
+            gates are open.
+             */
+      promote_on?: string | null;
+      /** The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+            (a text post) and Slack, the comment text when `comment_on` is
+            set, the description of a YouTube upload, and the text of a
+            Hacker News text submission.
+             */
+      message_text?: string | null;
+      /** The title of a Hacker News submission, a Reddit post or a
+            YouTube upload. Unused on the other platforms.
+             */
+      title?: string | null;
+      /** Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+            a person (`@name`) or a Slack link on Slack; the link a Hacker
+            News submission points at; on LinkedIn, the name of one of the
+            profile's configured Group or Page destinations. Absent, the
+            item posts to the profile's own feed.
+             */
+      destination?: string | null;
+      /** The pre-encoded form of a LinkedIn feed post, when the item
+            carries one; the posting client passes it with `message_text`.
+            Unused on the other platforms.
+             */
+      encoded_post?: string | null;
+      /** An http or https link to the image to attach on X or LinkedIn,
+            fetched without credentials when the item posts.
+             */
+      image_url?: string | null;
+      /** An http or https link to the video to attach on X or LinkedIn,
+            or to upload to YouTube, fetched without credentials.
+             */
+      video_url?: string | null;
+      /** A shared Google Drive link to the image, used when `image_url`
+            is empty; the posting client turns it into a direct download
+            link and fetches it without credentials.
+             */
+      gdrive_link?: string | null;
+      /** The post to amplify instead of writing a new one: a link to an
+            X or LinkedIn post to repost (with `message_text` as the
+            repost's own words when set), or the GitHub issue or pull
+            request to react to. A profile never amplifies its own post.
+             */
+      amplify?: string | null;
+      /** A link to the post to comment on with `message_text`, on
+            LinkedIn, X, Reddit, Hacker News or YouTube.
+             */
+      comment_on?: string | null;
+      /** Result key, written by the posting client: when the item was
+            posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+            zone, `<profile>: <time>` entries joined by `; ` for an item
+            addressed to every profile, or `clicked, outcome not read
+            <time>` when a submission's outcome could not be read. Set means
+            posted: the item is not posted again. An AI app may send it only
+            as stored.
+             */
+      date_promoted?: string | null;
+      /** Result key, written by the posting client: the link of the
+            published post, or `<profile>: <link>` entries joined by `; ` for
+            an item addressed to every profile. An AI app may send it only
+            as stored.
+             */
+      promotion_link?: string | null;
+      /** Values beside the posting columns: the YouTube settings, the record
+            of who marked the item ready, and any key a writer keeps for itself
+            (kept as given). In a merge (`updateContentItemFields`) it is merged
+            one level down, and a key sent as `null` is removed.
+             */
+      extra?: {
+        /** YouTube only. Who can see the upload. */
+        Visibility?: ("private" | "unlisted" | "public") | null;
+        /** YouTube only. Whether the upload is a Short. */
+        Short?: ("yes" | "no") | null;
+        /** YouTube only. Whether the upload is shared to the channel's community. */
+        Community?: ("yes" | "no") | null;
+        /** Record key: who marked the item ready and when, as
+                `<who> at <time>`, written when a person marks it ready in the
+                app. Display only; it approves nothing. An AI app may send it
+                only as stored.
+                 */
+        "Approved by"?: string | null;
+        [key: string]: any;
+      } | null;
+      [key: string]: any;
+    };
     /** Optimistic-concurrency precondition for update: when supplied,
         the update applies only when the stored fingerprint still
         matches, and is refused with a 409 otherwise. Ignored on
         insert.
          */
     expectedFingerprint?: string;
-    /** The item's own rules of engagement, which can only tighten the
-        rules its profile and platform run under. Omitted on insert, the
-        item has none; omitted on update, the stored rules are kept;
-        `null` on update clears them.
-         */
-    rulesOfEngagement?: {
-      /** The preset the item asks for. It applies only when it is at
-            least as cautious as the preset its profile and platform
-            resolve to.
-             */
-      preset: "cautious" | "standard" | "brisk";
-      /** Dials changed for this item only. Omitted when none were
-            changed; present, the item's rules read as adjusted.
-             */
-      dials?: {
-        /** Typing and interaction pace. */
-        pace?: "slow" | "normal" | "fast";
-        /** Least time, in seconds, between two public actions on one platform for one profile. */
-        minDelaySeconds?: number;
-        /** Local hours with no public actions. */
-        quietHours?: {
-          /** Local hour the window opens. */
-          start: number;
-          /** Local hour the window closes. */
-          end: number;
-        };
-        /** Share of each built-in daily cap the item may use, above 0 and at most 1. */
-        capFraction?: number;
-        /** Whether the item runs without pointer movement. */
-        noMouseMove?: boolean;
-      };
-    } | null;
-    /** ID of the thread's root item. Read on insert; on update it must
-        be omitted or equal the stored value.
-         */
-    threadId?: string;
-    /** ID of the item this item answers directly: the root named by
-        `threadId` or an item of the same thread. Requires `threadId`.
-        Read on insert; on update it must be omitted or equal the stored
-        value.
-         */
-    replyToId?: string;
-    /** Position of the item in its thread, the root counting as 0.
-        Required exactly when `threadId` is given. Read on insert; on
-        update it must be omitted or equal the stored value.
-         */
-    threadIndex?: number;
     /** The media assets the item posts, in posting order. Omitted on
         insert means none; omitted on update keeps the stored list (old
         clients send the whole item without it); an empty array clears it.
@@ -13485,91 +17699,190 @@ export type InsertContentItemApiArg = {
         server stores `inherit` as null). Sending back the unchanged stored value
         is accepted, and an omitted value on update keeps the stored one and is
         never refused. An AI app token never carries that key. Interim: until
-        the upstream policies exist, `inherit` or absent resolves to
-        `required`, and the item's approval source is `item` for an
-        explicit value or `fallback` for `inherit` or absent.
+        the upstream policies exist, `inherit` or absent resolves by the
+        organization's plan (to `required` when the plan has publish
+        approval and the writer lacks Decide Content Item Approvals,
+        narrowed by the token's scopes, to `not_required` otherwise), and
+        the item's approval source is `item` for an explicit value or
+        `fallback` for `inherit` or absent.
          */
     approvalPolicy?: "required" | "not_required" | "inherit";
   };
 };
 export type GetContentItemApiResponse = /** status 200 Content item response */ {
-  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  /** Server-generated content item ID. */
   id: string;
-  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  /** Owning organization ID. Derived from the authenticated session, never client-settable. */
   organizationId: string;
-  /** Subject of the owning profile. */
+  /** ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name.
+   */
   profile: string;
   /** Row number of the content item, unique across the live content items of the organization. */
   rowNumber: number;
-  /** Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `rulesOfEngagement` and `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without them hashes exactly as it did before the fields existed. The thread fields are fixed at insert and are not part of it. Server-computed; used for conditional updates.
+  /** Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates.
    */
   fingerprint: string;
-  /** Content values, stored as a JSON blob. */
-  data?: object;
+  /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
+   */
+  data?: {
+    /** The platform an item posts to: the platforms the posting client
+        publishes to, each spelled once in canonical lower case. Bluesky is
+        `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+        `layer5` and `meshery` name blog platforms the posting run does not
+        publish to: such an item stays queued and is refused at posting time.
+        The enum lists only these canonical values, which generated clients
+        and the hosted MCP server send. Matching is case-insensitive: on
+        create, replace and merge the server accepts a listed platform in
+        any case, and `bsky`, and stores the canonical value (lowercased,
+        `bsky` as `bluesky`); a stored value is answered in that form. An
+        unknown platform is refused with 400.
+         */
+    platform?:
+      | "linkedin"
+      | "x"
+      | "twitter"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "youtube"
+      | "layer5"
+      | "meshery";
+    /** Marked ready: the first posting gate. `true` lets the posting
+        client post the item once no hold is open (the typed `approved`
+        of the item is true); absent, `null` or `false` keeps it a draft
+        that never posts. Only a boolean is accepted: a text value such
+        as "no" would read as ready to an older posting client.
+         */
+    approved?: boolean | null;
+    /** The earliest time the item may post, an RFC 3339 time with a
+        zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+        or `null`, the item posts at the next posting run once both
+        gates are open.
+         */
+    promote_on?: string | null;
+    /** The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+        (a text post) and Slack, the comment text when `comment_on` is
+        set, the description of a YouTube upload, and the text of a
+        Hacker News text submission.
+         */
+    message_text?: string | null;
+    /** The title of a Hacker News submission, a Reddit post or a
+        YouTube upload. Unused on the other platforms.
+         */
+    title?: string | null;
+    /** Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+        a person (`@name`) or a Slack link on Slack; the link a Hacker
+        News submission points at; on LinkedIn, the name of one of the
+        profile's configured Group or Page destinations. Absent, the
+        item posts to the profile's own feed.
+         */
+    destination?: string | null;
+    /** The pre-encoded form of a LinkedIn feed post, when the item
+        carries one; the posting client passes it with `message_text`.
+        Unused on the other platforms.
+         */
+    encoded_post?: string | null;
+    /** An http or https link to the image to attach on X or LinkedIn,
+        fetched without credentials when the item posts.
+         */
+    image_url?: string | null;
+    /** An http or https link to the video to attach on X or LinkedIn,
+        or to upload to YouTube, fetched without credentials.
+         */
+    video_url?: string | null;
+    /** A shared Google Drive link to the image, used when `image_url`
+        is empty; the posting client turns it into a direct download
+        link and fetches it without credentials.
+         */
+    gdrive_link?: string | null;
+    /** The post to amplify instead of writing a new one: a link to an
+        X or LinkedIn post to repost (with `message_text` as the
+        repost's own words when set), or the GitHub issue or pull
+        request to react to. A profile never amplifies its own post.
+         */
+    amplify?: string | null;
+    /** A link to the post to comment on with `message_text`, on
+        LinkedIn, X, Reddit, Hacker News or YouTube.
+         */
+    comment_on?: string | null;
+    /** Result key, written by the posting client: when the item was
+        posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+        zone, `<profile>: <time>` entries joined by `; ` for an item
+        addressed to every profile, or `clicked, outcome not read
+        <time>` when a submission's outcome could not be read. Set means
+        posted: the item is not posted again. An AI app may send it only
+        as stored.
+         */
+    date_promoted?: string | null;
+    /** Result key, written by the posting client: the link of the
+        published post, or `<profile>: <link>` entries joined by `; ` for
+        an item addressed to every profile. An AI app may send it only
+        as stored.
+         */
+    promotion_link?: string | null;
+    /** Values beside the posting columns: the YouTube settings, the record
+        of who marked the item ready, and any key a writer keeps for itself
+        (kept as given). In a merge (`updateContentItemFields`) it is merged
+        one level down, and a key sent as `null` is removed.
+         */
+    extra?: {
+      /** YouTube only. Who can see the upload. */
+      Visibility?: ("private" | "unlisted" | "public") | null;
+      /** YouTube only. Whether the upload is a Short. */
+      Short?: ("yes" | "no") | null;
+      /** YouTube only. Whether the upload is shared to the channel's community. */
+      Community?: ("yes" | "no") | null;
+      /** Record key: who marked the item ready and when, as
+            `<who> at <time>`, written when a person marks it ready in the
+            app. Display only; it approves nothing. An AI app may send it
+            only as stored.
+             */
+      "Approved by"?: string | null;
+      [key: string]: any;
+    } | null;
+    [key: string]: any;
+  };
   /** Timestamp of content item creation. */
   createdAt: string;
   /** Timestamp of last content item modification. */
   updatedAt: string;
   /** Timestamp when the content item was soft-deleted. */
   deletedAt?: string | null;
-  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  /** ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
+   */
   createdBy?: string;
-  /** The item's own rules of engagement, set by the order that wrote it. They can only tighten: the client that runs the item applies the stricter of these and the rules that apply to the item's profile and platform without them, and the warm-up and the pause after a sign-in challenge always apply. The server validates the shape and stores the value; it does not resolve it. Omitted when the item has none, in which case the item runs under the rules that apply without them.
-   */
-  rulesOfEngagement?: {
-    /** The preset the item asks for. It applies only when it is at
-        least as cautious as the preset its profile and platform
-        resolve to.
-         */
-    preset: "cautious" | "standard" | "brisk";
-    /** Dials changed for this item only. Omitted when none were
-        changed; present, the item's rules read as adjusted.
-         */
-    dials?: {
-      /** Typing and interaction pace. */
-      pace?: "slow" | "normal" | "fast";
-      /** Least time, in seconds, between two public actions on one platform for one profile. */
-      minDelaySeconds?: number;
-      /** Local hours with no public actions. */
-      quietHours?: {
-        /** Local hour the window opens. */
-        start: number;
-        /** Local hour the window closes. */
-        end: number;
-      };
-      /** Share of each built-in daily cap the item may use, above 0 and at most 1. */
-      capFraction?: number;
-      /** Whether the item runs without pointer movement. */
-      noMouseMove?: boolean;
-    };
-  };
-  /** ID of the root item of the thread this item belongs to: the first post of a split thread, or the first transmission of a conversation between profiles. Omitted on a standalone item and on a root itself; a root is the item other items name here. Set on insert only.
-   */
-  threadId?: string;
-  /** ID of the item this item answers directly: the thread root or another item of the same thread. A split thread's part names the part before it; a reply in a conversation between profiles names the transmission above it. Omitted when the item answers nothing. Never set without `threadId`. Set on insert only.
-   */
-  replyToId?: string;
-  /** Position of the item in its thread, counting the root as 0. Present exactly when `threadId` is, unique among the live items of the thread, and greater than the position of the item named by `replyToId`. Set on insert only.
-   */
-  threadIndex?: number;
   /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
    */
   mediaAssetIds?: string[];
-  /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item. The client that runs the queue reads this field. For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
+  /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
    */
   approved?: boolean;
-  /** OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
+  /** OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
    */
   createdByClient?: string;
-  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves to `required`. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent in the interim, which resolves to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
    */
   approvalPolicy?: "required" | "not_required" | "inherit";
-  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves to `true` (approval source `fallback`). Absent on items inserted before this field shipped.
+  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
    */
   approvalRequired?: boolean;
-  /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and approval is required. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+  /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
    */
   approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
+  /** When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
+   */
+  retractedAt?: string | null;
+  /** ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.
+   */
+  retractedBy?: string;
+  /** OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted.
+   */
+  retractedByClient?: string;
+  /** The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent.
+   */
+  retractionReason?: string;
 };
 export type GetContentItemApiArg = {
   /** Content item ID */
@@ -13578,83 +17891,179 @@ export type GetContentItemApiArg = {
   "X-Current-Orgid"?: string;
 };
 export type UpdateContentItemApiResponse = /** status 200 Content item updated */ {
-  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  /** Server-generated content item ID. */
   id: string;
-  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  /** Owning organization ID. Derived from the authenticated session, never client-settable. */
   organizationId: string;
-  /** Subject of the owning profile. */
+  /** ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name.
+   */
   profile: string;
   /** Row number of the content item, unique across the live content items of the organization. */
   rowNumber: number;
-  /** Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `rulesOfEngagement` and `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without them hashes exactly as it did before the fields existed. The thread fields are fixed at insert and are not part of it. Server-computed; used for conditional updates.
+  /** Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates.
    */
   fingerprint: string;
-  /** Content values, stored as a JSON blob. */
-  data?: object;
+  /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
+   */
+  data?: {
+    /** The platform an item posts to: the platforms the posting client
+        publishes to, each spelled once in canonical lower case. Bluesky is
+        `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+        `layer5` and `meshery` name blog platforms the posting run does not
+        publish to: such an item stays queued and is refused at posting time.
+        The enum lists only these canonical values, which generated clients
+        and the hosted MCP server send. Matching is case-insensitive: on
+        create, replace and merge the server accepts a listed platform in
+        any case, and `bsky`, and stores the canonical value (lowercased,
+        `bsky` as `bluesky`); a stored value is answered in that form. An
+        unknown platform is refused with 400.
+         */
+    platform?:
+      | "linkedin"
+      | "x"
+      | "twitter"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "youtube"
+      | "layer5"
+      | "meshery";
+    /** Marked ready: the first posting gate. `true` lets the posting
+        client post the item once no hold is open (the typed `approved`
+        of the item is true); absent, `null` or `false` keeps it a draft
+        that never posts. Only a boolean is accepted: a text value such
+        as "no" would read as ready to an older posting client.
+         */
+    approved?: boolean | null;
+    /** The earliest time the item may post, an RFC 3339 time with a
+        zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+        or `null`, the item posts at the next posting run once both
+        gates are open.
+         */
+    promote_on?: string | null;
+    /** The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+        (a text post) and Slack, the comment text when `comment_on` is
+        set, the description of a YouTube upload, and the text of a
+        Hacker News text submission.
+         */
+    message_text?: string | null;
+    /** The title of a Hacker News submission, a Reddit post or a
+        YouTube upload. Unused on the other platforms.
+         */
+    title?: string | null;
+    /** Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+        a person (`@name`) or a Slack link on Slack; the link a Hacker
+        News submission points at; on LinkedIn, the name of one of the
+        profile's configured Group or Page destinations. Absent, the
+        item posts to the profile's own feed.
+         */
+    destination?: string | null;
+    /** The pre-encoded form of a LinkedIn feed post, when the item
+        carries one; the posting client passes it with `message_text`.
+        Unused on the other platforms.
+         */
+    encoded_post?: string | null;
+    /** An http or https link to the image to attach on X or LinkedIn,
+        fetched without credentials when the item posts.
+         */
+    image_url?: string | null;
+    /** An http or https link to the video to attach on X or LinkedIn,
+        or to upload to YouTube, fetched without credentials.
+         */
+    video_url?: string | null;
+    /** A shared Google Drive link to the image, used when `image_url`
+        is empty; the posting client turns it into a direct download
+        link and fetches it without credentials.
+         */
+    gdrive_link?: string | null;
+    /** The post to amplify instead of writing a new one: a link to an
+        X or LinkedIn post to repost (with `message_text` as the
+        repost's own words when set), or the GitHub issue or pull
+        request to react to. A profile never amplifies its own post.
+         */
+    amplify?: string | null;
+    /** A link to the post to comment on with `message_text`, on
+        LinkedIn, X, Reddit, Hacker News or YouTube.
+         */
+    comment_on?: string | null;
+    /** Result key, written by the posting client: when the item was
+        posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+        zone, `<profile>: <time>` entries joined by `; ` for an item
+        addressed to every profile, or `clicked, outcome not read
+        <time>` when a submission's outcome could not be read. Set means
+        posted: the item is not posted again. An AI app may send it only
+        as stored.
+         */
+    date_promoted?: string | null;
+    /** Result key, written by the posting client: the link of the
+        published post, or `<profile>: <link>` entries joined by `; ` for
+        an item addressed to every profile. An AI app may send it only
+        as stored.
+         */
+    promotion_link?: string | null;
+    /** Values beside the posting columns: the YouTube settings, the record
+        of who marked the item ready, and any key a writer keeps for itself
+        (kept as given). In a merge (`updateContentItemFields`) it is merged
+        one level down, and a key sent as `null` is removed.
+         */
+    extra?: {
+      /** YouTube only. Who can see the upload. */
+      Visibility?: ("private" | "unlisted" | "public") | null;
+      /** YouTube only. Whether the upload is a Short. */
+      Short?: ("yes" | "no") | null;
+      /** YouTube only. Whether the upload is shared to the channel's community. */
+      Community?: ("yes" | "no") | null;
+      /** Record key: who marked the item ready and when, as
+            `<who> at <time>`, written when a person marks it ready in the
+            app. Display only; it approves nothing. An AI app may send it
+            only as stored.
+             */
+      "Approved by"?: string | null;
+      [key: string]: any;
+    } | null;
+    [key: string]: any;
+  };
   /** Timestamp of content item creation. */
   createdAt: string;
   /** Timestamp of last content item modification. */
   updatedAt: string;
   /** Timestamp when the content item was soft-deleted. */
   deletedAt?: string | null;
-  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  /** ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
+   */
   createdBy?: string;
-  /** The item's own rules of engagement, set by the order that wrote it. They can only tighten: the client that runs the item applies the stricter of these and the rules that apply to the item's profile and platform without them, and the warm-up and the pause after a sign-in challenge always apply. The server validates the shape and stores the value; it does not resolve it. Omitted when the item has none, in which case the item runs under the rules that apply without them.
-   */
-  rulesOfEngagement?: {
-    /** The preset the item asks for. It applies only when it is at
-        least as cautious as the preset its profile and platform
-        resolve to.
-         */
-    preset: "cautious" | "standard" | "brisk";
-    /** Dials changed for this item only. Omitted when none were
-        changed; present, the item's rules read as adjusted.
-         */
-    dials?: {
-      /** Typing and interaction pace. */
-      pace?: "slow" | "normal" | "fast";
-      /** Least time, in seconds, between two public actions on one platform for one profile. */
-      minDelaySeconds?: number;
-      /** Local hours with no public actions. */
-      quietHours?: {
-        /** Local hour the window opens. */
-        start: number;
-        /** Local hour the window closes. */
-        end: number;
-      };
-      /** Share of each built-in daily cap the item may use, above 0 and at most 1. */
-      capFraction?: number;
-      /** Whether the item runs without pointer movement. */
-      noMouseMove?: boolean;
-    };
-  };
-  /** ID of the root item of the thread this item belongs to: the first post of a split thread, or the first transmission of a conversation between profiles. Omitted on a standalone item and on a root itself; a root is the item other items name here. Set on insert only.
-   */
-  threadId?: string;
-  /** ID of the item this item answers directly: the thread root or another item of the same thread. A split thread's part names the part before it; a reply in a conversation between profiles names the transmission above it. Omitted when the item answers nothing. Never set without `threadId`. Set on insert only.
-   */
-  replyToId?: string;
-  /** Position of the item in its thread, counting the root as 0. Present exactly when `threadId` is, unique among the live items of the thread, and greater than the position of the item named by `replyToId`. Set on insert only.
-   */
-  threadIndex?: number;
   /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
    */
   mediaAssetIds?: string[];
-  /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item. The client that runs the queue reads this field. For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
+  /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
    */
   approved?: boolean;
-  /** OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
+  /** OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
    */
   createdByClient?: string;
-  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves to `required`. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent in the interim, which resolves to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
    */
   approvalPolicy?: "required" | "not_required" | "inherit";
-  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves to `true` (approval source `fallback`). Absent on items inserted before this field shipped.
+  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
    */
   approvalRequired?: boolean;
-  /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and approval is required. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+  /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
    */
   approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
+  /** When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
+   */
+  retractedAt?: string | null;
+  /** ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.
+   */
+  retractedBy?: string;
+  /** OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted.
+   */
+  retractedByClient?: string;
+  /** The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent.
+   */
+  retractionReason?: string;
 };
 export type UpdateContentItemApiArg = {
   /** Content item ID */
@@ -13662,9 +18071,13 @@ export type UpdateContentItemApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
   body: {
-    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    /** Existing content item ID for updates; ignored on insert. */
     id?: string;
-    /** Subject of the owning profile. */
+    /** ID of the owning profile: a live profile of the session
+        organization. A write that sets it, or changes it, to a value
+        that names no such profile is refused with a 400; a write that
+        sends back the stored value is never refused for it.
+         */
     profile: string;
     /** Row number of the content item, unique across the live content
         items of the organization. Optional: omitted on insert, the
@@ -13672,61 +18085,136 @@ export type UpdateContentItemApiArg = {
         on update, the stored row number is kept.
          */
     rowNumber?: number;
-    /** Content values, stored as a JSON blob. */
-    data?: object;
+    /** The content values (`ContentItemData`). On insert, the item's
+        values; on update, a sent `data` replaces the stored blob whole
+        and an omitted one keeps it.
+         */
+    data?: {
+      /** The platform an item posts to: the platforms the posting client
+            publishes to, each spelled once in canonical lower case. Bluesky is
+            `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+            `layer5` and `meshery` name blog platforms the posting run does not
+            publish to: such an item stays queued and is refused at posting time.
+            The enum lists only these canonical values, which generated clients
+            and the hosted MCP server send. Matching is case-insensitive: on
+            create, replace and merge the server accepts a listed platform in
+            any case, and `bsky`, and stores the canonical value (lowercased,
+            `bsky` as `bluesky`); a stored value is answered in that form. An
+            unknown platform is refused with 400.
+             */
+      platform?:
+        | "linkedin"
+        | "x"
+        | "twitter"
+        | "reddit"
+        | "hn"
+        | "slack"
+        | "bluesky"
+        | "github"
+        | "youtube"
+        | "layer5"
+        | "meshery";
+      /** Marked ready: the first posting gate. `true` lets the posting
+            client post the item once no hold is open (the typed `approved`
+            of the item is true); absent, `null` or `false` keeps it a draft
+            that never posts. Only a boolean is accepted: a text value such
+            as "no" would read as ready to an older posting client.
+             */
+      approved?: boolean | null;
+      /** The earliest time the item may post, an RFC 3339 time with a
+            zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+            or `null`, the item posts at the next posting run once both
+            gates are open.
+             */
+      promote_on?: string | null;
+      /** The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+            (a text post) and Slack, the comment text when `comment_on` is
+            set, the description of a YouTube upload, and the text of a
+            Hacker News text submission.
+             */
+      message_text?: string | null;
+      /** The title of a Hacker News submission, a Reddit post or a
+            YouTube upload. Unused on the other platforms.
+             */
+      title?: string | null;
+      /** Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+            a person (`@name`) or a Slack link on Slack; the link a Hacker
+            News submission points at; on LinkedIn, the name of one of the
+            profile's configured Group or Page destinations. Absent, the
+            item posts to the profile's own feed.
+             */
+      destination?: string | null;
+      /** The pre-encoded form of a LinkedIn feed post, when the item
+            carries one; the posting client passes it with `message_text`.
+            Unused on the other platforms.
+             */
+      encoded_post?: string | null;
+      /** An http or https link to the image to attach on X or LinkedIn,
+            fetched without credentials when the item posts.
+             */
+      image_url?: string | null;
+      /** An http or https link to the video to attach on X or LinkedIn,
+            or to upload to YouTube, fetched without credentials.
+             */
+      video_url?: string | null;
+      /** A shared Google Drive link to the image, used when `image_url`
+            is empty; the posting client turns it into a direct download
+            link and fetches it without credentials.
+             */
+      gdrive_link?: string | null;
+      /** The post to amplify instead of writing a new one: a link to an
+            X or LinkedIn post to repost (with `message_text` as the
+            repost's own words when set), or the GitHub issue or pull
+            request to react to. A profile never amplifies its own post.
+             */
+      amplify?: string | null;
+      /** A link to the post to comment on with `message_text`, on
+            LinkedIn, X, Reddit, Hacker News or YouTube.
+             */
+      comment_on?: string | null;
+      /** Result key, written by the posting client: when the item was
+            posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+            zone, `<profile>: <time>` entries joined by `; ` for an item
+            addressed to every profile, or `clicked, outcome not read
+            <time>` when a submission's outcome could not be read. Set means
+            posted: the item is not posted again. An AI app may send it only
+            as stored.
+             */
+      date_promoted?: string | null;
+      /** Result key, written by the posting client: the link of the
+            published post, or `<profile>: <link>` entries joined by `; ` for
+            an item addressed to every profile. An AI app may send it only
+            as stored.
+             */
+      promotion_link?: string | null;
+      /** Values beside the posting columns: the YouTube settings, the record
+            of who marked the item ready, and any key a writer keeps for itself
+            (kept as given). In a merge (`updateContentItemFields`) it is merged
+            one level down, and a key sent as `null` is removed.
+             */
+      extra?: {
+        /** YouTube only. Who can see the upload. */
+        Visibility?: ("private" | "unlisted" | "public") | null;
+        /** YouTube only. Whether the upload is a Short. */
+        Short?: ("yes" | "no") | null;
+        /** YouTube only. Whether the upload is shared to the channel's community. */
+        Community?: ("yes" | "no") | null;
+        /** Record key: who marked the item ready and when, as
+                `<who> at <time>`, written when a person marks it ready in the
+                app. Display only; it approves nothing. An AI app may send it
+                only as stored.
+                 */
+        "Approved by"?: string | null;
+        [key: string]: any;
+      } | null;
+      [key: string]: any;
+    };
     /** Optimistic-concurrency precondition for update: when supplied,
         the update applies only when the stored fingerprint still
         matches, and is refused with a 409 otherwise. Ignored on
         insert.
          */
     expectedFingerprint?: string;
-    /** The item's own rules of engagement, which can only tighten the
-        rules its profile and platform run under. Omitted on insert, the
-        item has none; omitted on update, the stored rules are kept;
-        `null` on update clears them.
-         */
-    rulesOfEngagement?: {
-      /** The preset the item asks for. It applies only when it is at
-            least as cautious as the preset its profile and platform
-            resolve to.
-             */
-      preset: "cautious" | "standard" | "brisk";
-      /** Dials changed for this item only. Omitted when none were
-            changed; present, the item's rules read as adjusted.
-             */
-      dials?: {
-        /** Typing and interaction pace. */
-        pace?: "slow" | "normal" | "fast";
-        /** Least time, in seconds, between two public actions on one platform for one profile. */
-        minDelaySeconds?: number;
-        /** Local hours with no public actions. */
-        quietHours?: {
-          /** Local hour the window opens. */
-          start: number;
-          /** Local hour the window closes. */
-          end: number;
-        };
-        /** Share of each built-in daily cap the item may use, above 0 and at most 1. */
-        capFraction?: number;
-        /** Whether the item runs without pointer movement. */
-        noMouseMove?: boolean;
-      };
-    } | null;
-    /** ID of the thread's root item. Read on insert; on update it must
-        be omitted or equal the stored value.
-         */
-    threadId?: string;
-    /** ID of the item this item answers directly: the root named by
-        `threadId` or an item of the same thread. Requires `threadId`.
-        Read on insert; on update it must be omitted or equal the stored
-        value.
-         */
-    replyToId?: string;
-    /** Position of the item in its thread, the root counting as 0.
-        Required exactly when `threadId` is given. Read on insert; on
-        update it must be omitted or equal the stored value.
-         */
-    threadIndex?: number;
     /** The media assets the item posts, in posting order. Omitted on
         insert means none; omitted on update keeps the stored list (old
         clients send the whole item without it); an empty array clears it.
@@ -13746,9 +18234,12 @@ export type UpdateContentItemApiArg = {
         server stores `inherit` as null). Sending back the unchanged stored value
         is accepted, and an omitted value on update keeps the stored one and is
         never refused. An AI app token never carries that key. Interim: until
-        the upstream policies exist, `inherit` or absent resolves to
-        `required`, and the item's approval source is `item` for an
-        explicit value or `fallback` for `inherit` or absent.
+        the upstream policies exist, `inherit` or absent resolves by the
+        organization's plan (to `required` when the plan has publish
+        approval and the writer lacks Decide Content Item Approvals,
+        narrowed by the token's scopes, to `not_required` otherwise), and
+        the item's approval source is `item` for an explicit value or
+        `fallback` for `inherit` or absent.
          */
     approvalPolicy?: "required" | "not_required" | "inherit";
   };
@@ -13761,6 +18252,605 @@ export type DeleteContentItemApiArg = {
     delete applies only when the stored fingerprint still matches.
      */
   expectedFingerprint?: string;
+};
+export type UpdateContentItemFieldsApiResponse = /** status 200 Content item updated */ {
+  /** Server-generated content item ID. */
+  id: string;
+  /** Owning organization ID. Derived from the authenticated session, never client-settable. */
+  organizationId: string;
+  /** ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name.
+   */
+  profile: string;
+  /** Row number of the content item, unique across the live content items of the organization. */
+  rowNumber: number;
+  /** Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates.
+   */
+  fingerprint: string;
+  /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
+   */
+  data?: {
+    /** The platform an item posts to: the platforms the posting client
+        publishes to, each spelled once in canonical lower case. Bluesky is
+        `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+        `layer5` and `meshery` name blog platforms the posting run does not
+        publish to: such an item stays queued and is refused at posting time.
+        The enum lists only these canonical values, which generated clients
+        and the hosted MCP server send. Matching is case-insensitive: on
+        create, replace and merge the server accepts a listed platform in
+        any case, and `bsky`, and stores the canonical value (lowercased,
+        `bsky` as `bluesky`); a stored value is answered in that form. An
+        unknown platform is refused with 400.
+         */
+    platform?:
+      | "linkedin"
+      | "x"
+      | "twitter"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "youtube"
+      | "layer5"
+      | "meshery";
+    /** Marked ready: the first posting gate. `true` lets the posting
+        client post the item once no hold is open (the typed `approved`
+        of the item is true); absent, `null` or `false` keeps it a draft
+        that never posts. Only a boolean is accepted: a text value such
+        as "no" would read as ready to an older posting client.
+         */
+    approved?: boolean | null;
+    /** The earliest time the item may post, an RFC 3339 time with a
+        zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+        or `null`, the item posts at the next posting run once both
+        gates are open.
+         */
+    promote_on?: string | null;
+    /** The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+        (a text post) and Slack, the comment text when `comment_on` is
+        set, the description of a YouTube upload, and the text of a
+        Hacker News text submission.
+         */
+    message_text?: string | null;
+    /** The title of a Hacker News submission, a Reddit post or a
+        YouTube upload. Unused on the other platforms.
+         */
+    title?: string | null;
+    /** Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+        a person (`@name`) or a Slack link on Slack; the link a Hacker
+        News submission points at; on LinkedIn, the name of one of the
+        profile's configured Group or Page destinations. Absent, the
+        item posts to the profile's own feed.
+         */
+    destination?: string | null;
+    /** The pre-encoded form of a LinkedIn feed post, when the item
+        carries one; the posting client passes it with `message_text`.
+        Unused on the other platforms.
+         */
+    encoded_post?: string | null;
+    /** An http or https link to the image to attach on X or LinkedIn,
+        fetched without credentials when the item posts.
+         */
+    image_url?: string | null;
+    /** An http or https link to the video to attach on X or LinkedIn,
+        or to upload to YouTube, fetched without credentials.
+         */
+    video_url?: string | null;
+    /** A shared Google Drive link to the image, used when `image_url`
+        is empty; the posting client turns it into a direct download
+        link and fetches it without credentials.
+         */
+    gdrive_link?: string | null;
+    /** The post to amplify instead of writing a new one: a link to an
+        X or LinkedIn post to repost (with `message_text` as the
+        repost's own words when set), or the GitHub issue or pull
+        request to react to. A profile never amplifies its own post.
+         */
+    amplify?: string | null;
+    /** A link to the post to comment on with `message_text`, on
+        LinkedIn, X, Reddit, Hacker News or YouTube.
+         */
+    comment_on?: string | null;
+    /** Result key, written by the posting client: when the item was
+        posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+        zone, `<profile>: <time>` entries joined by `; ` for an item
+        addressed to every profile, or `clicked, outcome not read
+        <time>` when a submission's outcome could not be read. Set means
+        posted: the item is not posted again. An AI app may send it only
+        as stored.
+         */
+    date_promoted?: string | null;
+    /** Result key, written by the posting client: the link of the
+        published post, or `<profile>: <link>` entries joined by `; ` for
+        an item addressed to every profile. An AI app may send it only
+        as stored.
+         */
+    promotion_link?: string | null;
+    /** Values beside the posting columns: the YouTube settings, the record
+        of who marked the item ready, and any key a writer keeps for itself
+        (kept as given). In a merge (`updateContentItemFields`) it is merged
+        one level down, and a key sent as `null` is removed.
+         */
+    extra?: {
+      /** YouTube only. Who can see the upload. */
+      Visibility?: ("private" | "unlisted" | "public") | null;
+      /** YouTube only. Whether the upload is a Short. */
+      Short?: ("yes" | "no") | null;
+      /** YouTube only. Whether the upload is shared to the channel's community. */
+      Community?: ("yes" | "no") | null;
+      /** Record key: who marked the item ready and when, as
+            `<who> at <time>`, written when a person marks it ready in the
+            app. Display only; it approves nothing. An AI app may send it
+            only as stored.
+             */
+      "Approved by"?: string | null;
+      [key: string]: any;
+    } | null;
+    [key: string]: any;
+  };
+  /** Timestamp of content item creation. */
+  createdAt: string;
+  /** Timestamp of last content item modification. */
+  updatedAt: string;
+  /** Timestamp when the content item was soft-deleted. */
+  deletedAt?: string | null;
+  /** ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
+   */
+  createdBy?: string;
+  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
+   */
+  mediaAssetIds?: string[];
+  /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
+   */
+  approved?: boolean;
+  /** OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
+   */
+  createdByClient?: string;
+  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+   */
+  approvalPolicy?: "required" | "not_required" | "inherit";
+  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
+   */
+  approvalRequired?: boolean;
+  /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+   */
+  approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
+  /** When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
+   */
+  retractedAt?: string | null;
+  /** ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.
+   */
+  retractedBy?: string;
+  /** OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted.
+   */
+  retractedByClient?: string;
+  /** The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent.
+   */
+  retractionReason?: string;
+};
+export type UpdateContentItemFieldsApiArg = {
+  /** Content item ID */
+  contentItemId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** ID of the owning profile, as in `ContentItemPayload.profile`.
+        Omitted keeps the stored one.
+         */
+    profile?: string;
+    /** Row number of the content item, unique across the live content
+        items of the organization. Omitted keeps the stored one.
+         */
+    rowNumber?: number;
+    /** The `data` keys to change (`ContentItemData`). Each key sent
+        replaces the stored key, each key not sent is kept, and a key
+        sent as `null` is removed. `extra` is merged the same way one
+        level down.
+         */
+    data?: {
+      /** The platform an item posts to: the platforms the posting client
+            publishes to, each spelled once in canonical lower case. Bluesky is
+            `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+            `layer5` and `meshery` name blog platforms the posting run does not
+            publish to: such an item stays queued and is refused at posting time.
+            The enum lists only these canonical values, which generated clients
+            and the hosted MCP server send. Matching is case-insensitive: on
+            create, replace and merge the server accepts a listed platform in
+            any case, and `bsky`, and stores the canonical value (lowercased,
+            `bsky` as `bluesky`); a stored value is answered in that form. An
+            unknown platform is refused with 400.
+             */
+      platform?:
+        | "linkedin"
+        | "x"
+        | "twitter"
+        | "reddit"
+        | "hn"
+        | "slack"
+        | "bluesky"
+        | "github"
+        | "youtube"
+        | "layer5"
+        | "meshery";
+      /** Marked ready: the first posting gate. `true` lets the posting
+            client post the item once no hold is open (the typed `approved`
+            of the item is true); absent, `null` or `false` keeps it a draft
+            that never posts. Only a boolean is accepted: a text value such
+            as "no" would read as ready to an older posting client.
+             */
+      approved?: boolean | null;
+      /** The earliest time the item may post, an RFC 3339 time with a
+            zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+            or `null`, the item posts at the next posting run once both
+            gates are open.
+             */
+      promote_on?: string | null;
+      /** The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+            (a text post) and Slack, the comment text when `comment_on` is
+            set, the description of a YouTube upload, and the text of a
+            Hacker News text submission.
+             */
+      message_text?: string | null;
+      /** The title of a Hacker News submission, a Reddit post or a
+            YouTube upload. Unused on the other platforms.
+             */
+      title?: string | null;
+      /** Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+            a person (`@name`) or a Slack link on Slack; the link a Hacker
+            News submission points at; on LinkedIn, the name of one of the
+            profile's configured Group or Page destinations. Absent, the
+            item posts to the profile's own feed.
+             */
+      destination?: string | null;
+      /** The pre-encoded form of a LinkedIn feed post, when the item
+            carries one; the posting client passes it with `message_text`.
+            Unused on the other platforms.
+             */
+      encoded_post?: string | null;
+      /** An http or https link to the image to attach on X or LinkedIn,
+            fetched without credentials when the item posts.
+             */
+      image_url?: string | null;
+      /** An http or https link to the video to attach on X or LinkedIn,
+            or to upload to YouTube, fetched without credentials.
+             */
+      video_url?: string | null;
+      /** A shared Google Drive link to the image, used when `image_url`
+            is empty; the posting client turns it into a direct download
+            link and fetches it without credentials.
+             */
+      gdrive_link?: string | null;
+      /** The post to amplify instead of writing a new one: a link to an
+            X or LinkedIn post to repost (with `message_text` as the
+            repost's own words when set), or the GitHub issue or pull
+            request to react to. A profile never amplifies its own post.
+             */
+      amplify?: string | null;
+      /** A link to the post to comment on with `message_text`, on
+            LinkedIn, X, Reddit, Hacker News or YouTube.
+             */
+      comment_on?: string | null;
+      /** Result key, written by the posting client: when the item was
+            posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+            zone, `<profile>: <time>` entries joined by `; ` for an item
+            addressed to every profile, or `clicked, outcome not read
+            <time>` when a submission's outcome could not be read. Set means
+            posted: the item is not posted again. An AI app may send it only
+            as stored.
+             */
+      date_promoted?: string | null;
+      /** Result key, written by the posting client: the link of the
+            published post, or `<profile>: <link>` entries joined by `; ` for
+            an item addressed to every profile. An AI app may send it only
+            as stored.
+             */
+      promotion_link?: string | null;
+      /** Values beside the posting columns: the YouTube settings, the record
+            of who marked the item ready, and any key a writer keeps for itself
+            (kept as given). In a merge (`updateContentItemFields`) it is merged
+            one level down, and a key sent as `null` is removed.
+             */
+      extra?: {
+        /** YouTube only. Who can see the upload. */
+        Visibility?: ("private" | "unlisted" | "public") | null;
+        /** YouTube only. Whether the upload is a Short. */
+        Short?: ("yes" | "no") | null;
+        /** YouTube only. Whether the upload is shared to the channel's community. */
+        Community?: ("yes" | "no") | null;
+        /** Record key: who marked the item ready and when, as
+                `<who> at <time>`, written when a person marks it ready in the
+                app. Display only; it approves nothing. An AI app may send it
+                only as stored.
+                 */
+        "Approved by"?: string | null;
+        [key: string]: any;
+      } | null;
+      [key: string]: any;
+    };
+    /** The fingerprint of the item as last read. Required: a value that
+        no longer matches the stored fingerprint refuses the write with a
+        409 and nothing changes.
+         */
+    expectedFingerprint: string;
+    /** Replaces the stored list when sent, in posting order; an empty
+        array clears it; omitted keeps it. Every id must name a live
+        `ready` media asset of the session organization, else 400.
+         */
+    mediaAssetIds?: string[];
+    /** As in `ContentItemPayload.approvalPolicy`: omitted keeps the
+        stored value, and a caller without Decide Content Item Approvals
+        that sends a value different from the stored one is refused with
+        a 403.
+         */
+    approvalPolicy?: "required" | "not_required" | "inherit";
+  };
+};
+export type RetractContentItemApiResponse =
+  /** status 200 Content item retracted, or already out of the queue and left as it was */ {
+    /** Server-generated content item ID. */
+    id: string;
+    /** Owning organization ID. Derived from the authenticated session, never client-settable. */
+    organizationId: string;
+    /** ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name.
+     */
+    profile: string;
+    /** Row number of the content item, unique across the live content items of the organization. */
+    rowNumber: number;
+    /** Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates.
+     */
+    fingerprint: string;
+    /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
+     */
+    data?: {
+      /** The platform an item posts to: the platforms the posting client
+        publishes to, each spelled once in canonical lower case. Bluesky is
+        `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+        `layer5` and `meshery` name blog platforms the posting run does not
+        publish to: such an item stays queued and is refused at posting time.
+        The enum lists only these canonical values, which generated clients
+        and the hosted MCP server send. Matching is case-insensitive: on
+        create, replace and merge the server accepts a listed platform in
+        any case, and `bsky`, and stores the canonical value (lowercased,
+        `bsky` as `bluesky`); a stored value is answered in that form. An
+        unknown platform is refused with 400.
+         */
+      platform?:
+        | "linkedin"
+        | "x"
+        | "twitter"
+        | "reddit"
+        | "hn"
+        | "slack"
+        | "bluesky"
+        | "github"
+        | "youtube"
+        | "layer5"
+        | "meshery";
+      /** Marked ready: the first posting gate. `true` lets the posting
+        client post the item once no hold is open (the typed `approved`
+        of the item is true); absent, `null` or `false` keeps it a draft
+        that never posts. Only a boolean is accepted: a text value such
+        as "no" would read as ready to an older posting client.
+         */
+      approved?: boolean | null;
+      /** The earliest time the item may post, an RFC 3339 time with a
+        zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+        or `null`, the item posts at the next posting run once both
+        gates are open.
+         */
+      promote_on?: string | null;
+      /** The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+        (a text post) and Slack, the comment text when `comment_on` is
+        set, the description of a YouTube upload, and the text of a
+        Hacker News text submission.
+         */
+      message_text?: string | null;
+      /** The title of a Hacker News submission, a Reddit post or a
+        YouTube upload. Unused on the other platforms.
+         */
+      title?: string | null;
+      /** Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+        a person (`@name`) or a Slack link on Slack; the link a Hacker
+        News submission points at; on LinkedIn, the name of one of the
+        profile's configured Group or Page destinations. Absent, the
+        item posts to the profile's own feed.
+         */
+      destination?: string | null;
+      /** The pre-encoded form of a LinkedIn feed post, when the item
+        carries one; the posting client passes it with `message_text`.
+        Unused on the other platforms.
+         */
+      encoded_post?: string | null;
+      /** An http or https link to the image to attach on X or LinkedIn,
+        fetched without credentials when the item posts.
+         */
+      image_url?: string | null;
+      /** An http or https link to the video to attach on X or LinkedIn,
+        or to upload to YouTube, fetched without credentials.
+         */
+      video_url?: string | null;
+      /** A shared Google Drive link to the image, used when `image_url`
+        is empty; the posting client turns it into a direct download
+        link and fetches it without credentials.
+         */
+      gdrive_link?: string | null;
+      /** The post to amplify instead of writing a new one: a link to an
+        X or LinkedIn post to repost (with `message_text` as the
+        repost's own words when set), or the GitHub issue or pull
+        request to react to. A profile never amplifies its own post.
+         */
+      amplify?: string | null;
+      /** A link to the post to comment on with `message_text`, on
+        LinkedIn, X, Reddit, Hacker News or YouTube.
+         */
+      comment_on?: string | null;
+      /** Result key, written by the posting client: when the item was
+        posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+        zone, `<profile>: <time>` entries joined by `; ` for an item
+        addressed to every profile, or `clicked, outcome not read
+        <time>` when a submission's outcome could not be read. Set means
+        posted: the item is not posted again. An AI app may send it only
+        as stored.
+         */
+      date_promoted?: string | null;
+      /** Result key, written by the posting client: the link of the
+        published post, or `<profile>: <link>` entries joined by `; ` for
+        an item addressed to every profile. An AI app may send it only
+        as stored.
+         */
+      promotion_link?: string | null;
+      /** Values beside the posting columns: the YouTube settings, the record
+        of who marked the item ready, and any key a writer keeps for itself
+        (kept as given). In a merge (`updateContentItemFields`) it is merged
+        one level down, and a key sent as `null` is removed.
+         */
+      extra?: {
+        /** YouTube only. Who can see the upload. */
+        Visibility?: ("private" | "unlisted" | "public") | null;
+        /** YouTube only. Whether the upload is a Short. */
+        Short?: ("yes" | "no") | null;
+        /** YouTube only. Whether the upload is shared to the channel's community. */
+        Community?: ("yes" | "no") | null;
+        /** Record key: who marked the item ready and when, as
+            `<who> at <time>`, written when a person marks it ready in the
+            app. Display only; it approves nothing. An AI app may send it
+            only as stored.
+             */
+        "Approved by"?: string | null;
+        [key: string]: any;
+      } | null;
+      [key: string]: any;
+    };
+    /** Timestamp of content item creation. */
+    createdAt: string;
+    /** Timestamp of last content item modification. */
+    updatedAt: string;
+    /** Timestamp when the content item was soft-deleted. */
+    deletedAt?: string | null;
+    /** ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
+     */
+    createdBy?: string;
+    /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
+     */
+    mediaAssetIds?: string[];
+    /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
+     */
+    approved?: boolean;
+    /** OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
+     */
+    createdByClient?: string;
+    /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+     */
+    approvalPolicy?: "required" | "not_required" | "inherit";
+    /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
+     */
+    approvalRequired?: boolean;
+    /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+     */
+    approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
+    /** When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
+     */
+    retractedAt?: string | null;
+    /** ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.
+     */
+    retractedBy?: string;
+    /** OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted.
+     */
+    retractedByClient?: string;
+    /** The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent.
+     */
+    retractionReason?: string;
+  };
+export type RetractContentItemApiArg = {
+  /** Content item ID */
+  contentItemId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** When sent, the retraction applies only while the stored
+        fingerprint still matches, and is refused with a 409 otherwise
+        (an item already out of the queue is answered without the
+        check).
+         */
+    expectedFingerprint?: string;
+    /** Why the item was taken out of the queue, shown to the person who
+        decides its request. Stored as `retractionReason`.
+         */
+    reason?: string;
+  };
+};
+export type ListContentMetricsApiResponse = /** status 200 A page of daily content figures */ {
+  /** The rows on this page, in the order the operation states. */
+  contentMetrics: {
+    /** Owning organization ID. */
+    organizationId: string;
+    /** The platform the page belongs to (today only `linkedin` produces these exports). */
+    platform: string;
+    /** The page the figures describe, named as the source export names it. */
+    subject: string;
+    /** The day the figures describe, as an ISO calendar date. */
+    readingDate: string;
+    /** Organic impressions that day; null when the export's cell is blank. */
+    impressionsOrganic?: number | null;
+    /** Sponsored impressions that day; null when the export's cell is blank. */
+    impressionsSponsored?: number | null;
+    /** All impressions that day; null when the export's cell is blank. */
+    impressions?: number | null;
+    /** Unique impressions that day (the export reports this figure for organic only); null when the export's cell is blank. */
+    uniqueImpressions?: number | null;
+    /** Organic clicks that day; null when the export's cell is blank. */
+    clicksOrganic?: number | null;
+    /** Sponsored clicks that day; null when the export's cell is blank. */
+    clicksSponsored?: number | null;
+    /** All clicks that day; null when the export's cell is blank. */
+    clicks?: number | null;
+    /** Organic reactions that day, net of reactions withdrawn. LinkedIn counts a withdrawn reaction as organic even when it was given to sponsored content, so the figure is negative on a day more reactions were withdrawn than given. Null when the export's cell is blank. */
+    reactionsOrganic?: number | null;
+    /** Sponsored reactions that day; null when the export's cell is blank. */
+    reactionsSponsored?: number | null;
+    /** All reactions that day, net of the withdrawals the organic figure carries, so it can be negative. Null when the export's cell is blank. */
+    reactions?: number | null;
+    /** Organic comments that day, net of comments deleted. LinkedIn counts a deleted comment as organic even when it was made on sponsored content, so the figure is negative on a day more comments were deleted than made. Null when the export's cell is blank. */
+    commentsOrganic?: number | null;
+    /** Sponsored comments that day; null when the export's cell is blank. */
+    commentsSponsored?: number | null;
+    /** All comments that day, net of the deletions the organic figure carries, so it can be negative. Null when the export's cell is blank. */
+    comments?: number | null;
+    /** Organic reposts that day, net of reposts undone. LinkedIn counts an undone repost as organic even when it was of sponsored content, so the figure is negative on a day more reposts were undone than made. Null when the export's cell is blank. */
+    repostsOrganic?: number | null;
+    /** Sponsored reposts that day; null when the export's cell is blank. */
+    repostsSponsored?: number | null;
+    /** All reposts that day, net of the undone reposts the organic figure carries, so it can be negative. Null when the export's cell is blank. */
+    reposts?: number | null;
+    /** Organic engagement rate that day, as the export reports it: the day's net organic engagements over its impressions, so it is negative when those engagements are. Null when the export's cell is blank. */
+    engagementRateOrganic?: number | null;
+    /** Sponsored engagement rate that day, as the export reports it; null when the export's cell is blank. */
+    engagementRateSponsored?: number | null;
+    /** Overall engagement rate that day, as the export reports it: negative when the day's net engagements are. Null when the export's cell is blank. */
+    engagementRate?: number | null;
+    /** The export file the row was read from; empty when the row did not come from a file export. */
+    sourceFile?: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+  /** When the newest row matching `subject` and `platform` was recorded, whatever the days and the cursor; null when there is none. Rows exist only when a computer imported the page's analytics export, so this says how fresh the figures are. */
+  latestReadingAt: string | null;
+};
+export type ListContentMetricsApiArg = {
+  /** Only rows of this page, by its exact name as the export names it. */
+  subject?: string;
+  /** Only rows on this platform (for example `linkedin`). */
+  platform?: string;
+  /** Only rows whose `readingDate` is on or after this day (an ISO calendar date). */
+  since?: string;
+  /** Only rows whose `readingDate` is on or before this day (an ISO calendar date). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
 };
 export type GetPatternsApiResponse = /** status 200 Designs response */ {
   /** Current page number of the result set. */
@@ -13818,8 +18908,8 @@ export type GetPatternsApiResponse = /** status 200 Designs response */ {
       email: string;
       /** User's first name */
       firstName: string;
-      /** User's last name */
-      lastName: string;
+      /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+      lastName?: string;
       /** URL to user's avatar image */
       avatarUrl?: string;
       /** User account status */
@@ -13991,9 +19081,15 @@ export type GetPatternsApiResponse = /** status 200 Designs response */ {
     /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
      */
     patternFile?: string;
-    /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+    /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
      */
     visibility?: "private" | "public" | "published";
+    /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+     */
+    canEdit?: boolean;
+    /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+     */
+    canShare?: boolean;
     /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
      */
     designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -14095,8 +19191,8 @@ export type UpsertPatternApiResponse = /** status 200 Design saved */ {
     email: string;
     /** User's first name */
     firstName: string;
-    /** User's last name */
-    lastName: string;
+    /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+    lastName?: string;
     /** URL to user's avatar image */
     avatarUrl?: string;
     /** User account status */
@@ -14268,9 +19364,15 @@ export type UpsertPatternApiResponse = /** status 200 Design saved */ {
   /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
    */
   patternFile?: string;
-  /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+  /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
    */
   visibility?: "private" | "public" | "published";
+  /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+   */
+  canEdit?: boolean;
+  /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+   */
+  canShare?: boolean;
   /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
    */
   designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -14341,7 +19443,8 @@ export type UpsertPatternApiArg = {
       /** Raw design body to persist into the `pattern_file` column. See MesheryPattern.patternFile for the transcode boundary note that applies on both writes and reads.
        */
       patternFile?: string;
-      /** Visibility scope of the design. */
+      /** Who may view the design - private, public (anyone with the link, view-only) or published (listed in the catalog).
+       */
       visibility?: "private" | "public" | "published";
       /** Discriminator identifying the source format of the design body, stored in the `source_type` column. Optional on create (the server defaults missing values to `Design`).
        */
@@ -14415,8 +19518,8 @@ export type GetPatternApiResponse = /** status 200 Design response */ {
     email: string;
     /** User's first name */
     firstName: string;
-    /** User's last name */
-    lastName: string;
+    /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+    lastName?: string;
     /** URL to user's avatar image */
     avatarUrl?: string;
     /** User account status */
@@ -14588,9 +19691,15 @@ export type GetPatternApiResponse = /** status 200 Design response */ {
   /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
    */
   patternFile?: string;
-  /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+  /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
    */
   visibility?: "private" | "public" | "published";
+  /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+   */
+  canEdit?: boolean;
+  /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+   */
+  canShare?: boolean;
   /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
    */
   designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -14676,8 +19785,8 @@ export type ClonePatternApiResponse = /** status 200 Design cloned */ {
     email: string;
     /** User's first name */
     firstName: string;
-    /** User's last name */
-    lastName: string;
+    /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+    lastName?: string;
     /** URL to user's avatar image */
     avatarUrl?: string;
     /** User account status */
@@ -14849,9 +19958,15 @@ export type ClonePatternApiResponse = /** status 200 Design cloned */ {
   /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
    */
   patternFile?: string;
-  /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+  /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
    */
   visibility?: "private" | "public" | "published";
+  /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+   */
+  canEdit?: boolean;
+  /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+   */
+  canShare?: boolean;
   /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
    */
   designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -14886,7 +20001,7 @@ export type ClonePatternApiArg = {
     name?: string;
   };
 };
-export type GetDesignPatternFileApiResponse = unknown;
+export type GetDesignPatternFileApiResponse = /** status 200 Design file content */ string;
 export type GetDesignPatternFileApiArg = {
   /** Design (Pattern) ID */
   designId: string;
@@ -14947,8 +20062,8 @@ export type RefreshPatternFromSourceApiResponse =
       email: string;
       /** User's first name */
       firstName: string;
-      /** User's last name */
-      lastName: string;
+      /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+      lastName?: string;
       /** URL to user's avatar image */
       avatarUrl?: string;
       /** User account status */
@@ -15120,9 +20235,15 @@ export type RefreshPatternFromSourceApiResponse =
     /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
      */
     patternFile?: string;
-    /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+    /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
      */
     visibility?: "private" | "public" | "published";
+    /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+     */
+    canEdit?: boolean;
+    /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+     */
+    canShare?: boolean;
     /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
      */
     designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -15203,8 +20324,8 @@ export type UpdatePatternSourceApiResponse =
       email: string;
       /** User's first name */
       firstName: string;
-      /** User's last name */
-      lastName: string;
+      /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+      lastName?: string;
       /** URL to user's avatar image */
       avatarUrl?: string;
       /** User account status */
@@ -15376,9 +20497,15 @@ export type UpdatePatternSourceApiResponse =
     /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
      */
     patternFile?: string;
-    /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+    /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
      */
     visibility?: "private" | "public" | "published";
+    /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+     */
+    canEdit?: boolean;
+    /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+     */
+    canShare?: boolean;
     /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
      */
     designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -15471,8 +20598,8 @@ export type ImportDesignApiResponse =
       email: string;
       /** User's first name */
       firstName: string;
-      /** User's last name */
-      lastName: string;
+      /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+      lastName?: string;
       /** URL to user's avatar image */
       avatarUrl?: string;
       /** User account status */
@@ -15644,9 +20771,15 @@ export type ImportDesignApiResponse =
     /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
      */
     patternFile?: string;
-    /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+    /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
      */
     visibility?: "private" | "public" | "published";
+    /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+     */
+    canEdit?: boolean;
+    /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+     */
+    canShare?: boolean;
     /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
      */
     designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -15746,8 +20879,8 @@ export type GetGithubImportedDesignsApiResponse = /** status 200 Imported design
       email: string;
       /** User's first name */
       firstName: string;
-      /** User's last name */
-      lastName: string;
+      /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+      lastName?: string;
       /** URL to user's avatar image */
       avatarUrl?: string;
       /** User account status */
@@ -15919,9 +21052,15 @@ export type GetGithubImportedDesignsApiResponse = /** status 200 Imported design
     /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
      */
     patternFile?: string;
-    /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+    /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
      */
     visibility?: "private" | "public" | "published";
+    /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+     */
+    canEdit?: boolean;
+    /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+     */
+    canShare?: boolean;
     /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
      */
     designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -16013,8 +21152,8 @@ export type ImportGithubRepositoryApiResponse =
         email: string;
         /** User's first name */
         firstName: string;
-        /** User's last name */
-        lastName: string;
+        /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+        lastName?: string;
         /** URL to user's avatar image */
         avatarUrl?: string;
         /** User account status */
@@ -16186,9 +21325,15 @@ export type ImportGithubRepositoryApiResponse =
       /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
        */
       patternFile?: string;
-      /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+      /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
        */
       visibility?: "private" | "public" | "published";
+      /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+       */
+      canEdit?: boolean;
+      /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+       */
+      canShare?: boolean;
       /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
        */
       designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -16231,7 +21376,7 @@ export type ImportGithubRepositoryApiResponse =
       category: string;
       /** Human-readable summary of what happened. */
       description: string;
-      /** Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent.
+      /** Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system).
        */
       metadata: {
         [key: string]: any;
@@ -16396,8 +21541,8 @@ export type GetCatalogContentApiResponse = /** status 200 Catalog content page *
       email: string;
       /** User's first name */
       firstName: string;
-      /** User's last name */
-      lastName: string;
+      /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+      lastName?: string;
       /** URL to user's avatar image */
       avatarUrl?: string;
       /** User account status */
@@ -16569,9 +21714,15 @@ export type GetCatalogContentApiResponse = /** status 200 Catalog content page *
     /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
      */
     patternFile?: string;
-    /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+    /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
      */
     visibility?: "private" | "public" | "published";
+    /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+     */
+    canEdit?: boolean;
+    /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+     */
+    canShare?: boolean;
     /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
      */
     designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -16619,7 +21770,7 @@ export type GetCatalogContentApiResponse = /** status 200 Catalog content page *
     location?: {
       [key: string]: string;
     };
-    /** Visibility scope (private, public, published). */
+    /** Visibility scope (private, public, published). public is view-only; editing is reported by canEdit. */
     visibility?: "private" | "public" | "published";
     /** Catalog metadata attached to the filter when published. */
     catalogData?: {
@@ -16650,6 +21801,8 @@ export type GetCatalogContentApiResponse = /** status 200 Catalog content page *
     createdAt: string;
     /** Timestamp of last filter modification. */
     updatedAt: string;
+    /** Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+    canEdit?: boolean;
   }[];
   /** Model-by-count aggregates for the catalog page. */
   modelsCount?: {
@@ -16713,8 +21866,8 @@ export type PublishCatalogContentApiResponse = /** status 200 Catalog request re
     email: string;
     /** User's first name */
     firstName: string;
-    /** User's last name */
-    lastName: string;
+    /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+    lastName?: string;
     /** URL to user's avatar image */
     avatarUrl?: string;
     /** User account status */
@@ -16924,8 +22077,8 @@ export type UnPublishCatalogContentApiResponse = /** status 200 Catalog request 
     email: string;
     /** User's first name */
     firstName: string;
-    /** User's last name */
-    lastName: string;
+    /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+    lastName?: string;
     /** URL to user's avatar image */
     avatarUrl?: string;
     /** User account status */
@@ -17131,14 +22284,53 @@ export type DenyCatalogRequestApiArg = {
     [key: string]: any;
   };
 };
-export type HandleResourceShareApiResponse = /** status 200 Resource access mapping */ {
-  [key: string]: any;
-};
+export type HandleResourceShareApiResponse =
+  /** status 200 The access records this request granted and revoked. Null when the request changed no record. */
+    | {
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        id: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        actorId: string;
+        /** Whether actorId names a user or a team. */
+        actorType: "user" | "team";
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        resourceId: string;
+        /** Kind of the shared resource - pattern (a design), filter or view. */
+        resourceType: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        owner: string;
+        /** When the record was created. */
+        createdAt: string;
+        /** When the record was last changed. */
+        updatedAt: string;
+        /** When access was revoked. Null or absent while the grant is live. */
+        deletedAt?: string | null;
+      }[]
+    | null;
 export type HandleResourceShareApiArg = {
+  /** Kind of resource being shared - pattern (a design), filter or view. */
   resourceType: string;
+  /** ID of the resource being shared. */
   resourceId: string;
   body: {
-    [key: string]: any;
+    /** Actors to grant access to. May be empty. */
+    grantAccess: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      actorId: string;
+      /** Whether actorId names a user or a team. */
+      actorType: "user" | "team";
+    }[];
+    /** Actors to revoke access from. May be empty. */
+    revokeAccess: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      actorId: string;
+      /** Whether actorId names a user or a team. */
+      actorType: "user" | "team";
+    }[];
+    /** Whether to notify the affected actors of the change. */
+    notifyUsers: boolean;
+    /** Sets the design's editorsCanShare setting; omit to leave it as stored. Designs only, and only the owner or a provider administrator may send it. A server refuses the whole request with 400 when the resource is not a design, and with 403 when the caller is anyone else. The answer lists access records only, so read the design to confirm the stored value. */
+    editorsCanShare?: boolean;
   };
 };
 export type GetResourceAccessActorsByTypeApiResponse = /** status 200 Resource access actors */ {
@@ -17165,8 +22357,8 @@ export type ShareDesignApiArg = {
     contentType: "pattern" | "filter" | "view";
     /** Email addresses of the recipients to share this content with. */
     emails: string[];
-    /** When true, flip visibility to public and send invitation emails to
-        the recipients. When false, revert visibility to private.
+    /** When true, flip visibility to public (view-only) and send
+        invitation emails to the recipients. When false, revert visibility to private.
          */
     share: boolean;
   };
@@ -17212,8 +22404,8 @@ export type GetCatalogRequestApiResponse = /** status 200 Catalog requests page 
       email: string;
       /** User's first name */
       firstName: string;
-      /** User's last name */
-      lastName: string;
+      /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+      lastName?: string;
       /** URL to user's avatar image */
       avatarUrl?: string;
       /** User account status */
@@ -18038,7 +23230,7 @@ export type GetEventsOfWorkspaceApiResponse = /** status 200 Workspace events */
     /** Read state of the event (see Event.status). MeshKit records new events as `unread`, and acknowledged ones become `read`; consumers must tolerate other values.
      */
     status?: string;
-    /** Event-specific details, the same nullable free-form map as Event.metadata. `null` when the producer attached none. On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired.
+    /** Event-specific details, the same nullable free-form map as Event.metadata. `null` when the producer attached none. On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system).
      */
     metadata?: {
       [key: string]: any;
@@ -18048,6 +23240,8 @@ export type GetEventsOfWorkspaceApiResponse = /** status 200 Workspace events */
     /** Timestamp when the event was soft-deleted; omitted when it was not (see Event.deletedAt). */
     deletedAt?: string | null;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetEventsOfWorkspaceApiArg = {
   /** Workspace ID */
@@ -18073,7 +23267,7 @@ export type GetEventsAggregateApiArg = {
   cumulative?: boolean;
 };
 export type CreateEventApiResponse =
-  /** status 200 The event the create resolved to. When no new event was recorded, that is the one already recorded under this caller's `idempotencyKey` (`replayed`, unchanged) or, for a call that identifies a user, the open event of this `correlationKey` with the occurrence counted (`incremented`), or that event closed by the payload's `resolvedAt`, with its `severity` and `description` replaced by the payload's when the payload carries them (an omitted field keeps the stored value) and its `lastSeenAt` brought forward (`resolved`). A call that identifies no user records a new event instead, with the correlation fields stored exactly as sent. A server MAY also answer a legacy create, one carrying neither `correlationKey` nor `idempotencyKey`, with 200 and `Event-Disposition: created`, returning the event it just recorded, for compatibility with released Meshery Servers that treat any non-200 answer as failure. Clients accept any 2xx and read `Event-Disposition` rather than the status code to tell created from replayed.
+  /** status 200 The event the create resolved to. When no new event was recorded, that is the one already recorded under this caller's `idempotencyKey` (`replayed`, unchanged) or, for a call that identifies a user, the open event of this `correlationKey` with the occurrence counted (`incremented`), or that event closed by the payload's `resolvedAt`, with its `severity` and `description` replaced by the payload's when the payload carries them (an omitted field keeps the stored value) and its `lastSeenAt` brought forward (`resolved`). A call that identifies no user records a new event instead, with the correlation fields stored exactly as sent. A server MAY also answer a legacy create, one carrying neither `correlationKey` nor `idempotencyKey`, with 200 and `Event-Disposition: created`, returning the event it just recorded, for compatibility with released Meshery Servers that treat any non-200 answer as failure. Clients accept any 2xx and read `Event-Disposition` rather than the status code to tell created from replayed. A server MAY answer a public special token call with 200 and no body, whichever keys it carries; that call then cannot read back the organization its event was stored in.
      */
     | {
         /** Event ID. */
@@ -18086,7 +23280,7 @@ export type CreateEventApiResponse =
         category: string;
         /** Human-readable summary of what happened. */
         description: string;
-        /** Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent.
+        /** Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system).
          */
         metadata: {
           [key: string]: any;
@@ -18156,7 +23350,7 @@ export type CreateEventApiResponse =
         category: string;
         /** Human-readable summary of what happened. */
         description: string;
-        /** Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent.
+        /** Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system).
          */
         metadata: {
           [key: string]: any;
@@ -18215,6 +23409,8 @@ export type CreateEventApiResponse =
         parentId?: string;
       };
 export type CreateEventApiArg = {
+  /** Organization the created event is stored in, by ID (a UUID), for a signed-in caller who is a live member of it. A header naming an organization the caller is not in is not refused and gives no organization; an empty or malformed value counts as no header. A holder of View All Organizations may name any organization. `all` is accepted only from that holder on the canonical host, and then stores the event in the organization its own fields resolve to, even over the caller's selection. The public special token's requests ignore the header. The full order is in docs/event-organization-contract.md. This create never answers 404 or 409 over the organization, so a mistyped or stale ID is detectable only in the returned `organizationId`, which a signed-in caller's create answers. A public special token call may get no body (see the create's 200 response), so it cannot read it back. */
+  "X-Current-Orgid"?: string;
   body: {
     /** UUID of the user associated with the event. */
     owner?: string;
@@ -18338,7 +23534,7 @@ export type GetEventsApiResponse = /** status 200 Events page */ {
     /** Read state of the event (see Event.status). MeshKit records new events as `unread`, and acknowledged ones become `read`; consumers must tolerate other values.
      */
     status?: string;
-    /** Event-specific details, the same nullable free-form map as Event.metadata. `null` when the producer attached none. On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired.
+    /** Event-specific details, the same nullable free-form map as Event.metadata. `null` when the producer attached none. On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system).
      */
     metadata?: {
       [key: string]: any;
@@ -18348,12 +23544,18 @@ export type GetEventsApiResponse = /** status 200 Events page */ {
     /** Timestamp when the event was soft-deleted; omitted when it was not (see Event.deletedAt). */
     deletedAt?: string | null;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetEventsApiArg = {
   /** Get responses by page */
   page?: number;
   /** Get responses by pagesize */
   pagesize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -18482,7 +23684,7 @@ export type GetFiltersApiResponse = /** status 200 Filters response */ {
     location?: {
       [key: string]: string;
     };
-    /** Visibility scope (private, public, published). */
+    /** Visibility scope (private, public, published). public is view-only; editing is reported by canEdit. */
     visibility?: "private" | "public" | "published";
     /** Catalog metadata attached to the filter when published. */
     catalogData?: {
@@ -18513,6 +23715,8 @@ export type GetFiltersApiResponse = /** status 200 Filters response */ {
     createdAt: string;
     /** Timestamp of last filter modification. */
     updatedAt: string;
+    /** Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+    canEdit?: boolean;
   }[];
 };
 export type GetFiltersApiArg = {
@@ -18553,7 +23757,7 @@ export type UpsertFilterApiResponse = /** status 200 Filter saved */ {
   location?: {
     [key: string]: string;
   };
-  /** Visibility scope (private, public, published). */
+  /** Visibility scope (private, public, published). public is view-only; editing is reported by canEdit. */
   visibility?: "private" | "public" | "published";
   /** Catalog metadata attached to the filter when published. */
   catalogData?: {
@@ -18584,6 +23788,8 @@ export type UpsertFilterApiResponse = /** status 200 Filter saved */ {
   createdAt: string;
   /** Timestamp of last filter modification. */
   updatedAt: string;
+  /** Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+  canEdit?: boolean;
 };
 export type UpsertFilterApiArg = {
   body: {
@@ -18622,7 +23828,7 @@ export type UpsertFilterApiArg = {
       };
       /** Requested visibility scope. The server may downgrade a
             requested `published` value to `private` for callers that
-            do not own the filter.
+            do not own the filter. `public` is view-only.
              */
       visibility?: "private" | "public" | "published";
       /** Catalog metadata to attach when publishing. */
@@ -18694,7 +23900,7 @@ export type GetFilterApiResponse = /** status 200 Filter response */ {
   location?: {
     [key: string]: string;
   };
-  /** Visibility scope (private, public, published). */
+  /** Visibility scope (private, public, published). public is view-only; editing is reported by canEdit. */
   visibility?: "private" | "public" | "published";
   /** Catalog metadata attached to the filter when published. */
   catalogData?: {
@@ -18725,6 +23931,8 @@ export type GetFilterApiResponse = /** status 200 Filter response */ {
   createdAt: string;
   /** Timestamp of last filter modification. */
   updatedAt: string;
+  /** Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+  canEdit?: boolean;
 };
 export type GetFilterApiArg = {
   /** Filter ID */
@@ -18750,7 +23958,7 @@ export type UpdateFilterApiResponse = /** status 200 Filter updated */ {
   location?: {
     [key: string]: string;
   };
-  /** Visibility scope (private, public, published). */
+  /** Visibility scope (private, public, published). public is view-only; editing is reported by canEdit. */
   visibility?: "private" | "public" | "published";
   /** Catalog metadata attached to the filter when published. */
   catalogData?: {
@@ -18781,6 +23989,8 @@ export type UpdateFilterApiResponse = /** status 200 Filter updated */ {
   createdAt: string;
   /** Timestamp of last filter modification. */
   updatedAt: string;
+  /** Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+  canEdit?: boolean;
 };
 export type UpdateFilterApiArg = {
   /** Filter ID */
@@ -18810,7 +24020,7 @@ export type UpdateFilterApiArg = {
     };
     /** Requested visibility scope. The server may downgrade a
         requested `published` value to `private` for callers that
-        do not own the filter.
+        do not own the filter. `public` is view-only.
          */
     visibility?: "private" | "public" | "published";
     /** Catalog metadata to attach when publishing. */
@@ -18865,7 +24075,7 @@ export type CloneFilterApiResponse = /** status 200 Filter cloned */ {
   location?: {
     [key: string]: string;
   };
-  /** Visibility scope (private, public, published). */
+  /** Visibility scope (private, public, published). public is view-only; editing is reported by canEdit. */
   visibility?: "private" | "public" | "published";
   /** Catalog metadata attached to the filter when published. */
   catalogData?: {
@@ -18896,6 +24106,8 @@ export type CloneFilterApiResponse = /** status 200 Filter cloned */ {
   createdAt: string;
   /** Timestamp of last filter modification. */
   updatedAt: string;
+  /** Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+  canEdit?: boolean;
 };
 export type CloneFilterApiArg = {
   /** Filter ID */
@@ -18907,16 +24119,120 @@ export type CloneFilterApiArg = {
     name?: string;
   };
 };
-export type GetFilterFileApiResponse = unknown;
+export type GetFilterFileApiResponse = /** status 200 Filter file content */ Blob;
 export type GetFilterFileApiArg = {
   /** Filter ID */
   filterId: string;
+};
+export type ListFollowerDemographicsApiResponse = /** status 200 A page of follower demographic rows */ {
+  /** The rows on this page, in the order the operation states. */
+  followerDemographics: {
+    /** Owning organization ID. */
+    organizationId: string;
+    /** The platform the page belongs to (today only `linkedin` produces these exports). */
+    platform: string;
+    /** The page the figures describe, named as the source export names it. */
+    subject: string;
+    /** The day the snapshot describes, as an ISO calendar date. */
+    readingDate: string;
+    /** The breakdown the category belongs to; one value per breakdown sheet the source export carries. */
+    dimension: "location" | "job_function" | "seniority" | "industry" | "company_size";
+    /** The breakdown row's label, verbatim from the source export (e.g. a location or an industry name). */
+    category: string;
+    /** The page's cumulative followers in this category on the snapshot day; null when the export's cell is blank. */
+    followers?: number | null;
+    /** The export file the row was read from; empty when the row did not come from a file export. */
+    sourceFile?: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+  /** When the newest row matching `subject`, `platform` and `dimension` was recorded, whatever the days and the cursor; null when there is none. Rows exist only when a computer imported the page's analytics export, so this says how fresh the figures are. */
+  latestReadingAt: string | null;
+};
+export type ListFollowerDemographicsApiArg = {
+  /** Only rows of this page, by its exact name as the export names it. */
+  subject?: string;
+  /** Only rows on this platform (for example `linkedin`). */
+  platform?: string;
+  /** Only rows of this breakdown. */
+  dimension?: "location" | "job_function" | "seniority" | "industry" | "company_size";
+  /** Only rows whose `readingDate` is on or after this day (an ISO calendar date). */
+  since?: string;
+  /** Only rows whose `readingDate` is on or before this day (an ISO calendar date). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type ListFollowerMetricsApiResponse = /** status 200 A page of daily follower figures */ {
+  /** The rows on this page, in the order the operation states. */
+  followerMetrics: {
+    /** Owning organization ID. */
+    organizationId: string;
+    /** The platform the page belongs to (today only `linkedin` produces these exports). */
+    platform: string;
+    /** The page the figures describe, named as the source export names it. */
+    subject: string;
+    /** The day the figures describe, as an ISO calendar date. */
+    readingDate: string;
+    /** New followers that day from sponsored content; null when the export's cell is blank. */
+    newSponsored?: number | null;
+    /** Net new followers that day from organic content: follows minus unfollows. LinkedIn counts every unfollow as organic, including one of a follow that sponsored content produced, so the figure is negative on a day the page lost more followers than it gained this way. Null when the export's cell is blank. */
+    newOrganic?: number | null;
+    /** New followers that day from auto-invites; null when the export's cell is blank. */
+    newAutoInvited?: number | null;
+    /** Net new followers that day from every source: negative on a day the unfollows the organic figure carries outweigh the day's follows. Null when the export's cell is blank. */
+    newTotal?: number | null;
+    /** The export file the row was read from; empty when the row did not come from a file export. */
+    sourceFile?: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+  /** When the newest row matching `subject` and `platform` was recorded, whatever the days and the cursor; null when there is none. Rows exist only when a computer imported the page's analytics export, so this says how fresh the figures are. */
+  latestReadingAt: string | null;
+};
+export type ListFollowerMetricsApiArg = {
+  /** Only rows of this page, by its exact name as the export names it. */
+  subject?: string;
+  /** Only rows on this platform (for example `linkedin`). */
+  platform?: string;
+  /** Only rows whose `readingDate` is on or after this day (an ISO calendar date). */
+  since?: string;
+  /** Only rows whose `readingDate` is on or before this day (an ISO calendar date). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
 };
 export type GetGithubAppStatusApiResponse = unknown;
 export type GetGithubAppStatusApiArg = void;
 export type GetGithubInstallationRepositoriesApiResponse =
   /** status 200 One page of the installation's repositories. */ {
-    [key: string]: any;
+    /** Number of repositories the installation can access, across all pages. */
+    totalCount: number;
+    /** The repositories on this page. */
+    repositories: {
+      /** GitHub's repository id. */
+      id: number;
+      /** Repository name, without its owner. */
+      name: string;
+      /** Repository as `<owner>/<repo>`. */
+      fullName: string;
+      /** Whether the repository is private. */
+      private: boolean;
+      /** The repository's default branch. */
+      defaultBranch: string;
+      /** URL of the repository on GitHub. */
+      htmlUrl?: string;
+      /** Login of the account that owns the repository. */
+      ownerLogin?: string;
+    }[];
   };
 export type GetGithubInstallationRepositoriesApiArg = {
   /** GitHub App installation id; must be one of the caller's verified installations. */
@@ -18968,7 +24284,7 @@ export type ScanGithubRepositoryApiArg = {
   pageSize?: number;
 };
 export type VerifyGithubRepositoryWorkflowApiResponse = /** status 200 Workflow presence. */ {
-  /** `ok` when no workflow is present; `error` when one is (`fileUrl` names it) or the check failed (`error` says why). */
+  /** `ok` when no workflow is present; `error` when one already exists (`fileUrl` names it). A check GitHub refused or did not answer is the `502` response, not a status. */
   status: "ok" | "error";
   /** URL of the workflow file already present. */
   fileUrl?: string;
@@ -18999,6 +24315,16 @@ export type InstallGithubWorkflowApiArg = {
     repositories: string[];
   };
 };
+export type GetGithubAppInstallationApiResponse = /** status 200 The installation URL and the App's slug. */ {
+  /** `https://github.com/apps/<appSlug>/installations/new`, carrying the issued single-use `state` as a query parameter. */
+  installUrl: string;
+  /** The GitHub App's slug. */
+  appSlug: string;
+};
+export type GetGithubAppInstallationApiArg = {
+  /** Relative path on the calling Meshery Server to return to after the install completes. Validated by Meshery Cloud; see `getGithubAppInstallation`. */
+  returnTo?: string;
+};
 export type StartGithubAuthorizationApiResponse = unknown;
 export type StartGithubAuthorizationApiArg = {
   /** `install` sends the browser to the GitHub App's installation page; `authorize` sends it to GitHub's user-authorization page for the App. */
@@ -19006,7 +24332,7 @@ export type StartGithubAuthorizationApiArg = {
 };
 export type GithubAppCallbackApiResponse = unknown;
 export type GithubAppCallbackApiArg = {
-  /** The single-use state `startGithubAuthorization` issued. */
+  /** The single-use state `startGithubAuthorization` or `getGithubAppInstallation` issued. */
   state: string;
   /** GitHub's one-time authorization code. */
   code?: string;
@@ -19014,6 +24340,221 @@ export type GithubAppCallbackApiArg = {
   installationId?: string;
   /** GitHub's setup action (GitHub's parameter name). */
   setupAction?: "install" | "update" | "request";
+};
+export type GetIdentityProvidersEnvironmentApiResponse =
+  /** status 200 The organization's identity-providers environment. */ {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** Name of the environment. */
+    name: string;
+    /** Description of the environment. */
+    description?: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    orgId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    createdByUserId?: string;
+    /** Time the environment was created. */
+    createdAt?: string;
+    /** Time the environment was last updated. */
+    updatedAt?: string;
+  };
+export type GetIdentityProvidersEnvironmentApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type CreateIdentityProvidersEnvironmentApiResponse =
+  /** status 200 The existing environment, when one has already been created. */
+    | {
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        id: string;
+        /** Name of the environment. */
+        name: string;
+        /** Description of the environment. */
+        description?: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        orgId: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        createdByUserId?: string;
+        /** Time the environment was created. */
+        createdAt?: string;
+        /** Time the environment was last updated. */
+        updatedAt?: string;
+      }
+    | /** status 201 The created environment. */ {
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        id: string;
+        /** Name of the environment. */
+        name: string;
+        /** Description of the environment. */
+        description?: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        orgId: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        createdByUserId?: string;
+        /** Time the environment was created. */
+        createdAt?: string;
+        /** Time the environment was last updated. */
+        updatedAt?: string;
+      };
+export type CreateIdentityProvidersEnvironmentApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type DeleteIdentityProvidersEnvironmentApiResponse = unknown;
+export type DeleteIdentityProvidersEnvironmentApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type ListIdentityProviderConnectionsApiResponse =
+  /** status 200 The organization's identity provider connections. */ {
+    /** The connections. */
+    connections: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      connectionId: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      orgId: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      environmentId: string;
+      /** Which identity provider the connection signs in with. */
+      provider: "github" | "google" | "oidc";
+      /** OAuth scopes requested at sign-in. */
+      scopes?: string[];
+      /** OAuth client ID issued by the identity provider. */
+      clientId: string;
+      /** Always the redaction sentinel `***`, never the stored secret. */
+      clientSecret: string;
+      /** OpenID Connect issuer URL. Present when `provider` is `oidc`. */
+      issuer?: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      createdByUserId?: string;
+      /** Time the connection was created. */
+      createdAt?: string;
+      /** Time the connection was last updated. */
+      updatedAt?: string;
+    }[];
+  };
+export type ListIdentityProviderConnectionsApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type CreateIdentityProviderConnectionApiResponse = /** status 201 The created connection. */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  connectionId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  orgId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  environmentId: string;
+  /** Which identity provider the connection signs in with. */
+  provider: "github" | "google" | "oidc";
+  /** OAuth scopes requested at sign-in. */
+  scopes?: string[];
+  /** OAuth client ID issued by the identity provider. */
+  clientId: string;
+  /** Always the redaction sentinel `***`, never the stored secret. */
+  clientSecret: string;
+  /** OpenID Connect issuer URL. Present when `provider` is `oidc`. */
+  issuer?: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  createdByUserId?: string;
+  /** Time the connection was created. */
+  createdAt?: string;
+  /** Time the connection was last updated. */
+  updatedAt?: string;
+};
+export type CreateIdentityProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  body: {
+    /** Kind of identity provider. */
+    provider: "github" | "google" | "oidc";
+    /** OAuth client ID issued by the identity provider. */
+    clientId: string;
+    /** OAuth client secret. Write-only: responses carry `***` instead. */
+    clientSecret: string;
+    /** OAuth scopes to request at sign-in. */
+    scopes?: string[];
+    /** OpenID Connect issuer URL. Required when `provider` is `oidc`; the schema does not enforce this. */
+    issuer?: string;
+  };
+};
+export type GetIdentityProviderConnectionApiResponse = /** status 200 The connection. */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  connectionId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  orgId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  environmentId: string;
+  /** Which identity provider the connection signs in with. */
+  provider: "github" | "google" | "oidc";
+  /** OAuth scopes requested at sign-in. */
+  scopes?: string[];
+  /** OAuth client ID issued by the identity provider. */
+  clientId: string;
+  /** Always the redaction sentinel `***`, never the stored secret. */
+  clientSecret: string;
+  /** OpenID Connect issuer URL. Present when `provider` is `oidc`. */
+  issuer?: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  createdByUserId?: string;
+  /** Time the connection was created. */
+  createdAt?: string;
+  /** Time the connection was last updated. */
+  updatedAt?: string;
+};
+export type GetIdentityProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  /** The identity provider the connection signs in with. An organization addresses a connection by its provider, not by `connectionId`. */
+  providerId: "github" | "google" | "oidc";
+};
+export type UpdateIdentityProviderConnectionApiResponse = /** status 200 The updated connection. */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  connectionId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  orgId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  environmentId: string;
+  /** Which identity provider the connection signs in with. */
+  provider: "github" | "google" | "oidc";
+  /** OAuth scopes requested at sign-in. */
+  scopes?: string[];
+  /** OAuth client ID issued by the identity provider. */
+  clientId: string;
+  /** Always the redaction sentinel `***`, never the stored secret. */
+  clientSecret: string;
+  /** OpenID Connect issuer URL. Present when `provider` is `oidc`. */
+  issuer?: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  createdByUserId?: string;
+  /** Time the connection was created. */
+  createdAt?: string;
+  /** Time the connection was last updated. */
+  updatedAt?: string;
+};
+export type UpdateIdentityProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  /** The identity provider the connection signs in with. An organization addresses a connection by its provider, not by `connectionId`. */
+  providerId: "github" | "google" | "oidc";
+  body: {
+    /** Kind of identity provider. */
+    provider: "github" | "google" | "oidc";
+    /** OAuth client ID issued by the identity provider. */
+    clientId: string;
+    /** OAuth client secret. Write-only: responses carry `***` instead. */
+    clientSecret: string;
+    /** OAuth scopes to request at sign-in. */
+    scopes?: string[];
+    /** OpenID Connect issuer URL. Required when `provider` is `oidc`; the schema does not enforce this. */
+    issuer?: string;
+  };
+};
+export type DeleteIdentityProviderConnectionApiResponse = unknown;
+export type DeleteIdentityProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  /** The identity provider the connection signs in with. An organization addresses a connection by its provider, not by `connectionId`. */
+  providerId: "github" | "google" | "oidc";
 };
 export type GetInvitationApiResponse = /** status 200 Invitation fetched */ {
   /** Unique identifier for the invitation, also used as the invitation code. */
@@ -19120,8 +24661,8 @@ export type UpdateInvitationApiArg = {
     description?: string;
     /** Email addresses or patterns this invitation is valid for. Optional; omitting it or sending an empty list means any email address may accept the invitation. */
     emails?: string[];
-    /** ID of the organization to which the user is invited. */
-    orgId: string;
+    /** ID of the organization to which the user is invited. Optional; omit it. The server takes the organization from the caller's selected organization, never from this property, and refuses a value that differs from it with a 400. When the caller has all organizations selected, updateInvitation uses the invitation's own organization instead. */
+    orgId?: string;
     /** Timestamp when the invitation expires, if applicable. */
     expiresAt?: string;
     /** Quota for the invitation; limits the number of users that can accept it. */
@@ -19255,8 +24796,8 @@ export type CreateInvitationApiArg = {
     description?: string;
     /** Email addresses or patterns this invitation is valid for. Optional; omitting it or sending an empty list means any email address may accept the invitation. */
     emails?: string[];
-    /** ID of the organization to which the user is invited. */
-    orgId: string;
+    /** ID of the organization to which the user is invited. Optional; omit it. The server takes the organization from the caller's selected organization, never from this property, and refuses a value that differs from it with a 400. When the caller has all organizations selected, updateInvitation uses the invitation's own organization instead. */
+    orgId?: string;
     /** Timestamp when the invitation expires, if applicable. */
     expiresAt?: string;
     /** Quota for the invitation; limits the number of users that can accept it. */
@@ -19478,6 +25019,8 @@ export type ListLedgerEntriesApiResponse = /** status 200 Ledger entries page */
     /** Timestamp of last ledger entry modification; advances on every update. */
     updatedAt: string;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type ListLedgerEntriesApiArg = {
   /** Name of the ledger, for example `processed-profiles`. */
@@ -19486,6 +25029,10 @@ export type ListLedgerEntriesApiArg = {
   page?: number;
   /** Number of responses to return per page. Canonical camelCase pagination parameter; prefer this over the deprecated all-lowercase `pagesize`. */
   pageSize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -19689,10 +25236,10 @@ export type ListMediaAssetsApiResponse = /** status 200 Media asset page */ {
     createdBy?: string;
     /** Where the bytes are stored (`r2` or `gdrive`). */
     backend: "r2" | "gdrive";
-    /** ID of the Google Drive connection (`connections.id`) the file was uploaded through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
+    /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
      */
     connectionId?: string;
-    /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+    /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
      */
     externalId?: string;
     /** Image or video, derived by the server from `contentType`. */
@@ -19707,16 +25254,16 @@ export type ListMediaAssetsApiResponse = /** status 200 Media asset page */ {
       | "video/mp4"
       | "video/quicktime"
       | "video/webm";
-    /** Size of the file in bytes, as declared at create. `completeMediaAsset` refuses an upload whose stored size differs.
+    /** Size of the file in bytes, as declared at create or, for an import, read from the Drive file. `completeMediaAsset` refuses an upload whose stored size differs.
      */
     bytes: number;
-    /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
+    /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create or, for an import, computed over the bytes the server copied. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
      */
     sha256: string;
     /** Display name of the file, typically its original file name. Shown to people only; the type is never inferred from it.
      */
     name?: string;
-    /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
+    /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. Always `false` on an imported asset, whose file is copied as it is. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
      */
     locationStripped: boolean;
     /** Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
@@ -19724,10 +25271,10 @@ export type ListMediaAssetsApiResponse = /** status 200 Media asset page */ {
     status: "pending" | "ready" | "rejected" | "expired";
     /** Why the upload was rejected. Set only on a `rejected` asset. */
     rejectionReason?: "missing" | "size" | "type" | "checksum";
-    /** Time the client asked the asset to stay downloadable until, from the create payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
+    /** Time the client asked the asset to stay downloadable until, from the create or import payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
      */
     retainUntil?: string | null;
-    /** Time `completeMediaAsset` accepted the upload. Null until the asset is `ready`, and on a `rejected` asset. */
+    /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
     completedAt?: string | null;
     /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
      */
@@ -19738,7 +25285,7 @@ export type ListMediaAssetsApiResponse = /** status 200 Media asset page */ {
     updatedAt: string;
     /** Timestamp when the media asset was deleted. A deleted asset is never returned by the API. */
     deletedAt?: string | null;
-    /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.
+    /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
      */
     createdByClient?: string;
   }[];
@@ -19759,14 +25306,17 @@ export type ListMediaAssetsApiArg = {
 };
 export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ {
   /** Server-returned media asset: one image or video file an organization
-    uploaded so that a content item can post it without a link. A content
+    uploaded, or picked from their Google Drive, so that a content item can
+    post it without a link. A content
     item refers to an asset by its `id`, never by a URL; a short-lived
     download URL is minted only when the file is about to be used
     (`getMediaAssetDownload`) and is never stored.
     An asset is created `pending` with a short-lived upload URL, becomes
     `ready` once `completeMediaAsset` has checked the stored bytes against
     the declared size, type and SHA-256, or `rejected` when they do not
-    match. A `pending` asset that is never completed, and a `ready` asset
+    match. An asset made by `importMediaAsset` from a picked Google Drive
+    file has no upload: it is created `ready`, with its type, size and
+    SHA-256 read from the file. A `pending` asset that is never completed, and a `ready` asset
     whose retention ended, read as `expired` from `expiresAt` on: expiry is
     evaluated when the asset is read, so an asset never reads `pending` or
     `ready` past its `expiresAt`.
@@ -19784,10 +25334,10 @@ export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ 
     createdBy?: string;
     /** Where the bytes are stored (`r2` or `gdrive`). */
     backend: "r2" | "gdrive";
-    /** ID of the Google Drive connection (`connections.id`) the file was uploaded through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
+    /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
      */
     connectionId?: string;
-    /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+    /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
      */
     externalId?: string;
     /** Image or video, derived by the server from `contentType`. */
@@ -19802,16 +25352,16 @@ export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ 
       | "video/mp4"
       | "video/quicktime"
       | "video/webm";
-    /** Size of the file in bytes, as declared at create. `completeMediaAsset` refuses an upload whose stored size differs.
+    /** Size of the file in bytes, as declared at create or, for an import, read from the Drive file. `completeMediaAsset` refuses an upload whose stored size differs.
      */
     bytes: number;
-    /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
+    /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create or, for an import, computed over the bytes the server copied. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
      */
     sha256: string;
     /** Display name of the file, typically its original file name. Shown to people only; the type is never inferred from it.
      */
     name?: string;
-    /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
+    /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. Always `false` on an imported asset, whose file is copied as it is. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
      */
     locationStripped: boolean;
     /** Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
@@ -19819,10 +25369,10 @@ export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ 
     status: "pending" | "ready" | "rejected" | "expired";
     /** Why the upload was rejected. Set only on a `rejected` asset. */
     rejectionReason?: "missing" | "size" | "type" | "checksum";
-    /** Time the client asked the asset to stay downloadable until, from the create payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
+    /** Time the client asked the asset to stay downloadable until, from the create or import payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
      */
     retainUntil?: string | null;
-    /** Time `completeMediaAsset` accepted the upload. Null until the asset is `ready`, and on a `rejected` asset. */
+    /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
     completedAt?: string | null;
     /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
      */
@@ -19833,7 +25383,7 @@ export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ 
     updatedAt: string;
     /** Timestamp when the media asset was deleted. A deleted asset is never returned by the API. */
     deletedAt?: string | null;
-    /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.
+    /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
      */
     createdByClient?: string;
   };
@@ -19883,10 +25433,159 @@ export type CreateMediaAssetApiArg = {
     /** The caller's own live Google Drive connection in the session organization. Optional with `backend` `gdrive`: omitted, the server uses the caller's single live Google Drive connection in the session organization (404 when there is none, 400 asking for `connectionId` when there is more than one). Refused with 400 when `backend` is `r2`.
      */
     connectionId?: string;
+    /** The content item (the post, comment or repost) the file is for. With `backend` `gdrive` the file is stored in `Blowhorn/activity/<contentItemId>/` in the person's My Drive, beside the files imported for the same item; omitted, it goes in the provider's Blowhorn folder outside any activity folder. Refused with 400 when `backend` is `r2`, and when it does not name a live content item of the session organization (the check `mediaAssetIds` gets); no folder is made for it.
+     */
+    contentItemId?: string;
     /** Time the asset must stay downloadable until, for example a little after the post that uses it is scheduled. Omitted, the organization's default retention applies from completion.
      */
     retainUntil?: string;
   };
+};
+export type ImportMediaAssetApiResponse = /** status 201 Media asset imported */ {
+  /** Server-generated media asset ID. Reveals nothing about the file or where it is stored. */
+  id: string;
+  /** Owning organization ID. Derived from the authenticated session, never client-settable. */
+  organizationId: string;
+  /** ID of the user whose session created the asset. Derived from the authenticated session, never client-settable. Omitted when that user was later purged.
+   */
+  createdBy?: string;
+  /** Where the bytes are stored (`r2` or `gdrive`). */
+  backend: "r2" | "gdrive";
+  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
+   */
+  connectionId?: string;
+  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+   */
+  externalId?: string;
+  /** Image or video, derived by the server from `contentType`. */
+  kind: "image" | "video";
+  /** Media type of the file, from the closed allowlist; checked against the sniffed bytes on completion. */
+  contentType:
+    | "image/png"
+    | "image/jpeg"
+    | "image/gif"
+    | "image/webp"
+    | "image/heic"
+    | "video/mp4"
+    | "video/quicktime"
+    | "video/webm";
+  /** Size of the file in bytes, as declared at create or, for an import, read from the Drive file. `completeMediaAsset` refuses an upload whose stored size differs.
+   */
+  bytes: number;
+  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create or, for an import, computed over the bytes the server copied. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
+   */
+  sha256: string;
+  /** Display name of the file, typically its original file name. Shown to people only; the type is never inferred from it.
+   */
+  name?: string;
+  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. Always `false` on an imported asset, whose file is copied as it is. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
+   */
+  locationStripped: boolean;
+  /** Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
+   */
+  status: "pending" | "ready" | "rejected" | "expired";
+  /** Why the upload was rejected. Set only on a `rejected` asset. */
+  rejectionReason?: "missing" | "size" | "type" | "checksum";
+  /** Time the client asked the asset to stay downloadable until, from the create or import payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
+   */
+  retainUntil?: string | null;
+  /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
+  completedAt?: string | null;
+  /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+   */
+  expiresAt: string;
+  /** Timestamp of media asset creation. */
+  createdAt: string;
+  /** Timestamp of last media asset modification. */
+  updatedAt: string;
+  /** Timestamp when the media asset was deleted. A deleted asset is never returned by the API. */
+  deletedAt?: string | null;
+  /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
+   */
+  createdByClient?: string;
+};
+export type ImportMediaAssetApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The Picker session in which the person picked the file. Its status must be `picked`. */
+    pickerSessionId: string;
+    /** Google Drive file ID of one of the session's `pickedFiles`. */
+    driveFileId: string;
+    /** The content item (the post, comment or repost) the media is for. The server copies the file into `Blowhorn/activity/<contentItemId>/` in the person's My Drive; omitted, the copy goes in the provider's Blowhorn folder outside any activity folder. Refused with 400 when it does not name a live content item of the session organization (the check `mediaAssetIds` gets); no folder is made for it.
+     */
+    contentItemId?: string;
+    /** Time the asset must stay usable until, for example a little after the post that uses it is scheduled. Omitted, the organization's default retention applies from the import.
+     */
+    retainUntil?: string;
+  };
+};
+export type CreateMediaAssetPickerSessionApiResponse = /** status 201 Picker session started */ {
+  /** Server-generated Picker session ID. */
+  id: string;
+  /** Lifecycle of a Picker session. `pending` until the person confirms or cancels the pick; `picked` once they confirmed and `pickedFiles` holds their files; `canceled` when they closed the Picker; `expired` once `expiresAt` passed. Evaluated when the session is read.
+   */
+  status: "pending" | "picked" | "canceled" | "expired";
+  /** Absolute HTTPS URL of the provider's Picker page for this session. The desktop app opens it in the system browser. It works for the signed-in person only until `expiresAt`; never log it or put it in a content item.
+   */
+  pickerUrl: string;
+  /** The Google Drive connection the session picks through. Omitted when that connection was later deleted. */
+  connectionId?: string;
+  /** Whether the Picker offers shared drives as well as My Drive. */
+  includeSharedDrives: boolean;
+  /** The files the person picked. Empty until `status` is `picked`. */
+  pickedFiles: {
+    /** Identifier of a file in Google Drive, as Google Picker returns it. */
+    driveFileId: string;
+    /** File name in Drive, shortened to 255 characters (keeping its extension) when Drive's is longer. */
+    name: string;
+    /** Media type Google Drive reports. The import checks it against `MediaAssetQuota.contentTypes`; it can be one the provider refuses. */
+    contentType: string;
+  }[];
+  /** Time the session stops working. After it the status reads `expired`. */
+  expiresAt: string;
+};
+export type CreateMediaAssetPickerSessionApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The caller's own live Google Drive connection in the session organization. Omitted, the server uses the caller's single live Google Drive connection (404 when there is none, 400 asking for `connectionId` when there is more than one).
+     */
+    connectionId?: string;
+    /** Whether the person may also pick files from shared drives. `false` limits the Picker to My Drive. */
+    includeSharedDrives?: boolean;
+  };
+};
+export type GetMediaAssetPickerSessionApiResponse = /** status 200 Picker session */ {
+  /** Server-generated Picker session ID. */
+  id: string;
+  /** Lifecycle of a Picker session. `pending` until the person confirms or cancels the pick; `picked` once they confirmed and `pickedFiles` holds their files; `canceled` when they closed the Picker; `expired` once `expiresAt` passed. Evaluated when the session is read.
+   */
+  status: "pending" | "picked" | "canceled" | "expired";
+  /** Absolute HTTPS URL of the provider's Picker page for this session. The desktop app opens it in the system browser. It works for the signed-in person only until `expiresAt`; never log it or put it in a content item.
+   */
+  pickerUrl: string;
+  /** The Google Drive connection the session picks through. Omitted when that connection was later deleted. */
+  connectionId?: string;
+  /** Whether the Picker offers shared drives as well as My Drive. */
+  includeSharedDrives: boolean;
+  /** The files the person picked. Empty until `status` is `picked`. */
+  pickedFiles: {
+    /** Identifier of a file in Google Drive, as Google Picker returns it. */
+    driveFileId: string;
+    /** File name in Drive, shortened to 255 characters (keeping its extension) when Drive's is longer. */
+    name: string;
+    /** Media type Google Drive reports. The import checks it against `MediaAssetQuota.contentTypes`; it can be one the provider refuses. */
+    contentType: string;
+  }[];
+  /** Time the session stops working. After it the status reads `expired`. */
+  expiresAt: string;
+};
+export type GetMediaAssetPickerSessionApiArg = {
+  /** Picker session ID */
+  pickerSessionId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
 };
 export type GetMediaAssetQuotaApiResponse = /** status 200 Media asset quota */ {
   /** Backends this provider serves for the organization, and the only statement of what it serves. A create must name one of them in `backend` (there is no default); naming another is refused with 400.
@@ -19921,7 +25620,7 @@ export type GetMediaAssetQuotaApiResponse = /** status 200 Media asset quota */ 
   /** The caller's own live Google Drive connections in the session organization, server-set; empty when there are none. A client with only the content scopes reads it to pick a `connectionId` for a `gdrive` create when it holds more than one, without `connections:read`.
    */
   driveConnections: {
-    /** ID of the Google Drive connection. */
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     id: string;
     /** Display name of the Google Drive connection. */
     name: string;
@@ -19941,10 +25640,10 @@ export type GetMediaAssetApiResponse = /** status 200 Media asset response */ {
   createdBy?: string;
   /** Where the bytes are stored (`r2` or `gdrive`). */
   backend: "r2" | "gdrive";
-  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
+  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
    */
   connectionId?: string;
-  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
    */
   externalId?: string;
   /** Image or video, derived by the server from `contentType`. */
@@ -19959,16 +25658,16 @@ export type GetMediaAssetApiResponse = /** status 200 Media asset response */ {
     | "video/mp4"
     | "video/quicktime"
     | "video/webm";
-  /** Size of the file in bytes, as declared at create. `completeMediaAsset` refuses an upload whose stored size differs.
+  /** Size of the file in bytes, as declared at create or, for an import, read from the Drive file. `completeMediaAsset` refuses an upload whose stored size differs.
    */
   bytes: number;
-  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
+  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create or, for an import, computed over the bytes the server copied. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
    */
   sha256: string;
   /** Display name of the file, typically its original file name. Shown to people only; the type is never inferred from it.
    */
   name?: string;
-  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
+  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. Always `false` on an imported asset, whose file is copied as it is. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
    */
   locationStripped: boolean;
   /** Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
@@ -19976,10 +25675,10 @@ export type GetMediaAssetApiResponse = /** status 200 Media asset response */ {
   status: "pending" | "ready" | "rejected" | "expired";
   /** Why the upload was rejected. Set only on a `rejected` asset. */
   rejectionReason?: "missing" | "size" | "type" | "checksum";
-  /** Time the client asked the asset to stay downloadable until, from the create payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
+  /** Time the client asked the asset to stay downloadable until, from the create or import payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
    */
   retainUntil?: string | null;
-  /** Time `completeMediaAsset` accepted the upload. Null until the asset is `ready`, and on a `rejected` asset. */
+  /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
   completedAt?: string | null;
   /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
    */
@@ -19990,7 +25689,7 @@ export type GetMediaAssetApiResponse = /** status 200 Media asset response */ {
   updatedAt: string;
   /** Timestamp when the media asset was deleted. A deleted asset is never returned by the API. */
   deletedAt?: string | null;
-  /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.
+  /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
    */
   createdByClient?: string;
 };
@@ -20010,10 +25709,10 @@ export type UpdateMediaAssetApiResponse = /** status 200 Media asset updated */ 
   createdBy?: string;
   /** Where the bytes are stored (`r2` or `gdrive`). */
   backend: "r2" | "gdrive";
-  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
+  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
    */
   connectionId?: string;
-  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
    */
   externalId?: string;
   /** Image or video, derived by the server from `contentType`. */
@@ -20028,16 +25727,16 @@ export type UpdateMediaAssetApiResponse = /** status 200 Media asset updated */ 
     | "video/mp4"
     | "video/quicktime"
     | "video/webm";
-  /** Size of the file in bytes, as declared at create. `completeMediaAsset` refuses an upload whose stored size differs.
+  /** Size of the file in bytes, as declared at create or, for an import, read from the Drive file. `completeMediaAsset` refuses an upload whose stored size differs.
    */
   bytes: number;
-  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
+  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create or, for an import, computed over the bytes the server copied. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
    */
   sha256: string;
   /** Display name of the file, typically its original file name. Shown to people only; the type is never inferred from it.
    */
   name?: string;
-  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
+  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. Always `false` on an imported asset, whose file is copied as it is. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
    */
   locationStripped: boolean;
   /** Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
@@ -20045,10 +25744,10 @@ export type UpdateMediaAssetApiResponse = /** status 200 Media asset updated */ 
   status: "pending" | "ready" | "rejected" | "expired";
   /** Why the upload was rejected. Set only on a `rejected` asset. */
   rejectionReason?: "missing" | "size" | "type" | "checksum";
-  /** Time the client asked the asset to stay downloadable until, from the create payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
+  /** Time the client asked the asset to stay downloadable until, from the create or import payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
    */
   retainUntil?: string | null;
-  /** Time `completeMediaAsset` accepted the upload. Null until the asset is `ready`, and on a `rejected` asset. */
+  /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
   completedAt?: string | null;
   /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
    */
@@ -20059,7 +25758,7 @@ export type UpdateMediaAssetApiResponse = /** status 200 Media asset updated */ 
   updatedAt: string;
   /** Timestamp when the media asset was deleted. A deleted asset is never returned by the API. */
   deletedAt?: string | null;
-  /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.
+  /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
    */
   createdByClient?: string;
 };
@@ -20090,10 +25789,10 @@ export type CompleteMediaAssetApiResponse = /** status 200 Media asset ready */ 
   createdBy?: string;
   /** Where the bytes are stored (`r2` or `gdrive`). */
   backend: "r2" | "gdrive";
-  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
+  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
    */
   connectionId?: string;
-  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
    */
   externalId?: string;
   /** Image or video, derived by the server from `contentType`. */
@@ -20108,16 +25807,16 @@ export type CompleteMediaAssetApiResponse = /** status 200 Media asset ready */ 
     | "video/mp4"
     | "video/quicktime"
     | "video/webm";
-  /** Size of the file in bytes, as declared at create. `completeMediaAsset` refuses an upload whose stored size differs.
+  /** Size of the file in bytes, as declared at create or, for an import, read from the Drive file. `completeMediaAsset` refuses an upload whose stored size differs.
    */
   bytes: number;
-  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
+  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create or, for an import, computed over the bytes the server copied. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
    */
   sha256: string;
   /** Display name of the file, typically its original file name. Shown to people only; the type is never inferred from it.
    */
   name?: string;
-  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
+  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. Always `false` on an imported asset, whose file is copied as it is. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
    */
   locationStripped: boolean;
   /** Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
@@ -20125,10 +25824,10 @@ export type CompleteMediaAssetApiResponse = /** status 200 Media asset ready */ 
   status: "pending" | "ready" | "rejected" | "expired";
   /** Why the upload was rejected. Set only on a `rejected` asset. */
   rejectionReason?: "missing" | "size" | "type" | "checksum";
-  /** Time the client asked the asset to stay downloadable until, from the create payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
+  /** Time the client asked the asset to stay downloadable until, from the create or import payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
    */
   retainUntil?: string | null;
-  /** Time `completeMediaAsset` accepted the upload. Null until the asset is `ready`, and on a `rejected` asset. */
+  /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
   completedAt?: string | null;
   /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
    */
@@ -20139,7 +25838,7 @@ export type CompleteMediaAssetApiResponse = /** status 200 Media asset ready */ 
   updatedAt: string;
   /** Timestamp when the media asset was deleted. A deleted asset is never returned by the API. */
   deletedAt?: string | null;
-  /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.
+  /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
    */
   createdByClient?: string;
 };
@@ -20193,9 +25892,23 @@ export type GetMentionAliasesApiResponse = /** status 200 Mention alias page */ 
     /** The tag as written after `@`, without the `@` (`kate`). Compared ignoring case: `Kate` and `kate` are the same entity, and the alias keeps the casing of the write that last stored it. The pattern is the tag grammar a message is read with: letters, digits, `_`, `.` and `-`, starting and ending with a letter, digit or `_`.
      */
     entity: string;
-    /** A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.
-     */
-    platform: "linkedin" | "x" | "bluesky" | "reddit" | "slack";
+    /** The platform this alias names the entity on. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
     /** The entity's form on `platform`, stored as confirmed: `@kate_ops` on X, `@kate.example.org` on Bluesky, `u/kate` or `r/kate` on Reddit, a member ID such as `U012AB3CD` on Slack, or a plain-text name on LinkedIn. An empty string is a confirmed answer, not a missing one: it means the entity is sent as its name in plain text on that platform. The server checks length and surrounding whitespace only; whether a value is a valid handle on its platform is the client's check.
      */
     handle: string;
@@ -20210,6 +25923,8 @@ export type GetMentionAliasesApiResponse = /** status 200 Mention alias page */ 
   }[];
 };
 export type GetMentionAliasesApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
   /** Get responses by page */
   page?: number;
   /** Number of responses to return per page. Canonical camelCase pagination parameter; prefer this over the deprecated all-lowercase `pagesize`. */
@@ -20221,7 +25936,23 @@ export type GetMentionAliasesApiArg = {
   /** Return only the aliases of these entities (repeatable), each compared ignoring case. */
   entity?: string[];
   /** Return only the aliases on these platforms (repeatable). */
-  platform?: ("linkedin" | "x" | "bluesky" | "reddit" | "slack")[];
+  platform?: (
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery"
+  )[];
 };
 export type UpsertMentionAliasesApiResponse =
   /** status 200 The stored mention aliases, one per request entry, in request order */ {
@@ -20232,9 +25963,23 @@ export type UpsertMentionAliasesApiResponse =
     /** The tag as written after `@`, without the `@` (`kate`). Compared ignoring case: `Kate` and `kate` are the same entity, and the alias keeps the casing of the write that last stored it. The pattern is the tag grammar a message is read with: letters, digits, `_`, `.` and `-`, starting and ending with a letter, digit or `_`.
      */
     entity: string;
-    /** A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.
-     */
-    platform: "linkedin" | "x" | "bluesky" | "reddit" | "slack";
+    /** The platform this alias names the entity on. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
     /** The entity's form on `platform`, stored as confirmed: `@kate_ops` on X, `@kate.example.org` on Bluesky, `u/kate` or `r/kate` on Reddit, a member ID such as `U012AB3CD` on Slack, or a plain-text name on LinkedIn. An empty string is a confirmed answer, not a missing one: it means the entity is sent as its name in plain text on that platform. The server checks length and surrounding whitespace only; whether a value is a valid handle on its platform is the client's check.
      */
     handle: string;
@@ -20255,9 +26000,23 @@ export type UpsertMentionAliasesApiArg = {
       /** The tag as written after `@`, without the `@`. Compared ignoring case; the stored alias keeps this casing.
        */
       entity: string;
-      /** A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.
-       */
-      platform: "linkedin" | "x" | "bluesky" | "reddit" | "slack";
+      /** The platform this alias names the entity on. */
+      platform:
+        | "linkedin"
+        | "x"
+        | "reddit"
+        | "hn"
+        | "slack"
+        | "bluesky"
+        | "github"
+        | "blog"
+        | "youtube"
+        | "tiktok"
+        | "instagram"
+        | "facebook"
+        | "whatsapp"
+        | "layer5"
+        | "meshery";
       /** The entity's form on `platform`. Required, because the write replaces the stored handle: an empty string is the confirmed answer "send the name as plain text", never "keep what is stored".
        */
       handle: string;
@@ -20268,6 +26027,572 @@ export type DeleteMentionAliasApiResponse = unknown;
 export type DeleteMentionAliasApiArg = {
   /** Mention alias ID */
   mentionAliasId: string;
+};
+export type ListMetricDailyApiResponse = /** status 200 A page of daily rows */ {
+  /** The rows on this page, in the order the operation states. */
+  metricDaily: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** The platform's reporting day the figures are of. */
+    day: string;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** How the figures were obtained. */
+    source: "export" | "api" | "page";
+    /** Where the collector ran. */
+    collector?: "service" | "desktop";
+    /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+    readAt: string;
+    /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+    runId?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
+  historyWindow: {
+    /** The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited. */
+    days: number;
+    /** The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned. */
+    earliestShown: string;
+    /** The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window. */
+    earliestKept: string | null;
+    /** True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+    narrowed: boolean;
+    /** The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one. */
+    followersAtStart: number | null;
+  };
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListMetricDailyApiArg = {
+  /** Only rows of these subjects (repeatable). */
+  subjectId?: string[];
+  /** Only rows of subjects on this platform. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only rows on or after this day (inclusive). */
+  since?: string;
+  /** Only rows on or before this day (inclusive). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpsertMetricDailyApiResponse = /** status 200 The stored rows */ {
+  /** The rows. */
+  metricDaily: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** The platform's reporting day the figures are of. */
+    day: string;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** How the figures were obtained. */
+    source: "export" | "api" | "page";
+    /** Where the collector ran. */
+    collector?: "service" | "desktop";
+    /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+    readAt: string;
+    /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+    runId?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+};
+export type UpsertMetricDailyApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The rows. */
+    metricDaily: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      subjectId: string;
+      /** The platform's reporting day the figures are of. */
+      day: string;
+      /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+      values: {
+        [key: string]: number;
+      };
+      /** How the figures were obtained. */
+      source: "export" | "api" | "page";
+      /** Where the collector ran. */
+      collector?: "service" | "desktop";
+      /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+      readAt: string;
+      /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+      runId?: string;
+    }[];
+  };
+};
+export type ListMetricDefinitionsApiResponse = /** status 200 A page of catalog rows */ {
+  /** The rows on this page, in the order the operation states. */
+  metricDefinitions: {
+    /** The platform that reports the figure. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
+    /** Whether a subject is a page (a page, channel, workspace or repository) or a person's profile. */
+    subjectKind: "page" | "profile";
+    /** `account` for a figure of the subject itself (`metric_daily`, `metric_rollups`), `activity` for a figure of one post (`activity_readings`). */
+    scope: "account" | "activity";
+    /** The figure's name in a `values` document. */
+    key: string;
+    /** How the figure combines. `flow` is a day's amount and adds across days; `stock` is a level at a moment and never adds across days; `cumulative` is a running total, where the latest reading wins; `window` covers a period as the platform measured it (a distinct count, a rate, a 30 day total) and never adds. */
+    kind: "flow" | "stock" | "cumulative" | "window";
+    /** Unit of the value. A `ratio` is a fraction (0.05 is 5%). */
+    unit: "count" | "ratio" | "minutes" | "seconds";
+    /** The platform's own name for the figure, for display. */
+    platformName: string;
+    /** What the figure counts. */
+    description: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListMetricDefinitionsApiArg = {
+  /** Only rows of subjects on this platform. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only figures of this kind of subject. */
+  subjectKind?: "page" | "profile";
+  /** Only account or only activity figures. */
+  scope?: "account" | "activity";
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type ListMetricRollupsApiResponse = /** status 200 A page of rollups */ {
+  /** The rows on this page, in the order the operation states. */
+  metricRollups: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** Length of the period. A week starts on Monday; quarters and years are calendar. `window` is a span of `windowDays` days that the platform reported. */
+    grain: "week" | "month" | "quarter" | "year" | "window";
+    /** First day of the period. */
+    periodStart: string;
+    /** Whether the figures were computed from the daily rows or reported by the platform. */
+    origin: "computed" | "reported";
+    /** Days in the reported window; 0 unless `grain` is `window`. */
+    windowDays: number;
+    /** Revision of the row for its period, from 1. */
+    revision: number;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** Days of the period with collected figures. */
+    daysCovered: number;
+    /** Days the period has. */
+    daysExpected: number;
+    /** When the period was closed; null while it can still change. */
+    closedAt?: string | null;
+    /** Version of the arithmetic that computed the row; omitted on a reported row. */
+    kernelVersion?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
+  historyWindow: {
+    /** The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited. */
+    days: number;
+    /** The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned. */
+    earliestShown: string;
+    /** The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window. */
+    earliestKept: string | null;
+    /** True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+    narrowed: boolean;
+    /** The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one. */
+    followersAtStart: number | null;
+  };
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListMetricRollupsApiArg = {
+  /** The length of period to return. */
+  grain: "week" | "month" | "quarter" | "year" | "window";
+  /** Only rows of these subjects (repeatable). */
+  subjectId?: string[];
+  /** Only rows of subjects on this platform. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only computed or only reported rows. */
+  origin?: "computed" | "reported";
+  /** Only rows on or after this day (inclusive). */
+  since?: string;
+  /** Only rows on or before this day (inclusive). */
+  until?: string;
+  /** Return every revision of each period, not only the latest. */
+  allRevisions?: boolean;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpsertMetricRollupsApiResponse = /** status 200 The stored rows */ {
+  /** The rows. */
+  metricRollups: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** Length of the period. A week starts on Monday; quarters and years are calendar. `window` is a span of `windowDays` days that the platform reported. */
+    grain: "week" | "month" | "quarter" | "year" | "window";
+    /** First day of the period. */
+    periodStart: string;
+    /** Whether the figures were computed from the daily rows or reported by the platform. */
+    origin: "computed" | "reported";
+    /** Days in the reported window; 0 unless `grain` is `window`. */
+    windowDays: number;
+    /** Revision of the row for its period, from 1. */
+    revision: number;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** Days of the period with collected figures. */
+    daysCovered: number;
+    /** Days the period has. */
+    daysExpected: number;
+    /** When the period was closed; null while it can still change. */
+    closedAt?: string | null;
+    /** Version of the arithmetic that computed the row; omitted on a reported row. */
+    kernelVersion?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+};
+export type UpsertMetricRollupsApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The rows. */
+    metricRollups: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      subjectId: string;
+      /** Length of the period. A week starts on Monday; quarters and years are calendar. `window` is a span of `windowDays` days that the platform reported. */
+      grain: "week" | "month" | "quarter" | "year" | "window";
+      /** First day of the period. */
+      periodStart: string;
+      /** Whether the figures were computed from the daily rows or reported by the platform. */
+      origin: "computed" | "reported";
+      /** Days in the reported window; 0 unless `grain` is `window`. */
+      windowDays: number;
+      /** Revision of the row for its period, from 1. */
+      revision: number;
+      /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+      values: {
+        [key: string]: number;
+      };
+      /** Days of the period with collected figures. */
+      daysCovered: number;
+      /** Days the period has. */
+      daysExpected: number;
+      /** When the period was closed; null while it can still change. */
+      closedAt?: string | null;
+      /** Version of the arithmetic that computed the row; omitted on a reported row. */
+      kernelVersion?: string;
+    }[];
+  };
+};
+export type ListMetricSubjectsApiResponse = /** status 200 A page of subjects */ {
+  /** The rows on this page, in the order the operation states. */
+  metricSubjects: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** The platform the subject is on. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
+    /** Whether the subject is a page or a person's profile. */
+    kind: "page" | "profile";
+    /** The platform's stable identifier of the subject (a page URN, a channel ID, a DID, a handle). Where only a name is known, as for readings taken from an export, that name. */
+    externalRef: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    profileId?: string;
+    /** Name shown for the subject. */
+    displayName: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListMetricSubjectsApiArg = {
+  /** Only rows of subjects on this platform. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only pages or only profiles. */
+  kind?: "page" | "profile";
+  /** Only subjects measured for this posting profile. */
+  profileId?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpsertMetricSubjectsApiResponse = /** status 200 The stored subjects */ {
+  /** The rows. */
+  metricSubjects: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** The platform the subject is on. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
+    /** Whether the subject is a page or a person's profile. */
+    kind: "page" | "profile";
+    /** The platform's stable identifier of the subject (a page URN, a channel ID, a DID, a handle). Where only a name is known, as for readings taken from an export, that name. */
+    externalRef: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    profileId?: string;
+    /** Name shown for the subject. */
+    displayName: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+};
+export type UpsertMetricSubjectsApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The rows. */
+    metricSubjects: {
+      /** The platform the subject is on. */
+      platform:
+        | "linkedin"
+        | "x"
+        | "reddit"
+        | "hn"
+        | "slack"
+        | "bluesky"
+        | "github"
+        | "blog"
+        | "youtube"
+        | "tiktok"
+        | "instagram"
+        | "facebook"
+        | "whatsapp"
+        | "layer5"
+        | "meshery";
+      /** Whether the subject is a page or a person's profile. */
+      kind: "page" | "profile";
+      /** The platform's stable identifier of the subject (a page URN, a channel ID, a DID, a handle). Where only a name is known, as for readings taken from an export, that name. */
+      externalRef: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      profileId?: string;
+      /** Name shown for the subject. */
+      displayName: string;
+    }[];
+  };
+};
+export type DeleteMetricSubjectApiResponse = unknown;
+export type DeleteMetricSubjectApiArg = {
+  /** Metric subject ID */
+  metricSubjectId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type ListMetricTotalsApiResponse = /** status 200 A page of period totals */ {
+  /** The rows on this page, oldest period first. */
+  metricTotals: {
+    /** Length of the period. A week starts on Monday; quarters and years are calendar. */
+    grain: "week" | "month" | "quarter" | "year";
+    /** First day of the period. */
+    periodStart: string;
+    /** Subjects that have a `computed` rollup for the period and so contributed to the row. */
+    subjects: number;
+    /** The figures that add, keyed by the catalog's `key`, each summed over the subjects that reported it. A figure no subject reported is absent, never zero. */
+    values: {
+      [key: string]: number;
+    };
+    /** Catalog keys of kind `window` that contributing rollups carry and the sum leaves out, because a distinct count, a rate or a platform-measured total is not the sum of its parts. Empty when none was left out. */
+    unaddable: string[];
+    /** Days with collected figures, summed over the contributing subjects. */
+    daysCovered: number;
+    /** Days the period has, summed over the contributing subjects; 0 when no subject contributed. */
+    daysExpected: number;
+    /** True when every contributing rollup revision is closed; false while any is open. A closed rollup can still receive a new revision, so a closed total can change. */
+    closed: boolean;
+  }[];
+  /** What the organization's plan let this read show; the answer carries no period starting before `historyWindow.earliestShown`. */
+  historyWindow: {
+    /** The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited. */
+    days: number;
+    /** The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned. */
+    earliestShown: string;
+    /** The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window. */
+    earliestKept: string | null;
+    /** True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+    narrowed: boolean;
+    /** The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one. */
+    followersAtStart: number | null;
+  };
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListMetricTotalsApiArg = {
+  /** The length of the periods to total. `window` is not a period that adds and is not offered. */
+  grain: "week" | "month" | "quarter" | "year";
+  /** Only these subjects are summed (repeatable); all of the organization's subjects when absent. */
+  subjectId?: string[];
+  /** Only subjects on this platform are summed. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only periods starting on or after this day (inclusive). */
+  since?: string;
+  /** Only periods starting on or before this day (inclusive). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
 };
 export type GetOauthConsentsApiResponse = /** status 200 OAuth consents of the signed-in user */ {
   /** Current page number of the result set. */
@@ -20288,7 +26613,7 @@ export type GetOauthConsentsApiResponse = /** status 200 OAuth consents of the s
     clientUri?: string;
     /** Logo of the client, when it registered one. Omitted otherwise. */
     logoUri?: string;
-    /** Scopes the user granted the client, as the strings the authorization server issues. A scope names one keychain, so the client's tokens are limited to the keys of those keychains (see the token scoping contract). At least one scope must map to a keychain in the server's scope map. The server refuses (`400`, nothing stored) a first consent without one (a re-consent without one revokes the consent and the client's tokens), and refuses a scope string the scope map does not know; it never drops one silently. Standard non-keychain scopes never count toward that minimum. The schema enforces only that the list is not empty; the rule is enforced by the server against the scope map. See the description of this schema. */
+    /** Scopes the user granted the client, as the strings the authorization server issues. A keychain scope (one the server's scope map maps to a keychain) names one keychain, so the client's tokens are limited to the keys of those keychains (see the token scoping contract); any other scope adds no key. When the client requested a keychain scope, at least one granted scope is a keychain scope: the server refuses (`400`, nothing stored) a first consent that grants none of them, and a re-consent that grants none revokes the consent and the client's tokens. A client that requested no keychain scope, such as one asking only for `openid` and `offline_access`, gets the scopes the user granted. A scope is never refused for being unknown to the scope map, and such a scope never counts as a keychain scope. The schema enforces only that the list is not empty; the rules are enforced by the server against the scope map. See the description of this schema. */
     scopes: string[];
     /** ID of the root organization the consent names. The client acts only in this organization and its descendants. A re-consent keeps it unless the user explicitly chooses another organization on the consent screen; see the description of this schema. */
     organizationId: string;
@@ -20326,12 +26651,14 @@ export type GetOauthConsentRequestApiResponse = /** status 200 The pending OAuth
     redirectHosts: string[];
     /** The URI schemes of the client's app redirect URIs (any scheme other than http and https), without duplicates, for example `vscode` or `com.example.app`: the app that claims the scheme on the user's device receives the user after the decision. For a dynamically registered client, registration accepts a private-use scheme (RFC 8252 section 7.1) only when it is on the server-side app-scheme allowlist read from configuration (defaults `vscode` and `cursor`), so only allowlisted schemes appear here. For an operator-managed client any other scheme is listed, as registered. A reverse-domain scheme such as `com.example.app` names an app, not a host, and must not be shown as one. Empty when every redirect URI of the client is http or https; `redirectHosts` and `appSchemes` are never both empty. */
     appSchemes: string[];
-    /** Marks trust and never blocks. For a dynamically registered client it is true only when every redirect URI of the client matches one operator-listed known-client entry (that entry's https hosts or its app schemes). For an operator-managed client it is true when the operator set the verified mark in the client's identity-provider metadata, which only the admin API can write; a client can never set or clear it. It is never derived from a self-asserted name or from the client ID. A false value is shown as an unverified client, and the user may still allow it. */
+    /** Marks trust and never blocks. For a dynamically registered client it is true only when every redirect URI of the client exactly matches (byte-for-byte, with no normalisation, wildcard or prefix match) an https redirect URI of one entry of the canonical verified-client list (build/oauth-verified-clients.json). A client that registers any loopback or custom-scheme redirect URI is not verified, even beside listed URIs, and a client with no redirect URI is not verified. The mark attests only that the authorization code returns to that vendor's platform, not which connector or server on that platform uses the token. For an operator-managed client it is true when the operator set the verified mark in the client's identity-provider metadata, which only the admin API can write; a client can never set or clear it. It is never derived from a self-asserted name or from the client ID. A false value is shown as an unverified client, and the user may still allow it. */
     verified: boolean;
     /** An https URL of the client's logo image. Sent only for an operator-managed client whose operator set one; never sent for a dynamically registered client, whose self-asserted logo is not shown. Omitted when there is none. */
     logoUri?: string;
+    /** The name of the verified-client list entry that every redirect URI of a dynamically registered client exactly matches. It names the vendor platform the code returns to, not a connector or server on it. Sent only when `verified` is true for that reason; never the client's self-asserted name. Omitted for every other client (an operator-managed client's `clientName` is already operator-set). The consent page shows it in place of `clientName`. */
+    verifiedName?: string;
   };
-  /** Scopes the client asks for, as the identity provider recorded them. An accept grants only what the client requested, never more: these scopes, and any audience the client asked the identity provider for. Empty when the client asks for none. */
+  /** Scopes the client asks for, as the identity provider recorded them. An accept grants only what the client requested, never more: these scopes, or the subset the user chose in `grantScopes` of OauthConsentDecisionPayload, and any audience the client asked the identity provider for. Empty when the client asks for none. */
   requestedScopes: string[];
 };
 export type GetOauthConsentRequestApiArg = {
@@ -20346,8 +26673,10 @@ export type AcceptOauthConsentRequestApiArg = {
   body: {
     /** The challenge of the request being decided, as getOauthConsentRequest returned it. A blank value answers 400. */
     consentChallenge: string;
-    /** On accept, true asks the identity provider to remember the grant, so a later request from the same client for the same scopes is not shown again while the grant is remembered. False or omitted grants this request only. Ignored on reject. */
+    /** On accept, true asks the identity provider to remember the grant, so a later request from the same client that asks only for scopes the remembered grant holds is not shown again while the grant is remembered. False or omitted grants this request only. Ignored on reject. */
     remember?: boolean;
+    /** On accept, the scopes the user chose to grant, each one of the `requestedScopes` of getOauthConsentRequest; the grant holds only these. Omitted means every requested scope is granted, so a page that sends no scope list keeps working. The schema refuses an empty list, a repeated scope and a malformed scope token, and the server answers 400 when an entry is not in `requestedScopes`; in each case the request is not decided. To grant nothing, reject the request instead. The granted scopes then follow the consent rules of the oauth_consent construct, as for an accept without this list: when the client requested a keychain scope and the list leaves every one out, a first consent answers 400 and a re-consent revokes the consent and the client's tokens. A request with no keychain scope is granted as chosen, and a scope is never refused for being unknown to the server's scope map. Ignored on reject. */
+    grantScopes?: string[];
   };
 };
 export type RejectOauthConsentRequestApiResponse = /** status 200 Consent request denied; navigate to redirectTo */ {
@@ -20358,8 +26687,10 @@ export type RejectOauthConsentRequestApiArg = {
   body: {
     /** The challenge of the request being decided, as getOauthConsentRequest returned it. A blank value answers 400. */
     consentChallenge: string;
-    /** On accept, true asks the identity provider to remember the grant, so a later request from the same client for the same scopes is not shown again while the grant is remembered. False or omitted grants this request only. Ignored on reject. */
+    /** On accept, true asks the identity provider to remember the grant, so a later request from the same client that asks only for scopes the remembered grant holds is not shown again while the grant is remembered. False or omitted grants this request only. Ignored on reject. */
     remember?: boolean;
+    /** On accept, the scopes the user chose to grant, each one of the `requestedScopes` of getOauthConsentRequest; the grant holds only these. Omitted means every requested scope is granted, so a page that sends no scope list keeps working. The schema refuses an empty list, a repeated scope and a malformed scope token, and the server answers 400 when an entry is not in `requestedScopes`; in each case the request is not decided. To grant nothing, reject the request instead. The granted scopes then follow the consent rules of the oauth_consent construct, as for an accept without this list: when the client requested a keychain scope and the list leaves every one out, a first consent answers 400 and a re-consent revokes the consent and the client's tokens. A request with no keychain scope is granted as chosen, and a scope is never refused for being unknown to the server's scope map. Ignored on reject. */
+    grantScopes?: string[];
   };
 };
 export type GetPatternResourcesApiResponse = /** status 200 Pattern resources page */ {
@@ -20984,6 +27315,72 @@ export type GetPlansApiArg = {
   /** Get responses by pagesize */
   pagesize?: number;
 };
+export type GetEntitlementSummaryApiResponse = /** status 200 The entitlement summary of the organization */ {
+  /** The organization the summary describes. */
+  organizationId: string;
+  /** The plan that entitles the organization; null when no active or trialing subscription does. */
+  plan: {
+    /** The plan ID. */
+    id: string;
+    /** The plan's display name as the provider names it. Not limited to PlanName, which lists only some plans. */
+    name: string;
+    /** The status of the subscription that entitles the organization. */
+    status: "active" | "trialing";
+  } | null;
+  /** The platforms the plan lets the organization publish to. Empty when no subscription entitles it. */
+  platforms: (
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery"
+  )[];
+  /** Whether the plan lets the organization publish through browser automation. */
+  browserAutomation: boolean;
+  /** Whether the plan lets the organization run scheduled publishes. */
+  scheduler: boolean;
+  /** Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy, while an explicit approvalPolicy of required still holds it. False until a plan grants publish approval. */
+  publishApprovalRequired: boolean;
+  /** A cap and how much of it is in use. */
+  profiles: {
+    /** The cap; null when there is no cap, 0 when nothing is granted. */
+    limit: number | null;
+    /** How much is in use now. It can exceed `limit` when the cap was lowered. */
+    used: number;
+  };
+  /** Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none. */
+  devicesPerSeat: number | null;
+  /** The plan's `ContentItemsPerDay` quantity, how many content items the organization created since 00:00 UTC today (deleted ones included, whoever made them) and when the count resets. */
+  contentItemsPerDay: {
+    /** The cap per UTC day; null when there is no cap. */
+    limit: number | null;
+    /** How much was used since 00:00 UTC today. */
+    used: number;
+    /** When the count resets, the next 00:00 UTC. */
+    resetsAt: string;
+  };
+  /** The plan's `PendingMediaUploadsPerMember` quantity, and how many unfinished (`pending`) media uploads the calling member holds in the organization, whichever caller started them. */
+  mediaPendingPerMember: {
+    /** The cap; null when there is no cap, 0 when nothing is granted. */
+    limit: number | null;
+    /** How much is in use now. It can exceed `limit` when the cap was lowered. */
+    used: number;
+  };
+};
+export type GetEntitlementSummaryApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
 export type CreateProfileApiResponse = /** status 201 Created profile */ {
   /** Server-generated profile ID. */
   id: string;
@@ -21059,8 +27456,12 @@ export type GetProfilesApiResponse = /** status 200 Profiles */ {
     /** Timestamp when the profile was soft-deleted. Null while the profile remains active. */
     deletedAt?: string | null;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetProfilesApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
   /** Get responses that match search param value */
   search?: string;
   /** Return only live profiles whose name equals this value, ignoring case. */
@@ -21073,6 +27474,10 @@ export type GetProfilesApiArg = {
   pageSize?: number;
   /** Get responses by pagesize. Deprecated alias of pageSize. */
   pagesize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Organization ID used to scope the listing. Defaults to the organization the session resolved to. */
   orgId?: string;
   /** Return only the profile that represents this user. */
@@ -21102,6 +27507,8 @@ export type GetProfileConnectionMappingsApiResponse = /** status 200 Profile con
   }[];
 };
 export type GetProfileConnectionMappingsApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
   /** Organization ID used to scope the listing. Defaults to the organization the session resolved to. */
   orgId?: string;
   /** Get responses by page */
@@ -21136,6 +27543,8 @@ export type GetProfileByIdApiResponse = /** status 200 Profile */ {
 export type GetProfileByIdApiArg = {
   /** Profile ID */
   profileId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
 };
 export type UpdateProfileApiResponse = /** status 200 Updated profile */ {
   /** Server-generated profile ID. */
@@ -21474,6 +27883,8 @@ export type GetProfileConnectionsApiResponse = /** status 200 Profile connection
   page: number;
   /** Number of elements per page */
   pageSize: number;
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
   /** Aggregate count of connections grouped by status */
   statusSummary?: {
     [key: string]: number;
@@ -21482,6 +27893,8 @@ export type GetProfileConnectionsApiResponse = /** status 200 Profile connection
 export type GetProfileConnectionsApiArg = {
   /** Profile ID */
   profileId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
   /** Return only connections of these kinds (repeatable), as getConnections does. */
   kind?: string[];
   /** Get responses that match search param value */
@@ -21638,7 +28051,13 @@ export type GetProviderCapabilitiesApiResponse = /** status 200 The capabilities
         | "BlowhornPlatformSlack"
         | "BlowhornPlatformBluesky"
         | "BlowhornPlatformGitHub"
-        | "BlowhornPlatformBlog";
+        | "BlowhornPlatformBlog"
+        | "SchedulesPerDay"
+        | "ContentItemsPerDay"
+        | "PendingMediaUploadsPerMember"
+        | "BlowhornAnalyticsHistoryDays"
+        | "BlowhornAnalyticsReports"
+        | "BlowhornAnalyticsRollup";
       /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
       quantity: number;
       /** Timestamp when the resource was created. */
@@ -21899,6 +28318,250 @@ export type DenyRequestApiArg = {
     note?: string;
   };
 };
+export type ListRunsApiResponse = /** status 200 A page of run records */ {
+  /** The records on this page, newest first. */
+  runs: {
+    /** The organization the run belongs to. */
+    organizationId: string;
+    /** Version of the run record shape the posting client wrote (1 today). */
+    version?: number;
+    /** When the record was written, in UTC. For an action run this is when the run ended; for a tick, when the scheduler ticked. */
+    ts: string;
+    /** An action run (`run`), one record per profile and platform it acted for, or a scheduler tick (`tick`). */
+    kind: "run" | "tick";
+    /** Identifier of the run; the records one run wrote for several profiles or platforms share it. */
+    runId: string;
+    /** The action the run performed (for example `post`, `comment`, `analytics`); empty for a tick that ran nothing. */
+    command: string;
+    /** The profile the record is for; empty when the record covers no single profile. */
+    profile: string;
+    /** The platform the record is for; empty when the record covers no single platform. */
+    platform: string;
+    /** What started the run (`cli`, `scheduler` or `desktop`); empty when unknown. */
+    source: string;
+    /** The row number of the schedule that started the run; null when no schedule did. */
+    scheduleRow?: number | null;
+    /** Whether the run was a dry run, which publishes nothing. */
+    dryRun: boolean;
+    /** The outcome: ok, failed (the action did not go through), error (the run itself broke), cancelled, or noop (nothing to do). Null when the record carries none. */
+    status?: ("ok" | "failed" | "error" | "cancelled" | "noop") | null;
+    /** The run's process exit code; null when the record carries none. */
+    exitCode?: number | null;
+    /** How long the run took, in seconds; null when the record carries none. */
+    durationS?: number | null;
+    /** What the run did, by outcome. */
+    counts: {
+      /** Actions the run attempted. */
+      attempted?: number;
+      /** Actions whose outcome the run confirmed on the platform. */
+      confirmed?: number;
+      /** Actions the run skipped (for example already done). */
+      skipped?: number;
+      /** Actions that failed. */
+      failed?: number;
+      /** Actions taken whose outcome the run could not read. */
+      unconfirmed?: number;
+    };
+    /** The error the run reported; null when it reported none. */
+    error?: string | null;
+    /** The run's log file, on the computer that ran it; null when unknown. */
+    logPath?: string | null;
+    /** Host name of the computer that ran it; empty when unknown. */
+    host: string;
+    /** One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`. */
+    note?: string | null;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListRunsApiArg = {
+  /** Only records of this profile, by its name as the record carries it. */
+  profile?: string;
+  /** Only records on this platform (for example `linkedin`). */
+  platform?: string;
+  /** Only records with this outcome. */
+  status?: "ok" | "failed" | "error" | "cancelled" | "noop";
+  /** Only action runs (`run`) or only scheduler ticks (`tick`). */
+  kind?: "run" | "tick";
+  /** Only records of this action (for example `post`). */
+  command?: string;
+  /** Only records whose `ts` is at or after this time (RFC 3339). */
+  since?: string;
+  /** Only records whose `ts` is at or before this time (RFC 3339). */
+  until?: string;
+  /** Whose records to list. `user` (the default) lists the records of the caller's own runs; `organization` lists every member's and requires organization administration permission (Edit Organization) in the organization, else 403. */
+  scope?: "user" | "organization";
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type GetRunSummaryApiResponse = /** status 200 The summary of the matching run records */ {
+  /** Figures over a set of run records. `records` and `dryRuns` count
+    every record in the set and the dry runs among them; every other
+    figure describes only the records that are not dry runs, because a
+    dry run publishes nothing.
+     */
+  totals: {
+    /** Every record in the set, dry runs included. */
+    records: number;
+    /** The records in the set that are dry runs. */
+    dryRuns: number;
+    /** The records that are not dry runs, by outcome; the keys sum to `records` minus `dryRuns`. */
+    outcomes: {
+      /** Records with status ok. */
+      ok: number;
+      /** Records with status failed (the action did not go through). */
+      failed: number;
+      /** Records with status error (the run itself broke). */
+      error: number;
+      /** Records with status cancelled. */
+      cancelled: number;
+      /** Records with status noop (nothing to do). */
+      noop: number;
+      /** Records that carry no status. */
+      none: number;
+    };
+    /** Each count summed over the records that are not dry runs and carry it; a count none of them carries is absent, not zero. */
+    counts: {
+      /** Actions the run attempted. */
+      attempted?: number;
+      /** Actions whose outcome the run confirmed on the platform. */
+      confirmed?: number;
+      /** Actions the run skipped (for example already done). */
+      skipped?: number;
+      /** Actions that failed. */
+      failed?: number;
+      /** Actions taken whose outcome the run could not read. */
+      unconfirmed?: number;
+    };
+    /** The oldest `ts` among the records that are not dry runs; null when there are none. */
+    earliestTs: string | null;
+    /** The newest `ts` among the records that are not dry runs; null when there are none. */
+    latestTs: string | null;
+  };
+  /** The dimensions the groups are keyed by, as applied (`command` when the request named none). */
+  groupBy: ("command" | "profile" | "platform" | "host" | "source" | "kind")[];
+  /** One entry per distinct key among the matching records, most records first, then by key values in `groupBy` order; at most 500. */
+  groups: {
+    /** The value of each `groupBy` dimension that one group shares. Only
+        the dimensions named in `groupBy` are present. A text value the
+        records leave out is the empty string.
+         */
+    key: {
+      /** The records' `command`. */
+      command?: string;
+      /** The records' `profile`. */
+      profile?: string;
+      /** The records' `platform`. */
+      platform?: string;
+      /** The records' `host`. */
+      host?: string;
+      /** The records' `source`. */
+      source?: string;
+      /** The records' `kind`. */
+      kind?: "run" | "tick";
+    };
+    /** Figures over a set of run records. `records` and `dryRuns` count
+        every record in the set and the dry runs among them; every other
+        figure describes only the records that are not dry runs, because a
+        dry run publishes nothing.
+         */
+    totals: {
+      /** Every record in the set, dry runs included. */
+      records: number;
+      /** The records in the set that are dry runs. */
+      dryRuns: number;
+      /** The records that are not dry runs, by outcome; the keys sum to `records` minus `dryRuns`. */
+      outcomes: {
+        /** Records with status ok. */
+        ok: number;
+        /** Records with status failed (the action did not go through). */
+        failed: number;
+        /** Records with status error (the run itself broke). */
+        error: number;
+        /** Records with status cancelled. */
+        cancelled: number;
+        /** Records with status noop (nothing to do). */
+        noop: number;
+        /** Records that carry no status. */
+        none: number;
+      };
+      /** Each count summed over the records that are not dry runs and carry it; a count none of them carries is absent, not zero. */
+      counts: {
+        /** Actions the run attempted. */
+        attempted?: number;
+        /** Actions whose outcome the run confirmed on the platform. */
+        confirmed?: number;
+        /** Actions the run skipped (for example already done). */
+        skipped?: number;
+        /** Actions that failed. */
+        failed?: number;
+        /** Actions taken whose outcome the run could not read. */
+        unconfirmed?: number;
+      };
+      /** The oldest `ts` among the records that are not dry runs; null when there are none. */
+      earliestTs: string | null;
+      /** The newest `ts` among the records that are not dry runs; null when there are none. */
+      latestTs: string | null;
+    };
+  }[];
+  /** True when more groups existed than were answered. `totals` always covers every matching record. */
+  groupsTruncated: boolean;
+};
+export type GetRunSummaryApiArg = {
+  /** Only records of this profile, by its name as the record carries it. */
+  profile?: string;
+  /** Only records on this platform (for example `linkedin`). */
+  platform?: string;
+  /** Only records with this outcome. */
+  status?: "ok" | "failed" | "error" | "cancelled" | "noop";
+  /** Only action runs (`run`) or only scheduler ticks (`tick`). */
+  kind?: "run" | "tick";
+  /** Only records of this action (for example `post`). */
+  command?: string;
+  /** Only records whose `ts` is at or after this time (RFC 3339). */
+  since?: string;
+  /** Only records whose `ts` is at or before this time (RFC 3339). */
+  until?: string;
+  /** Whose records to list. `user` (the default) lists the records of the caller's own runs; `organization` lists every member's and requires organization administration permission (Edit Organization) in the organization, else 403. */
+  scope?: "user" | "organization";
+  /** The dimensions `getRunSummary` breaks its figures down by: one or two of `command`, `profile`, `platform`, `host`, `source` and `kind`, separated by a comma (`groupBy=profile,command`, the form the generated clients send); `command` when omitted. An unknown dimension, a repeated one or more than two answers 400. */
+  groupBy?: ("command" | "profile" | "platform" | "host" | "source" | "kind")[];
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type ListRunKindsApiResponse = /** status 200 The run kinds present */ {
+  /** The kinds present; at most 500. */
+  runKinds: {
+    /** An action run (`run`) or a scheduler tick (`tick`). */
+    kind: "run" | "tick";
+    /** The action the records performed (for example `post`); never blank. */
+    command: string;
+    /** The platform the records are for; empty for records that cover no single platform. */
+    platform: string;
+    /** How many records carry this kind, dry runs included. */
+    records: number;
+    /** The newest `ts` among them. */
+    latestTs: string;
+  }[];
+  /** True when more kinds existed than were answered. */
+  truncated: boolean;
+};
+export type ListRunKindsApiArg = {
+  /** Only action runs (`run`) or only scheduler ticks (`tick`). */
+  kind?: "run" | "tick";
+  /** Only records whose `ts` is at or after this time (RFC 3339). */
+  since?: string;
+  /** Only records whose `ts` is at or before this time (RFC 3339). */
+  until?: string;
+  /** Whose records to list. `user` (the default) lists the records of the caller's own runs; `organization` lists every member's and requires organization administration permission (Edit Organization) in the organization, else 403. */
+  scope?: "user" | "organization";
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
 export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
   /** Current page number of the result set. */
   page: number;
@@ -21918,7 +28581,8 @@ export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
     createdBy?: string;
     /** Human-readable name for the schedule. */
     name: string;
-    /** The action the worker runs when it holds the schedule's claim, for example a command name. */
+    /** The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid.
+     */
     action: string;
     /** Type of the resource the schedule acts on, named the way a claim's
         `resourceType` is (lowercase snake_case construct name, for example
@@ -21929,8 +28593,109 @@ export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
     targetType?: string;
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     targetId?: string;
-    /** Action parameters, stored as a JSON blob. What the schedule acts on belongs in `targetType` and `targetId`, not here. */
-    params?: object;
+    /** The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here.
+     */
+    params?: {
+      /** The schedule's activity number: assigned by the server in the
+            create transaction (one more than the highest number the
+            organization's schedules have used, soft-deleted ones included)
+            and unique among the live schedules of the organization. Never
+            client-settable and never changed by an update.
+             */
+      rowNumber: number;
+      /** Name of the publishing profile the action runs as. */
+      profile?: string;
+      /** The platform a schedule's action runs on. `all` runs it on every
+            platform the action supports; an omitted `params.platform` reads as
+            `all`. `tiktok` is accepted for `post` only. Which platforms each
+            action accepts is the `x-platforms` map on `ScheduleAction`.
+             */
+      platform?:
+        | "all"
+        | "bluesky"
+        | "github"
+        | "hn"
+        | "layer5"
+        | "linkedin"
+        | "meshery"
+        | "reddit"
+        | "slack"
+        | "x"
+        | "youtube"
+        | "tiktok";
+      /** How the desktop app drives the browser for the run. `default` (the
+            value an omitted `params.driverMode` reads as) lets the app choose.
+             */
+      driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
+      /** The action's own options, in camelCase; the posting client maps
+            each key to its command's flag (`olderThan` to `--older-than`).
+            This schema is the union of every action's keys; the keys one
+            action accepts, and the ones it requires, are the component
+            `x-args-schema` names for it on `ScheduleAction`, and a server
+            refuses a key the action does not accept with 400. The run's Posture
+            and visibility are not arguments: they are the schedule's `posture`
+            and `visibility`.
+             */
+      args?: {
+        /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+        target?: string;
+        /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
+        amplify?: string;
+        /** The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
+        message?: string;
+        /** The page `invite` invites connections to follow. */
+        page?: string;
+        /** Where `invite` finds the people to invite. The client's default is `scrape`. */
+        source?: string;
+        /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
+        limit?: number;
+        /** For `withdraw`, the age in days an invitation must exceed. */
+        olderThan?: number;
+        /** For `analytics`, how many days back to collect. */
+        lookback?: number;
+        /** How many roster entries `connect` or `reconcile` samples. */
+        sample?: number;
+        /** For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
+        apply?: boolean;
+        /** For `connect`, reconcile the roster first. */
+        reconcile?: boolean;
+        /** File name of a connections export in the desktop app's own data
+                folder, where the app resolves it. A name only: a path (a `/` or
+                `\`, or a leading `.`) is refused, so a write cannot point the app
+                at any other file on the computer that runs the schedule.
+                 */
+        connections?: string;
+        /** Comma-separated accounts or items the run leaves alone. */
+        exclude?: string;
+        /** Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
+        headless?: boolean;
+        /** Write a detailed run log. */
+        verbose?: boolean;
+        /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+        query?: string;
+        /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+        subreddit?: string;
+        /** The order a `watch` ranks results in. The posting client reads `top`
+                or `latest` on every platform, and `latest` when it is left out; its
+                Reddit and GitHub searches refuse any other value.
+                 */
+        sort?: "top" | "latest";
+        /** The time window of a `watch` on `platform` `reddit` that sorts by
+                `top`. A write that sets it with any other platform, or without
+                `sort` `top`, is refused with 400.
+                 */
+        window?: "hour" | "day" | "week" | "month" | "year" | "all";
+        /** Deprecated and ignored: it grants nothing and withholds nothing.
+                Still accepted so existing clients are not refused, and slated
+                for removal in a later API version. Whether Reddit is read is
+                decided by the Read Reddit permission key (scope `platforms:read`)
+                alone; see docs/schedule-contract.md.
+                 */
+        redditConsent?: boolean;
+      };
+      /** Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
+      heldMaxRetries?: number;
+    };
     /** Whether the schedule is eligible to run. A disabled schedule is never claimed. */
     enabled: boolean;
     /** Time the schedule first becomes due. */
@@ -21957,11 +28722,16 @@ export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
     /** Lifecycle status of a schedule. `pending`: created, not yet
         due-scheduled. `scheduled`: waiting for its due time. `assigned`:
         designated for a particular worker but not yet claimed. `claimed`: a
-        worker holds the claim and has not started. `running`: the claim
-        holder is executing it. `retrying`: the last attempt failed and
-        another is due. `completed`, `failed` and `cancelled` are terminal
-        for a run-once schedule; a recurring schedule returns to `scheduled`
-        when its claim is released with a `completed` outcome.
+        worker holds the claim and has not started. `running`: a worker
+        took the claim (the claim sets it) and has not released it; once
+        that claim is stale the schedule is claimable again whatever its
+        stored `running`. `retrying`: the last attempt failed and
+        another is due. `completed` and `failed` are terminal for a run-once
+        schedule; a recurring schedule returns to `scheduled` when its claim
+        is released. `cancelled` is set by a client (it needs the Cancel
+        schedule key) or by a run-once release with a `cancelled` outcome; a
+        cancelled schedule is never claimed until a client re-arms it with
+        `scheduled`.
          */
     status:
       | "pending"
@@ -22048,7 +28818,20 @@ export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
         organization, and `private` restricts it to the schedule owner.
          */
     visibility: "public" | "org" | "private";
+    /** Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
+     */
+    dryRun?: boolean;
+    /** OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.
+     */
+    createdByClient?: string;
+    /** The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
+     */
+    lastOutcome?: "completed" | "failed" | "cancelled";
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    lastOutcomeEventId?: string;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type ListSchedulesApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
@@ -22057,6 +28840,10 @@ export type ListSchedulesApiArg = {
   page?: number;
   /** Number of items per page. */
   pageSize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -22086,7 +28873,8 @@ export type CreateScheduleApiResponse = /** status 201 Schedule created */ {
   createdBy?: string;
   /** Human-readable name for the schedule. */
   name: string;
-  /** The action the worker runs when it holds the schedule's claim, for example a command name. */
+  /** The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid.
+   */
   action: string;
   /** Type of the resource the schedule acts on, named the way a claim's
     `resourceType` is (lowercase snake_case construct name, for example
@@ -22097,8 +28885,109 @@ export type CreateScheduleApiResponse = /** status 201 Schedule created */ {
   targetType?: string;
   /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
   targetId?: string;
-  /** Action parameters, stored as a JSON blob. What the schedule acts on belongs in `targetType` and `targetId`, not here. */
-  params?: object;
+  /** The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here.
+   */
+  params?: {
+    /** The schedule's activity number: assigned by the server in the
+        create transaction (one more than the highest number the
+        organization's schedules have used, soft-deleted ones included)
+        and unique among the live schedules of the organization. Never
+        client-settable and never changed by an update.
+         */
+    rowNumber: number;
+    /** Name of the publishing profile the action runs as. */
+    profile?: string;
+    /** The platform a schedule's action runs on. `all` runs it on every
+        platform the action supports; an omitted `params.platform` reads as
+        `all`. `tiktok` is accepted for `post` only. Which platforms each
+        action accepts is the `x-platforms` map on `ScheduleAction`.
+         */
+    platform?:
+      | "all"
+      | "bluesky"
+      | "github"
+      | "hn"
+      | "layer5"
+      | "linkedin"
+      | "meshery"
+      | "reddit"
+      | "slack"
+      | "x"
+      | "youtube"
+      | "tiktok";
+    /** How the desktop app drives the browser for the run. `default` (the
+        value an omitted `params.driverMode` reads as) lets the app choose.
+         */
+    driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
+    /** The action's own options, in camelCase; the posting client maps
+        each key to its command's flag (`olderThan` to `--older-than`).
+        This schema is the union of every action's keys; the keys one
+        action accepts, and the ones it requires, are the component
+        `x-args-schema` names for it on `ScheduleAction`, and a server
+        refuses a key the action does not accept with 400. The run's Posture
+        and visibility are not arguments: they are the schedule's `posture`
+        and `visibility`.
+         */
+    args?: {
+      /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+      target?: string;
+      /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
+      amplify?: string;
+      /** The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
+      message?: string;
+      /** The page `invite` invites connections to follow. */
+      page?: string;
+      /** Where `invite` finds the people to invite. The client's default is `scrape`. */
+      source?: string;
+      /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
+      limit?: number;
+      /** For `withdraw`, the age in days an invitation must exceed. */
+      olderThan?: number;
+      /** For `analytics`, how many days back to collect. */
+      lookback?: number;
+      /** How many roster entries `connect` or `reconcile` samples. */
+      sample?: number;
+      /** For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
+      apply?: boolean;
+      /** For `connect`, reconcile the roster first. */
+      reconcile?: boolean;
+      /** File name of a connections export in the desktop app's own data
+            folder, where the app resolves it. A name only: a path (a `/` or
+            `\`, or a leading `.`) is refused, so a write cannot point the app
+            at any other file on the computer that runs the schedule.
+             */
+      connections?: string;
+      /** Comma-separated accounts or items the run leaves alone. */
+      exclude?: string;
+      /** Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
+      headless?: boolean;
+      /** Write a detailed run log. */
+      verbose?: boolean;
+      /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+      query?: string;
+      /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+      subreddit?: string;
+      /** The order a `watch` ranks results in. The posting client reads `top`
+            or `latest` on every platform, and `latest` when it is left out; its
+            Reddit and GitHub searches refuse any other value.
+             */
+      sort?: "top" | "latest";
+      /** The time window of a `watch` on `platform` `reddit` that sorts by
+            `top`. A write that sets it with any other platform, or without
+            `sort` `top`, is refused with 400.
+             */
+      window?: "hour" | "day" | "week" | "month" | "year" | "all";
+      /** Deprecated and ignored: it grants nothing and withholds nothing.
+            Still accepted so existing clients are not refused, and slated
+            for removal in a later API version. Whether Reddit is read is
+            decided by the Read Reddit permission key (scope `platforms:read`)
+            alone; see docs/schedule-contract.md.
+             */
+      redditConsent?: boolean;
+    };
+    /** Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
+    heldMaxRetries?: number;
+  };
   /** Whether the schedule is eligible to run. A disabled schedule is never claimed. */
   enabled: boolean;
   /** Time the schedule first becomes due. */
@@ -22125,11 +29014,16 @@ export type CreateScheduleApiResponse = /** status 201 Schedule created */ {
   /** Lifecycle status of a schedule. `pending`: created, not yet
     due-scheduled. `scheduled`: waiting for its due time. `assigned`:
     designated for a particular worker but not yet claimed. `claimed`: a
-    worker holds the claim and has not started. `running`: the claim
-    holder is executing it. `retrying`: the last attempt failed and
-    another is due. `completed`, `failed` and `cancelled` are terminal
-    for a run-once schedule; a recurring schedule returns to `scheduled`
-    when its claim is released with a `completed` outcome.
+    worker holds the claim and has not started. `running`: a worker
+    took the claim (the claim sets it) and has not released it; once
+    that claim is stale the schedule is claimable again whatever its
+    stored `running`. `retrying`: the last attempt failed and
+    another is due. `completed` and `failed` are terminal for a run-once
+    schedule; a recurring schedule returns to `scheduled` when its claim
+    is released. `cancelled` is set by a client (it needs the Cancel
+    schedule key) or by a run-once release with a `cancelled` outcome; a
+    cancelled schedule is never claimed until a client re-arms it with
+    `scheduled`.
      */
   status:
     | "pending"
@@ -22216,10 +29110,23 @@ export type CreateScheduleApiResponse = /** status 201 Schedule created */ {
     organization, and `private` restricts it to the schedule owner.
      */
   visibility: "public" | "org" | "private";
+  /** Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
+   */
+  dryRun?: boolean;
+  /** OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.
+   */
+  createdByClient?: string;
+  /** The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
+   */
+  lastOutcome?: "completed" | "failed" | "cancelled";
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  lastOutcomeEventId?: string;
 };
 export type CreateScheduleApiArg = {
   /** Client-chosen key that makes a create safe to retry. The server keeps the organization, the user, the key, a hash of the request and the final response for 24 hours. Only a final response that is not a 5xx is stored. The server answers a 5xx only after it has rolled back the write; a 5xx it answers is not stored and releases the key's claim, so a retry with the same key is processed as new. A response the server has committed is final and is stored, even if a gateway in front of the server later fails the client's connection. A retry with the same key and the same request hash returns the stored response without creating anything again. A retry with the same key and a different request hash answers 422 and creates nothing. A retry with the same key that arrives while the earlier request with that key is still being processed answers 409 with the body `code` `idempotency_key_in_flight` and creates nothing. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new. Precedence: while the first request with a key is in flight, every retry with that key answers 409 whatever its body; only once the first request has finished does a retry with a different body answer 422. The in-flight claim of a request that never finished expires 24 hours after it was taken, the same TTL as the stored response; no shorter in-flight lease applies. A retry after that expiry is processed as new. Omitted, the create is not deduplicated. Use a fresh random value (a UUID) per intended create. */
   "Idempotency-Key"?: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
   body: {
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     id?: string;
@@ -22227,19 +29134,171 @@ export type CreateScheduleApiArg = {
     workspaceId?: string;
     /** Human-readable name for the schedule. */
     name: string;
-    /** The action the worker runs, for example a command name. */
-    action: string;
-    /** Type of the resource the schedule acts on, named the way a claim's
-        `resourceType` is (lowercase snake_case construct name, for example
-        `content_item` or `profile`). A server verifies the target types it
-        serves and refuses others with 400. Set together with `targetId` or
-        not at all.
+    /** The command the posting client runs when it holds the schedule's
+        claim: one of its schedulable commands. Commands that are not here
+        (unfollow, find, star, send, session checks, sign-in) cannot be
+        scheduled. Three maps keyed by action carry the rest of the
+        contract as data: `x-args-schema` names the component schema of the
+        action's `args` (the keys it accepts, their types and the ones it
+        requires), `x-platforms` lists the platforms it may run on (`all`
+        among them where it may run on every platform it supports), and
+        `x-multi-profile` lists the actions whose `params.profile` may be a
+        comma-separated list or `all`; every other action acts as one
+        profile. `x-ad-hoc` marks the ad-hoc engagement schedules, the ones
+        that act on an audience the person did not queue content for: an
+        action mapped to an empty list is always ad-hoc, and an action mapped
+        to argument names is ad-hoc when `args` carries any of them. A server
+        validates a write against these maps, and a live ad-hoc write (not a dry
+        run) follows the approval rule (createSchedule).
+         */
+    action:
+      | "post"
+      | "invite"
+      | "connect"
+      | "accept"
+      | "withdraw"
+      | "reconcile"
+      | "follow"
+      | "comment"
+      | "analytics"
+      | "report"
+      | "watch";
+    /** Type of the resource the schedule acts on (`content_item` or
+        `profile` where the server serves them). Stored and checked, but
+        the posting client does not act on it yet: a `post` schedule
+        posts every approved, due queue item of its profile and platform
+        until the client supports a `content_item` target.
          */
     targetType?: string;
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     targetId?: string;
-    /** Action parameters, stored as a JSON blob. */
-    params?: object;
+    /** Client-settable schedule parameters. Sent on a write, it replaces the
+        stored parameters as a whole, except `rowNumber`, which the server
+        assigns on create and keeps on every update; a payload that carries
+        `rowNumber` is refused with 400, as is any other key not listed here.
+        `profile` is required unless the action is `report`, and the server
+        checks `platform` and `args` against the action (`ScheduleAction`).
+        `args.subreddit` and `args.window` are refused with 400 unless
+        `platform` is `reddit`: the posting client refuses them on a Bluesky
+        or GitHub leg before it searches, so a watch on those platforms would
+        never run, and one on `all` (or with no platform) would read only
+        Reddit and fail its other legs on every run.
+         */
+    params?: {
+      /** Name of the publishing profile the action runs as. A
+            comma-separated list or `all` is accepted only for the actions in
+            `x-multi-profile` on `ScheduleAction`. Required unless the action
+            is `report`.
+             */
+      profile?: string;
+      /** The platform a schedule's action runs on. `all` runs it on every
+            platform the action supports; an omitted `params.platform` reads as
+            `all`. `tiktok` is accepted for `post` only. Which platforms each
+            action accepts is the `x-platforms` map on `ScheduleAction`.
+             */
+      platform?:
+        | "all"
+        | "bluesky"
+        | "github"
+        | "hn"
+        | "layer5"
+        | "linkedin"
+        | "meshery"
+        | "reddit"
+        | "slack"
+        | "x"
+        | "youtube"
+        | "tiktok";
+      /** How the desktop app drives the browser for the run. `default` (the
+            value an omitted `params.driverMode` reads as) lets the app choose.
+             */
+      driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
+      /** The action's own options, in camelCase; the posting client maps
+            each key to its command's flag (`olderThan` to `--older-than`).
+            This schema is the union of every action's keys; the keys one
+            action accepts, and the ones it requires, are the component
+            `x-args-schema` names for it on `ScheduleAction`, and a server
+            refuses a key the action does not accept with 400. The run's Posture
+            and visibility are not arguments: they are the schedule's `posture`
+            and `visibility`.
+             */
+      args?: {
+        /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+        target?: string;
+        /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
+        amplify?: string;
+        /** The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
+        message?: string;
+        /** The page `invite` invites connections to follow. */
+        page?: string;
+        /** Where `invite` finds the people to invite. The client's default is `scrape`. */
+        source?: string;
+        /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
+        limit?: number;
+        /** For `withdraw`, the age in days an invitation must exceed. */
+        olderThan?: number;
+        /** For `analytics`, how many days back to collect. */
+        lookback?: number;
+        /** How many roster entries `connect` or `reconcile` samples. */
+        sample?: number;
+        /** For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
+        apply?: boolean;
+        /** For `connect`, reconcile the roster first. */
+        reconcile?: boolean;
+        /** File name of a connections export in the desktop app's own data
+                folder, where the app resolves it. A name only: a path (a `/` or
+                `\`, or a leading `.`) is refused, so a write cannot point the app
+                at any other file on the computer that runs the schedule.
+                 */
+        connections?: string;
+        /** Comma-separated accounts or items the run leaves alone. */
+        exclude?: string;
+        /** Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
+        headless?: boolean;
+        /** Write a detailed run log. */
+        verbose?: boolean;
+        /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+        query?: string;
+        /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+        subreddit?: string;
+        /** The order a `watch` ranks results in. The posting client reads `top`
+                or `latest` on every platform, and `latest` when it is left out; its
+                Reddit and GitHub searches refuse any other value.
+                 */
+        sort?: "top" | "latest";
+        /** The time window of a `watch` on `platform` `reddit` that sorts by
+                `top`. A write that sets it with any other platform, or without
+                `sort` `top`, is refused with 400.
+                 */
+        window?: "hour" | "day" | "week" | "month" | "year" | "all";
+        /** Deprecated and ignored: it grants nothing and withholds nothing.
+                Still accepted so existing clients are not refused, and slated
+                for removal in a later API version. Whether Reddit is read is
+                decided by the Read Reddit permission key (scope `platforms:read`)
+                alone; see docs/schedule-contract.md.
+                 */
+        redditConsent?: boolean;
+      };
+      /** Bookkeeping of the posting client: the schedule's own
+            `maxRetries` while the client raised it for one retry its Posture
+            granted. Written and removed by that client only; other clients
+            leave it out.
+             */
+      heldMaxRetries?: number;
+    };
+    /** `true` makes every run a rehearsal: the posting client walks the
+        action without acting on any platform and records nothing as
+        done, then releases the claim with the rehearsal's outcome and
+        event. Omitted on create it is false; omitted on update it is
+        kept. A dry-run schedule is never held by the approval rule.
+         */
+    dryRun?: boolean;
+    /** Precondition for an update: the `updatedAt` the schedule carried
+        when it was last read. When it no longer equals the stored
+        `updatedAt` the update is refused with 412 and nothing is
+        written. Ignored on create.
+         */
+    expectedUpdatedAt?: string;
     /** Whether the schedule is eligible to run. */
     enabled?: boolean;
     /** Time the schedule first becomes due. */
@@ -22263,25 +29322,13 @@ export type CreateScheduleApiArg = {
         refuses a name it does not know with 400.
          */
     timezone?: string;
-    /** Lifecycle status of a schedule. `pending`: created, not yet
-        due-scheduled. `scheduled`: waiting for its due time. `assigned`:
-        designated for a particular worker but not yet claimed. `claimed`: a
-        worker holds the claim and has not started. `running`: the claim
-        holder is executing it. `retrying`: the last attempt failed and
-        another is due. `completed`, `failed` and `cancelled` are terminal
-        for a run-once schedule; a recurring schedule returns to `scheduled`
-        when its claim is released with a `completed` outcome.
+    /** The statuses a client may write. `pending` and `scheduled` arm the
+        schedule; `cancelled` ends it without deleting it (moving a schedule
+        into `cancelled` needs the Cancel schedule key). Every other
+        `ScheduleStatus` value is set by the server as the schedule is
+        claimed and released.
          */
-    status?:
-      | "pending"
-      | "scheduled"
-      | "assigned"
-      | "claimed"
-      | "running"
-      | "retrying"
-      | "completed"
-      | "failed"
-      | "cancelled";
+    status?: "pending" | "scheduled" | "cancelled";
     /** Retries used so far for the current run, for example 0 to re-arm a schedule. Omitted on update, it is kept. */
     retryCount?: number;
     /** Maximum retries before the run is marked failed. */
@@ -22320,7 +29367,8 @@ export type GetScheduleByIdApiResponse = /** status 200 Schedule response */ {
   createdBy?: string;
   /** Human-readable name for the schedule. */
   name: string;
-  /** The action the worker runs when it holds the schedule's claim, for example a command name. */
+  /** The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid.
+   */
   action: string;
   /** Type of the resource the schedule acts on, named the way a claim's
     `resourceType` is (lowercase snake_case construct name, for example
@@ -22331,8 +29379,109 @@ export type GetScheduleByIdApiResponse = /** status 200 Schedule response */ {
   targetType?: string;
   /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
   targetId?: string;
-  /** Action parameters, stored as a JSON blob. What the schedule acts on belongs in `targetType` and `targetId`, not here. */
-  params?: object;
+  /** The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here.
+   */
+  params?: {
+    /** The schedule's activity number: assigned by the server in the
+        create transaction (one more than the highest number the
+        organization's schedules have used, soft-deleted ones included)
+        and unique among the live schedules of the organization. Never
+        client-settable and never changed by an update.
+         */
+    rowNumber: number;
+    /** Name of the publishing profile the action runs as. */
+    profile?: string;
+    /** The platform a schedule's action runs on. `all` runs it on every
+        platform the action supports; an omitted `params.platform` reads as
+        `all`. `tiktok` is accepted for `post` only. Which platforms each
+        action accepts is the `x-platforms` map on `ScheduleAction`.
+         */
+    platform?:
+      | "all"
+      | "bluesky"
+      | "github"
+      | "hn"
+      | "layer5"
+      | "linkedin"
+      | "meshery"
+      | "reddit"
+      | "slack"
+      | "x"
+      | "youtube"
+      | "tiktok";
+    /** How the desktop app drives the browser for the run. `default` (the
+        value an omitted `params.driverMode` reads as) lets the app choose.
+         */
+    driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
+    /** The action's own options, in camelCase; the posting client maps
+        each key to its command's flag (`olderThan` to `--older-than`).
+        This schema is the union of every action's keys; the keys one
+        action accepts, and the ones it requires, are the component
+        `x-args-schema` names for it on `ScheduleAction`, and a server
+        refuses a key the action does not accept with 400. The run's Posture
+        and visibility are not arguments: they are the schedule's `posture`
+        and `visibility`.
+         */
+    args?: {
+      /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+      target?: string;
+      /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
+      amplify?: string;
+      /** The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
+      message?: string;
+      /** The page `invite` invites connections to follow. */
+      page?: string;
+      /** Where `invite` finds the people to invite. The client's default is `scrape`. */
+      source?: string;
+      /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
+      limit?: number;
+      /** For `withdraw`, the age in days an invitation must exceed. */
+      olderThan?: number;
+      /** For `analytics`, how many days back to collect. */
+      lookback?: number;
+      /** How many roster entries `connect` or `reconcile` samples. */
+      sample?: number;
+      /** For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
+      apply?: boolean;
+      /** For `connect`, reconcile the roster first. */
+      reconcile?: boolean;
+      /** File name of a connections export in the desktop app's own data
+            folder, where the app resolves it. A name only: a path (a `/` or
+            `\`, or a leading `.`) is refused, so a write cannot point the app
+            at any other file on the computer that runs the schedule.
+             */
+      connections?: string;
+      /** Comma-separated accounts or items the run leaves alone. */
+      exclude?: string;
+      /** Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
+      headless?: boolean;
+      /** Write a detailed run log. */
+      verbose?: boolean;
+      /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+      query?: string;
+      /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+      subreddit?: string;
+      /** The order a `watch` ranks results in. The posting client reads `top`
+            or `latest` on every platform, and `latest` when it is left out; its
+            Reddit and GitHub searches refuse any other value.
+             */
+      sort?: "top" | "latest";
+      /** The time window of a `watch` on `platform` `reddit` that sorts by
+            `top`. A write that sets it with any other platform, or without
+            `sort` `top`, is refused with 400.
+             */
+      window?: "hour" | "day" | "week" | "month" | "year" | "all";
+      /** Deprecated and ignored: it grants nothing and withholds nothing.
+            Still accepted so existing clients are not refused, and slated
+            for removal in a later API version. Whether Reddit is read is
+            decided by the Read Reddit permission key (scope `platforms:read`)
+            alone; see docs/schedule-contract.md.
+             */
+      redditConsent?: boolean;
+    };
+    /** Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
+    heldMaxRetries?: number;
+  };
   /** Whether the schedule is eligible to run. A disabled schedule is never claimed. */
   enabled: boolean;
   /** Time the schedule first becomes due. */
@@ -22359,11 +29508,16 @@ export type GetScheduleByIdApiResponse = /** status 200 Schedule response */ {
   /** Lifecycle status of a schedule. `pending`: created, not yet
     due-scheduled. `scheduled`: waiting for its due time. `assigned`:
     designated for a particular worker but not yet claimed. `claimed`: a
-    worker holds the claim and has not started. `running`: the claim
-    holder is executing it. `retrying`: the last attempt failed and
-    another is due. `completed`, `failed` and `cancelled` are terminal
-    for a run-once schedule; a recurring schedule returns to `scheduled`
-    when its claim is released with a `completed` outcome.
+    worker holds the claim and has not started. `running`: a worker
+    took the claim (the claim sets it) and has not released it; once
+    that claim is stale the schedule is claimable again whatever its
+    stored `running`. `retrying`: the last attempt failed and
+    another is due. `completed` and `failed` are terminal for a run-once
+    schedule; a recurring schedule returns to `scheduled` when its claim
+    is released. `cancelled` is set by a client (it needs the Cancel
+    schedule key) or by a run-once release with a `cancelled` outcome; a
+    cancelled schedule is never claimed until a client re-arms it with
+    `scheduled`.
      */
   status:
     | "pending"
@@ -22450,6 +29604,17 @@ export type GetScheduleByIdApiResponse = /** status 200 Schedule response */ {
     organization, and `private` restricts it to the schedule owner.
      */
   visibility: "public" | "org" | "private";
+  /** Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
+   */
+  dryRun?: boolean;
+  /** OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.
+   */
+  createdByClient?: string;
+  /** The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
+   */
+  lastOutcome?: "completed" | "failed" | "cancelled";
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  lastOutcomeEventId?: string;
 };
 export type GetScheduleByIdApiArg = {
   /** Schedule ID */
@@ -22468,7 +29633,8 @@ export type UpdateScheduleApiResponse = /** status 200 Schedule updated */ {
   createdBy?: string;
   /** Human-readable name for the schedule. */
   name: string;
-  /** The action the worker runs when it holds the schedule's claim, for example a command name. */
+  /** The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid.
+   */
   action: string;
   /** Type of the resource the schedule acts on, named the way a claim's
     `resourceType` is (lowercase snake_case construct name, for example
@@ -22479,8 +29645,109 @@ export type UpdateScheduleApiResponse = /** status 200 Schedule updated */ {
   targetType?: string;
   /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
   targetId?: string;
-  /** Action parameters, stored as a JSON blob. What the schedule acts on belongs in `targetType` and `targetId`, not here. */
-  params?: object;
+  /** The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here.
+   */
+  params?: {
+    /** The schedule's activity number: assigned by the server in the
+        create transaction (one more than the highest number the
+        organization's schedules have used, soft-deleted ones included)
+        and unique among the live schedules of the organization. Never
+        client-settable and never changed by an update.
+         */
+    rowNumber: number;
+    /** Name of the publishing profile the action runs as. */
+    profile?: string;
+    /** The platform a schedule's action runs on. `all` runs it on every
+        platform the action supports; an omitted `params.platform` reads as
+        `all`. `tiktok` is accepted for `post` only. Which platforms each
+        action accepts is the `x-platforms` map on `ScheduleAction`.
+         */
+    platform?:
+      | "all"
+      | "bluesky"
+      | "github"
+      | "hn"
+      | "layer5"
+      | "linkedin"
+      | "meshery"
+      | "reddit"
+      | "slack"
+      | "x"
+      | "youtube"
+      | "tiktok";
+    /** How the desktop app drives the browser for the run. `default` (the
+        value an omitted `params.driverMode` reads as) lets the app choose.
+         */
+    driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
+    /** The action's own options, in camelCase; the posting client maps
+        each key to its command's flag (`olderThan` to `--older-than`).
+        This schema is the union of every action's keys; the keys one
+        action accepts, and the ones it requires, are the component
+        `x-args-schema` names for it on `ScheduleAction`, and a server
+        refuses a key the action does not accept with 400. The run's Posture
+        and visibility are not arguments: they are the schedule's `posture`
+        and `visibility`.
+         */
+    args?: {
+      /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+      target?: string;
+      /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
+      amplify?: string;
+      /** The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
+      message?: string;
+      /** The page `invite` invites connections to follow. */
+      page?: string;
+      /** Where `invite` finds the people to invite. The client's default is `scrape`. */
+      source?: string;
+      /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
+      limit?: number;
+      /** For `withdraw`, the age in days an invitation must exceed. */
+      olderThan?: number;
+      /** For `analytics`, how many days back to collect. */
+      lookback?: number;
+      /** How many roster entries `connect` or `reconcile` samples. */
+      sample?: number;
+      /** For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
+      apply?: boolean;
+      /** For `connect`, reconcile the roster first. */
+      reconcile?: boolean;
+      /** File name of a connections export in the desktop app's own data
+            folder, where the app resolves it. A name only: a path (a `/` or
+            `\`, or a leading `.`) is refused, so a write cannot point the app
+            at any other file on the computer that runs the schedule.
+             */
+      connections?: string;
+      /** Comma-separated accounts or items the run leaves alone. */
+      exclude?: string;
+      /** Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
+      headless?: boolean;
+      /** Write a detailed run log. */
+      verbose?: boolean;
+      /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+      query?: string;
+      /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+      subreddit?: string;
+      /** The order a `watch` ranks results in. The posting client reads `top`
+            or `latest` on every platform, and `latest` when it is left out; its
+            Reddit and GitHub searches refuse any other value.
+             */
+      sort?: "top" | "latest";
+      /** The time window of a `watch` on `platform` `reddit` that sorts by
+            `top`. A write that sets it with any other platform, or without
+            `sort` `top`, is refused with 400.
+             */
+      window?: "hour" | "day" | "week" | "month" | "year" | "all";
+      /** Deprecated and ignored: it grants nothing and withholds nothing.
+            Still accepted so existing clients are not refused, and slated
+            for removal in a later API version. Whether Reddit is read is
+            decided by the Read Reddit permission key (scope `platforms:read`)
+            alone; see docs/schedule-contract.md.
+             */
+      redditConsent?: boolean;
+    };
+    /** Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
+    heldMaxRetries?: number;
+  };
   /** Whether the schedule is eligible to run. A disabled schedule is never claimed. */
   enabled: boolean;
   /** Time the schedule first becomes due. */
@@ -22507,11 +29774,16 @@ export type UpdateScheduleApiResponse = /** status 200 Schedule updated */ {
   /** Lifecycle status of a schedule. `pending`: created, not yet
     due-scheduled. `scheduled`: waiting for its due time. `assigned`:
     designated for a particular worker but not yet claimed. `claimed`: a
-    worker holds the claim and has not started. `running`: the claim
-    holder is executing it. `retrying`: the last attempt failed and
-    another is due. `completed`, `failed` and `cancelled` are terminal
-    for a run-once schedule; a recurring schedule returns to `scheduled`
-    when its claim is released with a `completed` outcome.
+    worker holds the claim and has not started. `running`: a worker
+    took the claim (the claim sets it) and has not released it; once
+    that claim is stale the schedule is claimable again whatever its
+    stored `running`. `retrying`: the last attempt failed and
+    another is due. `completed` and `failed` are terminal for a run-once
+    schedule; a recurring schedule returns to `scheduled` when its claim
+    is released. `cancelled` is set by a client (it needs the Cancel
+    schedule key) or by a run-once release with a `cancelled` outcome; a
+    cancelled schedule is never claimed until a client re-arms it with
+    `scheduled`.
      */
   status:
     | "pending"
@@ -22598,12 +29870,25 @@ export type UpdateScheduleApiResponse = /** status 200 Schedule updated */ {
     organization, and `private` restricts it to the schedule owner.
      */
   visibility: "public" | "org" | "private";
+  /** Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
+   */
+  dryRun?: boolean;
+  /** OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.
+   */
+  createdByClient?: string;
+  /** The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
+   */
+  lastOutcome?: "completed" | "failed" | "cancelled";
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  lastOutcomeEventId?: string;
 };
 export type UpdateScheduleApiArg = {
   /** Schedule ID */
   scheduleId: string;
   /** Entity tag of the schedule as last read, from the `ETag` header of getScheduleById, createSchedule or updateSchedule. When present the write applies only if it still matches; otherwise 412. */
   "If-Match"?: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
   body: {
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     id?: string;
@@ -22611,19 +29896,171 @@ export type UpdateScheduleApiArg = {
     workspaceId?: string;
     /** Human-readable name for the schedule. */
     name: string;
-    /** The action the worker runs, for example a command name. */
-    action: string;
-    /** Type of the resource the schedule acts on, named the way a claim's
-        `resourceType` is (lowercase snake_case construct name, for example
-        `content_item` or `profile`). A server verifies the target types it
-        serves and refuses others with 400. Set together with `targetId` or
-        not at all.
+    /** The command the posting client runs when it holds the schedule's
+        claim: one of its schedulable commands. Commands that are not here
+        (unfollow, find, star, send, session checks, sign-in) cannot be
+        scheduled. Three maps keyed by action carry the rest of the
+        contract as data: `x-args-schema` names the component schema of the
+        action's `args` (the keys it accepts, their types and the ones it
+        requires), `x-platforms` lists the platforms it may run on (`all`
+        among them where it may run on every platform it supports), and
+        `x-multi-profile` lists the actions whose `params.profile` may be a
+        comma-separated list or `all`; every other action acts as one
+        profile. `x-ad-hoc` marks the ad-hoc engagement schedules, the ones
+        that act on an audience the person did not queue content for: an
+        action mapped to an empty list is always ad-hoc, and an action mapped
+        to argument names is ad-hoc when `args` carries any of them. A server
+        validates a write against these maps, and a live ad-hoc write (not a dry
+        run) follows the approval rule (createSchedule).
+         */
+    action:
+      | "post"
+      | "invite"
+      | "connect"
+      | "accept"
+      | "withdraw"
+      | "reconcile"
+      | "follow"
+      | "comment"
+      | "analytics"
+      | "report"
+      | "watch";
+    /** Type of the resource the schedule acts on (`content_item` or
+        `profile` where the server serves them). Stored and checked, but
+        the posting client does not act on it yet: a `post` schedule
+        posts every approved, due queue item of its profile and platform
+        until the client supports a `content_item` target.
          */
     targetType?: string;
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     targetId?: string;
-    /** Action parameters, stored as a JSON blob. */
-    params?: object;
+    /** Client-settable schedule parameters. Sent on a write, it replaces the
+        stored parameters as a whole, except `rowNumber`, which the server
+        assigns on create and keeps on every update; a payload that carries
+        `rowNumber` is refused with 400, as is any other key not listed here.
+        `profile` is required unless the action is `report`, and the server
+        checks `platform` and `args` against the action (`ScheduleAction`).
+        `args.subreddit` and `args.window` are refused with 400 unless
+        `platform` is `reddit`: the posting client refuses them on a Bluesky
+        or GitHub leg before it searches, so a watch on those platforms would
+        never run, and one on `all` (or with no platform) would read only
+        Reddit and fail its other legs on every run.
+         */
+    params?: {
+      /** Name of the publishing profile the action runs as. A
+            comma-separated list or `all` is accepted only for the actions in
+            `x-multi-profile` on `ScheduleAction`. Required unless the action
+            is `report`.
+             */
+      profile?: string;
+      /** The platform a schedule's action runs on. `all` runs it on every
+            platform the action supports; an omitted `params.platform` reads as
+            `all`. `tiktok` is accepted for `post` only. Which platforms each
+            action accepts is the `x-platforms` map on `ScheduleAction`.
+             */
+      platform?:
+        | "all"
+        | "bluesky"
+        | "github"
+        | "hn"
+        | "layer5"
+        | "linkedin"
+        | "meshery"
+        | "reddit"
+        | "slack"
+        | "x"
+        | "youtube"
+        | "tiktok";
+      /** How the desktop app drives the browser for the run. `default` (the
+            value an omitted `params.driverMode` reads as) lets the app choose.
+             */
+      driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
+      /** The action's own options, in camelCase; the posting client maps
+            each key to its command's flag (`olderThan` to `--older-than`).
+            This schema is the union of every action's keys; the keys one
+            action accepts, and the ones it requires, are the component
+            `x-args-schema` names for it on `ScheduleAction`, and a server
+            refuses a key the action does not accept with 400. The run's Posture
+            and visibility are not arguments: they are the schedule's `posture`
+            and `visibility`.
+             */
+      args?: {
+        /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+        target?: string;
+        /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
+        amplify?: string;
+        /** The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
+        message?: string;
+        /** The page `invite` invites connections to follow. */
+        page?: string;
+        /** Where `invite` finds the people to invite. The client's default is `scrape`. */
+        source?: string;
+        /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
+        limit?: number;
+        /** For `withdraw`, the age in days an invitation must exceed. */
+        olderThan?: number;
+        /** For `analytics`, how many days back to collect. */
+        lookback?: number;
+        /** How many roster entries `connect` or `reconcile` samples. */
+        sample?: number;
+        /** For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
+        apply?: boolean;
+        /** For `connect`, reconcile the roster first. */
+        reconcile?: boolean;
+        /** File name of a connections export in the desktop app's own data
+                folder, where the app resolves it. A name only: a path (a `/` or
+                `\`, or a leading `.`) is refused, so a write cannot point the app
+                at any other file on the computer that runs the schedule.
+                 */
+        connections?: string;
+        /** Comma-separated accounts or items the run leaves alone. */
+        exclude?: string;
+        /** Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
+        headless?: boolean;
+        /** Write a detailed run log. */
+        verbose?: boolean;
+        /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+        query?: string;
+        /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+        subreddit?: string;
+        /** The order a `watch` ranks results in. The posting client reads `top`
+                or `latest` on every platform, and `latest` when it is left out; its
+                Reddit and GitHub searches refuse any other value.
+                 */
+        sort?: "top" | "latest";
+        /** The time window of a `watch` on `platform` `reddit` that sorts by
+                `top`. A write that sets it with any other platform, or without
+                `sort` `top`, is refused with 400.
+                 */
+        window?: "hour" | "day" | "week" | "month" | "year" | "all";
+        /** Deprecated and ignored: it grants nothing and withholds nothing.
+                Still accepted so existing clients are not refused, and slated
+                for removal in a later API version. Whether Reddit is read is
+                decided by the Read Reddit permission key (scope `platforms:read`)
+                alone; see docs/schedule-contract.md.
+                 */
+        redditConsent?: boolean;
+      };
+      /** Bookkeeping of the posting client: the schedule's own
+            `maxRetries` while the client raised it for one retry its Posture
+            granted. Written and removed by that client only; other clients
+            leave it out.
+             */
+      heldMaxRetries?: number;
+    };
+    /** `true` makes every run a rehearsal: the posting client walks the
+        action without acting on any platform and records nothing as
+        done, then releases the claim with the rehearsal's outcome and
+        event. Omitted on create it is false; omitted on update it is
+        kept. A dry-run schedule is never held by the approval rule.
+         */
+    dryRun?: boolean;
+    /** Precondition for an update: the `updatedAt` the schedule carried
+        when it was last read. When it no longer equals the stored
+        `updatedAt` the update is refused with 412 and nothing is
+        written. Ignored on create.
+         */
+    expectedUpdatedAt?: string;
     /** Whether the schedule is eligible to run. */
     enabled?: boolean;
     /** Time the schedule first becomes due. */
@@ -22647,25 +30084,13 @@ export type UpdateScheduleApiArg = {
         refuses a name it does not know with 400.
          */
     timezone?: string;
-    /** Lifecycle status of a schedule. `pending`: created, not yet
-        due-scheduled. `scheduled`: waiting for its due time. `assigned`:
-        designated for a particular worker but not yet claimed. `claimed`: a
-        worker holds the claim and has not started. `running`: the claim
-        holder is executing it. `retrying`: the last attempt failed and
-        another is due. `completed`, `failed` and `cancelled` are terminal
-        for a run-once schedule; a recurring schedule returns to `scheduled`
-        when its claim is released with a `completed` outcome.
+    /** The statuses a client may write. `pending` and `scheduled` arm the
+        schedule; `cancelled` ends it without deleting it (moving a schedule
+        into `cancelled` needs the Cancel schedule key). Every other
+        `ScheduleStatus` value is set by the server as the schedule is
+        claimed and released.
          */
-    status?:
-      | "pending"
-      | "scheduled"
-      | "assigned"
-      | "claimed"
-      | "running"
-      | "retrying"
-      | "completed"
-      | "failed"
-      | "cancelled";
+    status?: "pending" | "scheduled" | "cancelled";
     /** Retries used so far for the current run, for example 0 to re-arm a schedule. Omitted on update, it is kept. */
     retryCount?: number;
     /** Maximum retries before the run is marked failed. */
@@ -22717,7 +30142,8 @@ export type GetSchedulesOfWorkspaceApiResponse = /** status 200 Schedules page *
     createdBy?: string;
     /** Human-readable name for the schedule. */
     name: string;
-    /** The action the worker runs when it holds the schedule's claim, for example a command name. */
+    /** The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid.
+     */
     action: string;
     /** Type of the resource the schedule acts on, named the way a claim's
         `resourceType` is (lowercase snake_case construct name, for example
@@ -22728,8 +30154,109 @@ export type GetSchedulesOfWorkspaceApiResponse = /** status 200 Schedules page *
     targetType?: string;
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     targetId?: string;
-    /** Action parameters, stored as a JSON blob. What the schedule acts on belongs in `targetType` and `targetId`, not here. */
-    params?: object;
+    /** The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here.
+     */
+    params?: {
+      /** The schedule's activity number: assigned by the server in the
+            create transaction (one more than the highest number the
+            organization's schedules have used, soft-deleted ones included)
+            and unique among the live schedules of the organization. Never
+            client-settable and never changed by an update.
+             */
+      rowNumber: number;
+      /** Name of the publishing profile the action runs as. */
+      profile?: string;
+      /** The platform a schedule's action runs on. `all` runs it on every
+            platform the action supports; an omitted `params.platform` reads as
+            `all`. `tiktok` is accepted for `post` only. Which platforms each
+            action accepts is the `x-platforms` map on `ScheduleAction`.
+             */
+      platform?:
+        | "all"
+        | "bluesky"
+        | "github"
+        | "hn"
+        | "layer5"
+        | "linkedin"
+        | "meshery"
+        | "reddit"
+        | "slack"
+        | "x"
+        | "youtube"
+        | "tiktok";
+      /** How the desktop app drives the browser for the run. `default` (the
+            value an omitted `params.driverMode` reads as) lets the app choose.
+             */
+      driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
+      /** The action's own options, in camelCase; the posting client maps
+            each key to its command's flag (`olderThan` to `--older-than`).
+            This schema is the union of every action's keys; the keys one
+            action accepts, and the ones it requires, are the component
+            `x-args-schema` names for it on `ScheduleAction`, and a server
+            refuses a key the action does not accept with 400. The run's Posture
+            and visibility are not arguments: they are the schedule's `posture`
+            and `visibility`.
+             */
+      args?: {
+        /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+        target?: string;
+        /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
+        amplify?: string;
+        /** The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
+        message?: string;
+        /** The page `invite` invites connections to follow. */
+        page?: string;
+        /** Where `invite` finds the people to invite. The client's default is `scrape`. */
+        source?: string;
+        /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
+        limit?: number;
+        /** For `withdraw`, the age in days an invitation must exceed. */
+        olderThan?: number;
+        /** For `analytics`, how many days back to collect. */
+        lookback?: number;
+        /** How many roster entries `connect` or `reconcile` samples. */
+        sample?: number;
+        /** For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
+        apply?: boolean;
+        /** For `connect`, reconcile the roster first. */
+        reconcile?: boolean;
+        /** File name of a connections export in the desktop app's own data
+                folder, where the app resolves it. A name only: a path (a `/` or
+                `\`, or a leading `.`) is refused, so a write cannot point the app
+                at any other file on the computer that runs the schedule.
+                 */
+        connections?: string;
+        /** Comma-separated accounts or items the run leaves alone. */
+        exclude?: string;
+        /** Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
+        headless?: boolean;
+        /** Write a detailed run log. */
+        verbose?: boolean;
+        /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+        query?: string;
+        /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+        subreddit?: string;
+        /** The order a `watch` ranks results in. The posting client reads `top`
+                or `latest` on every platform, and `latest` when it is left out; its
+                Reddit and GitHub searches refuse any other value.
+                 */
+        sort?: "top" | "latest";
+        /** The time window of a `watch` on `platform` `reddit` that sorts by
+                `top`. A write that sets it with any other platform, or without
+                `sort` `top`, is refused with 400.
+                 */
+        window?: "hour" | "day" | "week" | "month" | "year" | "all";
+        /** Deprecated and ignored: it grants nothing and withholds nothing.
+                Still accepted so existing clients are not refused, and slated
+                for removal in a later API version. Whether Reddit is read is
+                decided by the Read Reddit permission key (scope `platforms:read`)
+                alone; see docs/schedule-contract.md.
+                 */
+        redditConsent?: boolean;
+      };
+      /** Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
+      heldMaxRetries?: number;
+    };
     /** Whether the schedule is eligible to run. A disabled schedule is never claimed. */
     enabled: boolean;
     /** Time the schedule first becomes due. */
@@ -22756,11 +30283,16 @@ export type GetSchedulesOfWorkspaceApiResponse = /** status 200 Schedules page *
     /** Lifecycle status of a schedule. `pending`: created, not yet
         due-scheduled. `scheduled`: waiting for its due time. `assigned`:
         designated for a particular worker but not yet claimed. `claimed`: a
-        worker holds the claim and has not started. `running`: the claim
-        holder is executing it. `retrying`: the last attempt failed and
-        another is due. `completed`, `failed` and `cancelled` are terminal
-        for a run-once schedule; a recurring schedule returns to `scheduled`
-        when its claim is released with a `completed` outcome.
+        worker holds the claim and has not started. `running`: a worker
+        took the claim (the claim sets it) and has not released it; once
+        that claim is stale the schedule is claimable again whatever its
+        stored `running`. `retrying`: the last attempt failed and
+        another is due. `completed` and `failed` are terminal for a run-once
+        schedule; a recurring schedule returns to `scheduled` when its claim
+        is released. `cancelled` is set by a client (it needs the Cancel
+        schedule key) or by a run-once release with a `cancelled` outcome; a
+        cancelled schedule is never claimed until a client re-arms it with
+        `scheduled`.
          */
     status:
       | "pending"
@@ -22847,7 +30379,20 @@ export type GetSchedulesOfWorkspaceApiResponse = /** status 200 Schedules page *
         organization, and `private` restricts it to the schedule owner.
          */
     visibility: "public" | "org" | "private";
+    /** Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
+     */
+    dryRun?: boolean;
+    /** OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.
+     */
+    createdByClient?: string;
+    /** The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
+     */
+    lastOutcome?: "completed" | "failed" | "cancelled";
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    lastOutcomeEventId?: string;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetSchedulesOfWorkspaceApiArg = {
   /** Workspace ID */
@@ -22883,7 +30428,8 @@ export type AssignScheduleToWorkspaceApiResponse = /** status 200 The linked sch
   createdBy?: string;
   /** Human-readable name for the schedule. */
   name: string;
-  /** The action the worker runs when it holds the schedule's claim, for example a command name. */
+  /** The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid.
+   */
   action: string;
   /** Type of the resource the schedule acts on, named the way a claim's
     `resourceType` is (lowercase snake_case construct name, for example
@@ -22894,8 +30440,109 @@ export type AssignScheduleToWorkspaceApiResponse = /** status 200 The linked sch
   targetType?: string;
   /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
   targetId?: string;
-  /** Action parameters, stored as a JSON blob. What the schedule acts on belongs in `targetType` and `targetId`, not here. */
-  params?: object;
+  /** The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here.
+   */
+  params?: {
+    /** The schedule's activity number: assigned by the server in the
+        create transaction (one more than the highest number the
+        organization's schedules have used, soft-deleted ones included)
+        and unique among the live schedules of the organization. Never
+        client-settable and never changed by an update.
+         */
+    rowNumber: number;
+    /** Name of the publishing profile the action runs as. */
+    profile?: string;
+    /** The platform a schedule's action runs on. `all` runs it on every
+        platform the action supports; an omitted `params.platform` reads as
+        `all`. `tiktok` is accepted for `post` only. Which platforms each
+        action accepts is the `x-platforms` map on `ScheduleAction`.
+         */
+    platform?:
+      | "all"
+      | "bluesky"
+      | "github"
+      | "hn"
+      | "layer5"
+      | "linkedin"
+      | "meshery"
+      | "reddit"
+      | "slack"
+      | "x"
+      | "youtube"
+      | "tiktok";
+    /** How the desktop app drives the browser for the run. `default` (the
+        value an omitted `params.driverMode` reads as) lets the app choose.
+         */
+    driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
+    /** The action's own options, in camelCase; the posting client maps
+        each key to its command's flag (`olderThan` to `--older-than`).
+        This schema is the union of every action's keys; the keys one
+        action accepts, and the ones it requires, are the component
+        `x-args-schema` names for it on `ScheduleAction`, and a server
+        refuses a key the action does not accept with 400. The run's Posture
+        and visibility are not arguments: they are the schedule's `posture`
+        and `visibility`.
+         */
+    args?: {
+      /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+      target?: string;
+      /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
+      amplify?: string;
+      /** The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
+      message?: string;
+      /** The page `invite` invites connections to follow. */
+      page?: string;
+      /** Where `invite` finds the people to invite. The client's default is `scrape`. */
+      source?: string;
+      /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
+      limit?: number;
+      /** For `withdraw`, the age in days an invitation must exceed. */
+      olderThan?: number;
+      /** For `analytics`, how many days back to collect. */
+      lookback?: number;
+      /** How many roster entries `connect` or `reconcile` samples. */
+      sample?: number;
+      /** For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
+      apply?: boolean;
+      /** For `connect`, reconcile the roster first. */
+      reconcile?: boolean;
+      /** File name of a connections export in the desktop app's own data
+            folder, where the app resolves it. A name only: a path (a `/` or
+            `\`, or a leading `.`) is refused, so a write cannot point the app
+            at any other file on the computer that runs the schedule.
+             */
+      connections?: string;
+      /** Comma-separated accounts or items the run leaves alone. */
+      exclude?: string;
+      /** Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
+      headless?: boolean;
+      /** Write a detailed run log. */
+      verbose?: boolean;
+      /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+      query?: string;
+      /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+      subreddit?: string;
+      /** The order a `watch` ranks results in. The posting client reads `top`
+            or `latest` on every platform, and `latest` when it is left out; its
+            Reddit and GitHub searches refuse any other value.
+             */
+      sort?: "top" | "latest";
+      /** The time window of a `watch` on `platform` `reddit` that sorts by
+            `top`. A write that sets it with any other platform, or without
+            `sort` `top`, is refused with 400.
+             */
+      window?: "hour" | "day" | "week" | "month" | "year" | "all";
+      /** Deprecated and ignored: it grants nothing and withholds nothing.
+            Still accepted so existing clients are not refused, and slated
+            for removal in a later API version. Whether Reddit is read is
+            decided by the Read Reddit permission key (scope `platforms:read`)
+            alone; see docs/schedule-contract.md.
+             */
+      redditConsent?: boolean;
+    };
+    /** Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
+    heldMaxRetries?: number;
+  };
   /** Whether the schedule is eligible to run. A disabled schedule is never claimed. */
   enabled: boolean;
   /** Time the schedule first becomes due. */
@@ -22922,11 +30569,16 @@ export type AssignScheduleToWorkspaceApiResponse = /** status 200 The linked sch
   /** Lifecycle status of a schedule. `pending`: created, not yet
     due-scheduled. `scheduled`: waiting for its due time. `assigned`:
     designated for a particular worker but not yet claimed. `claimed`: a
-    worker holds the claim and has not started. `running`: the claim
-    holder is executing it. `retrying`: the last attempt failed and
-    another is due. `completed`, `failed` and `cancelled` are terminal
-    for a run-once schedule; a recurring schedule returns to `scheduled`
-    when its claim is released with a `completed` outcome.
+    worker holds the claim and has not started. `running`: a worker
+    took the claim (the claim sets it) and has not released it; once
+    that claim is stale the schedule is claimable again whatever its
+    stored `running`. `retrying`: the last attempt failed and
+    another is due. `completed` and `failed` are terminal for a run-once
+    schedule; a recurring schedule returns to `scheduled` when its claim
+    is released. `cancelled` is set by a client (it needs the Cancel
+    schedule key) or by a run-once release with a `cancelled` outcome; a
+    cancelled schedule is never claimed until a client re-arms it with
+    `scheduled`.
      */
   status:
     | "pending"
@@ -23013,6 +30665,17 @@ export type AssignScheduleToWorkspaceApiResponse = /** status 200 The linked sch
     organization, and `private` restricts it to the schedule owner.
      */
   visibility: "public" | "org" | "private";
+  /** Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
+   */
+  dryRun?: boolean;
+  /** OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.
+   */
+  createdByClient?: string;
+  /** The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
+   */
+  lastOutcome?: "completed" | "failed" | "cancelled";
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  lastOutcomeEventId?: string;
 };
 export type AssignScheduleToWorkspaceApiArg = {
   /** Workspace ID */
@@ -23062,6 +30725,48 @@ export type GetPublicActivityFeedApiArg = {
   page?: number;
   /** Number of items per page. */
   pageSize?: number;
+};
+export type GetOrgScheduleStopApiResponse = /** status 200 The organization schedule stop */ {
+  /** Whether every acting process in the organization is stopped. */
+  stopped: boolean;
+  /** Reason given for the stop. Cleared when the stop is lifted. */
+  reason?: string;
+  /** Whether this stop raised the organization-wide schedule pause. Recorded by the server when the stop is set; cleared when the stop is lifted. */
+  raisedPause?: boolean;
+  /** Time the stop was set. Server-managed; recorded when `stopped` turns true and cleared when it is lifted. */
+  stoppedAt?: string;
+  /** Identity that set the stop. Server-managed; recorded when `stopped` turns true and cleared when it is lifted. */
+  stoppedBy?: string;
+};
+export type GetOrgScheduleStopApiArg = {
+  /** Organization ID. */
+  orgId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpdateOrgScheduleStopApiResponse = /** status 200 The organization schedule stop after the change */ {
+  /** Whether every acting process in the organization is stopped. */
+  stopped: boolean;
+  /** Reason given for the stop. Cleared when the stop is lifted. */
+  reason?: string;
+  /** Whether this stop raised the organization-wide schedule pause. Recorded by the server when the stop is set; cleared when the stop is lifted. */
+  raisedPause?: boolean;
+  /** Time the stop was set. Server-managed; recorded when `stopped` turns true and cleared when it is lifted. */
+  stoppedAt?: string;
+  /** Identity that set the stop. Server-managed; recorded when `stopped` turns true and cleared when it is lifted. */
+  stoppedBy?: string;
+};
+export type UpdateOrgScheduleStopApiArg = {
+  /** Organization ID. */
+  orgId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** Whether every acting process in the organization is stopped. */
+    stopped: boolean;
+    /** Reason given for the stop. Stored while the stop holds and cleared when it is lifted. */
+    reason?: string;
+  };
 };
 export type GetSubscriptionsApiResponse = /** status 200 Subscriptions response */ {
   /** Current page number of the result set. */
@@ -23382,6 +31087,337 @@ export type HandleSubscriptionWebhookApiResponse = unknown;
 export type HandleSubscriptionWebhookApiArg = {
   body: object;
 };
+export type SendTenantEmailMessageApiResponse =
+  /** status 200 A replay of an earlier send with the same idempotency key. Nothing was sent. `status` is `deduplicated` and `originalStatus` is the first record's status. */
+    | {
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        messageId: string;
+        /** Outcome of a send. `sent`: the relay accepted the message. `suppressed`: the recipient address is on the provider's address-level suppression list and nothing was sent. `failed`: delivery was refused (see `failureReason`). `unknown`: the relay took the message and went silent, so whether it was delivered is not known; the key stays held and a retry is deduplicated, so it is never mailed twice. `deduplicated`: a repeat of an earlier send's `idempotencyKey` within 24 hours; `originalStatus` carries that send's status. */
+        status: "sent" | "suppressed" | "failed" | "unknown" | "deduplicated";
+        /** The status of the original record. Present if and only if `status` is `deduplicated`. A `sending` record older than 5 minutes reads as `unknown`. */
+        originalStatus?: "sent" | "suppressed" | "unknown" | "sending";
+        /** The path a message took. See `TenantEmailMessage.route`. */
+        route?: "organization" | "provider" | "provider_fallback";
+        /** Present only when `status` is `failed`. */
+        failureReason?:
+          | "connect_refused"
+          | "connect_timeout"
+          | "tls_failed"
+          | "starttls_unsupported"
+          | "auth_rejected"
+          | "auth_mechanism_unsupported"
+          | "relay_rejected_sender"
+          | "relay_rejected_recipient"
+          | "delivery_failed"
+          | "credential_unreadable"
+          | "blocked_target"
+          | "relay_required"
+          | "dropped";
+        /** The RFC 5322 Message-ID header value, without angle brackets. Present once delivery was attempted. */
+        smtpMessageId?: string;
+        /** The relay's final reply, sanitized: anything matching `local@domain` is replaced by `[redacted]`, control and non-ASCII characters are dropped, and the result is truncated to 200 characters. At most 200 printable ASCII characters (0x20-0x7E). It never holds message content. Present only when the effective status is `sent`. */
+        serverReply?: string;
+        /** Time the original message was recorded. */
+        createdAt: string;
+      }
+    | /** status 201 A new message was recorded and its delivery attempted. `status` is `sent`, `suppressed`, `failed` or `unknown`. */ {
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        messageId: string;
+        /** Outcome of a send. `sent`: the relay accepted the message. `suppressed`: the recipient address is on the provider's address-level suppression list and nothing was sent. `failed`: delivery was refused (see `failureReason`). `unknown`: the relay took the message and went silent, so whether it was delivered is not known; the key stays held and a retry is deduplicated, so it is never mailed twice. `deduplicated`: a repeat of an earlier send's `idempotencyKey` within 24 hours; `originalStatus` carries that send's status. */
+        status: "sent" | "suppressed" | "failed" | "unknown" | "deduplicated";
+        /** The status of the original record. Present if and only if `status` is `deduplicated`. A `sending` record older than 5 minutes reads as `unknown`. */
+        originalStatus?: "sent" | "suppressed" | "unknown" | "sending";
+        /** The path a message took. See `TenantEmailMessage.route`. */
+        route?: "organization" | "provider" | "provider_fallback";
+        /** Present only when `status` is `failed`. */
+        failureReason?:
+          | "connect_refused"
+          | "connect_timeout"
+          | "tls_failed"
+          | "starttls_unsupported"
+          | "auth_rejected"
+          | "auth_mechanism_unsupported"
+          | "relay_rejected_sender"
+          | "relay_rejected_recipient"
+          | "delivery_failed"
+          | "credential_unreadable"
+          | "blocked_target"
+          | "relay_required"
+          | "dropped";
+        /** The RFC 5322 Message-ID header value, without angle brackets. Present once delivery was attempted. */
+        smtpMessageId?: string;
+        /** The relay's final reply, sanitized: anything matching `local@domain` is replaced by `[redacted]`, control and non-ASCII characters are dropped, and the result is truncated to 200 characters. At most 200 printable ASCII characters (0x20-0x7E). It never holds message content. Present only when the effective status is `sent`. */
+        serverReply?: string;
+        /** Time the original message was recorded. */
+        createdAt: string;
+      };
+export type SendTenantEmailMessageApiArg = {
+  /** Organization ID. Must be a concrete organization UUID; `all`, the zero UUID and a malformed value are refused with 400. */
+  orgId: string;
+  body: {
+    /** Slug of one of the organization's live templates. */
+    templateSlug: string;
+    /** The one recipient: a single bare address (no display name) of at most 254 octets. */
+    to: string;
+    /** Values for the template's variables, by name. Each value is at most 2048 characters and no longer than the variable's declared `maxLength`. Omitted means no variables. */
+    variables?: {
+      [key: string]: string;
+    };
+    /** Caller-chosen key that makes a retry safe. Printable ASCII with no space, 1 to 255 characters. Unique per organization for 24 hours. A realistic key is `<slug>:<rowId>:<RFC3339 timestamp>`, which can run past 200 characters. */
+    idempotencyKey: string;
+  };
+};
+export type GetTenantEmailMessageApiResponse = /** status 200 Tenant email message */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  id: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  organizationId: string;
+  /** The slug of the template the message was sent with, as a snapshot. It survives deletion of the template. */
+  templateSlug: string;
+  /** State of a recorded message. `sending` while the server renders and delivers it, then `sent`, `suppressed`, `failed` or `unknown` (the relay took the message and went silent, so whether it was delivered is not known). A `sending` record older than 5 minutes reads as `unknown`. */
+  status: "sending" | "sent" | "suppressed" | "failed" | "unknown";
+  /** The path the message took, present once delivery was attempted: `organization` (the organization's own mail relay), `provider` (the provider's relay, because the organization has none enabled) or `provider_fallback` (the organization's relay failed and the provider's relay carried the message). */
+  route?: "organization" | "provider" | "provider_fallback";
+  /** Why delivery failed. Present only when `status` is `failed`. */
+  failureReason?:
+    | "connect_refused"
+    | "connect_timeout"
+    | "tls_failed"
+    | "starttls_unsupported"
+    | "auth_rejected"
+    | "auth_mechanism_unsupported"
+    | "relay_rejected_sender"
+    | "relay_rejected_recipient"
+    | "delivery_failed"
+    | "credential_unreadable"
+    | "blocked_target"
+    | "relay_required"
+    | "dropped";
+  /** The RFC 5322 Message-ID header value the message was sent with, without angle brackets. Present once delivery was attempted. Not the record ID, which is `id`. */
+  smtpMessageId?: string;
+  /** The relay's final reply, sanitized: anything matching `local@domain` is replaced by `[redacted]`, control and non-ASCII characters are dropped, and the result is truncated to 200 characters. At most 200 printable ASCII characters (0x20-0x7E). It never holds message content. Present only when `status` is `sent`. */
+  serverReply?: string;
+  /** Time the relay accepted the message. Present only when `status` is `sent`. */
+  sentAt?: string;
+  /** Time the send was accepted and the record created. */
+  createdAt: string;
+  /** Time of the last change to the record. */
+  updatedAt: string;
+  /** Declared for the dual-schema rule and never set. Records are removed after 30 days, not soft-deleted. */
+  deletedAt?: string | null;
+};
+export type GetTenantEmailMessageApiArg = {
+  /** Organization ID. Must be a concrete organization UUID; `all`, the zero UUID and a malformed value are refused with 400. */
+  orgId: string;
+  /** Tenant email message ID, as returned by `sendTenantEmailMessage`. */
+  emailMessageId: string;
+};
+export type GetTenantEmailTemplatesApiResponse = /** status 200 Tenant email template page */ {
+  /** Current page number of the result set. */
+  page: number;
+  /** Number of items per page. */
+  pageSize: number;
+  /** Total number of items available. */
+  totalCount: number;
+  /** Templates included on this page of results. */
+  templates: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** The template's name within the organization, taken from the `templateSlug` of the request path. Lowercase letters, digits and hyphens, starting and ending with a letter or digit. Unique among the organization's live templates, and fixed for the life of the template.
+     */
+    slug: string;
+    /** What the template is for. `confirmation` must declare a required `confirmUrl` variable and carry a `{{confirmUrl}}` variable tag in `htmlBody` (and in `textBody` when present); a `{{#confirmUrl}}` section tag alone does not count. `transactional` has no such rule and no rule restricting it to previously verified recipients. The per-recipient caps, the idempotency rule and every other send check apply to both alike. */
+    category: "confirmation" | "transactional";
+    /** Subject line, as a plain-text template. May be exactly `{{subject}}`. Rendered without HTML escaping; a rendered subject containing a control character (CR and LF included) is refused at send time.
+     */
+    subject: string;
+    /** HTML part, as a template. Checked as the description of this schema states, at write time and again after rendering. */
+    htmlBody: string;
+    /** Optional plain-text part, as a template. Sent as the alternative to `htmlBody` when present. */
+    textBody?: string;
+    /** The variables the template may use. Each placeholder in `subject`, `htmlBody` and `textBody` names one of them, and a send may supply only these. Names are unique within the list.
+     */
+    variables: {
+      /** Variable name, matched case-sensitively by placeholders. A name that, lowercased, ends in `url` (`confirmUrl`, `unsubscribeUrl`) is a URL variable: its value must be an `https` URL whose host belongs to the organization's verified from-domain. */
+      name: string;
+      /** True when a send must supply a non-empty value. A required variable that is absent or empty is refused with 400. */
+      required?: boolean;
+      /** Longest accepted value, counted in characters (runes). */
+      maxLength: number;
+    }[];
+    /** Opt-in to the one-click unsubscribe signal. When a send supplies an `unsubscribeUrl`, the message always carries `List-Unsubscribe: <url>`. Only when this is true does it also carry `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, which promises that a POST to that URL unsubscribes the recipient. Default false.
+     */
+    listUnsubscribePost: boolean;
+    /** Server-generated creation time. */
+    createdAt: string;
+    /** Server-generated time of the last write. */
+    updatedAt: string;
+    /** Set when the template is deleted. A deleted template is never returned and its slug may be registered again. */
+    deletedAt?: string | null;
+  }[];
+};
+export type GetTenantEmailTemplatesApiArg = {
+  /** Organization ID. Must be a concrete organization UUID; `all`, the zero UUID and a malformed value are refused with 400. */
+  orgId: string;
+  /** Get responses by page */
+  page?: number;
+  /** Number of templates per page. Default 10, at most 25. */
+  pageSize?: number;
+};
+export type GetTenantEmailTemplateApiResponse = /** status 200 Tenant email template */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  id: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  organizationId: string;
+  /** The template's name within the organization, taken from the `templateSlug` of the request path. Lowercase letters, digits and hyphens, starting and ending with a letter or digit. Unique among the organization's live templates, and fixed for the life of the template.
+   */
+  slug: string;
+  /** What the template is for. `confirmation` must declare a required `confirmUrl` variable and carry a `{{confirmUrl}}` variable tag in `htmlBody` (and in `textBody` when present); a `{{#confirmUrl}}` section tag alone does not count. `transactional` has no such rule and no rule restricting it to previously verified recipients. The per-recipient caps, the idempotency rule and every other send check apply to both alike. */
+  category: "confirmation" | "transactional";
+  /** Subject line, as a plain-text template. May be exactly `{{subject}}`. Rendered without HTML escaping; a rendered subject containing a control character (CR and LF included) is refused at send time.
+   */
+  subject: string;
+  /** HTML part, as a template. Checked as the description of this schema states, at write time and again after rendering. */
+  htmlBody: string;
+  /** Optional plain-text part, as a template. Sent as the alternative to `htmlBody` when present. */
+  textBody?: string;
+  /** The variables the template may use. Each placeholder in `subject`, `htmlBody` and `textBody` names one of them, and a send may supply only these. Names are unique within the list.
+   */
+  variables: {
+    /** Variable name, matched case-sensitively by placeholders. A name that, lowercased, ends in `url` (`confirmUrl`, `unsubscribeUrl`) is a URL variable: its value must be an `https` URL whose host belongs to the organization's verified from-domain. */
+    name: string;
+    /** True when a send must supply a non-empty value. A required variable that is absent or empty is refused with 400. */
+    required?: boolean;
+    /** Longest accepted value, counted in characters (runes). */
+    maxLength: number;
+  }[];
+  /** Opt-in to the one-click unsubscribe signal. When a send supplies an `unsubscribeUrl`, the message always carries `List-Unsubscribe: <url>`. Only when this is true does it also carry `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, which promises that a POST to that URL unsubscribes the recipient. Default false.
+   */
+  listUnsubscribePost: boolean;
+  /** Server-generated creation time. */
+  createdAt: string;
+  /** Server-generated time of the last write. */
+  updatedAt: string;
+  /** Set when the template is deleted. A deleted template is never returned and its slug may be registered again. */
+  deletedAt?: string | null;
+};
+export type GetTenantEmailTemplateApiArg = {
+  /** Organization ID. Must be a concrete organization UUID; `all`, the zero UUID and a malformed value are refused with 400. */
+  orgId: string;
+  /** The template's slug within the organization. */
+  templateSlug: string;
+};
+export type UpsertTenantEmailTemplateApiResponse = /** status 200 The existing template was replaced */
+  | {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      id: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      organizationId: string;
+      /** The template's name within the organization, taken from the `templateSlug` of the request path. Lowercase letters, digits and hyphens, starting and ending with a letter or digit. Unique among the organization's live templates, and fixed for the life of the template.
+       */
+      slug: string;
+      /** What the template is for. `confirmation` must declare a required `confirmUrl` variable and carry a `{{confirmUrl}}` variable tag in `htmlBody` (and in `textBody` when present); a `{{#confirmUrl}}` section tag alone does not count. `transactional` has no such rule and no rule restricting it to previously verified recipients. The per-recipient caps, the idempotency rule and every other send check apply to both alike. */
+      category: "confirmation" | "transactional";
+      /** Subject line, as a plain-text template. May be exactly `{{subject}}`. Rendered without HTML escaping; a rendered subject containing a control character (CR and LF included) is refused at send time.
+       */
+      subject: string;
+      /** HTML part, as a template. Checked as the description of this schema states, at write time and again after rendering. */
+      htmlBody: string;
+      /** Optional plain-text part, as a template. Sent as the alternative to `htmlBody` when present. */
+      textBody?: string;
+      /** The variables the template may use. Each placeholder in `subject`, `htmlBody` and `textBody` names one of them, and a send may supply only these. Names are unique within the list.
+       */
+      variables: {
+        /** Variable name, matched case-sensitively by placeholders. A name that, lowercased, ends in `url` (`confirmUrl`, `unsubscribeUrl`) is a URL variable: its value must be an `https` URL whose host belongs to the organization's verified from-domain. */
+        name: string;
+        /** True when a send must supply a non-empty value. A required variable that is absent or empty is refused with 400. */
+        required?: boolean;
+        /** Longest accepted value, counted in characters (runes). */
+        maxLength: number;
+      }[];
+      /** Opt-in to the one-click unsubscribe signal. When a send supplies an `unsubscribeUrl`, the message always carries `List-Unsubscribe: <url>`. Only when this is true does it also carry `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, which promises that a POST to that URL unsubscribes the recipient. Default false.
+       */
+      listUnsubscribePost: boolean;
+      /** Server-generated creation time. */
+      createdAt: string;
+      /** Server-generated time of the last write. */
+      updatedAt: string;
+      /** Set when the template is deleted. A deleted template is never returned and its slug may be registered again. */
+      deletedAt?: string | null;
+    }
+  | /** status 201 The template was created */ {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      id: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      organizationId: string;
+      /** The template's name within the organization, taken from the `templateSlug` of the request path. Lowercase letters, digits and hyphens, starting and ending with a letter or digit. Unique among the organization's live templates, and fixed for the life of the template.
+       */
+      slug: string;
+      /** What the template is for. `confirmation` must declare a required `confirmUrl` variable and carry a `{{confirmUrl}}` variable tag in `htmlBody` (and in `textBody` when present); a `{{#confirmUrl}}` section tag alone does not count. `transactional` has no such rule and no rule restricting it to previously verified recipients. The per-recipient caps, the idempotency rule and every other send check apply to both alike. */
+      category: "confirmation" | "transactional";
+      /** Subject line, as a plain-text template. May be exactly `{{subject}}`. Rendered without HTML escaping; a rendered subject containing a control character (CR and LF included) is refused at send time.
+       */
+      subject: string;
+      /** HTML part, as a template. Checked as the description of this schema states, at write time and again after rendering. */
+      htmlBody: string;
+      /** Optional plain-text part, as a template. Sent as the alternative to `htmlBody` when present. */
+      textBody?: string;
+      /** The variables the template may use. Each placeholder in `subject`, `htmlBody` and `textBody` names one of them, and a send may supply only these. Names are unique within the list.
+       */
+      variables: {
+        /** Variable name, matched case-sensitively by placeholders. A name that, lowercased, ends in `url` (`confirmUrl`, `unsubscribeUrl`) is a URL variable: its value must be an `https` URL whose host belongs to the organization's verified from-domain. */
+        name: string;
+        /** True when a send must supply a non-empty value. A required variable that is absent or empty is refused with 400. */
+        required?: boolean;
+        /** Longest accepted value, counted in characters (runes). */
+        maxLength: number;
+      }[];
+      /** Opt-in to the one-click unsubscribe signal. When a send supplies an `unsubscribeUrl`, the message always carries `List-Unsubscribe: <url>`. Only when this is true does it also carry `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, which promises that a POST to that URL unsubscribes the recipient. Default false.
+       */
+      listUnsubscribePost: boolean;
+      /** Server-generated creation time. */
+      createdAt: string;
+      /** Server-generated time of the last write. */
+      updatedAt: string;
+      /** Set when the template is deleted. A deleted template is never returned and its slug may be registered again. */
+      deletedAt?: string | null;
+    };
+export type UpsertTenantEmailTemplateApiArg = {
+  /** Organization ID. Must be a concrete organization UUID; `all`, the zero UUID and a malformed value are refused with 400. */
+  orgId: string;
+  /** The template's slug within the organization. */
+  templateSlug: string;
+  body: {
+    /** What the template is for. `confirmation` must declare a required `confirmUrl` variable and carry a `{{confirmUrl}}` variable tag in `htmlBody` (and in `textBody` when present); a `{{#confirmUrl}}` section tag alone does not count. `transactional` has no such rule and no rule restricting it to previously verified recipients. The per-recipient caps, the idempotency rule and every other send check apply to both alike. */
+    category: "confirmation" | "transactional";
+    /** Subject line, as a plain-text template (see `TenantEmailTemplate`). */
+    subject: string;
+    /** HTML part, as a template (see `TenantEmailTemplate`). */
+    htmlBody: string;
+    /** Optional plain-text part, as a template. */
+    textBody?: string;
+    /** The variables a template declares. May be empty for a template with no placeholders. Stored in one JSON column; the generated Go type has hand-written `Scan` and `Value` methods. */
+    variables: {
+      /** Variable name, matched case-sensitively by placeholders. A name that, lowercased, ends in `url` (`confirmUrl`, `unsubscribeUrl`) is a URL variable: its value must be an `https` URL whose host belongs to the organization's verified from-domain. */
+      name: string;
+      /** True when a send must supply a non-empty value. A required variable that is absent or empty is refused with 400. */
+      required?: boolean;
+      /** Longest accepted value, counted in characters (runes). */
+      maxLength: number;
+    }[];
+    /** Opt-in to `List-Unsubscribe-Post: List-Unsubscribe=One-Click` on a send that supplies an `unsubscribeUrl`. Omitted means false. */
+    listUnsubscribePost?: boolean;
+  };
+};
+export type DeleteTenantEmailTemplateApiResponse = unknown;
+export type DeleteTenantEmailTemplateApiArg = {
+  /** Organization ID. Must be a concrete organization UUID; `all`, the zero UUID and a malformed value are refused with 400. */
+  orgId: string;
+  /** The template's slug within the organization. */
+  templateSlug: string;
+};
 export type GetUserTokensApiResponse = /** status 200 Tokens response */ {
   /** Tokens returned on the current page. */
   tokens: {
@@ -23411,6 +31447,8 @@ export type GetUserTokensApiResponse = /** status 200 Tokens response */ {
     expiresAt?: string | null;
     /** Whether the token is limited to the keys of its keychains. Set by the server at creation: true when the create has a non-empty `keychainIds`. A re-consent that narrows an unrestricted token (false) changes it to true; no other operation changes it, and it is never reset to false. It is read-only to clients. It is stored on the token and never reset, so a scoped token whose keychains have all been deleted stays scoped and holds no keys; a non-empty set of keychain mappings also always means scoped. A token is unrestricted only when keychainScoped is false or absent and keychainIds is empty or absent. A true flag is never unrestricted, even with an empty list. */
     keychainScoped?: boolean;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId?: string;
   }[];
   /** Total number of tokens across all pages. */
   totalCount: number;
@@ -23464,6 +31502,8 @@ export type GenerateTokenApiResponse = /** status 201 Token generated */ {
     expiresAt?: string | null;
     /** Whether the token is limited to the keys of its keychains. Set by the server at creation: true when the create has a non-empty `keychainIds`. A re-consent that narrows an unrestricted token (false) changes it to true; no other operation changes it, and it is never reset to false. It is read-only to clients. It is stored on the token and never reset, so a scoped token whose keychains have all been deleted stays scoped and holds no keys; a non-empty set of keychain mappings also always means scoped. A token is unrestricted only when keychainScoped is false or absent and keychainIds is empty or absent. A true flag is never unrestricted, even with an empty list. */
     keychainScoped?: boolean;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId?: string;
   }[];
   /** Total number of tokens across all pages. */
   totalCount: number;
@@ -23482,6 +31522,8 @@ export type GenerateTokenApiArg = {
     keychainIds?: string[];
     /** Time after which the token is no longer accepted. Absent or null means it never expires. */
     expiresAt?: string | null;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId?: string;
   };
 };
 export type DeleteUserTokenApiResponse = /** status 200 Token deleted */ {
@@ -23513,6 +31555,8 @@ export type DeleteUserTokenApiResponse = /** status 200 Token deleted */ {
     expiresAt?: string | null;
     /** Whether the token is limited to the keys of its keychains. Set by the server at creation: true when the create has a non-empty `keychainIds`. A re-consent that narrows an unrestricted token (false) changes it to true; no other operation changes it, and it is never reset to false. It is read-only to clients. It is stored on the token and never reset, so a scoped token whose keychains have all been deleted stays scoped and holds no keys; a non-empty set of keychain mappings also always means scoped. A token is unrestricted only when keychainScoped is false or absent and keychainIds is empty or absent. A true flag is never unrestricted, even with an empty list. */
     keychainScoped?: boolean;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId?: string;
   }[];
   /** Total number of tokens across all pages. */
   totalCount: number;
@@ -23552,6 +31596,8 @@ export type DownloadTokenApiResponse = /** status 200 Token response */ {
   expiresAt?: string | null;
   /** Whether the token is limited to the keys of its keychains. Set by the server at creation: true when the create has a non-empty `keychainIds`. A re-consent that narrows an unrestricted token (false) changes it to true; no other operation changes it, and it is never reset to false. It is read-only to clients. It is stored on the token and never reset, so a scoped token whose keychains have all been deleted stays scoped and holds no keys; a non-empty set of keychain mappings also always means scoped. A token is unrestricted only when keychainScoped is false or absent and keychainIds is empty or absent. A true flag is never unrestricted, even with an empty list. */
   keychainScoped?: boolean;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  organizationId?: string;
 };
 export type DownloadTokenApiArg = {
   /** Token ID */
@@ -23586,6 +31632,8 @@ export type IssueIndefiniteLifetimeTokenApiResponse = /** status 200 Token gener
     expiresAt?: string | null;
     /** Whether the token is limited to the keys of its keychains. Set by the server at creation: true when the create has a non-empty `keychainIds`. A re-consent that narrows an unrestricted token (false) changes it to true; no other operation changes it, and it is never reset to false. It is read-only to clients. It is stored on the token and never reset, so a scoped token whose keychains have all been deleted stays scoped and holds no keys; a non-empty set of keychain mappings also always means scoped. A token is unrestricted only when keychainScoped is false or absent and keychainIds is empty or absent. A true flag is never unrestricted, even with an empty list. */
     keychainScoped?: boolean;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId?: string;
   }[];
   /** Total number of tokens across all pages. */
   totalCount: number;
@@ -23644,6 +31692,8 @@ export type ExchangeNativeAuthorizationCodeApiResponse = /** status 201 API toke
   expiresAt?: string | null;
   /** Whether the token is limited to the keys of its keychains. Set by the server at creation: true when the create has a non-empty `keychainIds`. A re-consent that narrows an unrestricted token (false) changes it to true; no other operation changes it, and it is never reset to false. It is read-only to clients. It is stored on the token and never reset, so a scoped token whose keychains have all been deleted stays scoped and holds no keys; a non-empty set of keychain mappings also always means scoped. A token is unrestricted only when keychainScoped is false or absent and keychainIds is empty or absent. A true flag is never unrestricted, even with an empty list. */
   keychainScoped?: boolean;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  organizationId?: string;
 };
 export type ExchangeNativeAuthorizationCodeApiArg = {
   body: {
@@ -23842,6 +31892,8 @@ export type GetWorkspacesApiResponse = /** status 200 Workspaces */ {
   }[];
 };
 export type GetWorkspacesApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
   /** Organization ID used to scope the workspace listing. */
   orgId?: string;
   /** Get responses that match search param value */
@@ -23911,6 +31963,8 @@ export type GetWorkspaceByIdApiResponse = /** status 200 Workspace */ {
 export type GetWorkspaceByIdApiArg = {
   /** Workspace ID */
   workspaceId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
 };
 export type UpdateWorkspaceApiResponse = /** status 200 Workspace */ {
   id: string;
@@ -24159,6 +32213,9 @@ export type GetDesignsOfWorkspaceApiResponse = /** status 200 Designs */ {
     /** The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.
      */
     organizationId?: string;
+    /** Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it.
+     */
+    canEdit?: boolean;
     location?: {
       [key: string]: string;
     };
@@ -25228,10 +33285,14 @@ export type GetProfilesOfWorkspaceApiResponse = /** status 200 Profiles */ {
     /** Timestamp when the profile was soft-deleted. Null while the profile remains active. */
     deletedAt?: string | null;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetProfilesOfWorkspaceApiArg = {
   /** Workspace ID */
   workspaceId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -25306,6 +33367,8 @@ export type GetViewsOfWorkspaceApiResponse = /** status 200 Views */ {
     organization_id: string;
     /** Name of the organization this view belongs to. */
     organization_name?: string;
+    /** Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+    canEdit?: boolean;
     /** Timestamp when the resource was created. */
     created_at?: string;
     /** Timestamp when the resource was updated. */
@@ -25386,6 +33449,10 @@ export const {
   useVerifyOrganizationSmtpDomainMutation,
   useSubmitSupportRequestMutation,
   useSubmitAnonymousSupportRequestMutation,
+  useCreateSupportCaseMutation,
+  useGetSupportCaseStatusQuery,
+  useLazyGetSupportCaseStatusQuery,
+  useUploadSupportCasePackageMutation,
   useGetSystemVersionQuery,
   useLazyGetSystemVersionQuery,
   useSendTestEmailMutation,
@@ -25440,6 +33507,8 @@ export const {
   useGetOrgPreferencesQuery,
   useLazyGetOrgPreferencesQuery,
   usePatchOrgPreferencesMutation,
+  useGetOrgSchedulePauseQuery,
+  useLazyGetOrgSchedulePauseQuery,
   useUpdateOrgSchedulePauseMutation,
   useAddTeamToOrgMutation,
   useGetTeamByIdQuery,
@@ -25532,8 +33601,26 @@ export const {
   useCreateAccountSignupMutation,
   useVerifyAccountSignupMutation,
   useResendAccountSignupCodeMutation,
-  useGetBlowhornHealthQuery,
-  useLazyGetBlowhornHealthQuery,
+  useListActivitiesQuery,
+  useLazyListActivitiesQuery,
+  useUpsertActivitiesMutation,
+  useListActivityMetricsQuery,
+  useLazyListActivityMetricsQuery,
+  useListActivityReadingsQuery,
+  useLazyListActivityReadingsQuery,
+  useUpsertActivityReadingsMutation,
+  useGetActivityResultQuery,
+  useLazyGetActivityResultQuery,
+  useListFollowerHistoryQuery,
+  useLazyListFollowerHistoryQuery,
+  useListAnalyticsTakeOutQuery,
+  useLazyListAnalyticsTakeOutQuery,
+  useGetBlowhornDesktopShellQuery,
+  useLazyGetBlowhornDesktopShellQuery,
+  useListBlowhornDesktopActivityQuery,
+  useLazyListBlowhornDesktopActivityQuery,
+  useGetBlowhornDesktopRevisionQuery,
+  useLazyGetBlowhornDesktopRevisionQuery,
   useListClaimsQuery,
   useLazyListClaimsQuery,
   useCreateClaimMutation,
@@ -25555,6 +33642,9 @@ export const {
   useReportDesktopPlatformSessionsMutation,
   useGetPlatformSessionsQuery,
   useLazyGetPlatformSessionsQuery,
+  useReportDesktopChromeProfileMappingsMutation,
+  useGetChromeProfileMappingsQuery,
+  useLazyGetChromeProfileMappingsQuery,
   useRecordConnectionHeartbeatMutation,
   useGetKubernetesContextQuery,
   useLazyGetKubernetesContextQuery,
@@ -25578,6 +33668,10 @@ export const {
   useLazyGetContentItemQuery,
   useUpdateContentItemMutation,
   useDeleteContentItemMutation,
+  useUpdateContentItemFieldsMutation,
+  useRetractContentItemMutation,
+  useListContentMetricsQuery,
+  useLazyListContentMetricsQuery,
   useGetPatternsQuery,
   useLazyGetPatternsQuery,
   useUpsertPatternMutation,
@@ -25649,6 +33743,10 @@ export const {
   useCloneFilterMutation,
   useGetFilterFileQuery,
   useLazyGetFilterFileQuery,
+  useListFollowerDemographicsQuery,
+  useLazyListFollowerDemographicsQuery,
+  useListFollowerMetricsQuery,
+  useLazyListFollowerMetricsQuery,
   useGetGithubAppStatusQuery,
   useLazyGetGithubAppStatusQuery,
   useGetGithubInstallationRepositoriesQuery,
@@ -25657,10 +33755,23 @@ export const {
   useLazyScanGithubRepositoryQuery,
   useVerifyGithubRepositoryWorkflowMutation,
   useInstallGithubWorkflowMutation,
+  useGetGithubAppInstallationQuery,
+  useLazyGetGithubAppInstallationQuery,
   useStartGithubAuthorizationQuery,
   useLazyStartGithubAuthorizationQuery,
   useGithubAppCallbackQuery,
   useLazyGithubAppCallbackQuery,
+  useGetIdentityProvidersEnvironmentQuery,
+  useLazyGetIdentityProvidersEnvironmentQuery,
+  useCreateIdentityProvidersEnvironmentMutation,
+  useDeleteIdentityProvidersEnvironmentMutation,
+  useListIdentityProviderConnectionsQuery,
+  useLazyListIdentityProviderConnectionsQuery,
+  useCreateIdentityProviderConnectionMutation,
+  useGetIdentityProviderConnectionQuery,
+  useLazyGetIdentityProviderConnectionQuery,
+  useUpdateIdentityProviderConnectionMutation,
+  useDeleteIdentityProviderConnectionMutation,
   useGetInvitationQuery,
   useLazyGetInvitationQuery,
   useDeleteInvitationMutation,
@@ -25688,6 +33799,10 @@ export const {
   useListMediaAssetsQuery,
   useLazyListMediaAssetsQuery,
   useCreateMediaAssetMutation,
+  useImportMediaAssetMutation,
+  useCreateMediaAssetPickerSessionMutation,
+  useGetMediaAssetPickerSessionQuery,
+  useLazyGetMediaAssetPickerSessionQuery,
   useGetMediaAssetQuotaQuery,
   useLazyGetMediaAssetQuotaQuery,
   useGetMediaAssetQuery,
@@ -25703,6 +33818,20 @@ export const {
   useLazyGetMentionAliasesQuery,
   useUpsertMentionAliasesMutation,
   useDeleteMentionAliasMutation,
+  useListMetricDailyQuery,
+  useLazyListMetricDailyQuery,
+  useUpsertMetricDailyMutation,
+  useListMetricDefinitionsQuery,
+  useLazyListMetricDefinitionsQuery,
+  useListMetricRollupsQuery,
+  useLazyListMetricRollupsQuery,
+  useUpsertMetricRollupsMutation,
+  useListMetricSubjectsQuery,
+  useLazyListMetricSubjectsQuery,
+  useUpsertMetricSubjectsMutation,
+  useDeleteMetricSubjectMutation,
+  useListMetricTotalsQuery,
+  useLazyListMetricTotalsQuery,
   useGetOauthConsentsQuery,
   useLazyGetOauthConsentsQuery,
   useDeleteOauthConsentMutation,
@@ -25731,6 +33860,8 @@ export const {
   useLazyGetPerformanceResultsQuery,
   useGetPlansQuery,
   useLazyGetPlansQuery,
+  useGetEntitlementSummaryQuery,
+  useLazyGetEntitlementSummaryQuery,
   useCreateProfileMutation,
   useGetProfilesQuery,
   useLazyGetProfilesQuery,
@@ -25754,6 +33885,12 @@ export const {
   useLazyGetRequestQuery,
   useApproveRequestMutation,
   useDenyRequestMutation,
+  useListRunsQuery,
+  useLazyListRunsQuery,
+  useGetRunSummaryQuery,
+  useLazyGetRunSummaryQuery,
+  useListRunKindsQuery,
+  useLazyListRunKindsQuery,
   useListSchedulesQuery,
   useLazyListSchedulesQuery,
   useCreateScheduleMutation,
@@ -25767,6 +33904,9 @@ export const {
   useUnassignScheduleFromWorkspaceMutation,
   useGetPublicActivityFeedQuery,
   useLazyGetPublicActivityFeedQuery,
+  useGetOrgScheduleStopQuery,
+  useLazyGetOrgScheduleStopQuery,
+  useUpdateOrgScheduleStopMutation,
   useGetSubscriptionsQuery,
   useLazyGetSubscriptionsQuery,
   useUpsertSubscriptionMutation,
@@ -25777,6 +33917,15 @@ export const {
   useUpgradeSubscriptionMutation,
   usePreviewSubscriptionUpgradeMutation,
   useHandleSubscriptionWebhookMutation,
+  useSendTenantEmailMessageMutation,
+  useGetTenantEmailMessageQuery,
+  useLazyGetTenantEmailMessageQuery,
+  useGetTenantEmailTemplatesQuery,
+  useLazyGetTenantEmailTemplatesQuery,
+  useGetTenantEmailTemplateQuery,
+  useLazyGetTenantEmailTemplateQuery,
+  useUpsertTenantEmailTemplateMutation,
+  useDeleteTenantEmailTemplateMutation,
   useGetUserTokensQuery,
   useLazyGetUserTokensQuery,
   useGenerateTokenMutation,

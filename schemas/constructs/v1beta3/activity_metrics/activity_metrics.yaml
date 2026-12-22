@@ -1,17 +1,18 @@
 $schema: http://json-schema.org/draft-07/schema#
 title: Activity Metrics Schema
 description: |
-  Server-returned per-activity reception figures for one post, as recorded
-  in the `metadata` of an event on the events service (category `blowhorn`,
-  action `activity_metrics`); the event construct carries the envelope and
-  this construct names the metadata's own shape, which Event leaves open.
+  Server-returned per-activity reception figures for one post, as stored
+  as an entry of the organization's `activity-metrics` ledger; the ledger
+  entry carries the envelope and this construct names the value's shape.
   One row is one activity as one export read it, identified by
   (organizationId, platform, activityRef, readingDate): a later export adds a
   reading rather than replacing an earlier one, so the rows are a time series
   and the reading with the latest readingDate is an activity's current
-  figures. The events service appends and enforces no uniqueness, so
-  re-importing an export records the same key twice: readers take, for each
-  key, the most recently recorded event and must not sum duplicates. The figures come from a
+  figures. The ledger keeps one entry per key. The entry's `value` carries these
+  fields in the store's snake_case column names (`reading_date`); the typed
+  read answers them in the camelCase below. Re-importing an
+  export replaces that day's entry, so readers never see the same key twice
+  and must not sum a post's readings. The figures come from a
   LinkedIn page content export's "All posts" sheet, whose header sits under
   a disclaimer row; readingDate is that export's date, the day the figures
   were true as of. `matched` records whether the row's link resolved to a

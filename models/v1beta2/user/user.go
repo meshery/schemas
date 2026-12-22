@@ -164,6 +164,21 @@ type MentionNotificationPayload struct {
 	UsersOptedOutOfNotifications *[]core.Uuid `json:"usersOptedOutOfNotifications,omitempty" yaml:"usersOptedOutOfNotifications,omitempty"`
 }
 
+// OrganizationMembership One organization the user is a member of, with the names of the user's roles in it: a projection of OrganizationWithRoles that drops the location, owner and timestamps.
+type OrganizationMembership struct {
+	// Description Human readable description of the organization.
+	Description *string `json:"description,omitempty" yaml:"description,omitempty"`
+
+	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ID core.Uuid `json:"id" yaml:"id"`
+
+	// Name Name of the organization.
+	Name string `json:"name" yaml:"name"`
+
+	// RoleNames Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration.
+	RoleNames []string `json:"roleNames" yaml:"roleNames"`
+}
+
 // OrganizationWithRoles An organization the user is a member of, together with the names of the roles assigned to that user within the organization. Returned as an item of User.organizations.organizationsWithRoles. The role names are dynamic, user-generated values (no fixed enumeration).
 type OrganizationWithRoles struct {
 	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
@@ -367,8 +382,8 @@ type User struct {
 	ID            core.Uuid `db:"id" json:"id" yaml:"id"`
 	LastLoginTime core.Time `db:"last_login_time" json:"lastLoginTime" yaml:"lastLoginTime"`
 
-	// LastName User's last name
-	LastName string `db:"last_name" json:"lastName" yaml:"lastName"`
+	// LastName User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).
+	LastName *string `db:"last_name" json:"lastName,omitempty" yaml:"lastName,omitempty"`
 
 	// Organizations Organizations the user belongs to with role information
 	Organizations *struct {
@@ -463,10 +478,46 @@ type UserEmailAddress struct {
 // UserEmailAddressSource How this address became associated with the account
 type UserEmailAddressSource string
 
+// UserIdentity The signed-in user as a hosted MCP tool returns them (the `outputSchema` of getUser): a projection of User that keeps the user's id and name, the selected organization and the organization memberships with role names, and drops every other personal detail (email, avatar, bio, location, socials, login and terms times, provider) and every other preference (dashboards, Grafana and Prometheus settings and their URLs, remote provider preferences).
+type UserIdentity struct {
+	// FirstName User's first name.
+	FirstName string `json:"firstName" yaml:"firstName"`
+
+	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ID core.Uuid `json:"id" yaml:"id"`
+
+	// LastName User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).
+	LastName *string `json:"lastName,omitempty" yaml:"lastName,omitempty"`
+
+	// Organizations The organizations the user is a live member of, each with the names of the user's roles in it.
+	Organizations *UserIdentityOrganizations `json:"organizations,omitempty" yaml:"organizations,omitempty"`
+
+	// Preferences The one preference UserIdentity carries: the organization the user last selected.
+	Preferences *UserIdentityPreferences `json:"preferences,omitempty" yaml:"preferences,omitempty"`
+}
+
+// UserIdentityOrganizations The organizations the user is a live member of, each with the names of the user's roles in it.
+type UserIdentityOrganizations struct {
+	// OrganizationsWithRoles Organization memberships with the user's role names. null means the memberships were not measured: the read failed, so the list is unknown. An empty array is a measured absence of memberships.
+	OrganizationsWithRoles *[]OrganizationMembership `json:"organizationsWithRoles" yaml:"organizationsWithRoles"`
+
+	// TotalCount Number of organization memberships. null means the count was not measured.
+	TotalCount *int `json:"totalCount" yaml:"totalCount"`
+}
+
+// UserIdentityPreferences The one preference UserIdentity carries: the organization the user last selected.
+type UserIdentityPreferences struct {
+	// SelectedOrganizationId The organization the user last selected; the call acts in it when no organization is named and the user is still a live member of it.
+	SelectedOrganizationId *uuid.UUID `json:"selectedOrganizationId,omitempty" yaml:"selectedOrganizationId,omitempty"`
+}
+
 // UsersPageForAdmin Paginated list of users with organization and team role context
 type UsersPageForAdmin struct {
 	// Data The data of the userspageforadmin.
 	Data *[]User `json:"data,omitempty" yaml:"data,omitempty"`
+
+	// NextCursor Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode.
+	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
 
 	// Page Current page number of the result set.
 	Page *int `json:"page,omitempty" yaml:"page,omitempty"`
@@ -493,12 +544,20 @@ type UsersPageForNonAdmin struct {
 	TotalCount *int `json:"totalCount,omitempty" yaml:"totalCount,omitempty"`
 }
 
+// CurrentOrgId defines model for currentOrgId.
+type CurrentOrgId = string
+
+// Cursor defines model for cursor.
+type Cursor = string
+
 // Filter defines model for filter.
 type Filter = string
 
 // Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-// Id defines model for id.
-type Id = string
+type Id = core.Uuid
+
+// Limit defines model for limit.
+type Limit = int
 
 // Order defines model for order.
 type Order = string
@@ -520,6 +579,9 @@ type TeamId = uuid.UUID
 
 // UserId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 type UserId = core.Uuid
+
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
 
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
 type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError

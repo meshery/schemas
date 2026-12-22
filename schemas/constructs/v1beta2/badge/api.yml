@@ -33,7 +33,7 @@ paths:
         "204":
           description: Badge deleted
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -55,7 +55,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Badge"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -84,7 +84,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "409":
           $ref: "#/components/responses/BadgeLabelConflict"
         "500":
@@ -128,16 +128,17 @@ paths:
               $ref: "#/components/schemas/BadgeAssignmentPayload"
       responses:
         "200":
-          description: Badge assignment result
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: true
+          description: The user's badges match the request. No body.
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/MeshkitError409"
         "500":
           $ref: "#/components/responses/500"
 
@@ -151,6 +152,12 @@ components:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/404"
     500:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/500"
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
+    MeshkitError403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
+    MeshkitError409:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError409"
     BadgeLabelConflict:
       description: >-
         Badge label conflict. The badge label is already owned by a different

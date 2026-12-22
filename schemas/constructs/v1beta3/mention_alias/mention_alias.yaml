@@ -49,7 +49,11 @@ properties:
       db: entity
     x-order: 3
   platform:
-    $ref: ./api.yml#/components/schemas/MentionAliasPlatform
+    $ref: ../platform/api.yml#/components/schemas/Platform
+    x-go-type: "platformv1beta3.Platform"
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/v1beta3/platform
+      name: platformv1beta3
     description: The platform this alias names the entity on.
     x-oapi-codegen-extra-tags:
       db: platform

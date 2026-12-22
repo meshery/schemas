@@ -2,10 +2,11 @@ $schema: http://json-schema.org/draft-07/schema#
 title: Activity Metrics Payload Schema
 description: |
   Payload for recording one activity's reception figures as of one export,
-  sent as the `metadata` of a create-event call. Contains only
+  the value of an `activity-metrics` ledger entry. Contains only
   client-settable fields; the row has no server-generated fields, because
-  the events service stores and returns event metadata verbatim, so the
-  payload and the recorded row (ActivityMetrics) share one field set.
+  the ledger stores the value as sent (the entry envelope carries the
+  entry's own timestamps), so the payload and the stored row
+  (ActivityMetrics) share one field set.
 type: object
 additionalProperties: false
 required:

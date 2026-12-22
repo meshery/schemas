@@ -29,12 +29,31 @@ func (us *UserSocials) Scan(value interface{}) error {
 		return nil
 	}
 
-	bytes, ok := value.([]byte)
-	if !ok {
+	var raw []byte
+	switch v := value.(type) {
+	case []byte:
+		raw = v
+	case string:
+		raw = []byte(v)
+	default:
 		return fmt.Errorf("failed to scan UserSocials: %T", value)
 	}
 
-	return json.Unmarshal(bytes, us)
+	// Decode into a fresh value so entries don't keep fields from a previous
+	// Scan, and a failed decode leaves the receiver unchanged.
+	var decoded UserSocials
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		return err
+	}
+
+	// A JSON null decodes to a nil slice. Normalize it to an empty one so it
+	// matches a SQL NULL above and still marshals as [] rather than null.
+	if decoded == nil {
+		decoded = UserSocials{}
+	}
+
+	*us = decoded
+	return nil
 }
 
 // Value implements driver.Valuer for JSONB storage.
@@ -74,5 +93,13 @@ func (p *Preference) Scan(src interface{}) error {
 		}
 	}
 
-	return core.MapToStruct(mapVal, p)
+	// Decode into a fresh value so fields absent from this row (including a
+	// dropped selectedOrganizationId) don't keep what a previous Scan left in p.
+	var decoded Preference
+	if err := core.MapToStruct(mapVal, &decoded); err != nil {
+		return err
+	}
+
+	*p = decoded
+	return nil
 }

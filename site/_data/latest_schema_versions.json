@@ -15,18 +15,46 @@
     "extension": true
   },
   {
+    "construct": "activity",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/activity/activity.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "activity_metrics",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/activity_metrics/activity_metrics.yaml",
     "core": false,
-    "extension": false
+    "extension": true
+  },
+  {
+    "construct": "activity_reading",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/activity_reading/activity_reading.yaml",
+    "core": false,
+    "extension": true
   },
   {
     "construct": "activity_result",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/activity_result/activity_result.yaml",
     "core": false,
-    "extension": false
+    "extension": true
+  },
+  {
+    "construct": "analytics_history",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/analytics_history/analytics_history.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "analytics_takeout",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/analytics_takeout/analytics_takeout.yaml",
+    "core": false,
+    "extension": true
   },
   {
     "construct": "badge",
@@ -36,9 +64,9 @@
     "extension": true
   },
   {
-    "construct": "blowhorn_health",
+    "construct": "blowhorn_desktop",
     "version": "v1beta3",
-    "href": "/schemas/constructs/v1beta3/blowhorn_health/api.yml",
+    "href": "/schemas/constructs/v1beta3/blowhorn_desktop/blowhorn_desktop.yaml",
     "core": false,
     "extension": true
   },
@@ -105,7 +133,7 @@
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/content_metrics/content_metrics.yaml",
     "core": false,
-    "extension": false
+    "extension": true
   },
   {
     "construct": "controllers_config",
@@ -199,19 +227,26 @@
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/follower_demographics/follower_demographics.yaml",
     "core": false,
-    "extension": false
+    "extension": true
   },
   {
     "construct": "follower_metrics",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/follower_metrics/follower_metrics.yaml",
     "core": false,
-    "extension": false
+    "extension": true
   },
   {
     "construct": "github",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/github/api.yml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "identity_provider",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/identity_provider/identity_provider.yaml",
     "core": false,
     "extension": true
   },
@@ -254,6 +289,41 @@
     "construct": "mention_alias",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/mention_alias/mention_alias.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "metric_daily",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/metric_daily/metric_daily.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "metric_definition",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/metric_definition/metric_definition.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "metric_rollup",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/metric_rollup/metric_rollup.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "metric_subject",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/metric_subject/metric_subject.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "metric_total",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/metric_total/metric_total.yaml",
     "core": false,
     "extension": true
   },
@@ -316,6 +386,13 @@
     "extension": true
   },
   {
+    "construct": "platform",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/platform/platform.yaml",
+    "core": false,
+    "extension": false
+  },
+  {
     "construct": "posture",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/posture/posture.yaml",
@@ -373,6 +450,13 @@
     "extension": true
   },
   {
+    "construct": "run_record",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/run_record/run_record.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "schedule",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/schedule/schedule.yaml",
@@ -384,7 +468,7 @@
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/schedule_stop/schedule_stop.yaml",
     "core": false,
-    "extension": false
+    "extension": true
   },
   {
     "construct": "subcategory",
@@ -418,6 +502,20 @@
     "construct": "team",
     "version": "v1beta2",
     "href": "/schemas/constructs/v1beta2/team/team.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "tenant_email_message",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/tenant_email_message/tenant_email_message.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "tenant_email_template",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/tenant_email_template/tenant_email_template.yaml",
     "core": false,
     "extension": true
   },
