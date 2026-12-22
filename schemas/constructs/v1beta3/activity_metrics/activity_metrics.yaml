@@ -4,7 +4,8 @@ description: |
   Server-returned per-activity reception figures for one post, as stored
   as an entry of the organization's `activity-metrics` ledger; the ledger
   entry carries the envelope and this construct names the value's shape.
-  One row is one activity as one export read it, identified by
+  One row is one activity as one collection read it (from a platform export,
+  API, or page), identified by
   (organizationId, platform, activityRef, readingDate): a later export adds a
   reading rather than replacing an earlier one, so the rows are a time series
   and the reading with the latest readingDate is an activity's current
@@ -47,14 +48,15 @@ properties:
   platform:
     type: string
     maxLength: 64
-    description: The platform the activity was posted to (today only `linkedin` produces these exports).
+    description: The platform the activity was posted to (for example `linkedin`, `youtube`, `x`).
     x-oapi-codegen-extra-tags:
       db: platform
     x-order: 2
   activityRef:
     type: string
     maxLength: 255
-    description: The activity's platform identifier, normalized to its URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`) so the encoded and plain spellings of one link agree. The URN kind is kept, so one post reached as both an activity URN and a share URN is two activityRefs; the exports name each post by one link, so readings of the same post line up across exports.
+    description: >-
+      The activity's platform identifier, normalized so readings of the same post line up across collections: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>` for YouTube, or the platform post id from the link for other platforms. For LinkedIn, the URN kind is kept, so one post reached as both an activity URN and a share URN is two activityRefs.
     x-oapi-codegen-extra-tags:
       db: activity_ref
     x-order: 3
@@ -238,3 +240,55 @@ properties:
     x-oapi-codegen-extra-tags:
       db: source_file
     x-order: 26
+  readAt:
+    type: string
+    format: date-time
+    nullable: true
+    description: When the figures were read from the platform or export, in UTC, so intraday readings can be represented when collection supports them; null when only the calendar reading date is recorded.
+    x-oapi-codegen-extra-tags:
+      db: read_at
+    x-order: 27
+  source:
+    type: string
+    nullable: true
+    enum:
+      - export
+      - api
+      - page
+    description: >-
+      How the figures were collected: a platform analytics export file (`export`), the platform's API (`api`), or the platform's page in a browser (`page`); null when not recorded.
+    x-oapi-codegen-extra-tags:
+      db: source
+    x-order: 28
+  replies:
+    type: integer
+    nullable: true
+    minimum: 0
+    description: Replies the activity had gathered by the reading date; null when the source did not report it.
+    x-oapi-codegen-extra-tags:
+      db: replies
+    x-order: 29
+  quotes:
+    type: integer
+    nullable: true
+    minimum: 0
+    description: Quotes the activity had gathered by the reading date; null when the source did not report it.
+    x-oapi-codegen-extra-tags:
+      db: quotes
+    x-order: 30
+  bookmarks:
+    type: integer
+    nullable: true
+    minimum: 0
+    description: Bookmarks or saves the activity had gathered by the reading date; null when the source did not report it.
+    x-oapi-codegen-extra-tags:
+      db: bookmarks
+    x-order: 31
+  shares:
+    type: integer
+    nullable: true
+    minimum: 0
+    description: Shares the activity had gathered by the reading date; null when the source did not report it.
+    x-oapi-codegen-extra-tags:
+      db: shares
+    x-order: 32

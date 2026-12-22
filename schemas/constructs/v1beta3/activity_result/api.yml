@@ -424,6 +424,22 @@ components:
           type: number
           nullable: true
           description: Engagements divided by impressions, as a fraction.
+        replies:
+          type: number
+          nullable: true
+          description: Replies on the activity.
+        quotes:
+          type: number
+          nullable: true
+          description: Quotes of the activity.
+        bookmarks:
+          type: number
+          nullable: true
+          description: Bookmarks or saves on the activity.
+        shares:
+          type: number
+          nullable: true
+          description: Shares of the activity.
 
     ActivityComparison:
       type: object
