@@ -14,6 +14,7 @@ import (
 const (
 	ActivityKindComment    ActivityKind = "comment"
 	ActivityKindPost       ActivityKind = "post"
+	ActivityKindRelease    ActivityKind = "release"
 	ActivityKindSubmission ActivityKind = "submission"
 	ActivityKindVideo      ActivityKind = "video"
 )
@@ -22,6 +23,7 @@ const (
 const (
 	ActivityPayloadKindComment    ActivityPayloadKind = "comment"
 	ActivityPayloadKindPost       ActivityPayloadKind = "post"
+	ActivityPayloadKindRelease    ActivityPayloadKind = "release"
 	ActivityPayloadKindSubmission ActivityPayloadKind = "submission"
 	ActivityPayloadKindVideo      ActivityPayloadKind = "video"
 )
@@ -30,6 +32,7 @@ const (
 const (
 	Comment    Kind = "comment"
 	Post       Kind = "post"
+	Release    Kind = "release"
 	Submission Kind = "submission"
 	Video      Kind = "video"
 )
@@ -60,10 +63,10 @@ type Activity struct {
 	// SubjectId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	SubjectID core.Uuid `db:"subject_id" json:"subjectId" yaml:"subjectId"`
 
-	// PlatformRef The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`.
+	// PlatformRef The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>` or, for a release, `github:release:<repository id>:<release id>`.
 	PlatformRef string `db:"platform_ref" json:"platformRef" yaml:"platformRef"`
 
-	// Kind What the activity is. A message is a `post`.
+	// Kind What the activity is. A message is a `post`; a published release of a repository is a `release`.
 	Kind ActivityKind `db:"kind" json:"kind" yaml:"kind"`
 
 	// PublishedAt When the activity was published; null when the source does not say.
@@ -108,7 +111,7 @@ type Activity struct {
 	UpdatedAt         core.Time  `db:"updated_at" json:"updatedAt" yaml:"updatedAt"`
 }
 
-// ActivityKind What the activity is. A message is a `post`.
+// ActivityKind What the activity is. A message is a `post`; a published release of a repository is a `release`.
 type ActivityKind string
 
 // ActivityPage One cursor page of activities.
@@ -140,13 +143,13 @@ type ActivityPayload struct {
 	// ContentType The content type of the activity as named by the platform or export; omitted or null keeps the stored value.
 	ContentType *string `db:"content_type" json:"contentType,omitempty" yaml:"contentType,omitempty"`
 
-	// Kind What the activity is. A message is a `post`.
+	// Kind What the activity is. A message is a `post`; a published release of a repository is a `release`.
 	Kind ActivityPayloadKind `db:"kind" json:"kind" yaml:"kind"`
 
 	// Link Address of the post, for display; omitted when unknown.
 	Link *string `db:"link" json:"link,omitempty" yaml:"link,omitempty"`
 
-	// PlatformRef The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`.
+	// PlatformRef The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>` or, for a release, `github:release:<repository id>:<release id>`.
 	PlatformRef string `db:"platform_ref" json:"platformRef" yaml:"platformRef"`
 
 	// PostType The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value.
@@ -168,7 +171,7 @@ type ActivityPayload struct {
 	Title *string `db:"title" json:"title,omitempty" yaml:"title,omitempty"`
 }
 
-// ActivityPayloadKind What the activity is. A message is a `post`.
+// ActivityPayloadKind What the activity is. A message is a `post`; a published release of a repository is a `release`.
 type ActivityPayloadKind string
 
 // ContentItemId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.

@@ -63,6 +63,25 @@ reported is absent from `values`, never zero.
 `newTotal` stays the net change. `gainedTotal` and `lostTotal` are the gross
 gains and losses where the platform reports them.
 
+Figures added for a repository, a user and a channel:
+
+| Subject | Figures (key, kind) |
+| --- | --- |
+| GitHub repository (`github`, `page`, `account`) | `stars` (stock), `starsGained` (flow), `visits` (flow), `clones` (flow), `uniqueVisitors` (window), `uniqueCloners` (window), `releaseDownloads` (stock) |
+| Hacker News user (`hn`, `profile`, `account`) | `karma` (stock) |
+| Slack channel (`slack`, `page`, `account`) | `members` (stock) |
+| Bluesky post (`bluesky`, both subject kinds, `activity`) | `views` (cumulative), which Bluesky calls approximate |
+| Instagram account (`instagram`, both subject kinds, `account`) | `followers` (stock), `views` and `totalInteractions` (flow), `reach` and `accountsEngaged` (window) |
+| Instagram media (`instagram`, both subject kinds, `activity`) | `views`, `reach`, `likes`, `comments`, `shares`, `saves`, `totalInteractions` (cumulative) |
+
+Each platform keeps its own figure: `stars`, `karma` and `members` never share the
+`followers` key, so a chart never mixes a level of stars with a count of
+followers. `uniqueVisitors`, `uniqueCloners`, `reach` and `accountsEngaged` are
+distinct counts for one day and never add across days; GitHub reports `visits`,
+`clones` and their unique counts for the last 14 days only. A `release`
+activity carries no catalog row of its own yet, so its readings are rejected until
+one is added.
+
 The ledger's follower history holds three 30 day window figures. Their catalog
 keys name the window:
 
@@ -83,6 +102,20 @@ them, then keep the last value named; `sourceFile` is omitted when the row did
 not come from a file export.
 They sit on the activity, not on its readings. `matched` has no place in the
 tables.
+
+## Subject references
+
+A subject's `externalRef` is the platform's stable identifier, never a name that
+can change. Two forms the tables fix:
+
+| Subject | `platform` / `kind` | `externalRef` |
+| --- | --- | --- |
+| A GitHub repository | `github` / `page` | `github:repo:<repository id>` |
+| A Slack channel | `slack` / `page` | `slack:channel:<team>:<channel>` |
+
+`<repository id>` is GitHub's numeric repository ID, `<team>` the Slack workspace
+ID and `<channel>` the channel ID. A repository's `displayName` is its
+`owner/name`, which changes without making a new subject.
 
 ## Writes
 
@@ -121,6 +154,11 @@ The organization always comes from the session.
 | X | `x:status:<id>` |
 | Hacker News | `hn:item:<id>` |
 | Slack | `slack:message:<team>:<channel>:<ts>` |
+| GitHub | `github:release:<repository id>:<release id>`, kind `release` |
+| Instagram | `instagram:media:<id>` |
+
+`<repository id>` and `<release id>` are GitHub's numeric IDs, which survive a
+rename or a transfer of the repository, and `<id>` is the media's Instagram ID.
 
 ## Reads
 

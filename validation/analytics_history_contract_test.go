@@ -106,6 +106,79 @@ func TestMetricCatalogCoversFigures(t *testing.T) {
 	}
 }
 
+// The rows added for a GitHub repository, Hacker News, Slack, Bluesky post
+// views and Instagram (BLOW-1212 figures-schema): each has the kind and the
+// platform's own word the contract fixes, and a level never borrows the followers
+// key.
+func TestMetricCatalogNewPlatformFigures(t *testing.T) {
+	rows, err := metric_definition.Catalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	type row struct {
+		kind metric_definition.MetricDefinitionKind
+		name string
+	}
+	got := map[string]row{}
+	for _, r := range rows {
+		got[strings.Join([]string{string(r.Platform), string(r.SubjectKind), string(r.Scope), r.Key}, "/")] = row{r.Kind, r.PlatformName}
+	}
+	const (
+		flow, stock, cum, window = metric_definition.MetricKindFlow, metric_definition.MetricKindStock, metric_definition.MetricKindCumulative, metric_definition.MetricKindWindow
+	)
+	want := map[string]row{
+		"github/page/account/stars":            {stock, "Stars"},
+		"github/page/account/starsGained":      {flow, "Stars gained"},
+		"github/page/account/visits":           {flow, "Views"},
+		"github/page/account/clones":           {flow, "Clones"},
+		"github/page/account/uniqueVisitors":   {window, "Unique visitors"},
+		"github/page/account/uniqueCloners":    {window, "Unique cloners"},
+		"github/page/account/releaseDownloads": {stock, "Downloads"},
+		"hn/profile/account/karma":             {stock, "Karma"},
+		"slack/page/account/members":           {stock, "Members"},
+	}
+	for _, sk := range []string{"page", "profile"} {
+		want["bluesky/"+sk+"/activity/views"] = row{cum, "Views (approximate)"}
+		want["instagram/"+sk+"/account/followers"] = row{stock, "Followers"}
+		want["instagram/"+sk+"/account/views"] = row{flow, "Views"}
+		want["instagram/"+sk+"/account/totalInteractions"] = row{flow, "Total interactions"}
+		want["instagram/"+sk+"/account/reach"] = row{window, "Reach"}
+		want["instagram/"+sk+"/account/accountsEngaged"] = row{window, "Accounts engaged"}
+		for key, name := range map[string]string{"views": "Views", "reach": "Reach", "likes": "Likes", "comments": "Comments", "shares": "Shares", "saves": "Saves", "totalInteractions": "Total interactions"} {
+			want["instagram/"+sk+"/activity/"+key] = row{cum, name}
+		}
+	}
+	for id, w := range want {
+		if g, ok := got[id]; !ok {
+			t.Errorf("the catalog has no %s row", id)
+		} else if g != w {
+			t.Errorf("%s = %v, want %v", id, g, w)
+		}
+	}
+	for _, id := range []string{"hn/profile/account/followers", "slack/page/account/followers"} {
+		if _, ok := got[id]; ok {
+			t.Errorf("%s exists; karma and members have their own keys", id)
+		}
+	}
+}
+
+// A release is an activity kind: the entity and both request and response specs
+// list it, so a release write is not refused.
+func TestActivityKindsIncludeRelease(t *testing.T) {
+	root := repoRootDir(t)
+	check := func(label string, enum any) {
+		list, _ := enum.([]any)
+		if !slices.Contains(list, any("release")) {
+			t.Errorf("%s does not list release: %v", label, list)
+		}
+	}
+	entity := loadOpenAPIDocument(t, filepath.Join(root, analyticsHistoryRoot, "activity", "activity.yaml"))
+	check("activity.yaml kind", mustLookup(t, entity, "properties", "kind", "enum"))
+	spec := loadOpenAPIDocument(t, historySpec(root, "activity"))
+	check("api.yml kind filter", mustLookup(t, spec, "components", "parameters", "kind", "schema", "enum"))
+	check("api.yml ActivityPayload kind", mustLookup(t, spec, "components", "schemas", "ActivityPayload", "properties", "kind", "enum"))
+}
+
 // The catalog's key is (platform, subjectKind, scope, key), and every row is a
 // valid MetricDefinition.
 func TestMetricCatalogRowsAreValidAndUnique(t *testing.T) {

@@ -12161,10 +12161,10 @@ export type ListActivitiesApiResponse = /** status 200 A page of activities */ {
     organizationId: string;
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     subjectId: string;
-    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>` or, for a release, `github:release:<repository id>:<release id>`. */
     platformRef: string;
-    /** What the activity is. A message is a `post`. */
-    kind: "post" | "video" | "submission" | "comment";
+    /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
+    kind: "post" | "video" | "submission" | "comment" | "release";
     /** When the activity was published; null when the source does not say. */
     publishedAt?: string | null;
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
@@ -12235,7 +12235,7 @@ export type ListActivitiesApiArg = {
     | "layer5"
     | "meshery";
   /** Only activities of this kind. */
-  kind?: "post" | "video" | "submission" | "comment";
+  kind?: "post" | "video" | "submission" | "comment" | "release";
   /** Only activities this content item posted. */
   contentItemId?: string;
   /** Only the activity with this identifier on its platform. */
@@ -12262,10 +12262,10 @@ export type UpsertActivitiesApiResponse = /** status 200 The stored activities *
     organizationId: string;
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     subjectId: string;
-    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>` or, for a release, `github:release:<repository id>:<release id>`. */
     platformRef: string;
-    /** What the activity is. A message is a `post`. */
-    kind: "post" | "video" | "submission" | "comment";
+    /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
+    kind: "post" | "video" | "submission" | "comment" | "release";
     /** When the activity was published; null when the source does not say. */
     publishedAt?: string | null;
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
@@ -12308,10 +12308,10 @@ export type UpsertActivitiesApiArg = {
     activities: {
       /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
       subjectId: string;
-      /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+      /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>` or, for a release, `github:release:<repository id>:<release id>`. */
       platformRef: string;
-      /** What the activity is. A message is a `post`. */
-      kind: "post" | "video" | "submission" | "comment";
+      /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
+      kind: "post" | "video" | "submission" | "comment" | "release";
       /** When the activity was published; null when the source does not say. */
       publishedAt?: string | null;
       /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
