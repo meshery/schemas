@@ -229,6 +229,7 @@ components:
         followersAtStart:
           type: number
           format: double
+          minimum: 0
           nullable: true
           description: >-
             The follower level as of the window's first day, answered as one figure so
