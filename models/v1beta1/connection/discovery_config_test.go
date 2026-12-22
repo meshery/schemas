@@ -17,6 +17,7 @@ func TestDiscoveryDepthFromString(t *testing.T) {
 	}{
 		{name: "shallow", input: "shallow", expected: DiscoveryDepthShallow},
 		{name: "full", input: "full", expected: DiscoveryDepthFull},
+		{name: "normalized uppercase with whitespace", input: " SHALLOW ", expected: DiscoveryDepthShallow},
 		{name: "empty", input: "", expected: ""},
 		{name: "unknown", input: "deep", expected: ""},
 	}
@@ -36,6 +37,7 @@ func TestDiscoveryModeFromString(t *testing.T) {
 	}{
 		{name: "whitelist-blacklist", input: "whitelist-blacklist", expected: DiscoveryModeWhitelistBlacklist},
 		{name: "tiered", input: "tiered", expected: DiscoveryModeTiered},
+		{name: "normalized uppercase with whitespace", input: " TIERED ", expected: DiscoveryModeTiered},
 		{name: "empty", input: "", expected: ""},
 		{name: "unknown", input: "custom", expected: ""},
 	}
@@ -92,8 +94,38 @@ func TestDiscoveryConfigFromMetadata(t *testing.T) {
 			wantOK:   false,
 		},
 		{
+			name:     "json null string",
+			metadata: core.Map{DiscoveryConfigMetadataKey: "null"},
+			wantCfg:  DiscoveryTierConfig{},
+			wantOK:   false,
+		},
+		{
+			name:     "json null bytes",
+			metadata: core.Map{DiscoveryConfigMetadataKey: []byte("null")},
+			wantCfg:  DiscoveryTierConfig{},
+			wantOK:   false,
+		},
+		{
+			name:     "typed nil core.Map",
+			metadata: core.Map{DiscoveryConfigMetadataKey: core.Map(nil)},
+			wantCfg:  DiscoveryTierConfig{},
+			wantOK:   false,
+		},
+		{
 			name:     "malformed json string",
 			metadata: core.Map{DiscoveryConfigMetadataKey: "{not-json"},
+			wantCfg:  DiscoveryTierConfig{},
+			wantOK:   false,
+		},
+		{
+			name:     "map with invalid field type",
+			metadata: core.Map{DiscoveryConfigMetadataKey: map[string]any{"enabledInfra": 42}},
+			wantCfg:  DiscoveryTierConfig{},
+			wantOK:   false,
+		},
+		{
+			name:     "map with unmarshalable value",
+			metadata: core.Map{DiscoveryConfigMetadataKey: map[string]any{"bad": func() {}}},
 			wantCfg:  DiscoveryTierConfig{},
 			wantOK:   false,
 		},
@@ -180,5 +212,35 @@ func TestSetDiscoveryConfigToMetadata(t *testing.T) {
 		got, ok := DiscoveryConfigFromMetadata(decoded)
 		require.True(t, ok)
 		assert.Equal(t, want, got)
+	})
+
+	t.Run("round-trips through pointer, JSON string, and JSON bytes representations", func(t *testing.T) {
+		want := DiscoveryTierConfig{
+			Mode:         DiscoveryModeTiered,
+			Depth:        DiscoveryDepthShallow,
+			EnabledInfra: []string{"istio"},
+		}
+
+		// Set via struct, read back via pointer representation
+		mPtr := core.Map{}
+		SetDiscoveryConfigToMetadata(mPtr, want)
+		cfgVal, ok := DiscoveryConfigFromMetadata(mPtr)
+		require.True(t, ok)
+		mPtr[DiscoveryConfigMetadataKey] = &cfgVal
+		gotPtr, ok := DiscoveryConfigFromMetadata(mPtr)
+		require.True(t, ok)
+		assert.Equal(t, want, gotPtr)
+
+		// Serialize entry to JSON string & JSON bytes and read back
+		rawEntry, err := json.Marshal(mPtr[DiscoveryConfigMetadataKey])
+		require.NoError(t, err)
+
+		gotStr, ok := DiscoveryConfigFromMetadata(core.Map{DiscoveryConfigMetadataKey: string(rawEntry)})
+		require.True(t, ok)
+		assert.Equal(t, want, gotStr)
+
+		gotBytes, ok := DiscoveryConfigFromMetadata(core.Map{DiscoveryConfigMetadataKey: rawEntry})
+		require.True(t, ok)
+		assert.Equal(t, want, gotBytes)
 	})
 }
