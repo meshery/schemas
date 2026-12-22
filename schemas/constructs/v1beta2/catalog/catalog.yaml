@@ -35,7 +35,9 @@ properties:
     type: string
     title: Description
     minLength: 20
-    pattern: '\S'
+    # Reject ASCII and Unicode whitespace-only values across Go RE2 and JS regex engines.
+    # Literal excluded code points: U+000B (\v), U+0085 (\x85), U+00A0, U+1680, U+2000-U+200A, U+2028, U+2029, U+202F, U+205F, U+3000, U+FEFF.
+    pattern: '[^\s\v\x85   -     　﻿]'
     description: >-
       Purpose of the design along with its intended and unintended uses. Must
       be at least 20 characters and contain at least one non-whitespace
