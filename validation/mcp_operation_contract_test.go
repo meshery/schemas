@@ -360,8 +360,8 @@ func TestSharedHeaderParameters(t *testing.T) {
 }
 
 // A retry that arrives while the first request with its key is still being
-// processed answers 409 with the distinct in-flight body, and both operations
-// that take Idempotency-Key declare it. createScheduleClaim declares
+// processed answers 409 with the distinct in-flight body, and all three
+// operations that take Idempotency-Key declare it. createScheduleClaim declares
 // ScheduleClaimConflict: the same two core bodies plus a claim refusal.
 // createSchedule declares its own
 // CreateConflict, the shared in-flight body or the shared organization

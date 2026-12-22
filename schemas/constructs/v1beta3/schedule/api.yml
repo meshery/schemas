@@ -278,7 +278,9 @@ paths:
         `Idempotency-Key` header makes a retry safe exactly as for
         `createSchedule`: the same key and request returns the first answer
         without creating another schedule or claim, and a different request
-        under the same key answers 422.
+        under the same key answers 422. The replayed `201` is the stored first
+        answer, so its claim is a snapshot of that moment: it may since have
+        expired or been released. `getScheduleById` reads the live claim.
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
         - $ref: "#/components/parameters/currentOrgId"
