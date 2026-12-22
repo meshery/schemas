@@ -33,6 +33,9 @@ paths:
         An activity that is not the organization's answers 404. Paging is by cursor
         (docs/http-api-design.md, cursor paging). Authorization: View Ledger Entries
         (Workflow Management / Ledgers) in the session organization.
+        The plan windows this read (docs/analytics-history-contract.md, "The plan
+        window"): it answers no row dated before `historyWindow.earliestShown`,
+        whatever `since` asked for, and `historyWindow` says what happened.
       parameters:
         - $ref: "#/components/parameters/activityId"
         - $ref: "#/components/parameters/since"
@@ -295,6 +298,7 @@ components:
       required:
         - activityReadings
         - nextCursor
+        - historyWindow
       properties:
         activityReadings:
           type: array
@@ -302,6 +306,15 @@ components:
           items:
             $ref: "#/components/schemas/ActivityReading"
             x-go-type: ActivityReading
+        historyWindow:
+          $ref: ../metric_definition/api.yml#/components/schemas/HistoryWindow
+          x-go-type: "metric_definitionv1beta3.HistoryWindow"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/metric_definition
+            name: metric_definitionv1beta3
+          description: >-
+            What the organization's plan let this read show; the answer carries no row
+            dated before `historyWindow.earliestShown`.
         nextCursor:
           type: string
           nullable: true
