@@ -10,6 +10,9 @@ import (
 
 // Defines values for FeatureName.
 const (
+	BlowhornAnalyticsHistoryDays FeatureName = "BlowhornAnalyticsHistoryDays"
+	BlowhornAnalyticsReports     FeatureName = "BlowhornAnalyticsReports"
+	BlowhornAnalyticsRollup      FeatureName = "BlowhornAnalyticsRollup"
 	BlowhornBrowserAutomation    FeatureName = "BlowhornBrowserAutomation"
 	BlowhornDevicesPerSeat       FeatureName = "BlowhornDevicesPerSeat"
 	BlowhornPlatformBlog         FeatureName = "BlowhornPlatformBlog"

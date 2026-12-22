@@ -1,0 +1,123 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Activity Reading Schema
+description: |
+  An activity's running figures as read on one day. Stored in `activity_readings`, keyed by
+  (`organizationId`, `activityId`, `readingDate`) and partitioned by month on `readingDate`. A second
+  reading of the same day merges into the first: the later `readAt` wins a key both carry. The figures
+  are cumulative, so readings of one activity are never summed.
+type: object
+additionalProperties: false
+required:
+  - organizationId
+  - activityId
+  - readingDate
+  - values
+  - source
+  - readAt
+  - createdAt
+  - updatedAt
+properties:
+  organizationId:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >-
+      Owning organization, the first column of every key. Derived from the
+      session, never client-settable.
+    x-go-name: OrganizationID
+    x-oapi-codegen-extra-tags:
+      db: organization_id
+    x-order: 1
+  activityId:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >-
+      The activity read (`activities.id`).
+    x-go-name: ActivityID
+    x-oapi-codegen-extra-tags:
+      db: activity_id
+    x-order: 2
+  readingDate:
+    type: string
+    format: date
+    x-go-type: core.Date
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    description: >-
+      The day the figures were true as of.
+    x-oapi-codegen-extra-tags:
+      db: reading_date
+    x-order: 3
+  values:
+    type: object
+    x-go-type-skip-optional-pointer: true
+    maxProperties: 100
+    additionalProperties:
+      type: number
+      format: double
+    x-go-type: core.Map
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    description: >-
+      The figures, keyed by the catalog's `key` for the subject's platform and
+      kind. A figure that was not reported is absent, never zero. `values` is a
+      reserved word in SQL: quote the column.
+    x-oapi-codegen-extra-tags:
+      db: values
+    x-order: 4
+  source:
+    $ref: ../metric_definition/api.yml#/components/schemas/MetricSource
+    x-go-type: "metric_definitionv1beta3.MetricSource"
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/v1beta3/metric_definition
+      name: metric_definitionv1beta3
+    description: >-
+      How the figures were obtained.
+    x-oapi-codegen-extra-tags:
+      db: source
+    x-order: 5
+  collector:
+    $ref: ../metric_definition/api.yml#/components/schemas/MetricCollector
+    x-go-type: "metric_definitionv1beta3.MetricCollector"
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/v1beta3/metric_definition
+      name: metric_definitionv1beta3
+    description: >-
+      Where the collector ran.
+    x-oapi-codegen-extra-tags:
+      db: collector
+      json: "collector,omitempty"
+    x-order: 6
+  readAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: >-
+      When the figures were read from the platform or the export. Of two writes to
+      one row, the later `readAt` wins a key both carry.
+    x-oapi-codegen-extra-tags:
+      db: read_at
+    x-order: 7
+  runId:
+    type: string
+    maxLength: 255
+    description: >-
+      The collection run that wrote the row (the run record's `runId`); omitted
+      when none.
+    x-id-format: external
+    x-go-name: RunID
+    x-oapi-codegen-extra-tags:
+      db: run_id
+      json: "runId,omitempty"
+    x-order: 8
+  createdAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: >-
+      Timestamp of row creation.
+    x-oapi-codegen-extra-tags:
+      db: created_at
+    x-order: 9
+  updatedAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: >-
+      Timestamp of the last write to the row.
+    x-oapi-codegen-extra-tags:
+      db: updated_at
+    x-order: 10

@@ -61,10 +61,17 @@ var hostedMcpReads = map[string]string{
 	"listContentMetrics":       "analytics:read",
 	"listFollowerDemographics": "analytics:read",
 	"getActivityResult":        "analytics:read",
-	"listRuns":                 "events:read",
-	"getRunSummary":            "events:read",
-	"listRunKinds":             "events:read",
-	"getEntitlementSummary":    "account:read",
+	// The analytics history tables (docs/analytics-history-contract.md): the
+	// reads that are tools. The daily reads, the writes and the take-out are not.
+	"listMetricSubjects":    "analytics:read",
+	"listMetricDefinitions": "analytics:read",
+	"listActivities":        "analytics:read",
+	"listMetricRollups":     "analytics:read",
+	"listMetricTotals":      "analytics:read",
+	"listRuns":              "events:read",
+	"getRunSummary":         "events:read",
+	"listRunKinds":          "events:read",
+	"getEntitlementSummary": "account:read",
 }
 
 // hostedMcpWrites is every POST or PUT operation that carries x-mcp: the
@@ -984,6 +991,8 @@ func TestOperationsWithUuidParametersDeclare400(t *testing.T) {
 
 		"listFollowerHistory": true, "listActivityMetrics": true, "listFollowerMetrics": true,
 		"listContentMetrics": true, "listFollowerDemographics": true, "getActivityResult": true,
+		"listMetricSubjects": true, "listMetricDefinitions": true, "listActivities": true,
+		"listMetricRollups": true, "listMetricTotals": true,
 		"listRuns": true, "getRunSummary": true, "listRunKinds": true, "getEntitlementSummary": true,
 	}
 	seen := map[string]bool{}
@@ -1494,6 +1503,11 @@ var hostedMcpRouteKeys = map[string]string{
 	"listContentMetrics":       "WorkflowManagementViewLedgerEntries",
 	"listFollowerDemographics": "WorkflowManagementViewLedgerEntries",
 	"getActivityResult":        "WorkflowManagementViewLedgerEntries",
+	"listMetricSubjects":       "WorkflowManagementViewLedgerEntries",
+	"listMetricDefinitions":    "WorkflowManagementViewLedgerEntries",
+	"listActivities":           "WorkflowManagementViewLedgerEntries",
+	"listMetricRollups":        "WorkflowManagementViewLedgerEntries",
+	"listMetricTotals":         "WorkflowManagementViewLedgerEntries",
 	"listRuns":                 "EventsManagementViewEvents",
 	"getRunSummary":            "EventsManagementViewEvents",
 	"listRunKinds":             "EventsManagementViewEvents",

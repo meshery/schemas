@@ -211,6 +211,11 @@ cannot silently hide unchecked operations; only a spec that loads and carries
 | `getOrgs` | v1beta2/organization | `GET /api/identity/orgs` | `account:read` |
 | `getDesktopConnectionsOfOrganization` | v1beta3/connection | `GET /api/integrations/connections/desktop` | `connections:read` |
 | `listFollowerHistory` | v1beta3/analytics_history | `GET /api/analytics/follower-history` | `analytics:read` |
+| `listMetricSubjects` | v1beta3/metric_subject | `GET /api/analytics/metric-subjects` | `analytics:read` |
+| `listMetricDefinitions` | v1beta3/metric_definition | `GET /api/analytics/metric-definitions` | `analytics:read` |
+| `listActivities` | v1beta3/activity | `GET /api/analytics/activities` | `analytics:read` |
+| `listMetricRollups` | v1beta3/metric_rollup | `GET /api/analytics/metric-rollups` | `analytics:read` |
+| `listMetricTotals` | v1beta3/metric_total | `GET /api/analytics/metric-totals` | `analytics:read` |
 | `listActivityMetrics` | v1beta3/activity_metrics | `GET /api/analytics/activity-metrics` | `analytics:read` |
 | `listFollowerMetrics` | v1beta3/follower_metrics | `GET /api/analytics/follower-metrics` | `analytics:read` |
 | `listContentMetrics` | v1beta3/content_metrics | `GET /api/analytics/content-metrics` | `analytics:read` |

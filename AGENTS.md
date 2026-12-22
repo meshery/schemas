@@ -117,6 +117,8 @@ Exception: a **read-through construct** (has endpoints but no stored row; every 
 
 Exception: a **definition construct** (no endpoints and no stored row; a document components publish as files, e.g. `error`) declares no `id`, `created_at`, `updated_at` or `deleted_at`. See [the authoring reference](docs/schema-authoring-reference.md#definition-constructs-have-neither-endpoints-nor-a-stored-row).
 
+Exception: a **time series construct** (one row per subject or post per day or period, e.g. `metric_daily`) is keyed by what it measures and declares no `id` or `deleted_at`; the seeded `metric_definition` catalog, which no API writes, also declares no `createdAt` or `updatedAt`. See [the authoring reference](docs/schema-authoring-reference.md#time-series-rows-are-keyed-by-what-they-measure).
+
 ### Rule 2: Every writable entity needs a `*Payload` schema in `api.yml`
 
 For any entity that has `POST` or `PUT` operations, define a `{Construct}Payload` schema in `api.yml` that:
@@ -229,6 +231,7 @@ Long-form reference material lives in `docs/` to keep this file concise. Consult
 - **[`docs/chrome-profile-mapping-contract.md`](docs/chrome-profile-mapping-contract.md)** - the Chrome profile mappings a user registered and enabled: the report, the read, the report states and how sessions link to a mapping.
 - **[`docs/mcp-operation-contract.md`](docs/mcp-operation-contract.md)** - the `x-mcp` operation extension for the hosted MCP server, the OAuth scopes (each one a keychain), the Rule 48 lint, `X-Current-Orgid` and `Idempotency-Key`.
 - **[`docs/analytics-contract.md`](docs/analytics-contract.md)** - the typed, cursor-paged reads over the analytics ledgers and run records, the activity result of a content item, the entitlement summary, and the scope and key of each.
+- **[`docs/analytics-history-contract.md`](docs/analytics-history-contract.md)** - the typed analytics history tables (subjects, the figure catalog, daily figures, activities, readings, rollups): their keys, merge rules and range reads, the plan window on every read, the take-out, workspace totals and the MCP tools.
 - **[`docs/request-contract.md`](docs/request-contract.md)** - the generic request construct: kinds, the permission key that decides each, and why approve and deny are never tools.
 - **[`docs/organization-smtp-test-operation.md`](docs/organization-smtp-test-operation.md)** - `testOrganizationSmtpConfiguration`: the send and probe modes, what a test records, what is never returned, the rate limit and the recipient policy.
 - **[`docs/schedule-contract.md`](docs/schedule-contract.md)** - the schedule's schedulable actions, typed `params` with per-action `args` maps, the server-assigned `rowNumber`, run-now, `dryRun`, cancel as a state change, the ad-hoc approval rule and the hosted schedule tools.

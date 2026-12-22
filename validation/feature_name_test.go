@@ -56,13 +56,16 @@ var blowhornFeatureNames = []string{
 	"BlowhornPlatformBlog",
 }
 
-// cloudEnforcedCapNames are quantity limits meshery-cloud enforces itself (a
-// quantity limit is a plan entitlement, never a permission key); the posting
-// client does not read them.
+// cloudEnforcedCapNames are features meshery-cloud enforces itself (a quantity
+// limit is a plan entitlement, never a permission key), the analytics ones on
+// reads and exports; the posting client does not read them.
 var cloudEnforcedCapNames = []string{
 	"SchedulesPerDay",
 	"ContentItemsPerDay",
 	"PendingMediaUploadsPerMember",
+	"BlowhornAnalyticsHistoryDays",
+	"BlowhornAnalyticsReports",
+	"BlowhornAnalyticsRollup",
 }
 
 func featureNameSchema(t *testing.T) any {
@@ -166,5 +169,14 @@ func TestFeatureNameEnumTitlesEveryValue(t *testing.T) {
 
 	if got := feature.FeatureName("NotAFeature").Title(); got != "NotAFeature" {
 		t.Errorf("an unknown FeatureName's Title() = %q, want its own literal", got)
+	}
+}
+
+// BlowhornAnalyticsHistoryDays is a cap that is not a count, and the enum carries
+// no unit, so its description does, as ImageSizeInDesign's does for bytes.
+func TestAnalyticsHistoryDaysDescriptionNamesItsUnit(t *testing.T) {
+	text, ok := mappingValue(mustLookup(t, featureNameSchema(t), "x-enumDescriptions"), "BlowhornAnalyticsHistoryDays")
+	if !ok || !strings.Contains(fmt.Sprint(text), "number of days") {
+		t.Errorf("BlowhornAnalyticsHistoryDays description = %v, want it to name its unit, days", text)
 	}
 }
