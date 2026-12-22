@@ -415,6 +415,9 @@ func TestCreateScheduleClaimContract(t *testing.T) {
 	if got := sequenceStrings(payload["required"]); !reflect.DeepEqual(got, []string{"schedule", "connectionId"}) {
 		t.Errorf("ScheduleClaimPayload required = %v", got)
 	}
+	if got := payload["additionalProperties"]; got != false {
+		t.Errorf("ScheduleClaimPayload additionalProperties = %v, want false", got)
+	}
 	props := payload["properties"].(map[string]any)
 	if got := props["schedule"].(map[string]any)["$ref"]; got != "#/components/schemas/SchedulePayload" {
 		t.Errorf("ScheduleClaimPayload.schedule = %v, want the createSchedule body", got)

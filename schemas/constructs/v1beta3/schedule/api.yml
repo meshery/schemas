@@ -1565,6 +1565,7 @@ components:
 
     ScheduleClaimPayload:
       type: object
+      additionalProperties: false
       description: |
         Payload for creating a schedule and taking its claim in one call: the
         `createSchedule` body and the `createClaim` holder. The owning
