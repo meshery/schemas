@@ -252,7 +252,7 @@ const ActivitySchema: Record<string, unknown> = {
                         "x-go-type": "Activity",
                         "$schema": "http://json-schema.org/draft-07/schema#",
                         "title": "Activity Schema",
-                        "description": "A post, video, submission or comment of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
+                        "description": "A post, video, submission, comment or release of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
@@ -1158,7 +1158,7 @@ const ActivitySchema: Record<string, unknown> = {
                         "x-go-type": "Activity",
                         "$schema": "http://json-schema.org/draft-07/schema#",
                         "title": "Activity Schema",
-                        "description": "A post, video, submission or comment of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
+                        "description": "A post, video, submission, comment or release of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
@@ -2309,7 +2309,7 @@ const ActivitySchema: Record<string, unknown> = {
       "Activity": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "title": "Activity Schema",
-        "description": "A post, video, submission or comment of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
+        "description": "A post, video, submission, comment or release of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -2928,7 +2928,7 @@ const ActivitySchema: Record<string, unknown> = {
               "x-go-type": "Activity",
               "$schema": "http://json-schema.org/draft-07/schema#",
               "title": "Activity Schema",
-              "description": "A post, video, submission or comment of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
+              "description": "A post, video, submission, comment or release of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
               "type": "object",
               "additionalProperties": false,
               "required": [
@@ -3205,7 +3205,7 @@ const ActivitySchema: Record<string, unknown> = {
               "x-go-type": "Activity",
               "$schema": "http://json-schema.org/draft-07/schema#",
               "title": "Activity Schema",
-              "description": "A post, video, submission or comment of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
+              "description": "A post, video, submission, comment or release of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
               "type": "object",
               "additionalProperties": false,
               "required": [

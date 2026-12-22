@@ -106,10 +106,9 @@ func TestMetricCatalogCoversFigures(t *testing.T) {
 	}
 }
 
-// The rows added for a GitHub repository, Hacker News, Slack, Bluesky post
-// views and Instagram (BLOW-1212 figures-schema): each has the kind and the
-// platform's own word the contract fixes, and a level never borrows the followers
-// key.
+// The rows for a GitHub repository, Hacker News, Slack, Bluesky post views and
+// Instagram each have the kind and the platform's own word the contract fixes,
+// and a level never borrows the followers key.
 func TestMetricCatalogNewPlatformFigures(t *testing.T) {
 	rows, err := metric_definition.Catalog()
 	if err != nil {
@@ -144,7 +143,7 @@ func TestMetricCatalogNewPlatformFigures(t *testing.T) {
 		want["instagram/"+sk+"/account/totalInteractions"] = row{flow, "Total interactions"}
 		want["instagram/"+sk+"/account/reach"] = row{window, "Reach"}
 		want["instagram/"+sk+"/account/accountsEngaged"] = row{window, "Accounts engaged"}
-		for key, name := range map[string]string{"views": "Views", "reach": "Reach", "likes": "Likes", "comments": "Comments", "shares": "Shares", "saves": "Saves", "totalInteractions": "Total interactions"} {
+		for key, name := range map[string]string{"views": "Views", "reach": "Reach", "likes": "Likes", "comments": "Comments", "shares": "Shares", "bookmarks": "Saves", "totalInteractions": "Total interactions"} {
 			want["instagram/"+sk+"/activity/"+key] = row{cum, name}
 		}
 	}

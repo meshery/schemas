@@ -23,7 +23,7 @@ windowed read answers, is defined once in `metric_definition`.
 | `metric_subject` | `metric_subjects` | `organizationId`, `id`; unique on `organizationId`, `platform`, `kind`, `externalRef` | A page or profile whose figures are kept |
 | `metric_definition` | `metric_definitions` | `platform`, `subjectKind`, `scope`, `key` | A figure a platform can report |
 | `metric_daily` | `metric_daily` | `organizationId`, `subjectId`, `day` | A subject's figures for one day |
-| `activity` | `activities` | `organizationId`, `id`; unique on `organizationId`, `subjectId`, `platformRef` | A post, video, submission or comment with its latest figures |
+| `activity` | `activities` | `organizationId`, `id`; unique on `organizationId`, `subjectId`, `platformRef` | A post, video, submission, comment or release with its latest figures |
 | `activity_reading` | `activity_readings` | `organizationId`, `activityId`, `readingDate` | An activity's running figures as read on one day |
 | `metric_rollup` | `metric_rollups` | `organizationId`, `subjectId`, `grain`, `periodStart`, `origin`, `windowDays`, `revision` | Stored figures for a week, month, quarter, year or platform-reported window |
 
@@ -63,7 +63,7 @@ reported is absent from `values`, never zero.
 `newTotal` stays the net change. `gainedTotal` and `lostTotal` are the gross
 gains and losses where the platform reports them.
 
-Figures added for a repository, a user and a channel:
+The figures of a GitHub repository, a Hacker News user, a Slack channel, Bluesky post views and Instagram:
 
 | Subject | Figures (key, kind) |
 | --- | --- |
@@ -72,7 +72,7 @@ Figures added for a repository, a user and a channel:
 | Slack channel (`slack`, `page`, `account`) | `members` (stock) |
 | Bluesky post (`bluesky`, both subject kinds, `activity`) | `views` (cumulative), which Bluesky calls approximate |
 | Instagram account (`instagram`, both subject kinds, `account`) | `followers` (stock), `views` and `totalInteractions` (flow), `reach` and `accountsEngaged` (window) |
-| Instagram media (`instagram`, both subject kinds, `activity`) | `views`, `reach`, `likes`, `comments`, `shares`, `saves`, `totalInteractions` (cumulative) |
+| Instagram media (`instagram`, both subject kinds, `activity`) | `views`, `reach`, `likes`, `comments`, `shares`, `bookmarks` (Instagram's saves), `totalInteractions` (cumulative) |
 
 Each platform keeps its own figure: `stars`, `karma` and `members` never share the
 `followers` key, so a chart never mixes a level of stars with a count of

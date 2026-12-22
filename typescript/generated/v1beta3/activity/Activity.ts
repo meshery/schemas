@@ -54,7 +54,7 @@ export interface components {
     schemas: {
         /**
          * Activity Schema
-         * @description A post, video, submission or comment of a subject, with its latest figures. Stored in
+         * @description A post, video, submission, comment or release of a subject, with its latest figures. Stored in
          *     `activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,
          *     `platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the
          *     activity's readings, so ranking posts never reads `activity_readings`.

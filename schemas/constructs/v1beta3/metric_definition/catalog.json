@@ -144,7 +144,7 @@
   {"platform": "instagram", "subjectKind": "page", "scope": "activity", "key": "likes", "kind": "cumulative", "unit": "count", "platformName": "Likes", "description": "Likes of the media."},
   {"platform": "instagram", "subjectKind": "page", "scope": "activity", "key": "comments", "kind": "cumulative", "unit": "count", "platformName": "Comments", "description": "Comments on the media."},
   {"platform": "instagram", "subjectKind": "page", "scope": "activity", "key": "shares", "kind": "cumulative", "unit": "count", "platformName": "Shares", "description": "Shares of the media."},
-  {"platform": "instagram", "subjectKind": "page", "scope": "activity", "key": "saves", "kind": "cumulative", "unit": "count", "platformName": "Saves", "description": "Saves of the media."},
+  {"platform": "instagram", "subjectKind": "page", "scope": "activity", "key": "bookmarks", "kind": "cumulative", "unit": "count", "platformName": "Saves", "description": "Saves of the media."},
   {"platform": "instagram", "subjectKind": "page", "scope": "activity", "key": "totalInteractions", "kind": "cumulative", "unit": "count", "platformName": "Total interactions", "description": "Interactions with the media."},
   {"platform": "bluesky", "subjectKind": "profile", "scope": "activity", "key": "views", "kind": "cumulative", "unit": "count", "platformName": "Views (approximate)", "description": "Views of the post. Bluesky calls this count approximate."},
   {"platform": "instagram", "subjectKind": "profile", "scope": "account", "key": "followers", "kind": "stock", "unit": "count", "platformName": "Followers", "description": "Followers at the reading; a running total, not a change."},
@@ -157,6 +157,6 @@
   {"platform": "instagram", "subjectKind": "profile", "scope": "activity", "key": "likes", "kind": "cumulative", "unit": "count", "platformName": "Likes", "description": "Likes of the media."},
   {"platform": "instagram", "subjectKind": "profile", "scope": "activity", "key": "comments", "kind": "cumulative", "unit": "count", "platformName": "Comments", "description": "Comments on the media."},
   {"platform": "instagram", "subjectKind": "profile", "scope": "activity", "key": "shares", "kind": "cumulative", "unit": "count", "platformName": "Shares", "description": "Shares of the media."},
-  {"platform": "instagram", "subjectKind": "profile", "scope": "activity", "key": "saves", "kind": "cumulative", "unit": "count", "platformName": "Saves", "description": "Saves of the media."},
+  {"platform": "instagram", "subjectKind": "profile", "scope": "activity", "key": "bookmarks", "kind": "cumulative", "unit": "count", "platformName": "Saves", "description": "Saves of the media."},
   {"platform": "instagram", "subjectKind": "profile", "scope": "activity", "key": "totalInteractions", "kind": "cumulative", "unit": "count", "platformName": "Total interactions", "description": "Interactions with the media."}
 ]
