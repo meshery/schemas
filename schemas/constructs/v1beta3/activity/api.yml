@@ -28,6 +28,12 @@ paths:
         - analytics
       summary: List activities
       operationId: listActivities
+      x-mcp:
+        expose: true
+        title: List ranked posts and activities
+        scope: analytics:read
+        description: >-
+          Read-only. Returns the organization's posts, videos, submissions and comments with their latest figures, newest first by `publishedAt`, or highest first by one figure when `rankBy` names it (which requires `since`). Filter by `subjectId`, `platform`, `kind`, `contentItemId`, `platformRef`, `since` and `until`. The plan's window applies: no activity published before `historyWindow.earliestShown` is returned, and `historyWindow` says how much more is kept. Send `nextCursor` back as `cursor`, with the same filters, until it is null; a ranked list can shift between pages.
       description: |
         Returns activities published in a range, newest first by (`publishedAt`,
         `id`), rows with no `publishedAt` last. With `rankBy`, ordered instead by
@@ -40,6 +46,9 @@ paths:
         needs a stable list reads the unranked order or takes the top rows from one
         page. Authorization: View Ledger Entries (Workflow Management / Ledgers) in
         the session organization.
+        The plan windows this read (docs/analytics-history-contract.md, "The plan
+        window"): it answers no row dated before `historyWindow.earliestShown`,
+        whatever `since` asked for, and `historyWindow` says what happened.
       parameters:
         - $ref: "#/components/parameters/subjectId"
         - $ref: "#/components/parameters/platform"
@@ -349,6 +358,7 @@ components:
       required:
         - activities
         - nextCursor
+        - historyWindow
       properties:
         activities:
           type: array
@@ -356,6 +366,15 @@ components:
           items:
             $ref: "#/components/schemas/Activity"
             x-go-type: Activity
+        historyWindow:
+          $ref: ../metric_definition/api.yml#/components/schemas/HistoryWindow
+          x-go-type: "metric_definitionv1beta3.HistoryWindow"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/metric_definition
+            name: metric_definitionv1beta3
+          description: >-
+            What the organization's plan let this read show; the answer carries no row
+            dated before `historyWindow.earliestShown`.
         nextCursor:
           type: string
           nullable: true

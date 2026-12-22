@@ -7,6 +7,8 @@ import (
 	"testing"
 	"unicode"
 
+	"github.com/getkin/kin-openapi/openapi3"
+
 	"github.com/meshery/schemas/models/v1beta3/metric_definition"
 )
 
@@ -15,6 +17,8 @@ import (
 // tables.
 
 const analyticsHistoryRoot = "schemas/constructs/v1beta3"
+
+var historyTables = []string{"metric_subject", "metric_definition", "metric_daily", "activity", "activity_reading", "metric_rollup"}
 
 func historySpec(root, construct string) string {
 	return filepath.Join(root, analyticsHistoryRoot, construct, "api.yml")
@@ -191,6 +195,10 @@ func TestAnalyticsHistoryReads(t *testing.T) {
 			[]string{"activityId", "since", "until"}},
 		{"metric_rollup", "/api/analytics/metric-rollups", "listMetricRollups",
 			[]string{"grain", "subjectId", "platform", "origin", "since", "until", "allRevisions"}},
+		{"analytics_takeout", "/api/analytics/take-out", "listAnalyticsTakeOut",
+			[]string{"table", "since", "until"}},
+		{"metric_total", "/api/analytics/metric-totals", "listMetricTotals",
+			[]string{"grain", "subjectId", "platform", "since", "until"}},
 	} {
 		t.Run(r.operationID, func(t *testing.T) {
 			doc := loadOpenAPIDocument(t, historySpec(root, r.construct))
@@ -202,10 +210,9 @@ func TestAnalyticsHistoryReads(t *testing.T) {
 			for _, ref := range paramRefs(t, op) {
 				got = append(got, ref[strings.LastIndex(ref, "/")+1:])
 			}
-			want := append([]string{"cursor", "limit"}, r.params...)
-			if r.construct != "metric_definition" {
-				want = append(want, "currentOrgId")
-			}
+			// The catalog read takes the header too, so that a hosted tool can name the
+			// organization whose token is checked.
+			want := append([]string{"cursor", "limit", "currentOrgId"}, r.params...)
 			slices.Sort(got)
 			slices.Sort(want)
 			if !slices.Equal(got, want) {
@@ -224,7 +231,7 @@ func TestAnalyticsHistoryReads(t *testing.T) {
 // choose from, so each declares that body in a form a client can decode, also
 // where its 409 has a second meaning.
 func TestAnalyticsHistoryConflictsCarryTheChoices(t *testing.T) {
-	for _, construct := range []string{"metric_subject", "metric_definition", "metric_daily", "activity", "activity_reading", "metric_rollup"} {
+	for _, construct := range append([]string{"analytics_takeout", "metric_total"}, historyTables...) {
 		spec := mustLoadAPISpec(t, analyticsHistoryRoot+"/"+construct+"/api.yml")
 		for path, item := range spec.Paths.Map() {
 			for method, op := range item.Operations() {
@@ -236,6 +243,163 @@ func TestAnalyticsHistoryConflictsCarryTheChoices(t *testing.T) {
 					t.Errorf("%s %s must declare a JSON 409", method, path)
 				}
 			}
+		}
+	}
+}
+
+// The goal of the plan window (docs/analytics-history-contract.md, "The plan
+// window"): every history read answers what the plan let it show, and nothing
+// that writes or takes out does.
+func TestAnalyticsHistoryWindow(t *testing.T) {
+	window := mustLoadAPISpec(t, analyticsHistoryRoot+"/metric_definition/api.yml").
+		Components.Schemas["HistoryWindow"].Value
+	if window == nil {
+		t.Fatal("metric_definition declares no HistoryWindow")
+	}
+	got := []string{}
+	for name := range window.Properties {
+		got = append(got, name)
+	}
+	slices.Sort(got)
+	wantFields := []string{"days", "earliestKept", "earliestShown", "followersAtStart", "narrowed"}
+	if !slices.Equal(got, wantFields) {
+		t.Errorf("HistoryWindow properties = %v, want %v", got, wantFields)
+	}
+	if !window.Properties["earliestKept"].Value.Nullable || !window.Properties["followersAtStart"].Value.Nullable {
+		t.Error("earliestKept and followersAtStart are null when nothing is kept, so both are nullable")
+	}
+	if window.Properties["days"].Value.Format != "int64" {
+		t.Error("days must be int64: the unlimited sentinel 999999999999 overflows int32")
+	}
+
+	pageOf := func(construct, path string) *openapi3.SchemaRef {
+		spec := mustLoadAPISpec(t, analyticsHistoryRoot+"/"+construct+"/api.yml")
+		return spec.Paths.Find(path).Get.Responses.Status(200).Value.Content.Get("application/json").Schema
+	}
+	windowed := map[string]string{
+		"metric_daily":     "/api/analytics/metric-daily",
+		"activity":         "/api/analytics/activities",
+		"activity_reading": "/api/analytics/activity-readings",
+		"metric_rollup":    "/api/analytics/metric-rollups",
+		"metric_total":     "/api/analytics/metric-totals",
+	}
+	for construct, path := range windowed {
+		t.Run(construct, func(t *testing.T) {
+			page := pageOf(construct, path).Value
+			prop := page.Properties["historyWindow"]
+			if prop == nil || !strings.HasSuffix(prop.Ref, "metric_definition/api.yml#/components/schemas/HistoryWindow") {
+				t.Fatalf("the page does not carry historyWindow as the shared HistoryWindow: %+v", prop)
+			}
+			if !slices.Contains(page.Required, "historyWindow") {
+				t.Error("historyWindow must be required: a read always says what its window was")
+			}
+		})
+	}
+
+	// Writes are never windowed, and the take-out and the catalog are not.
+	for _, c := range []struct{ construct, path, method string }{
+		{"metric_daily", "/api/analytics/metric-daily", "POST"},
+		{"activity", "/api/analytics/activities", "POST"},
+		{"activity_reading", "/api/analytics/activity-readings", "POST"},
+		{"metric_rollup", "/api/analytics/metric-rollups", "POST"},
+		{"metric_subject", "/api/analytics/metric-subjects", "POST"},
+	} {
+		spec := mustLoadAPISpec(t, analyticsHistoryRoot+"/"+c.construct+"/api.yml")
+		op := spec.Paths.Find(c.path).GetOperation(c.method)
+		if strings.Contains(op.Description, "historyWindow") {
+			t.Errorf("%s %s: a write is never windowed", c.method, c.path)
+		}
+		if schema := op.Responses.Status(200).Value.Content.Get("application/json").Schema; schema.Value.Properties["historyWindow"] != nil {
+			t.Errorf("%s %s answers a historyWindow", c.method, c.path)
+		}
+	}
+	for construct, path := range map[string]string{
+		"analytics_takeout": "/api/analytics/take-out",
+		"metric_subject":    "/api/analytics/metric-subjects",
+		"metric_definition": "/api/analytics/metric-definitions",
+	} {
+		if pageOf(construct, path).Value.Properties["historyWindow"] != nil {
+			t.Errorf("%s is not windowed and must carry no historyWindow", path)
+		}
+	}
+}
+
+// The take-out gives everything kept, so it is paged by key, bounded by a
+// limit and a range, and names its table; it is never an MCP tool, and no
+// per-item read is missing a limit.
+func TestAnalyticsTakeOutAndTotalsReads(t *testing.T) {
+	spec := mustLoadAPISpec(t, analyticsHistoryRoot+"/analytics_takeout/api.yml")
+	op := spec.Paths.Find("/api/analytics/take-out").Get
+	required := map[string]bool{}
+	for _, p := range op.Parameters {
+		required[p.Value.Name] = p.Value.Required
+	}
+	for _, name := range []string{"table", "limit", "since", "until", "cursor"} {
+		if _, ok := required[name]; !ok {
+			t.Errorf("take-out has no %s parameter", name)
+		}
+	}
+	if !required["table"] {
+		t.Error("take-out must name its table")
+	}
+	table := spec.Components.Parameters["table"].Value.Schema.Value
+	wantTables := []any{"metricSubjects", "metricDaily", "activities", "activityReadings", "metricRollups"}
+	if !slices.Equal(table.Enum, wantTables) {
+		t.Errorf("take-out tables = %v, want %v", table.Enum, wantTables)
+	}
+	if _, ok := op.Extensions["x-mcp"]; ok {
+		t.Error("take-out must not be an MCP tool")
+	}
+
+	totals := mustLoadAPISpec(t, analyticsHistoryRoot+"/metric_total/api.yml")
+	if !totals.Components.Parameters["grain"].Value.Required {
+		t.Error("totals read one grain at a time, so grain is required")
+	}
+	if grains := totals.Components.Parameters["grain"].Value.Schema.Value.Enum; slices.Contains(grains, any("window")) {
+		t.Error("window rollups do not add, so totals offer no window grain")
+	}
+	row := totals.Components.Schemas["MetricTotal"].Value
+	for _, name := range []string{"periodStart", "subjects", "values", "unaddable", "daysCovered", "daysExpected", "closed"} {
+		if row.Properties[name] == nil || !slices.Contains(row.Required, name) {
+			t.Errorf("a total row must always carry %s", name)
+		}
+	}
+}
+
+// The reads of subjects, figure definitions, ranked activities, rollups and
+// totals are tools under analytics:read; nothing else in the family is, so the
+// writes, the daily reads and the take-out stay off MCP.
+func TestAnalyticsHistoryMCPTools(t *testing.T) {
+	tools := map[string]bool{
+		"listMetricSubjects": true, "listMetricDefinitions": true, "listActivities": true,
+		"listMetricRollups": true, "listMetricTotals": true,
+	}
+	seen := map[string]bool{}
+	for _, construct := range append([]string{"analytics_takeout", "metric_total"}, historyTables...) {
+		spec := mustLoadAPISpec(t, analyticsHistoryRoot+"/"+construct+"/api.yml")
+		for path, item := range spec.Paths.Map() {
+			for method, op := range item.Operations() {
+				mcp, has := op.Extensions["x-mcp"]
+				if has != tools[op.OperationID] {
+					t.Errorf("%s %s (%s): x-mcp = %v, want %v", method, path, op.OperationID, has, tools[op.OperationID])
+				}
+				if !has {
+					continue
+				}
+				seen[op.OperationID] = true
+				fields, _ := mcp.(map[string]any)
+				if fields["scope"] != "analytics:read" || fields["expose"] != true {
+					t.Errorf("%s: x-mcp = %v, want an exposed analytics:read tool", op.OperationID, fields)
+				}
+				if method != "GET" {
+					t.Errorf("%s is a %s and cannot be a tool here", op.OperationID, method)
+				}
+			}
+		}
+	}
+	for name := range tools {
+		if !seen[name] {
+			t.Errorf("%s is not marked as an MCP tool", name)
 		}
 	}
 }

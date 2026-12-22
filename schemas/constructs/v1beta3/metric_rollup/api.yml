@@ -29,6 +29,12 @@ paths:
         - analytics
       summary: List stored rollups
       operationId: listMetricRollups
+      x-mcp:
+        expose: true
+        title: List stored analytics rollups
+        scope: analytics:read
+        description: >-
+          Read-only. Returns stored figures per subject for one `grain` (`week`, `month`, `quarter`, `year` or `window`), ordered by `subjectId`, `periodStart`, `origin` and `windowDays`. A `computed` row is the sum or level of the days, with `daysCovered` of `daysExpected` saying how complete it is; a `reported` row is the platform's own figure for a window and is never the sum of its days. Filter by `subjectId`, `platform`, `origin`, `since` and `until`. The plan's window applies: no period starting before `historyWindow.earliestShown` is returned, and `historyWindow` says how much more is kept. Send `nextCursor` back as `cursor`, with the same filters, until it is null.
       description: |
         Returns one grain's periods that start in a range, ordered by (`subjectId`,
         `periodStart`, `origin`, `windowDays`), with `revision` added only when
@@ -39,6 +45,9 @@ paths:
         returns a period twice. Authorization:
         View Ledger Entries (Workflow Management / Ledgers) in the session
         organization.
+        The plan windows this read (docs/analytics-history-contract.md, "The plan
+        window"): it answers no row dated before `historyWindow.earliestShown`,
+        whatever `since` asked for, and `historyWindow` says what happened.
       parameters:
         - $ref: "#/components/parameters/grain"
         - $ref: "#/components/parameters/subjectId"
@@ -393,6 +402,7 @@ components:
       required:
         - metricRollups
         - nextCursor
+        - historyWindow
       properties:
         metricRollups:
           type: array
@@ -400,6 +410,15 @@ components:
           items:
             $ref: "#/components/schemas/MetricRollup"
             x-go-type: MetricRollup
+        historyWindow:
+          $ref: ../metric_definition/api.yml#/components/schemas/HistoryWindow
+          x-go-type: "metric_definitionv1beta3.HistoryWindow"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/metric_definition
+            name: metric_definitionv1beta3
+          description: >-
+            What the organization's plan let this read show; the answer carries no row
+            dated before `historyWindow.earliestShown`.
         nextCursor:
           type: string
           nullable: true

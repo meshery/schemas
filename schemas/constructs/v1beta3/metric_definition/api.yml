@@ -29,17 +29,28 @@ paths:
         - analytics
       summary: List the figure catalog
       operationId: listMetricDefinitions
+      x-mcp:
+        expose: true
+        title: List the analytics figure catalog
+        scope: analytics:read
+        description: >-
+          Read-only. Returns the figures each platform can report, ordered by `platform`, `subjectKind`, `scope` and `key`: the key, its unit and its `kind`, which says how it combines over time (`flow` adds across days, `stock` is a level, `cumulative` is a running total, `window` is a period as the platform measured it and never adds). Filter by `platform`, `subjectKind` and `scope`. Send `nextCursor` back as `cursor`, with the same filters, until it is null.
       description: |
         Returns catalog rows ordered by (`platform`, `subjectKind`, `scope`,
         `key`). The catalog is not organization data: any signed-in caller reads
-        it, except a keychain-scoped token, which is refused with 403. Paging is by
-        cursor (docs/http-api-design.md, cursor paging).
+        it. A keychain-scoped token is accepted only when its keychain holds View
+        Ledger Entries, the key of the `analytics:read` scope, so that the hosted MCP
+        server can serve the read; any other scoped token is refused with 403.
+        `X-Current-Orgid` selects the organization whose token is checked and
+        changes nothing in the answer. Paging is by cursor (docs/http-api-design.md,
+        cursor paging).
       parameters:
         - $ref: "#/components/parameters/platform"
         - $ref: "#/components/parameters/subjectKind"
         - $ref: "#/components/parameters/scope"
         - $ref: "#/components/parameters/cursor"
         - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/currentOrgId"
       responses:
         "200":
           description: A page of catalog rows
@@ -53,6 +64,8 @@ paths:
           $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -70,6 +83,8 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/400"
     MeshkitError401:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError401"
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
     403:
       $ref: "../../v1beta2/core/api.yml#/components/responses/403"
     MeshkitError429:
@@ -94,6 +109,8 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/parameters/cursor"
     limit:
       $ref: "../../v1beta2/core/api.yml#/components/parameters/limit"
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
     subjectKind:
       name: subjectKind
       in: query
@@ -158,3 +175,64 @@ components:
         Where a collector ran.
       enum: [service, desktop]
       x-enum-varnames: [MetricCollectorService, MetricCollectorDesktop]
+
+    HistoryWindow:
+      type: object
+      additionalProperties: false
+      description: >-
+        What the organization's plan let a history read show, so that no client has
+        to guess. The window is enforced by the store on read, whatever `since` asked
+        for; writes are never windowed. See docs/analytics-history-contract.md.
+      required:
+        - days
+        - earliestShown
+        - earliestKept
+        - narrowed
+        - followersAtStart
+      properties:
+        days:
+          type: integer
+          format: int64
+          minimum: 0
+          description: >-
+            The organization's `BlowhornAnalyticsHistoryDays`: how many days back from
+            today (UTC) the read may show. 999999999999 is unlimited.
+        earliestShown:
+          type: string
+          format: date
+          x-go-type: core.Date
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          description: >-
+            The first day the read may show: today minus `days`. A row dated before it
+            is never returned.
+        earliestKept:
+          type: string
+          format: date
+          nullable: true
+          x-go-type: core.Date
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          description: >-
+            The earliest day kept for what the read selects (its subjects and platform),
+            whatever the window; null when nothing is kept. It is how a client says how
+            much history waits behind the window.
+        narrowed:
+          type: boolean
+          description: >-
+            True when the window hid rows the request's range would otherwise have
+            reached: `earliestKept` is before `earliestShown` and `since` is absent or
+            before `earliestShown`.
+        followersAtStart:
+          type: number
+          format: double
+          nullable: true
+          description: >-
+            The follower level as of the window's first day, answered as one figure so
+            that a chart has its starting point though the days before it are hidden.
+            The sum, over the subjects the read selects, of each one's newest
+            `followers` reading on or before `earliestShown` (a level adds at one
+            moment); a subject with no such reading adds nothing, and the figure is null
+            when none has one.
