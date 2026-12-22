@@ -224,8 +224,8 @@ components:
           type: boolean
           description: >-
             True when the window hid rows the request's range would otherwise have
-            reached: `earliestKept` is before `earliestShown` and `since` is absent or
-            before `earliestShown`.
+            reached: a kept row for what the read selects falls inside `since` and
+            `until` and before `earliestShown`.
         followersAtStart:
           type: number
           format: double

@@ -75,5 +75,6 @@ properties:
   closed:
     type: boolean
     description: >-
-      True when every contributing rollup is closed, so the row cannot change;
-      false while any can.
+      True when every contributing rollup revision is closed; false while any is
+      open. A closed rollup can still receive a new revision, so a closed total
+      can change.

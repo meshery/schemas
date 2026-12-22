@@ -118,9 +118,10 @@ Every read pages by `cursor` and `limit`
 columns. No parameter reads inside `values` or `latestValues`.
 
 Every read needs View Ledger Entries except `listMetricDefinitions`: the catalog
-is not organization data, so any signed-in caller reads it and no key is
-checked. A keychain-scoped token is refused on that read and on every write,
-because those routes check no key
+is not organization data, so a signed-in caller reads it with no key checked.
+A keychain-scoped token is accepted on that read only when its keychain holds
+View Ledger Entries (the hosted tools call it that way), and is refused on every
+write, because those routes check no key
 ([token-scoping-contract.md](token-scoping-contract.md), rule 3).
 
 | Operation | Route | Range | Order |
@@ -155,7 +156,7 @@ Every history read answers a `historyWindow` beside its rows: `listMetricDaily`,
 | `days` | The organization's `BlowhornAnalyticsHistoryDays`. |
 | `earliestShown` | Today (UTC) minus `days`, never before 1970-01-01 (an unlimited `days` answers 1970-01-01). No row dated before it is returned, whatever `since` asked for. |
 | `earliestKept` | The earliest day kept for what the read selects, whatever the window; null when nothing is kept. It tells a client how much history waits. |
-| `narrowed` | True when the window hid rows the range would have reached: `earliestKept` is before `earliestShown` and `since` is absent or before it. |
+| `narrowed` | True when the window hid rows the range would have reached: a kept row for the read's subjects falls inside `since` and `until` and before `earliestShown`. |
 | `followersAtStart` | The follower level as of the window's first day, as one figure: the sum over the subjects the read selects of each one's newest `followers` reading on or before `earliestShown`; null when none has one. A chart starts from it though the days before are hidden. |
 
 The date a row is held to is the date the read ranges on: `day`, `publishedAt`
@@ -205,7 +206,8 @@ narrow the subjects. It is windowed and carries `historyWindow`.
 
 `reported` rollups are not summed. A row says how complete it is: `subjects`
 contributed, with `daysCovered` of `daysExpected` summed, and `closed` is true
-when every contributing rollup is closed. A figure no subject reported is absent,
+when every contributing rollup revision is closed (a later revision can still
+change the total). A figure no subject reported is absent,
 never zero. The read needs `BlowhornAnalyticsRollup` above 0 on the plan, else
 `403` with `planRequirement`
 ([feature-entitlement-contract.md](feature-entitlement-contract.md)).
