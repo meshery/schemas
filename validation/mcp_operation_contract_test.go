@@ -363,11 +363,10 @@ func TestSharedHeaderParameters(t *testing.T) {
 // processed answers 409 with the distinct in-flight body, and all three
 // operations that take Idempotency-Key declare it. createScheduleClaim declares
 // ScheduleClaimConflict: the same two core bodies plus a claim refusal.
-// createSchedule declares its own
-// CreateConflict, the shared in-flight body or the shared organization
-// selection body. insertContentItem declares its own InsertConflict, which is
-// the shared in-flight body or its content-specific permanent conflicts, so a
-// client tells the cases apart by code.
+// createSchedule declares its own CreateConflict, the shared in-flight body or
+// the shared organization selection body. insertContentItem declares its own
+// InsertConflict, which is the shared in-flight body or its content-specific
+// permanent conflicts, so a client tells the cases apart by code.
 func TestIdempotencyKeyInFlightIsDeclared(t *testing.T) {
 	root := repoRootDir(t)
 	core := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta2/core/api.yml"))
