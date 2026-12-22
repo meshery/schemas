@@ -205,8 +205,9 @@ components:
             path: github.com/meshery/schemas/models/core
             name: core
           description: >-
-            The first day the read may show: today minus `days`. A row dated before it
-            is never returned.
+            The first day the read may show: today (UTC) minus `days`, and never before
+            1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01
+            and not a date no calendar holds. A row dated before it is never returned.
         earliestKept:
           type: string
           format: date

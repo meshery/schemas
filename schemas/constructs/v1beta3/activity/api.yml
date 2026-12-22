@@ -48,7 +48,9 @@ paths:
         the session organization.
         The plan windows this read (docs/analytics-history-contract.md, "The plan
         window"): it answers no row dated before `historyWindow.earliestShown`,
-        whatever `since` asked for, and `historyWindow` says what happened.
+        whatever `since` asked for, and `historyWindow` says what happened. An
+        activity with no `publishedAt` is held to the UTC day its row was first
+        stored (`createdAt`).
       parameters:
         - $ref: "#/components/parameters/subjectId"
         - $ref: "#/components/parameters/platform"

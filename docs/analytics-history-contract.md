@@ -142,7 +142,7 @@ page.
 ## The plan window
 
 What an organization may see is its plan's `BlowhornAnalyticsHistoryDays`, a
-cap in days (Free 30, Solo and Team 730 as seeded). What is kept is a separate
+cap in days (two years on every plan at first; Free's 30 days is set only after an app explains the window). What is kept is a separate
 rule of the server: every reading is kept up to two years on every plan. The
 store enforces the window on read; the engine and the apps only explain it.
 
@@ -153,13 +153,13 @@ Every history read answers a `historyWindow` beside its rows: `listMetricDaily`,
 | Field | Meaning |
 | --- | --- |
 | `days` | The organization's `BlowhornAnalyticsHistoryDays`. |
-| `earliestShown` | Today (UTC) minus `days`. No row dated before it is returned, whatever `since` asked for. |
+| `earliestShown` | Today (UTC) minus `days`, never before 1970-01-01 (an unlimited `days` answers 1970-01-01). No row dated before it is returned, whatever `since` asked for. |
 | `earliestKept` | The earliest day kept for what the read selects, whatever the window; null when nothing is kept. It tells a client how much history waits. |
 | `narrowed` | True when the window hid rows the range would have reached: `earliestKept` is before `earliestShown` and `since` is absent or before it. |
 | `followersAtStart` | The follower level as of the window's first day, as one figure: the sum over the subjects the read selects of each one's newest `followers` reading on or before `earliestShown`; null when none has one. A chart starts from it though the days before are hidden. |
 
 The date a row is held to is the date the read ranges on: `day`, `publishedAt`
-(as a UTC day), `readingDate` and `periodStart`. A period that starts before
+(as a UTC day), `readingDate` and `periodStart`. An activity with no `publishedAt` is held to the UTC day its row was first stored (`createdAt`), so it is shown or hidden like a post of that day. A period that starts before
 `earliestShown` is hidden whole, never trimmed.
 
 Rules:
@@ -186,7 +186,7 @@ key. `limit` caps a page; `since` and `until` bound the table's dated column
 (`day`, `publishedAt`, `readingDate`, `periodStart`), and on `metricSubjects`,
 which is not dated, they answer 400. `metricRollups` answers every revision. The
 figure catalog is not organization data and is not part of it. Needs View
-Ledger Entries; it is not an MCP tool, because a model should not be able to
+Ledger Entries; a 404 means the organization is not the caller's and a 409 asks for `X-Current-Orgid`, as on every history read; it is not an MCP tool, because a model should not be able to
 copy the whole history out.
 
 ## Workspace totals
@@ -214,7 +214,7 @@ never zero. The read needs `BlowhornAnalyticsRollup` above 0 on the plan, else
 
 | Feature | Kind | Seeded as |
 | --- | --- | --- |
-| `BlowhornAnalyticsHistoryDays` | Cap, in days | Free 30, Solo 730, Team 730 |
+| `BlowhornAnalyticsHistoryDays` | Cap, in days | 730 on every plan at first; Free 30 once the app explains the window, Solo and Team stay 730 |
 | `BlowhornAnalyticsReports` | Capability; scheduled delivery where quantity is 2 | Solo 1, Team 2 |
 | `BlowhornAnalyticsRollup` | Capability: figures across every seat of the workspace | Team 1 |
 

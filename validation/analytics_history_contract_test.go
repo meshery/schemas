@@ -268,6 +268,10 @@ func TestAnalyticsHistoryWindow(t *testing.T) {
 	if !window.Properties["earliestKept"].Value.Nullable || !window.Properties["followersAtStart"].Value.Nullable {
 		t.Error("earliestKept and followersAtStart are null when nothing is kept, so both are nullable")
 	}
+	// The unlimited sentinel is 999999999999 days back, a date no calendar holds.
+	if !strings.Contains(window.Properties["earliestShown"].Value.Description, "1970-01-01") {
+		t.Error("earliestShown must say what it is when days is unlimited")
+	}
 	if window.Properties["days"].Value.Format != "int64" {
 		t.Error("days must be int64: the unlimited sentinel 999999999999 overflows int32")
 	}
@@ -325,8 +329,7 @@ func TestAnalyticsHistoryWindow(t *testing.T) {
 }
 
 // The take-out gives everything kept, so it is paged by key, bounded by a
-// limit and a range, and names its table; it is never an MCP tool, and no
-// per-item read is missing a limit.
+// limit and a range, and names its table; it is never an MCP tool.
 func TestAnalyticsTakeOutAndTotalsReads(t *testing.T) {
 	spec := mustLoadAPISpec(t, analyticsHistoryRoot+"/analytics_takeout/api.yml")
 	op := spec.Paths.Find("/api/analytics/take-out").Get

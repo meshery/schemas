@@ -107,12 +107,6 @@ components:
       schema:
         type: string
         enum: [metricSubjects, metricDaily, activities, activityReadings, metricRollups]
-        x-enum-varnames:
-          - AnalyticsTakeOutTableMetricSubjects
-          - AnalyticsTakeOutTableMetricDaily
-          - AnalyticsTakeOutTableActivities
-          - AnalyticsTakeOutTableActivityReadings
-          - AnalyticsTakeOutTableMetricRollups
     since:
       name: since
       in: query
