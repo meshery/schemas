@@ -1,0 +1,20 @@
+{
+  "totals": {
+    "records": 0,
+    "dryRuns": 0,
+    "outcomes": {
+      "ok": 0,
+      "failed": 0,
+      "error": 0,
+      "cancelled": 0,
+      "noop": 0,
+      "none": 0
+    },
+    "counts": {},
+    "earliestTs": null,
+    "latestTs": null
+  },
+  "groupBy": ["command"],
+  "groups": [],
+  "groupsTruncated": false
+}

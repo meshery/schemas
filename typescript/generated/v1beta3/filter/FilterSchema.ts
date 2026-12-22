@@ -210,7 +210,7 @@ const FilterSchema: Record<string, unknown> = {
                             "x-go-type-skip-optional-pointer": true
                           },
                           "visibility": {
-                            "description": "Visibility scope (private, public, published).",
+                            "description": "Visibility scope (private, public, published). public is view-only; editing is reported by canEdit.",
                             "x-order": 7,
                             "type": "string",
                             "enum": [
@@ -239,8 +239,8 @@ const FilterSchema: Record<string, unknown> = {
                                 "type": "string",
                                 "maxLength": 500
                               },
-                              "class": {
-                                "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability.",
+                              "contentClass": {
+                                "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.",
                                 "type": "string",
                                 "oneOf": [
                                   {
@@ -252,8 +252,8 @@ const FilterSchema: Record<string, unknown> = {
                                     "description": "Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility."
                                   },
                                   {
-                                    "const": "reference architecture",
-                                    "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Reference architecture content may have varying levels of support and reliability."
+                                    "const": "community",
+                                    "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability."
                                   }
                                 ],
                                 "maxLength": 500
@@ -300,7 +300,7 @@ const FilterSchema: Record<string, unknown> = {
                                 "default": "Deployment",
                                 "description": "Categorization of the type of design or operational flow depicted in this design."
                               },
-                              "snapshotURL": {
+                              "imageURL": {
                                 "type": "array",
                                 "items": {
                                   "type": "string",
@@ -336,6 +336,16 @@ const FilterSchema: Record<string, unknown> = {
                             "type": "string",
                             "format": "date-time",
                             "x-go-type-skip-optional-pointer": true
+                          },
+                          "canEdit": {
+                            "type": "boolean",
+                            "readOnly": true,
+                            "description": "Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "-",
+                              "json": "canEdit,omitempty"
+                            },
+                            "x-order": 11
                           }
                         }
                       },
@@ -347,11 +357,115 @@ const FilterSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -448,7 +562,7 @@ const FilterSchema: Record<string, unknown> = {
                         "x-go-type-skip-optional-pointer": true
                       },
                       "visibility": {
-                        "description": "Requested visibility scope. The server may downgrade a\nrequested `published` value to `private` for callers that\ndo not own the filter.\n",
+                        "description": "Requested visibility scope. The server may downgrade a\nrequested `published` value to `private` for callers that\ndo not own the filter. `public` is view-only.\n",
                         "type": "string",
                         "enum": [
                           "private",
@@ -472,8 +586,8 @@ const FilterSchema: Record<string, unknown> = {
                             "type": "string",
                             "maxLength": 500
                           },
-                          "class": {
-                            "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability.",
+                          "contentClass": {
+                            "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.",
                             "type": "string",
                             "oneOf": [
                               {
@@ -485,8 +599,8 @@ const FilterSchema: Record<string, unknown> = {
                                 "description": "Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility."
                               },
                               {
-                                "const": "reference architecture",
-                                "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Reference architecture content may have varying levels of support and reliability."
+                                "const": "community",
+                                "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability."
                               }
                             ],
                             "maxLength": 500
@@ -533,7 +647,7 @@ const FilterSchema: Record<string, unknown> = {
                             "default": "Deployment",
                             "description": "Categorization of the type of design or operational flow depicted in this design."
                           },
-                          "snapshotURL": {
+                          "imageURL": {
                             "type": "array",
                             "items": {
                               "type": "string",
@@ -641,7 +755,7 @@ const FilterSchema: Record<string, unknown> = {
                       "x-go-type-skip-optional-pointer": true
                     },
                     "visibility": {
-                      "description": "Visibility scope (private, public, published).",
+                      "description": "Visibility scope (private, public, published). public is view-only; editing is reported by canEdit.",
                       "x-order": 7,
                       "type": "string",
                       "enum": [
@@ -670,8 +784,8 @@ const FilterSchema: Record<string, unknown> = {
                           "type": "string",
                           "maxLength": 500
                         },
-                        "class": {
-                          "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability.",
+                        "contentClass": {
+                          "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.",
                           "type": "string",
                           "oneOf": [
                             {
@@ -683,8 +797,8 @@ const FilterSchema: Record<string, unknown> = {
                               "description": "Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility."
                             },
                             {
-                              "const": "reference architecture",
-                              "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Reference architecture content may have varying levels of support and reliability."
+                              "const": "community",
+                              "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability."
                             }
                           ],
                           "maxLength": 500
@@ -731,7 +845,7 @@ const FilterSchema: Record<string, unknown> = {
                           "default": "Deployment",
                           "description": "Categorization of the type of design or operational flow depicted in this design."
                         },
-                        "snapshotURL": {
+                        "imageURL": {
                           "type": "array",
                           "items": {
                             "type": "string",
@@ -767,6 +881,16 @@ const FilterSchema: Record<string, unknown> = {
                       "type": "string",
                       "format": "date-time",
                       "x-go-type-skip-optional-pointer": true
+                    },
+                    "canEdit": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canEdit,omitempty"
+                      },
+                      "x-order": 11
                     }
                   }
                 }
@@ -784,11 +908,229 @@ const FilterSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1002,7 +1344,7 @@ const FilterSchema: Record<string, unknown> = {
                       "x-go-type-skip-optional-pointer": true
                     },
                     "visibility": {
-                      "description": "Visibility scope (private, public, published).",
+                      "description": "Visibility scope (private, public, published). public is view-only; editing is reported by canEdit.",
                       "x-order": 7,
                       "type": "string",
                       "enum": [
@@ -1031,8 +1373,8 @@ const FilterSchema: Record<string, unknown> = {
                           "type": "string",
                           "maxLength": 500
                         },
-                        "class": {
-                          "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability.",
+                        "contentClass": {
+                          "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.",
                           "type": "string",
                           "oneOf": [
                             {
@@ -1044,8 +1386,8 @@ const FilterSchema: Record<string, unknown> = {
                               "description": "Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility."
                             },
                             {
-                              "const": "reference architecture",
-                              "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Reference architecture content may have varying levels of support and reliability."
+                              "const": "community",
+                              "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability."
                             }
                           ],
                           "maxLength": 500
@@ -1092,7 +1434,7 @@ const FilterSchema: Record<string, unknown> = {
                           "default": "Deployment",
                           "description": "Categorization of the type of design or operational flow depicted in this design."
                         },
-                        "snapshotURL": {
+                        "imageURL": {
                           "type": "array",
                           "items": {
                             "type": "string",
@@ -1128,6 +1470,16 @@ const FilterSchema: Record<string, unknown> = {
                       "type": "string",
                       "format": "date-time",
                       "x-go-type-skip-optional-pointer": true
+                    },
+                    "canEdit": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canEdit,omitempty"
+                      },
+                      "x-order": 11
                     }
                   }
                 }
@@ -1145,11 +1497,115 @@ const FilterSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1252,7 +1708,7 @@ const FilterSchema: Record<string, unknown> = {
                     "x-go-type-skip-optional-pointer": true
                   },
                   "visibility": {
-                    "description": "Requested visibility scope. The server may downgrade a\nrequested `published` value to `private` for callers that\ndo not own the filter.\n",
+                    "description": "Requested visibility scope. The server may downgrade a\nrequested `published` value to `private` for callers that\ndo not own the filter. `public` is view-only.\n",
                     "type": "string",
                     "enum": [
                       "private",
@@ -1276,8 +1732,8 @@ const FilterSchema: Record<string, unknown> = {
                         "type": "string",
                         "maxLength": 500
                       },
-                      "class": {
-                        "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability.",
+                      "contentClass": {
+                        "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.",
                         "type": "string",
                         "oneOf": [
                           {
@@ -1289,8 +1745,8 @@ const FilterSchema: Record<string, unknown> = {
                             "description": "Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility."
                           },
                           {
-                            "const": "reference architecture",
-                            "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Reference architecture content may have varying levels of support and reliability."
+                            "const": "community",
+                            "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability."
                           }
                         ],
                         "maxLength": 500
@@ -1337,7 +1793,7 @@ const FilterSchema: Record<string, unknown> = {
                         "default": "Deployment",
                         "description": "Categorization of the type of design or operational flow depicted in this design."
                       },
-                      "snapshotURL": {
+                      "imageURL": {
                         "type": "array",
                         "items": {
                           "type": "string",
@@ -1438,7 +1894,7 @@ const FilterSchema: Record<string, unknown> = {
                       "x-go-type-skip-optional-pointer": true
                     },
                     "visibility": {
-                      "description": "Visibility scope (private, public, published).",
+                      "description": "Visibility scope (private, public, published). public is view-only; editing is reported by canEdit.",
                       "x-order": 7,
                       "type": "string",
                       "enum": [
@@ -1467,8 +1923,8 @@ const FilterSchema: Record<string, unknown> = {
                           "type": "string",
                           "maxLength": 500
                         },
-                        "class": {
-                          "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability.",
+                        "contentClass": {
+                          "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.",
                           "type": "string",
                           "oneOf": [
                             {
@@ -1480,8 +1936,8 @@ const FilterSchema: Record<string, unknown> = {
                               "description": "Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility."
                             },
                             {
-                              "const": "reference architecture",
-                              "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Reference architecture content may have varying levels of support and reliability."
+                              "const": "community",
+                              "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability."
                             }
                           ],
                           "maxLength": 500
@@ -1528,7 +1984,7 @@ const FilterSchema: Record<string, unknown> = {
                           "default": "Deployment",
                           "description": "Categorization of the type of design or operational flow depicted in this design."
                         },
-                        "snapshotURL": {
+                        "imageURL": {
                           "type": "array",
                           "items": {
                             "type": "string",
@@ -1564,6 +2020,16 @@ const FilterSchema: Record<string, unknown> = {
                       "type": "string",
                       "format": "date-time",
                       "x-go-type-skip-optional-pointer": true
+                    },
+                    "canEdit": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canEdit,omitempty"
+                      },
+                      "x-order": 11
                     }
                   }
                 }
@@ -1586,6 +2052,120 @@ const FilterSchema: Record<string, unknown> = {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1643,11 +2223,115 @@ const FilterSchema: Record<string, unknown> = {
             "description": "Filter deleted"
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1801,7 +2485,7 @@ const FilterSchema: Record<string, unknown> = {
                       "x-go-type-skip-optional-pointer": true
                     },
                     "visibility": {
-                      "description": "Visibility scope (private, public, published).",
+                      "description": "Visibility scope (private, public, published). public is view-only; editing is reported by canEdit.",
                       "x-order": 7,
                       "type": "string",
                       "enum": [
@@ -1830,8 +2514,8 @@ const FilterSchema: Record<string, unknown> = {
                           "type": "string",
                           "maxLength": 500
                         },
-                        "class": {
-                          "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability.",
+                        "contentClass": {
+                          "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.",
                           "type": "string",
                           "oneOf": [
                             {
@@ -1843,8 +2527,8 @@ const FilterSchema: Record<string, unknown> = {
                               "description": "Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility."
                             },
                             {
-                              "const": "reference architecture",
-                              "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Reference architecture content may have varying levels of support and reliability."
+                              "const": "community",
+                              "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability."
                             }
                           ],
                           "maxLength": 500
@@ -1891,7 +2575,7 @@ const FilterSchema: Record<string, unknown> = {
                           "default": "Deployment",
                           "description": "Categorization of the type of design or operational flow depicted in this design."
                         },
-                        "snapshotURL": {
+                        "imageURL": {
                           "type": "array",
                           "items": {
                             "type": "string",
@@ -1927,6 +2611,16 @@ const FilterSchema: Record<string, unknown> = {
                       "type": "string",
                       "format": "date-time",
                       "x-go-type-skip-optional-pointer": true
+                    },
+                    "canEdit": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canEdit,omitempty"
+                      },
+                      "x-order": 11
                     }
                   }
                 }
@@ -1944,11 +2638,115 @@ const FilterSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -2017,11 +2815,115 @@ const FilterSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -2095,6 +2997,120 @@ const FilterSchema: Record<string, unknown> = {
           "text/plain": {
             "schema": {
               "type": "string"
+            }
+          }
+        }
+      },
+      "MeshkitError401": {
+        "description": "Expired or missing session, or insufficient privilege",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+              "required": [
+                "error"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The sentence the caller is shown."
+                },
+                "code": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                },
+                "severity": {
+                  "type": "string",
+                  "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                  "enum": [
+                    "emergency",
+                    "alert",
+                    "critical",
+                    "fatal"
+                  ]
+                },
+                "probableCause": {
+                  "type": "array",
+                  "description": "MeshKit's probable causes of the error.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "suggestedRemediation": {
+                  "type": "array",
+                  "description": "MeshKit's suggested remediations for the error.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "planRequirement": {
+                  "type": "object",
+                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                  "required": [
+                    "organizationId",
+                    "currentPlans",
+                    "eligiblePlans",
+                    "upgradeRoles"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "OrganizationID",
+                      "description": "The organization whose plan was checked, the acting organization of the call."
+                    },
+                    "feature": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                    },
+                    "featureTitle": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                    },
+                    "currentPlans": {
+                      "type": "array",
+                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "eligiblePlans": {
+                      "type": "array",
+                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "upgradeUrl": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                    },
+                    "upgradeRoles": {
+                      "type": "array",
+                      "minItems": 1,
+                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              }
             }
           }
         }
@@ -2235,7 +3251,7 @@ const FilterSchema: Record<string, unknown> = {
             "x-go-type-skip-optional-pointer": true
           },
           "visibility": {
-            "description": "Visibility scope (private, public, published).",
+            "description": "Visibility scope (private, public, published). public is view-only; editing is reported by canEdit.",
             "x-order": 7,
             "type": "string",
             "enum": [
@@ -2264,8 +3280,8 @@ const FilterSchema: Record<string, unknown> = {
                 "type": "string",
                 "maxLength": 500
               },
-              "class": {
-                "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability.",
+              "contentClass": {
+                "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.",
                 "type": "string",
                 "oneOf": [
                   {
@@ -2277,8 +3293,8 @@ const FilterSchema: Record<string, unknown> = {
                     "description": "Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility."
                   },
                   {
-                    "const": "reference architecture",
-                    "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Reference architecture content may have varying levels of support and reliability."
+                    "const": "community",
+                    "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability."
                   }
                 ],
                 "maxLength": 500
@@ -2325,7 +3341,7 @@ const FilterSchema: Record<string, unknown> = {
                 "default": "Deployment",
                 "description": "Categorization of the type of design or operational flow depicted in this design."
               },
-              "snapshotURL": {
+              "imageURL": {
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -2361,6 +3377,16 @@ const FilterSchema: Record<string, unknown> = {
             "type": "string",
             "format": "date-time",
             "x-go-type-skip-optional-pointer": true
+          },
+          "canEdit": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "-",
+              "json": "canEdit,omitempty"
+            },
+            "x-order": 11
           }
         }
       },
@@ -2409,7 +3435,7 @@ const FilterSchema: Record<string, unknown> = {
             "x-go-type-skip-optional-pointer": true
           },
           "visibility": {
-            "description": "Requested visibility scope. The server may downgrade a\nrequested `published` value to `private` for callers that\ndo not own the filter.\n",
+            "description": "Requested visibility scope. The server may downgrade a\nrequested `published` value to `private` for callers that\ndo not own the filter. `public` is view-only.\n",
             "type": "string",
             "enum": [
               "private",
@@ -2433,8 +3459,8 @@ const FilterSchema: Record<string, unknown> = {
                 "type": "string",
                 "maxLength": 500
               },
-              "class": {
-                "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability.",
+              "contentClass": {
+                "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.",
                 "type": "string",
                 "oneOf": [
                   {
@@ -2446,8 +3472,8 @@ const FilterSchema: Record<string, unknown> = {
                     "description": "Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility."
                   },
                   {
-                    "const": "reference architecture",
-                    "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Reference architecture content may have varying levels of support and reliability."
+                    "const": "community",
+                    "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability."
                   }
                 ],
                 "maxLength": 500
@@ -2494,7 +3520,7 @@ const FilterSchema: Record<string, unknown> = {
                 "default": "Deployment",
                 "description": "Categorization of the type of design or operational flow depicted in this design."
               },
-              "snapshotURL": {
+              "imageURL": {
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -2609,7 +3635,7 @@ const FilterSchema: Record<string, unknown> = {
                   "x-go-type-skip-optional-pointer": true
                 },
                 "visibility": {
-                  "description": "Visibility scope (private, public, published).",
+                  "description": "Visibility scope (private, public, published). public is view-only; editing is reported by canEdit.",
                   "x-order": 7,
                   "type": "string",
                   "enum": [
@@ -2638,8 +3664,8 @@ const FilterSchema: Record<string, unknown> = {
                       "type": "string",
                       "maxLength": 500
                     },
-                    "class": {
-                      "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability.",
+                    "contentClass": {
+                      "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.",
                       "type": "string",
                       "oneOf": [
                         {
@@ -2651,8 +3677,8 @@ const FilterSchema: Record<string, unknown> = {
                           "description": "Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility."
                         },
                         {
-                          "const": "reference architecture",
-                          "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Reference architecture content may have varying levels of support and reliability."
+                          "const": "community",
+                          "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability."
                         }
                       ],
                       "maxLength": 500
@@ -2699,7 +3725,7 @@ const FilterSchema: Record<string, unknown> = {
                       "default": "Deployment",
                       "description": "Categorization of the type of design or operational flow depicted in this design."
                     },
-                    "snapshotURL": {
+                    "imageURL": {
                       "type": "array",
                       "items": {
                         "type": "string",
@@ -2735,6 +3761,16 @@ const FilterSchema: Record<string, unknown> = {
                   "type": "string",
                   "format": "date-time",
                   "x-go-type-skip-optional-pointer": true
+                },
+                "canEdit": {
+                  "type": "boolean",
+                  "readOnly": true,
+                  "description": "Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "-",
+                    "json": "canEdit,omitempty"
+                  },
+                  "x-order": 11
                 }
               }
             },
@@ -2876,7 +3912,7 @@ const FilterSchema: Record<string, unknown> = {
                 "x-go-type-skip-optional-pointer": true
               },
               "visibility": {
-                "description": "Requested visibility scope. The server may downgrade a\nrequested `published` value to `private` for callers that\ndo not own the filter.\n",
+                "description": "Requested visibility scope. The server may downgrade a\nrequested `published` value to `private` for callers that\ndo not own the filter. `public` is view-only.\n",
                 "type": "string",
                 "enum": [
                   "private",
@@ -2900,8 +3936,8 @@ const FilterSchema: Record<string, unknown> = {
                     "type": "string",
                     "maxLength": 500
                   },
-                  "class": {
-                    "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability.",
+                  "contentClass": {
+                    "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.",
                     "type": "string",
                     "oneOf": [
                       {
@@ -2913,8 +3949,8 @@ const FilterSchema: Record<string, unknown> = {
                         "description": "Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility."
                       },
                       {
-                        "const": "reference architecture",
-                        "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Reference architecture content may have varying levels of support and reliability."
+                        "const": "community",
+                        "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability."
                       }
                     ],
                     "maxLength": 500
@@ -2961,7 +3997,7 @@ const FilterSchema: Record<string, unknown> = {
                     "default": "Deployment",
                     "description": "Categorization of the type of design or operational flow depicted in this design."
                   },
-                  "snapshotURL": {
+                  "imageURL": {
                     "type": "array",
                     "items": {
                       "type": "string",

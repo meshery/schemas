@@ -143,7 +143,19 @@ schemas/
     rtk/                            # RTK Query client configurations
       cloud.ts
       meshery.ts
-  
+
+  python/                           # Python source and generated files
+    generated/                      # Auto-generated distribution (commit regenerated output when a bundled pilot spec changes)
+      pyproject.toml                # Hand-maintained scaffold (hatchling, meshery-schemas)
+      src/meshery_schemas/
+        <construct>/                # Generated client per pilot construct
+    tests/                          # Hand-maintained pytest suites
+
+  rust/                             # meshery-schemas crate (commit regenerated output when a bundled pilot spec changes)
+    Cargo.toml, Cargo.lock          # Hand-maintained scaffold (crate identity, dependencies, features)
+    src/lib.rs                      # Hand-maintained scaffold (declares the construct modules)
+    src/<construct>/                # Generated models (types/) and async client (mod.rs) per pilot construct
+    tests/                          # Hand-maintained cargo integration tests
   dist/                             # Built distribution (do NOT commit)
     index.js, index.d.ts
     cloudApi.js, mesheryApi.js
@@ -375,7 +387,14 @@ func (m *MyComplexType) Scan(value interface{}) error {
     if err != nil {
         return err
     }
-    return core.MapToStruct(mapVal, m)
+    // Decode into a fresh value so a reused receiver keeps nothing from a
+    // previous row (see docs/schema-authoring-reference.md).
+    var decoded MyComplexType
+    if err := core.MapToStruct(mapVal, &decoded); err != nil {
+        return err
+    }
+    *m = decoded
+    return nil
 }
 
 // Value implements driver.Valuer interface for writing to database
@@ -490,6 +509,8 @@ Meshery supports **automated code generation** from schemas for:
 * **TypeScript Types**: Interfaces and type definitions → `typescript/generated/<version>/<package>/<Package>.d.ts`
 * **TypeScript Schemas**: OpenAPI schemas as const JS objects → `typescript/generated/<version>/<package>/<Package>Schema.ts`
 * **RTK Query**: Clients generated from OpenAPI for use with Redux → `typescript/rtk/`
+* **Python**: Typed clients generated from OpenAPI (pilot: key construct) → `python/generated/` (`meshery-schemas` distribution)
+* **Rust**: Models and a typed async client generated from OpenAPI with progenitor (pilot: key construct) → `rust/` (`meshery-schemas` crate)
 * **JSON/YAML**: Templates with defaults and resolved references.
 
 ### TypeScript Schema Exports
@@ -642,7 +663,12 @@ func (value *Quiz) Scan(src interface{}) error {
     if err := mapVal.Scan(src); err != nil {
         return err
     }
-    return core.MapToStruct(mapVal, value)
+    var decoded Quiz
+    if err := core.MapToStruct(mapVal, &decoded); err != nil {
+        return err
+    }
+    *value = decoded
+    return nil
 }
 
 func (value Quiz) Value() (driver.Value, error) {
@@ -776,6 +802,16 @@ export const store = configureStore({
 setupListeners(store.dispatch);
 ```
 
+### Organization Scope
+
+The Cloud client sends the `X-Current-Orgid` header on every request, taken from `state.organization.value.id` in your store. An endpoint that declares the header as an argument (`registerConnection`, `deregisterDesktopConnection`, `getProviderCapabilities`) sends the value you pass instead, for example `all` to deregister an install from every organization:
+
+```javascript
+deregisterDesktopConnection({ installationId, "X-Current-Orgid": "all" });
+```
+
+Omit the argument to use the selected organization. With no organization selected and no argument, the header is not sent.
+
 ## Using API Hooks
 
 After configuring your store, you can import and use the generated hooks:
@@ -890,21 +926,22 @@ make validate-schemas
 
 ### Schema Validation Modes
 
-The `validation/` Go package (invoked via `go run ./cmd/validate-schemas`) enforces 41 rules organized into four issue tiers. Different `make` targets control which tiers are visible and whether violations block the build.
+The `validation/` Go package (invoked via `go run ./cmd/validate-schemas`) enforces 53 rules organized into four issue tiers. Different `make` targets control which tiers are visible and whether violations block the build.
 
 | Mode | Command | Blocking | Style | Design | Contract |
 | --- | --- | --- | --- | --- | --- |
 | Build default | `make validate-schemas` | Exit 1 | Silent | Silent | Silent |
 | Advisory audit | `make audit-schemas` | Exit 0 | Silent | Visible | Visible |
+| Advisory gate | `make audit-schemas-gate` | Exit 1 | Silent | Exit 1 | Exit 1 |
 | Full advisory backlog | `make audit-schemas-full` | Exit 0 | Silent | Visible | Visible |
 | Style debt report | `make audit-schemas-style-full` | Exit 0 | Visible | Visible | Visible |
 | Full debt report | `make audit-schemas-debt-full` | Exit 0 | Visible | Visible | Visible |
 | Strict CI gate | `make validate-schemas-strict` | Exit 1 | Error | Error | Error |
 
-- **Blocking** (Rules 1-2, 5, 11-22, 27, 32-33): Always enforced. Break code generation or violate structural contracts.
-- **Style** (Rules 3-4, 6-10, 19): Naming conventions. Silent by default; visible with `--style-debt`; blocking with `--strict-consistency`.
-- **Design** (Rules 23-26, 30-31): API design patterns. Visible as advisories in `--warn` mode.
-- **Contract** (Rules 28-29): Published API contract checks (response codes, duplicate schemas). Visible as advisories in `--warn` mode.
+- **Blocking** (Rules 1-2, 5, 11-22, 27, 49, 53): Always enforced for active constructs. Break code generation or violate structural contracts. For reference checks, see [Reference Integrity](docs/schema-authoring-reference.md#reference-integrity). Rule 53 requires every `operationId` to be unique across validated API specifications. Deprecated constructs are audited with a narrower blocking-only rule set; see the [schema review checklist](docs/schema-review-checklist.md) for its scope.
+- **Style** (Rules 3-4, 6-10): Naming conventions. Silent by default; visible with `--style-debt`; blocking with `--strict-consistency`.
+- **Design** (Rules 23-26, 30-31, 52): API design patterns. Visible as advisories in `--warn` mode; `--warn-fail` fails on any advisory not covered by the baseline. For Rule 52 details, see [Reference Integrity](docs/schema-authoring-reference.md#reference-integrity).
+- **Contract** (Rules 28-29): Published API contract checks (response codes, duplicate schemas). Visible as advisories in `--warn` mode; `--warn-fail` fails on any advisory not covered by the baseline.
 
 Run unit tests for the validation logic:
 
@@ -921,7 +958,7 @@ schemas/constructs/          (OpenAPI YAML source files)
         |
         v
 [1] validate-schemas         go run ./cmd/validate-schemas
-        |                    41 rules: casing, dual-schema, templates, pagination
+        |                    See Schema Validation Modes above
         v
 [2] bundle-openapi           node build/bundle-openapi.js
         |                    Per-construct: in-repo dereference to merged-openapi.json
@@ -956,9 +993,9 @@ schemas/constructs/          (OpenAPI YAML source files)
 | 2 | `addYamlTags()` | Copies each `json` tag value to a `yaml` tag |
 | 3 | `removeSelfReferentialAliases()` | Strips `type X = X` aliases when manual definitions exist in same package |
 | 4 | `addSchemaExtraTags()` | Merges `db`, `gorm`, etc. from `x-oapi-codegen-extra-tags` into struct tags |
-| 5 | `rewriteExternalRefAliases()` | Normalizes import aliases from opaque names to readable ones |
-| 6 | `validateReadableImportAliases()` | Verifies no opaque import aliases remain |
-| 7 | `addCompatibilityParameterAliases()` | Adds backward-compatible parameter type aliases |
+| 5 | `restoreSharedParameterAliases()` | Names the alias of each parameter that `$ref`s a shared package after the construct's own parameter (`ExternalRef0Page` becomes `Page`); fails if a shared parameter has no alias |
+| 6 | `rewriteExternalRefAliases()` | Normalizes import aliases from opaque names to readable ones |
+| 7 | `validateReadableImportAliases()` | Verifies no opaque import aliases remain |
 | 8 | `ensureRequiredImports()` | Adds missing Go imports (e.g., `uuid`) when inlined `x-go-type` requires them |
 | 9 | `validateGeneratedDbTags()` | Verifies every `db:` tag declared in the schema is present in generated Go |
 | 10 | `validateGeneratedJsonTags()` | Verifies every `json:` tag in generated Go matches the schema property name |
@@ -978,6 +1015,7 @@ The **property name is the single source of truth** for the json wire format. oa
 | Generate TS types + schemas  | `make generate-ts`               |
 | Schema validation (blocking) | `make validate-schemas`          |
 | Schema audit (advisory)      | `make audit-schemas`             |
+| Schema audit (enforcing gate) | `make audit-schemas-gate`        |
 | Full schema debt report      | `make audit-schemas-debt-full`   |
 | Validation unit tests        | `npm run test:validate-schemas`  |
 

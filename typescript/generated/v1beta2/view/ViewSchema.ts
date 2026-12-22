@@ -66,16 +66,6 @@ const ViewSchema: Record<string, unknown> = {
           }
         }
       },
-      "401": {
-        "description": "Expired JWT token used or insufficient privilege",
-        "content": {
-          "text/plain": {
-            "schema": {
-              "type": "string"
-            }
-          }
-        }
-      },
       "404": {
         "description": "Result not found",
         "content": {
@@ -92,6 +82,120 @@ const ViewSchema: Record<string, unknown> = {
           "text/plain": {
             "schema": {
               "type": "string"
+            }
+          }
+        }
+      },
+      "MeshkitError401": {
+        "description": "Expired or missing session, or insufficient privilege",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+              "required": [
+                "error"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The sentence the caller is shown."
+                },
+                "code": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                },
+                "severity": {
+                  "type": "string",
+                  "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                  "enum": [
+                    "emergency",
+                    "alert",
+                    "critical",
+                    "fatal"
+                  ]
+                },
+                "probableCause": {
+                  "type": "array",
+                  "description": "MeshKit's probable causes of the error.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "suggestedRemediation": {
+                  "type": "array",
+                  "description": "MeshKit's suggested remediations for the error.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "planRequirement": {
+                  "type": "object",
+                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                  "required": [
+                    "organizationId",
+                    "currentPlans",
+                    "eligiblePlans",
+                    "upgradeRoles"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "OrganizationID",
+                      "description": "The organization whose plan was checked, the acting organization of the call."
+                    },
+                    "feature": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                    },
+                    "featureTitle": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                    },
+                    "currentPlans": {
+                      "type": "array",
+                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "eligiblePlans": {
+                      "type": "array",
+                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "upgradeUrl": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                    },
+                    "upgradeRoles": {
+                      "type": "array",
+                      "minItems": 1,
+                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              }
             }
           }
         }
@@ -188,6 +292,60 @@ const ViewSchema: Record<string, unknown> = {
       }
     },
     "schemas": {
+      "ViewFilters": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "Resource filters that define which Meshery resources this view displays.",
+        "properties": {
+          "k8sclusterIds": {
+            "type": "array",
+            "description": "Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "kinds": {
+            "type": "array",
+            "description": "Resource kinds included in the view.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "models": {
+            "type": "array",
+            "description": "Meshery models included in the view.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "namespaces": {
+            "type": "array",
+            "description": "Kubernetes namespaces included in the view.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "labels": {
+            "type": "array",
+            "description": "Label selectors in key=value form.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "search": {
+            "type": "string",
+            "description": "Optional text used to filter resources in the view.",
+            "maxLength": 255
+          }
+        },
+        "x-go-type": "core.Map",
+        "x-go-type-import": {
+          "path": "github.com/meshery/schemas/models/core",
+          "name": "core"
+        },
+        "x-go-type-skip-optional-pointer": true
+      },
       "MesheryView": {
         "$id": "https://schemas.meshery.io/view.yaml",
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -242,33 +400,82 @@ const ViewSchema: Record<string, unknown> = {
             }
           },
           "visibility": {
-            "type": "string",
-            "description": "Visibility level of the view.",
-            "maxLength": 255,
+            "description": "Who may view the view. public is view-only; editing is reported by canEdit.",
             "x-order": 3,
             "x-go-type-skip-optional-pointer": true,
             "x-oapi-codegen-extra-tags": {
               "db": "visibility",
               "json": "visibility"
-            }
+            },
+            "type": "string",
+            "enum": [
+              "private",
+              "public",
+              "published"
+            ]
           },
           "filters": {
-            "type": "object",
             "description": "Filter configuration that defines which resources this view displays.",
-            "x-go-type": "core.Map",
-            "x-go-type-import": {
-              "path": "github.com/meshery/schemas/models/core",
-              "name": "core"
-            },
             "x-go-type-skip-optional-pointer": true,
             "x-order": 4,
             "x-oapi-codegen-extra-tags": {
               "db": "filters",
               "json": "filters"
+            },
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "k8sclusterIds": {
+                "type": "array",
+                "description": "Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling.",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "kinds": {
+                "type": "array",
+                "description": "Resource kinds included in the view.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "models": {
+                "type": "array",
+                "description": "Meshery models included in the view.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "namespaces": {
+                "type": "array",
+                "description": "Kubernetes namespaces included in the view.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "labels": {
+                "type": "array",
+                "description": "Label selectors in key=value form.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "search": {
+                "type": "string",
+                "description": "Optional text used to filter resources in the view.",
+                "maxLength": 255
+              }
+            },
+            "x-go-type": "core.Map",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/core",
+              "name": "core"
             }
           },
           "metadata": {
             "type": "object",
+            "additionalProperties": true,
             "description": "Additional metadata associated with the view.",
             "x-go-type": "core.Map",
             "x-go-type-import": {
@@ -337,6 +544,16 @@ const ViewSchema: Record<string, unknown> = {
               "json": "deletedAt,omitempty"
             },
             "x-order": 9
+          },
+          "canEdit": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "-",
+              "json": "canEdit,omitempty"
+            },
+            "x-order": 10
           }
         }
       },
@@ -373,31 +590,80 @@ const ViewSchema: Record<string, unknown> = {
             }
           },
           "visibility": {
-            "type": "string",
-            "description": "Visibility level of the view.",
-            "maxLength": 255,
-            "x-go-type-skip-optional-pointer": true,
+            "description": "Who may view the view. public is view-only.",
             "x-oapi-codegen-extra-tags": {
               "db": "visibility",
               "json": "visibility,omitempty"
-            }
+            },
+            "type": "string",
+            "enum": [
+              "private",
+              "public",
+              "published"
+            ],
+            "x-go-type-skip-optional-pointer": true
           },
           "filters": {
-            "type": "object",
             "description": "Filter configuration for this view.",
-            "x-go-type": "core.Map",
-            "x-go-type-import": {
-              "path": "github.com/meshery/schemas/models/core",
-              "name": "core"
-            },
             "x-go-type-skip-optional-pointer": true,
             "x-oapi-codegen-extra-tags": {
               "db": "filters",
               "json": "filters,omitempty"
+            },
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "k8sclusterIds": {
+                "type": "array",
+                "description": "Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling.",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "kinds": {
+                "type": "array",
+                "description": "Resource kinds included in the view.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "models": {
+                "type": "array",
+                "description": "Meshery models included in the view.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "namespaces": {
+                "type": "array",
+                "description": "Kubernetes namespaces included in the view.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "labels": {
+                "type": "array",
+                "description": "Label selectors in key=value form.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "search": {
+                "type": "string",
+                "description": "Optional text used to filter resources in the view.",
+                "maxLength": 255
+              }
+            },
+            "x-go-type": "core.Map",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/core",
+              "name": "core"
             }
           },
           "metadata": {
             "type": "object",
+            "additionalProperties": true,
             "description": "Metadata associated with the view.",
             "x-go-type": "core.Map",
             "x-go-type-import": {
@@ -475,6 +741,15 @@ const ViewSchema: Record<string, unknown> = {
               "json": "organizationName,omitempty"
             }
           },
+          "canEdit": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "-",
+              "json": "canEdit,omitempty"
+            }
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -516,7 +791,7 @@ const ViewSchema: Record<string, unknown> = {
       },
       "ViewPayload": {
         "type": "object",
-        "description": "Payload for creating or updating a view.",
+        "description": "Payload for creating a view.",
         "required": [
           "name"
         ],
@@ -531,28 +806,78 @@ const ViewSchema: Record<string, unknown> = {
             }
           },
           "filters": {
-            "type": "object",
             "description": "Filter configuration for this view.",
+            "x-go-type-skip-optional-pointer": true,
+            "x-oapi-codegen-extra-tags": {
+              "json": "filters,omitempty"
+            },
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "k8sclusterIds": {
+                "type": "array",
+                "description": "Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling.",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "kinds": {
+                "type": "array",
+                "description": "Resource kinds included in the view.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "models": {
+                "type": "array",
+                "description": "Meshery models included in the view.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "namespaces": {
+                "type": "array",
+                "description": "Kubernetes namespaces included in the view.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "labels": {
+                "type": "array",
+                "description": "Label selectors in key=value form.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "search": {
+                "type": "string",
+                "description": "Optional text used to filter resources in the view.",
+                "maxLength": 255
+              }
+            },
             "x-go-type": "core.Map",
             "x-go-type-import": {
               "path": "github.com/meshery/schemas/models/core",
               "name": "core"
-            },
-            "x-go-type-skip-optional-pointer": true,
-            "x-oapi-codegen-extra-tags": {
-              "json": "filters,omitempty"
             }
           },
           "visibility": {
-            "type": "string",
-            "description": "Visibility level of the view.",
-            "maxLength": 255,
+            "description": "Who may view the view. public is view-only.",
             "x-oapi-codegen-extra-tags": {
               "json": "visibility,omitempty"
-            }
+            },
+            "type": "string",
+            "enum": [
+              "private",
+              "public",
+              "published"
+            ],
+            "x-go-type-skip-optional-pointer": true
           },
           "metadata": {
             "type": "object",
+            "additionalProperties": true,
             "description": "Metadata associated with the view.",
             "x-go-type": "core.Map",
             "x-go-type-import": {
@@ -562,6 +887,107 @@ const ViewSchema: Record<string, unknown> = {
             "x-go-type-skip-optional-pointer": true,
             "x-oapi-codegen-extra-tags": {
               "json": "metadata,omitempty"
+            }
+          }
+        }
+      },
+      "ViewUpdatePayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "description": "Partial update of a view. Send at least one property. An omitted property keeps its stored value, so changing only the visibility sends only visibility, and an empty filters or metadata object clears it.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "New display name of the view.",
+            "maxLength": 255,
+            "minLength": 1,
+            "x-oapi-codegen-extra-tags": {
+              "json": "name,omitempty"
+            }
+          },
+          "filters": {
+            "description": "New filter configuration for this view.",
+            "x-go-type-skip-optional-pointer": true,
+            "x-oapi-codegen-extra-tags": {
+              "json": "filters,omitzero"
+            },
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "k8sclusterIds": {
+                "type": "array",
+                "description": "Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling.",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "kinds": {
+                "type": "array",
+                "description": "Resource kinds included in the view.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "models": {
+                "type": "array",
+                "description": "Meshery models included in the view.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "namespaces": {
+                "type": "array",
+                "description": "Kubernetes namespaces included in the view.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "labels": {
+                "type": "array",
+                "description": "Label selectors in key=value form.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "search": {
+                "type": "string",
+                "description": "Optional text used to filter resources in the view.",
+                "maxLength": 255
+              }
+            },
+            "x-go-type": "core.Map",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/core",
+              "name": "core"
+            }
+          },
+          "visibility": {
+            "description": "New visibility. public is view-only.",
+            "x-oapi-codegen-extra-tags": {
+              "json": "visibility,omitempty"
+            },
+            "type": "string",
+            "enum": [
+              "private",
+              "public",
+              "published"
+            ],
+            "x-go-type-skip-optional-pointer": true
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "New metadata of the view.",
+            "x-go-type": "core.Map",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/core",
+              "name": "core"
+            },
+            "x-go-type-skip-optional-pointer": true,
+            "x-oapi-codegen-extra-tags": {
+              "json": "metadata,omitzero"
             }
           }
         }
@@ -608,7 +1034,7 @@ const ViewSchema: Record<string, unknown> = {
           },
           "share": {
             "type": "boolean",
-            "description": "When true, flip the view's visibility to public and send invitation\nemails to the recipients. When false, revert visibility to private.\n"
+            "description": "When true, flip the view's visibility to public (view-only) and send\ninvitation emails to the recipients. When false, revert visibility to private.\n"
           }
         }
       },
@@ -677,31 +1103,80 @@ const ViewSchema: Record<string, unknown> = {
                   }
                 },
                 "visibility": {
-                  "type": "string",
-                  "description": "Visibility level of the view.",
-                  "maxLength": 255,
-                  "x-go-type-skip-optional-pointer": true,
+                  "description": "Who may view the view. public is view-only.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "visibility",
                     "json": "visibility,omitempty"
-                  }
+                  },
+                  "type": "string",
+                  "enum": [
+                    "private",
+                    "public",
+                    "published"
+                  ],
+                  "x-go-type-skip-optional-pointer": true
                 },
                 "filters": {
-                  "type": "object",
                   "description": "Filter configuration for this view.",
-                  "x-go-type": "core.Map",
-                  "x-go-type-import": {
-                    "path": "github.com/meshery/schemas/models/core",
-                    "name": "core"
-                  },
                   "x-go-type-skip-optional-pointer": true,
                   "x-oapi-codegen-extra-tags": {
                     "db": "filters",
                     "json": "filters,omitempty"
+                  },
+                  "type": "object",
+                  "additionalProperties": true,
+                  "properties": {
+                    "k8sclusterIds": {
+                      "type": "array",
+                      "description": "Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling.",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "kinds": {
+                      "type": "array",
+                      "description": "Resource kinds included in the view.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "models": {
+                      "type": "array",
+                      "description": "Meshery models included in the view.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "namespaces": {
+                      "type": "array",
+                      "description": "Kubernetes namespaces included in the view.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "labels": {
+                      "type": "array",
+                      "description": "Label selectors in key=value form.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "search": {
+                      "type": "string",
+                      "description": "Optional text used to filter resources in the view.",
+                      "maxLength": 255
+                    }
+                  },
+                  "x-go-type": "core.Map",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/core",
+                    "name": "core"
                   }
                 },
                 "metadata": {
                   "type": "object",
+                  "additionalProperties": true,
                   "description": "Metadata associated with the view.",
                   "x-go-type": "core.Map",
                   "x-go-type-import": {
@@ -779,6 +1254,15 @@ const ViewSchema: Record<string, unknown> = {
                     "json": "organizationName,omitempty"
                   }
                 },
+                "canEdit": {
+                  "type": "boolean",
+                  "readOnly": true,
+                  "description": "Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "-",
+                    "json": "canEdit,omitempty"
+                  }
+                },
                 "createdAt": {
                   "type": "string",
                   "format": "date-time",
@@ -825,13 +1309,13 @@ const ViewSchema: Record<string, unknown> = {
     },
     "requestBodies": {
       "viewPayload": {
-        "description": "Body for creating or updating a view",
+        "description": "Body for creating a view",
         "required": true,
         "content": {
           "application/json": {
             "schema": {
               "type": "object",
-              "description": "Payload for creating or updating a view.",
+              "description": "Payload for creating a view.",
               "required": [
                 "name"
               ],
@@ -846,28 +1330,78 @@ const ViewSchema: Record<string, unknown> = {
                   }
                 },
                 "filters": {
-                  "type": "object",
                   "description": "Filter configuration for this view.",
+                  "x-go-type-skip-optional-pointer": true,
+                  "x-oapi-codegen-extra-tags": {
+                    "json": "filters,omitempty"
+                  },
+                  "type": "object",
+                  "additionalProperties": true,
+                  "properties": {
+                    "k8sclusterIds": {
+                      "type": "array",
+                      "description": "Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling.",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "kinds": {
+                      "type": "array",
+                      "description": "Resource kinds included in the view.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "models": {
+                      "type": "array",
+                      "description": "Meshery models included in the view.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "namespaces": {
+                      "type": "array",
+                      "description": "Kubernetes namespaces included in the view.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "labels": {
+                      "type": "array",
+                      "description": "Label selectors in key=value form.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "search": {
+                      "type": "string",
+                      "description": "Optional text used to filter resources in the view.",
+                      "maxLength": 255
+                    }
+                  },
                   "x-go-type": "core.Map",
                   "x-go-type-import": {
                     "path": "github.com/meshery/schemas/models/core",
                     "name": "core"
-                  },
-                  "x-go-type-skip-optional-pointer": true,
-                  "x-oapi-codegen-extra-tags": {
-                    "json": "filters,omitempty"
                   }
                 },
                 "visibility": {
-                  "type": "string",
-                  "description": "Visibility level of the view.",
-                  "maxLength": 255,
+                  "description": "Who may view the view. public is view-only.",
                   "x-oapi-codegen-extra-tags": {
                     "json": "visibility,omitempty"
-                  }
+                  },
+                  "type": "string",
+                  "enum": [
+                    "private",
+                    "public",
+                    "published"
+                  ],
+                  "x-go-type-skip-optional-pointer": true
                 },
                 "metadata": {
                   "type": "object",
+                  "additionalProperties": true,
                   "description": "Metadata associated with the view.",
                   "x-go-type": "core.Map",
                   "x-go-type-import": {
@@ -877,6 +1411,115 @@ const ViewSchema: Record<string, unknown> = {
                   "x-go-type-skip-optional-pointer": true,
                   "x-oapi-codegen-extra-tags": {
                     "json": "metadata,omitempty"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "viewUpdatePayload": {
+        "description": "The properties of a view to change",
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "additionalProperties": false,
+              "minProperties": 1,
+              "description": "Partial update of a view. Send at least one property. An omitted property keeps its stored value, so changing only the visibility sends only visibility, and an empty filters or metadata object clears it.",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "New display name of the view.",
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "x-oapi-codegen-extra-tags": {
+                    "json": "name,omitempty"
+                  }
+                },
+                "filters": {
+                  "description": "New filter configuration for this view.",
+                  "x-go-type-skip-optional-pointer": true,
+                  "x-oapi-codegen-extra-tags": {
+                    "json": "filters,omitzero"
+                  },
+                  "type": "object",
+                  "additionalProperties": true,
+                  "properties": {
+                    "k8sclusterIds": {
+                      "type": "array",
+                      "description": "Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling.",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "kinds": {
+                      "type": "array",
+                      "description": "Resource kinds included in the view.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "models": {
+                      "type": "array",
+                      "description": "Meshery models included in the view.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "namespaces": {
+                      "type": "array",
+                      "description": "Kubernetes namespaces included in the view.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "labels": {
+                      "type": "array",
+                      "description": "Label selectors in key=value form.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "search": {
+                      "type": "string",
+                      "description": "Optional text used to filter resources in the view.",
+                      "maxLength": 255
+                    }
+                  },
+                  "x-go-type": "core.Map",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/core",
+                    "name": "core"
+                  }
+                },
+                "visibility": {
+                  "description": "New visibility. public is view-only.",
+                  "x-oapi-codegen-extra-tags": {
+                    "json": "visibility,omitempty"
+                  },
+                  "type": "string",
+                  "enum": [
+                    "private",
+                    "public",
+                    "published"
+                  ],
+                  "x-go-type-skip-optional-pointer": true
+                },
+                "metadata": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "description": "New metadata of the view.",
+                  "x-go-type": "core.Map",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/core",
+                    "name": "core"
+                  },
+                  "x-go-type-skip-optional-pointer": true,
+                  "x-oapi-codegen-extra-tags": {
+                    "json": "metadata,omitzero"
                   }
                 }
               }
@@ -931,7 +1574,7 @@ const ViewSchema: Record<string, unknown> = {
                 },
                 "share": {
                   "type": "boolean",
-                  "description": "When true, flip the view's visibility to public and send invitation\nemails to the recipients. When false, revert visibility to private.\n"
+                  "description": "When true, flip the view's visibility to public (view-only) and send\ninvitation emails to the recipients. When false, revert visibility to private.\n"
                 }
               }
             }
@@ -953,13 +1596,13 @@ const ViewSchema: Record<string, unknown> = {
         "summary": "Create a view",
         "description": "Creates a new view with the given filters and metadata.",
         "requestBody": {
-          "description": "Body for creating or updating a view",
+          "description": "Body for creating a view",
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "description": "Payload for creating or updating a view.",
+                "description": "Payload for creating a view.",
                 "required": [
                   "name"
                 ],
@@ -974,28 +1617,78 @@ const ViewSchema: Record<string, unknown> = {
                     }
                   },
                   "filters": {
-                    "type": "object",
                     "description": "Filter configuration for this view.",
+                    "x-go-type-skip-optional-pointer": true,
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "filters,omitempty"
+                    },
+                    "type": "object",
+                    "additionalProperties": true,
+                    "properties": {
+                      "k8sclusterIds": {
+                        "type": "array",
+                        "description": "Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling.",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "kinds": {
+                        "type": "array",
+                        "description": "Resource kinds included in the view.",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "models": {
+                        "type": "array",
+                        "description": "Meshery models included in the view.",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "namespaces": {
+                        "type": "array",
+                        "description": "Kubernetes namespaces included in the view.",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "labels": {
+                        "type": "array",
+                        "description": "Label selectors in key=value form.",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "search": {
+                        "type": "string",
+                        "description": "Optional text used to filter resources in the view.",
+                        "maxLength": 255
+                      }
+                    },
                     "x-go-type": "core.Map",
                     "x-go-type-import": {
                       "path": "github.com/meshery/schemas/models/core",
                       "name": "core"
-                    },
-                    "x-go-type-skip-optional-pointer": true,
-                    "x-oapi-codegen-extra-tags": {
-                      "json": "filters,omitempty"
                     }
                   },
                   "visibility": {
-                    "type": "string",
-                    "description": "Visibility level of the view.",
-                    "maxLength": 255,
+                    "description": "Who may view the view. public is view-only.",
                     "x-oapi-codegen-extra-tags": {
                       "json": "visibility,omitempty"
-                    }
+                    },
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "public",
+                      "published"
+                    ],
+                    "x-go-type-skip-optional-pointer": true
                   },
                   "metadata": {
                     "type": "object",
+                    "additionalProperties": true,
                     "description": "Metadata associated with the view.",
                     "x-go-type": "core.Map",
                     "x-go-type-import": {
@@ -1071,33 +1764,82 @@ const ViewSchema: Record<string, unknown> = {
                       }
                     },
                     "visibility": {
-                      "type": "string",
-                      "description": "Visibility level of the view.",
-                      "maxLength": 255,
+                      "description": "Who may view the view. public is view-only; editing is reported by canEdit.",
                       "x-order": 3,
                       "x-go-type-skip-optional-pointer": true,
                       "x-oapi-codegen-extra-tags": {
                         "db": "visibility",
                         "json": "visibility"
-                      }
+                      },
+                      "type": "string",
+                      "enum": [
+                        "private",
+                        "public",
+                        "published"
+                      ]
                     },
                     "filters": {
-                      "type": "object",
                       "description": "Filter configuration that defines which resources this view displays.",
-                      "x-go-type": "core.Map",
-                      "x-go-type-import": {
-                        "path": "github.com/meshery/schemas/models/core",
-                        "name": "core"
-                      },
                       "x-go-type-skip-optional-pointer": true,
                       "x-order": 4,
                       "x-oapi-codegen-extra-tags": {
                         "db": "filters",
                         "json": "filters"
+                      },
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "k8sclusterIds": {
+                          "type": "array",
+                          "description": "Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling.",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "kinds": {
+                          "type": "array",
+                          "description": "Resource kinds included in the view.",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "models": {
+                          "type": "array",
+                          "description": "Meshery models included in the view.",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "namespaces": {
+                          "type": "array",
+                          "description": "Kubernetes namespaces included in the view.",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "labels": {
+                          "type": "array",
+                          "description": "Label selectors in key=value form.",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "search": {
+                          "type": "string",
+                          "description": "Optional text used to filter resources in the view.",
+                          "maxLength": 255
+                        }
+                      },
+                      "x-go-type": "core.Map",
+                      "x-go-type-import": {
+                        "path": "github.com/meshery/schemas/models/core",
+                        "name": "core"
                       }
                     },
                     "metadata": {
                       "type": "object",
+                      "additionalProperties": true,
                       "description": "Additional metadata associated with the view.",
                       "x-go-type": "core.Map",
                       "x-go-type-import": {
@@ -1166,6 +1908,16 @@ const ViewSchema: Record<string, unknown> = {
                         "json": "deletedAt,omitempty"
                       },
                       "x-order": 9
+                    },
+                    "canEdit": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canEdit,omitempty"
+                      },
+                      "x-order": 10
                     }
                   }
                 }
@@ -1183,11 +1935,115 @@ const ViewSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1374,31 +2230,80 @@ const ViewSchema: Record<string, unknown> = {
                             }
                           },
                           "visibility": {
-                            "type": "string",
-                            "description": "Visibility level of the view.",
-                            "maxLength": 255,
-                            "x-go-type-skip-optional-pointer": true,
+                            "description": "Who may view the view. public is view-only.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "visibility",
                               "json": "visibility,omitempty"
-                            }
+                            },
+                            "type": "string",
+                            "enum": [
+                              "private",
+                              "public",
+                              "published"
+                            ],
+                            "x-go-type-skip-optional-pointer": true
                           },
                           "filters": {
-                            "type": "object",
                             "description": "Filter configuration for this view.",
-                            "x-go-type": "core.Map",
-                            "x-go-type-import": {
-                              "path": "github.com/meshery/schemas/models/core",
-                              "name": "core"
-                            },
                             "x-go-type-skip-optional-pointer": true,
                             "x-oapi-codegen-extra-tags": {
                               "db": "filters",
                               "json": "filters,omitempty"
+                            },
+                            "type": "object",
+                            "additionalProperties": true,
+                            "properties": {
+                              "k8sclusterIds": {
+                                "type": "array",
+                                "description": "Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling.",
+                                "items": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                }
+                              },
+                              "kinds": {
+                                "type": "array",
+                                "description": "Resource kinds included in the view.",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "models": {
+                                "type": "array",
+                                "description": "Meshery models included in the view.",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "namespaces": {
+                                "type": "array",
+                                "description": "Kubernetes namespaces included in the view.",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "labels": {
+                                "type": "array",
+                                "description": "Label selectors in key=value form.",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "search": {
+                                "type": "string",
+                                "description": "Optional text used to filter resources in the view.",
+                                "maxLength": 255
+                              }
+                            },
+                            "x-go-type": "core.Map",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/core",
+                              "name": "core"
                             }
                           },
                           "metadata": {
                             "type": "object",
+                            "additionalProperties": true,
                             "description": "Metadata associated with the view.",
                             "x-go-type": "core.Map",
                             "x-go-type-import": {
@@ -1476,6 +2381,15 @@ const ViewSchema: Record<string, unknown> = {
                               "json": "organizationName,omitempty"
                             }
                           },
+                          "canEdit": {
+                            "type": "boolean",
+                            "readOnly": true,
+                            "description": "Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "-",
+                              "json": "canEdit,omitempty"
+                            }
+                          },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time",
@@ -1523,11 +2437,115 @@ const ViewSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1555,7 +2573,7 @@ const ViewSchema: Record<string, unknown> = {
         ],
         "operationId": "shareView",
         "summary": "Share a view by email",
-        "description": "Shares a view with a list of email addresses. When `share` is true, the\nview's visibility is flipped to public and an invitation email is sent\nto each recipient. When `share` is false, visibility is reverted to\nprivate. Only the owner of the view (or a provider admin) may change\nits sharing mode.\n",
+        "description": "Shares a view with a list of email addresses. When `share` is true, the\nview's visibility is flipped to public, which lets anyone with the link\nview it and nobody else edit it, and an invitation email is sent to\neach recipient. When `share` is false, visibility is reverted to\nprivate. Changing the sharing mode takes edit access to the view and\nthe share permission.\n",
         "requestBody": {
           "description": "Body for sharing a view with recipients by email.",
           "required": true,
@@ -1603,7 +2621,7 @@ const ViewSchema: Record<string, unknown> = {
                   },
                   "share": {
                     "type": "boolean",
-                    "description": "When true, flip the view's visibility to public and send invitation\nemails to the recipients. When false, revert visibility to private.\n"
+                    "description": "When true, flip the view's visibility to public (view-only) and send\ninvitation emails to the recipients. When false, revert visibility to private.\n"
                   }
                 }
               }
@@ -1625,17 +2643,121 @@ const ViewSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
           },
           "403": {
-            "description": "Caller is not the owner of the view."
+            "description": "Caller may not change how this view is shared."
           },
           "404": {
             "description": "Result not found",
@@ -1752,33 +2874,82 @@ const ViewSchema: Record<string, unknown> = {
                       }
                     },
                     "visibility": {
-                      "type": "string",
-                      "description": "Visibility level of the view.",
-                      "maxLength": 255,
+                      "description": "Who may view the view. public is view-only; editing is reported by canEdit.",
                       "x-order": 3,
                       "x-go-type-skip-optional-pointer": true,
                       "x-oapi-codegen-extra-tags": {
                         "db": "visibility",
                         "json": "visibility"
-                      }
+                      },
+                      "type": "string",
+                      "enum": [
+                        "private",
+                        "public",
+                        "published"
+                      ]
                     },
                     "filters": {
-                      "type": "object",
                       "description": "Filter configuration that defines which resources this view displays.",
-                      "x-go-type": "core.Map",
-                      "x-go-type-import": {
-                        "path": "github.com/meshery/schemas/models/core",
-                        "name": "core"
-                      },
                       "x-go-type-skip-optional-pointer": true,
                       "x-order": 4,
                       "x-oapi-codegen-extra-tags": {
                         "db": "filters",
                         "json": "filters"
+                      },
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "k8sclusterIds": {
+                          "type": "array",
+                          "description": "Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling.",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "kinds": {
+                          "type": "array",
+                          "description": "Resource kinds included in the view.",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "models": {
+                          "type": "array",
+                          "description": "Meshery models included in the view.",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "namespaces": {
+                          "type": "array",
+                          "description": "Kubernetes namespaces included in the view.",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "labels": {
+                          "type": "array",
+                          "description": "Label selectors in key=value form.",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "search": {
+                          "type": "string",
+                          "description": "Optional text used to filter resources in the view.",
+                          "maxLength": 255
+                        }
+                      },
+                      "x-go-type": "core.Map",
+                      "x-go-type-import": {
+                        "path": "github.com/meshery/schemas/models/core",
+                        "name": "core"
                       }
                     },
                     "metadata": {
                       "type": "object",
+                      "additionalProperties": true,
                       "description": "Additional metadata associated with the view.",
                       "x-go-type": "core.Map",
                       "x-go-type-import": {
@@ -1847,6 +3018,16 @@ const ViewSchema: Record<string, unknown> = {
                         "json": "deletedAt,omitempty"
                       },
                       "x-order": 9
+                    },
+                    "canEdit": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canEdit,omitempty"
+                      },
+                      "x-order": 10
                     }
                   }
                 }
@@ -1864,11 +3045,115 @@ const ViewSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1904,7 +3189,7 @@ const ViewSchema: Record<string, unknown> = {
         ],
         "operationId": "updateView",
         "summary": "Update a view",
-        "description": "Updates an existing view with new filters, metadata, or visibility.",
+        "description": "Changes the sent properties of a view and keeps the others. Takes edit access to the view; changing its visibility is sharing it.",
         "parameters": [
           {
             "name": "viewId",
@@ -1928,20 +3213,19 @@ const ViewSchema: Record<string, unknown> = {
           }
         ],
         "requestBody": {
-          "description": "Body for creating or updating a view",
+          "description": "The properties of a view to change",
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "description": "Payload for creating or updating a view.",
-                "required": [
-                  "name"
-                ],
+                "additionalProperties": false,
+                "minProperties": 1,
+                "description": "Partial update of a view. Send at least one property. An omitted property keeps its stored value, so changing only the visibility sends only visibility, and an empty filters or metadata object clears it.",
                 "properties": {
                   "name": {
                     "type": "string",
-                    "description": "Display name of the view.",
+                    "description": "New display name of the view.",
                     "maxLength": 255,
                     "minLength": 1,
                     "x-oapi-codegen-extra-tags": {
@@ -1949,29 +3233,79 @@ const ViewSchema: Record<string, unknown> = {
                     }
                   },
                   "filters": {
+                    "description": "New filter configuration for this view.",
+                    "x-go-type-skip-optional-pointer": true,
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "filters,omitzero"
+                    },
                     "type": "object",
-                    "description": "Filter configuration for this view.",
+                    "additionalProperties": true,
+                    "properties": {
+                      "k8sclusterIds": {
+                        "type": "array",
+                        "description": "Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling.",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "kinds": {
+                        "type": "array",
+                        "description": "Resource kinds included in the view.",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "models": {
+                        "type": "array",
+                        "description": "Meshery models included in the view.",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "namespaces": {
+                        "type": "array",
+                        "description": "Kubernetes namespaces included in the view.",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "labels": {
+                        "type": "array",
+                        "description": "Label selectors in key=value form.",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "search": {
+                        "type": "string",
+                        "description": "Optional text used to filter resources in the view.",
+                        "maxLength": 255
+                      }
+                    },
                     "x-go-type": "core.Map",
                     "x-go-type-import": {
                       "path": "github.com/meshery/schemas/models/core",
                       "name": "core"
-                    },
-                    "x-go-type-skip-optional-pointer": true,
-                    "x-oapi-codegen-extra-tags": {
-                      "json": "filters,omitempty"
                     }
                   },
                   "visibility": {
-                    "type": "string",
-                    "description": "Visibility level of the view.",
-                    "maxLength": 255,
+                    "description": "New visibility. public is view-only.",
                     "x-oapi-codegen-extra-tags": {
                       "json": "visibility,omitempty"
-                    }
+                    },
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "public",
+                      "published"
+                    ],
+                    "x-go-type-skip-optional-pointer": true
                   },
                   "metadata": {
                     "type": "object",
-                    "description": "Metadata associated with the view.",
+                    "additionalProperties": true,
+                    "description": "New metadata of the view.",
                     "x-go-type": "core.Map",
                     "x-go-type-import": {
                       "path": "github.com/meshery/schemas/models/core",
@@ -1979,7 +3313,7 @@ const ViewSchema: Record<string, unknown> = {
                     },
                     "x-go-type-skip-optional-pointer": true,
                     "x-oapi-codegen-extra-tags": {
-                      "json": "metadata,omitempty"
+                      "json": "metadata,omitzero"
                     }
                   }
                 }
@@ -2046,33 +3380,82 @@ const ViewSchema: Record<string, unknown> = {
                       }
                     },
                     "visibility": {
-                      "type": "string",
-                      "description": "Visibility level of the view.",
-                      "maxLength": 255,
+                      "description": "Who may view the view. public is view-only; editing is reported by canEdit.",
                       "x-order": 3,
                       "x-go-type-skip-optional-pointer": true,
                       "x-oapi-codegen-extra-tags": {
                         "db": "visibility",
                         "json": "visibility"
-                      }
+                      },
+                      "type": "string",
+                      "enum": [
+                        "private",
+                        "public",
+                        "published"
+                      ]
                     },
                     "filters": {
-                      "type": "object",
                       "description": "Filter configuration that defines which resources this view displays.",
-                      "x-go-type": "core.Map",
-                      "x-go-type-import": {
-                        "path": "github.com/meshery/schemas/models/core",
-                        "name": "core"
-                      },
                       "x-go-type-skip-optional-pointer": true,
                       "x-order": 4,
                       "x-oapi-codegen-extra-tags": {
                         "db": "filters",
                         "json": "filters"
+                      },
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "k8sclusterIds": {
+                          "type": "array",
+                          "description": "Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling.",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "kinds": {
+                          "type": "array",
+                          "description": "Resource kinds included in the view.",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "models": {
+                          "type": "array",
+                          "description": "Meshery models included in the view.",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "namespaces": {
+                          "type": "array",
+                          "description": "Kubernetes namespaces included in the view.",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "labels": {
+                          "type": "array",
+                          "description": "Label selectors in key=value form.",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "search": {
+                          "type": "string",
+                          "description": "Optional text used to filter resources in the view.",
+                          "maxLength": 255
+                        }
+                      },
+                      "x-go-type": "core.Map",
+                      "x-go-type-import": {
+                        "path": "github.com/meshery/schemas/models/core",
+                        "name": "core"
                       }
                     },
                     "metadata": {
                       "type": "object",
+                      "additionalProperties": true,
                       "description": "Additional metadata associated with the view.",
                       "x-go-type": "core.Map",
                       "x-go-type-import": {
@@ -2141,6 +3524,16 @@ const ViewSchema: Record<string, unknown> = {
                         "json": "deletedAt,omitempty"
                       },
                       "x-order": 9
+                    },
+                    "canEdit": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canEdit,omitempty"
+                      },
+                      "x-order": 10
                     }
                   }
                 }
@@ -2158,11 +3551,229 @@ const ViewSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -2236,11 +3847,115 @@ const ViewSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }

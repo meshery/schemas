@@ -61,6 +61,9 @@ type MesheryView struct {
 
 	// DeletedAt SQL null Timestamp to handle null values of time.
 	DeletedAt core.NullTime `db:"deleted_at" json:"deleted_at,omitempty" yaml:"deleted_at"`
+
+	// CanEdit Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+	CanEdit *bool `db:"-" json:"canEdit,omitempty" yaml:"canEdit,omitempty"`
 }
 
 // MesheryViewPage Paginated list of views with location enrichment.
@@ -75,6 +78,9 @@ type MesheryViewPage struct {
 
 // MesheryViewWithLocation A view enriched with the workspace and organization it belongs to.
 type MesheryViewWithLocation struct {
+	// CanEdit Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+	CanEdit *bool `db:"-" json:"canEdit,omitempty" yaml:"canEdit,omitempty"`
+
 	// CreatedAt Timestamp when the resource was created.
 	CreatedAt core.CreatedAt `db:"created_at" json:"created_at,omitempty" yaml:"created_at,omitempty"`
 

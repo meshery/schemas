@@ -14,9 +14,6 @@ func (m MapObject) GormDataType() string {
 
 // Value implements the driver.Valuer interface, serializing MapObject as a JSON string.
 func (m MapObject) Value() (driver.Value, error) {
-	if m == nil {
-		return nil, nil
-	}
 	b, err := json.Marshal(m)
 	if err != nil {
 		return nil, err

@@ -41,7 +41,6 @@ const RelationshipSchema: Record<string, unknown> = {
             "x-go-type-skip-optional-pointer": true,
             "x-order": 1,
             "x-oapi-codegen-extra-tags": {
-              "yaml": "id",
               "json": "id"
             },
             "type": "string",
@@ -55,7 +54,6 @@ const RelationshipSchema: Record<string, unknown> = {
             "description": "Specifies the version of the schema used for the relationship definition.",
             "x-order": 8,
             "x-oapi-codegen-extra-tags": {
-              "yaml": "schemaVersion",
               "json": "schemaVersion"
             },
             "type": "string",
@@ -75,7 +73,6 @@ const RelationshipSchema: Record<string, unknown> = {
             "description": "Specifies the version of the relationship definition.",
             "x-order": 13,
             "x-oapi-codegen-extra-tags": {
-              "yaml": "version",
               "json": "version"
             },
             "type": "string",
@@ -266,65 +263,7 @@ const RelationshipSchema: Record<string, unknown> = {
                   "description": "Metadata contains additional information associated with the capability. Extension point.",
                   "additionalProperties": true
                 }
-              },
-              "default": [
-                {
-                  "description": "Configure the visual styles for the component",
-                  "displayName": "Styling",
-                  "entityState": [
-                    "declaration"
-                  ],
-                  "key": "",
-                  "kind": "mutate",
-                  "schemaVersion": "capability.meshery.io/v1beta1",
-                  "status": "enabled",
-                  "subType": "",
-                  "type": "style",
-                  "version": "0.7.0"
-                },
-                {
-                  "description": "Change the shape of the component",
-                  "displayName": "Change Shape",
-                  "entityState": [
-                    "declaration"
-                  ],
-                  "key": "",
-                  "kind": "mutate",
-                  "schemaVersion": "capability.meshery.io/v1beta1",
-                  "status": "enabled",
-                  "subType": "shape",
-                  "type": "style",
-                  "version": "0.7.0"
-                },
-                {
-                  "description": "Drag and Drop a component into a parent component in graph view",
-                  "displayName": "Compound Drag And Drop",
-                  "entityState": [
-                    "declaration"
-                  ],
-                  "key": "",
-                  "kind": "interaction",
-                  "schemaVersion": "capability.meshery.io/v1beta1",
-                  "status": "enabled",
-                  "subType": "compoundDnd",
-                  "type": "graph",
-                  "version": "0.7.0"
-                },
-                {
-                  "description": "Add text to nodes body",
-                  "displayName": "Body Text",
-                  "entityState": [
-                    "declaration"
-                  ],
-                  "key": "",
-                  "kind": "mutate",
-                  "schemaVersion": "capability.meshery.io/v1beta1",
-                  "status": "enabled",
-                  "subType": "body-text",
-                  "type": "style",
-                  "version": "0.7.0"
-                }
-              ]
+              }
             },
             "x-oapi-codegen-extra-tags": {
               "yaml": "capabilities",
@@ -709,7 +648,6 @@ const RelationshipSchema: Record<string, unknown> = {
             "x-order": 6,
             "description": "Model Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models",
             "x-oapi-codegen-extra-tags": {
-              "yaml": "model",
               "json": "model",
               "gorm": "type:bytes;serializer:json"
             },
@@ -828,7 +766,6 @@ const RelationshipSchema: Record<string, unknown> = {
             "x-order": 9,
             "x-oapi-codegen-extra-tags": {
               "gorm": "type:bytes;serializer:json",
-              "yaml": "selectors,omitempty",
               "json": "selectors,omitempty"
             },
             "type": "array",

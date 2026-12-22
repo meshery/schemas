@@ -26,11 +26,18 @@ paths:
         - users
       operationId: getUsersForOrg
       summary: Get organization users
-      description: Returns organization users, optionally filtered by team membership.
+      description: >-
+        Returns organization users, optionally filtered by team membership.
+        Optional keyset paging (`cursor` and `limit`, docs/http-api-design.md)
+        orders rows by `lastLoginTime DESC NULLS LAST, id ASC` and returns
+        `nextCursor`; omitting both keeps offset paging unchanged. Combining
+        `cursor` or `limit` with `page`, `pageSize`, or `order` answers 400.
       parameters:
         - $ref: "#/components/parameters/orgId"
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
         - $ref: "#/components/parameters/search"
         - $ref: "#/components/parameters/order"
         - $ref: "#/components/parameters/filter"
@@ -45,7 +52,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -73,6 +80,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/User"
+        "301":
+          description: Merged-away user ID; redirects to the surviving canonical account's equivalent profile path
+          headers:
+            Location:
+              description: URL of the surviving canonical account's equivalent profile path
+              schema:
+                type: string
+                format: uri
         "400":
           $ref: "#/components/responses/400"
         "401":
@@ -90,7 +105,19 @@ paths:
       tags:
         - users
       operationId: getUser
+      x-mcp:
+        expose: true
+        title: Get the current user profile
+        scope: account:read
+        outputSchema: "#/components/schemas/UserIdentity"
+        description: >-
+          Read-only. Returns who the signed-in user is and where they may act: their `id`, `firstName` and `lastName`, the organization they last selected (`preferences.selectedOrganizationId`), and every organization they are a live member of with the names of their roles in it (`organizations.organizationsWithRoles`, each with `id`, `name`, `description` and `roleNames`). Use an organization `id` as the `organizationId` argument of another tool, and the user `id` as `userId` of `getProfiles` to find the profile that represents the user. A null `organizationsWithRoles` means the memberships could not be read, not that there are none. No email address, social account, login time or other personal detail reaches this tool. It needs no organization. An `X-Current-Orgid` that is not a UUID answers 400.
       summary: Get current user profile
+      description: >
+        Returns the profile of the signed-in user. An `X-Current-Orgid`
+        that is not a UUID answers 400.
+      parameters:
+        - $ref: "#/components/parameters/currentOrgId"
       responses:
         "200":
           description: Current user profile and role context
@@ -98,10 +125,44 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/identity/users/preferences:
+    put:
+      x-internal: ["cloud"]
+      tags:
+        - users
+      operationId: updateUserPreferences
+      summary: Update the current user's preferences
+      description: >-
+        Merges the payload onto the signed-in user's stored preferences. A key
+        the payload names replaces the stored value; a key it leaves out keeps
+        the stored value. Setting selectedOrganizationId switches the
+        organization the user's session has selected, as Meshery Cloud's and
+        Meshery's organization switchers do. Badges are server-owned and are
+        never changed through this operation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreferencePayload"
+      responses:
+        "201":
+          description: Preferences updated
+        "401":
+          $ref: "#/components/responses/401"
         "500":
           $ref: "#/components/responses/500"
 
@@ -124,7 +185,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProfileOverview"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "500":
@@ -142,7 +203,10 @@ paths:
         Accessible without authentication; sensitive event categories are
         filtered out and email addresses are redacted unless the caller is a
         provider admin or is viewing their own profile. Pagination beyond the
-        first page requires provider-admin privileges.
+        first page requires provider-admin privileges. A retired account is
+        not served: an id with no recorded successor answers 404, and a
+        merged-away id redirects (301) to the surviving canonical account's
+        equivalent path.
       security: []
       parameters:
         - $ref: "#/components/parameters/userId"
@@ -176,8 +240,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RecentActivityPage"
+        "301":
+          description: Merged-away user ID; redirects to the surviving canonical account's equivalent activity path
+          headers:
+            Location:
+              description: URL of the surviving canonical account's equivalent activity path
+              schema:
+                type: string
+                format: uri
         "400":
           $ref: "#/components/responses/400"
+        "404":
+          $ref: "#/components/responses/404"
         "500":
           $ref: "#/components/responses/500"
 
@@ -202,7 +276,7 @@ paths:
         "200":
           description: Mention notifications dispatched
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "500":
@@ -234,7 +308,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/AnonymousFlowResponse"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "500":
@@ -306,7 +380,7 @@ paths:
                 items:
                   $ref: "#/components/schemas/UserEmailAddress"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -373,7 +447,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -384,6 +458,8 @@ paths:
           $ref: "#/components/responses/500"
 components:
   responses:
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
     400:
       $ref: "../core/api.yml#/components/responses/400"
     401:
@@ -407,8 +483,16 @@ components:
         text/plain:
           schema:
             type: string
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
 
   parameters:
+    currentOrgId:
+      $ref: "../core/api.yml#/components/parameters/currentOrgId"
+    cursor:
+      $ref: "../core/api.yml#/components/parameters/cursor"
+    limit:
+      $ref: "../core/api.yml#/components/parameters/limit"
     id:
       name: id
       in: path
@@ -474,7 +558,6 @@ components:
         - provider
         - email
         - firstName
-        - lastName
         - status
         - createdAt
         - updatedAt
@@ -529,10 +612,10 @@ components:
         lastName:
           type: string
           maxLength: 300
-          description: User's last name
+          description: User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).
           x-oapi-codegen-extra-tags:
             db: "last_name"
-            json: "lastName"
+            json: "lastName,omitempty"
         avatarUrl:
           type: string
           format: uri
@@ -664,7 +747,12 @@ components:
           properties:
             teamsWithRoles:
               type: array
-              description: Team memberships for the user with their assigned roles.
+              nullable: true
+              description: >-
+                Team memberships for the user with their assigned roles. null
+                means the team memberships were not measured: the read failed,
+                so the list is unknown. An empty array is only ever a measured
+                absence of memberships.
               items:
                 $ref: "#/components/schemas/TeamWithRoles"
               x-oapi-codegen-extra-tags:
@@ -672,7 +760,12 @@ components:
                 json: "teamsWithRoles"
             totalCount:
               type: integer
-              description: Total number of team memberships returned for the user.
+              nullable: true
+              description: >-
+                Total number of team memberships for the user. null means the
+                count was not measured: the membership read failed, so the
+                value is unknown and must be presented as unknown, never as 0.
+                A number, including 0, is always a measured value.
               minimum: 0
               x-oapi-codegen-extra-tags:
                 db: "total_count"
@@ -686,7 +779,12 @@ components:
           properties:
             organizationsWithRoles:
               type: array
-              description: Organization memberships for the user with their assigned roles.
+              nullable: true
+              description: >-
+                Organization memberships for the user with their assigned
+                roles. null means the organization memberships were not
+                measured: the read failed, so the list is unknown. An empty
+                array is only ever a measured absence of memberships.
               items:
                 $ref: "#/components/schemas/OrganizationWithRoles"
               x-oapi-codegen-extra-tags:
@@ -694,7 +792,12 @@ components:
                 json: "organizationsWithRoles"
             totalCount:
               type: integer
-              description: Total number of organization memberships returned for the user.
+              nullable: true
+              description: >-
+                Total number of organization memberships for the user. null
+                means the count was not measured: the membership read failed,
+                so the value is unknown and must be presented as unknown, never
+                as 0. A number, including 0, is always a measured value.
               minimum: 0
               x-oapi-codegen-extra-tags:
                 db: "total_count"
@@ -778,6 +881,110 @@ components:
           x-oapi-codegen-extra-tags:
             db: "deleted_at"
             json: "deletedAt"
+
+    UserIdentity:
+      type: object
+      description: >-
+        The signed-in user as a hosted MCP tool returns them (the
+        `outputSchema` of getUser): a projection of User that keeps the
+        user's id and name, the selected organization and the organization
+        memberships with role names, and drops every other personal detail
+        (email, avatar, bio, location, socials, login and terms times,
+        provider) and every other preference (dashboards, Grafana and
+        Prometheus settings and their URLs, remote provider preferences).
+      additionalProperties: false
+      required:
+        - id
+        - firstName
+      properties:
+        id:
+          $ref: "../core/api.yml#/components/schemas/Uuid"
+          description: Unique identifier for the user.
+          x-go-name: ID
+        firstName:
+          type: string
+          description: User's first name.
+        lastName:
+          type: string
+          description: User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).
+        preferences:
+          $ref: "#/components/schemas/UserIdentityPreferences"
+          x-go-type: UserIdentityPreferences
+        organizations:
+          $ref: "#/components/schemas/UserIdentityOrganizations"
+          x-go-type: UserIdentityOrganizations
+
+    UserIdentityPreferences:
+      type: object
+      description: >-
+        The one preference UserIdentity carries: the organization the user
+        last selected.
+      additionalProperties: false
+      properties:
+        selectedOrganizationId:
+          type: string
+          format: uuid
+          maxLength: 500
+          description: >-
+            The organization the user last selected; the call acts in it when
+            no organization is named and the user is still a live member of
+            it.
+
+    UserIdentityOrganizations:
+      type: object
+      description: >-
+        The organizations the user is a live member of, each with the names
+        of the user's roles in it.
+      additionalProperties: false
+      properties:
+        organizationsWithRoles:
+          type: array
+          nullable: true
+          description: >-
+            Organization memberships with the user's role names. null means
+            the memberships were not measured: the read failed, so the list
+            is unknown. An empty array is a measured absence of memberships.
+          items:
+            x-go-type: OrganizationMembership
+            $ref: "#/components/schemas/OrganizationMembership"
+        totalCount:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: >-
+            Number of organization memberships. null means the count was not
+            measured.
+
+    OrganizationMembership:
+      type: object
+      description: >-
+        One organization the user is a member of, with the names of the
+        user's roles in it: a projection of OrganizationWithRoles that drops
+        the location, owner and timestamps.
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - roleNames
+      properties:
+        id:
+          $ref: "../core/api.yml#/components/schemas/Uuid"
+          description: Unique identifier of the organization.
+          x-go-name: ID
+        name:
+          type: string
+          description: Name of the organization.
+        description:
+          type: string
+          description: Human readable description of the organization.
+        roleNames:
+          type: array
+          x-go-type-skip-optional-pointer: true
+          description: >-
+            Names of the roles assigned to the user within this organization.
+            Free-form, user-generated role names; not a fixed enumeration.
+          items:
+            type: string
 
     OrganizationWithRoles:
       type: object
@@ -986,6 +1193,14 @@ components:
           items:
             $ref: "#/components/schemas/User"
           description: The data of the userspageforadmin.
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: >-
+            Opaque keyset cursor for the next page when paged with `cursor` or
+            `limit`. Send it back unchanged as `cursor` with the same filters;
+            null or omitted on the last cursor page, and omitted in offset mode.
 
     UsersPageForNonAdmin:
       type: object
@@ -1062,6 +1277,59 @@ components:
         selectedOrganizationId:
           type: string
           description: ID of the associated selectedOrganization.
+          maxLength: 500
+          format: uuid
+        selectedWorkspaceForOrganizations:
+          type: object
+          additionalProperties:
+            type: string
+          description: The selected workspace for organizations of the preference.
+        usersExtensionPreferences:
+          type: object
+          additionalProperties: true
+          description: The users extension preferences of the preference.
+        remoteProviderPreferences:
+          type: object
+          additionalProperties: true
+          description: The remote provider preferences of the preference.
+
+    PreferencePayload:
+      type: object
+      description: >-
+        The client-settable fields of Preference for updateUserPreferences.
+        Every field is optional: the server merges the ones present onto the
+        stored preferences and keeps the rest. updatedAt is server-recorded and
+        is not settable.
+      additionalProperties: false
+      properties:
+        meshAdapters:
+          type: array
+          items:
+            x-go-type: Adapter
+            $ref: "#/components/schemas/Adapter"
+          description: The mesh adapters of the preference.
+        grafana:
+          x-go-type: Grafana
+          $ref: "#/components/schemas/Grafana"
+        prometheus:
+          x-go-type: Prometheus
+          $ref: "#/components/schemas/Prometheus"
+        loadTestPrefs:
+          x-go-type: LoadTestPreferences
+          $ref: "#/components/schemas/LoadTestPreferences"
+        anonymousUsageStats:
+          type: boolean
+          description: The anonymous usage stats of the preference.
+        anonymousPerfResults:
+          type: boolean
+          description: The anonymous perf results of the preference.
+        dashboardPreferences:
+          type: object
+          additionalProperties: true
+          description: The dashboard preferences of the preference.
+        selectedOrganizationId:
+          type: string
+          description: ID of the organization to make the session's selected organization.
           maxLength: 500
           format: uuid
         selectedWorkspaceForOrganizations:

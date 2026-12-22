@@ -62,8 +62,8 @@ type MesheryDesignPage struct {
 // MesheryView A view enriched with the workspace and organization it belongs to.
 type MesheryView = viewv1beta1.MesheryViewWithLocation
 
-// Page defines model for page.
-type Page = string
+// MesheryViewPage Paginated list of views with location enrichment.
+type MesheryViewPage = viewv1beta1.MesheryViewPage
 
 // Workspace A workspace is a logical grouping of resources within an organization. Workspaces provide a way to organize environments, designs, teams, and views. Learn more at https://docs.meshery.io/concepts/logical/workspaces
 type Workspace struct {
@@ -245,8 +245,8 @@ type Filter = string
 // Order defines model for order.
 type Order = string
 
-// CorePage defines model for page.
-type CorePage = string
+// Page defines model for page.
+type Page = string
 
 // Pagesize defines model for pagesize.
 type Pagesize = string

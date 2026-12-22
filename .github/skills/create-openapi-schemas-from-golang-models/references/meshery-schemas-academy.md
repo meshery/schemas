@@ -101,7 +101,12 @@ func (test *Quiz) Scan(value interface{}) error {
     if err != nil {
         return err
     }
-    return core.MapToStruct(mapVal, test)
+    var decoded Quiz
+    if err := core.MapToStruct(mapVal, &decoded); err != nil {
+        return err
+    }
+    *test = decoded
+    return nil
 }
 
 func (test Quiz) Value() (driver.Value, error) {

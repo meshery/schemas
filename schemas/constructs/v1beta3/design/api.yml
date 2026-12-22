@@ -16,6 +16,8 @@ security:
 tags:
   - name: designs
     description: Operations related to designs and infrastructure patterns
+  - name: github
+    description: GitHub repository reads that back design import and remap
 paths:
   /api/content/patterns:
     get:
@@ -76,7 +78,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/MesheryPatternPage"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "500":
           $ref: "#/components/responses/500"
     post:
@@ -85,7 +87,10 @@ paths:
         - designs
       summary: Save design
       operationId: upsertPattern
-      description: Creates or updates an infrastructure design.
+      description: >
+        Creates or updates an infrastructure design. The server assigns
+        `organizationId` from the session organization; clients do not send
+        it. On update the organization stays the one assigned at create.
       requestBody:
         required: true
         content:
@@ -102,7 +107,9 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
         "500":
           $ref: "#/components/responses/500"
 
@@ -126,7 +133,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "500":
           $ref: "#/components/responses/500"
 
@@ -153,7 +160,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/MesheryPattern"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -170,7 +177,7 @@ paths:
         "204":
           description: Design deleted
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -186,6 +193,12 @@ paths:
       description: Creates a copy of an existing design.
       parameters:
         - $ref: "#/components/parameters/designId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MesheryPatternClonePayload"
       responses:
         "200":
           description: Design cloned
@@ -196,7 +209,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -220,7 +233,7 @@ paths:
               schema:
                 type: string
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -260,11 +273,143 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
         "404":
           $ref: "#/components/responses/404"
         "500":
           $ref: "#/components/responses/500"
+
+  /api/content/patterns/refresh/{designId}:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - designs
+      summary: Refresh design from its source
+      operationId: refreshPatternFromSource
+      description: >
+        Re-fetches the source file recorded in the design's `location`
+        (`type: github`, `host: github.com/<owner>/<repo>`, `path`, optional
+        `branch`; an empty branch means the repository's default branch),
+        re-identifies it, and rewrites the design's content in place under the
+        same design ID. A Meshery Design source replaces `patternFile`; any other
+        source type (Helm Chart, Kubernetes Manifest, Docker Compose) replaces
+        `sourceContent` and clears `patternFile`, so Meshery reconverts it the
+        next time the design is opened - exactly the state a first import leaves.
+        Only the design's owner may refresh it. No request body.
+        Denials: `404` answers both "no such design" and "not the caller's
+        design" with the same body by design, so the route is not an existence
+        oracle;
+        `403` means the repository is not reachable through one of the
+        caller's verified GitHub App installations - the installations GitHub
+        lists for the caller's own GitHub account when they authorize the App.
+        The refusal is deliberately uniform: the App not being installed on
+        the repository's account and its being installed there for someone
+        else answer the same body, so the route does not reveal where the App
+        is installed. A distinct `403` whose MeshKit error asks for re-authorization means
+        the caller's GitHub connection predates verification; re-authorize it
+        (see `startGithubAuthorization`) before use;
+        `409` means the design has no
+        refreshable source (`location.type` is not `github`, or `host`/`path`
+        is missing) or its source path no longer resolves to an importable
+        file; `502` means GitHub could not be reached or rejected the request.
+        The server resolves the tracked ref to a commit, reads the file at
+        that commit, and records it in `location.commitSha`.
+      parameters:
+        - $ref: "#/components/parameters/designId"
+      responses:
+        "200":
+          description: >
+            Design refreshed. `sourceContent` and `patternFile` are omitted
+            from the response body (they can be megabytes), as on import.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MesheryPattern"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/409"
+        "500":
+          $ref: "#/components/responses/500"
+        "502":
+          $ref: "#/components/responses/MeshkitError502"
+
+  /api/content/patterns/{designId}/source:
+    patch:
+      x-internal: ["cloud"]
+      tags:
+        - designs
+      summary: Remap a design's GitHub source
+      operationId: updatePatternSource
+      description: >
+        Re-points the design's source binding - the GitHub file its `location`
+        records and `refreshPatternFromSource` re-reads - at another repository,
+        path or ref. The design's content is not changed: call
+        `refreshPatternFromSource` afterwards to replace it from the new source.
+        The server resolves `ref` to a commit and confirms that `path` names an
+        importable file at that commit before it writes anything, so a binding
+        that a refresh could not read is never stored. It writes `location` as
+        `type: github`, `host`, `path` and `branch` (= `ref`). When the binding
+        changes, `location.commitSha` is removed, because the stored content
+        was not read from the new source; it is kept when the request names the
+        binding the design already has. A design with no GitHub source (an
+        upload or URL import) may be bound to one; it becomes refreshable.
+        Only the design's owner may remap it.
+        Denials: `404` answers "no such design", "not the caller's design" and
+        "connectionId is not the caller's own live GitHub connection" with the
+        same body, so the route is not an existence oracle;
+        `403` means the repository is not reachable through one of the
+        caller's verified GitHub App installations - the installations GitHub
+        lists for the caller's own GitHub account when they authorize the App.
+        The refusal is deliberately uniform: the App not being installed on
+        the repository's account and its being installed there for someone
+        else answer the same body, so the route does not reveal where the App
+        is installed. A distinct `403` whose MeshKit error asks for re-authorization means
+        the caller's GitHub connection predates verification; re-authorize it
+        (see `startGithubAuthorization`) before use;
+        `409` means `ref` does not resolve to a commit, or `path` does not name
+        an importable file at it (missing, a directory, or not a supported
+        format); `502` means GitHub could not be reached or rejected the
+        request.
+      parameters:
+        - $ref: "#/components/parameters/designId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DesignSourceBindingPayload"
+      responses:
+        "200":
+          description: >
+            Source binding updated. `sourceContent` and `patternFile` are
+            omitted from the response body, as on refresh and import.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MesheryPattern"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/409"
+        "500":
+          $ref: "#/components/responses/500"
+        "502":
+          $ref: "#/components/responses/MeshkitError502"
 
   /api/pattern/import:
     post:
@@ -302,6 +447,176 @@ paths:
           $ref: "#/components/responses/401"
         "500":
           description: Internal server error
+
+  # The two GitHub import operations below are served by Meshery Cloud's GitHub
+  # integration, but they read and write designs, so they live in this construct
+  # and carry its `designs` tag. RTK cache tags are namespaced by the declaring
+  # construct's `info.title` (build/bundle-openapi.js prefixTags), so only here
+  # do they share the `Design_designs` tag with getPatterns, deletePattern,
+  # refreshPatternFromSource and updatePatternSource - an import, a refresh or
+  # a remap refetches the design lists, and a delete, refresh or remap
+  # refetches the imported-designs inventory. The branch list that follows them
+  # reads only GitHub, so it carries the `github` tag instead: a design write
+  # must not refetch it.
+  /api/integrations/github/designs/{connectionId}:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - designs
+      summary: List designs imported from GitHub
+      operationId: getGithubImportedDesigns
+      description: >
+        Returns the designs owned by the GitHub connection's owner whose
+        `location.type` is `github` - every design imported (or refreshed)
+        from GitHub - newest first. The inventory is owner-wide, not scoped
+        to the connection: Meshery Cloud keeps one GitHub App connection per
+        user, and the connection only authorizes the read. Use `repository`
+        to narrow it. `location` carries `host` (github.com/<owner>/<repo>),
+        `path` and `branch` (empty = the repository's default branch).
+        `patternFile` and `sourceContent` are not projected. Only the
+        connection's owner may list it, as only a design's owner may refresh
+        it: a caller who does not own the connection gets 404 regardless of
+        any all-organizations scope, with the same body as "no such
+        connection", so private designs are never listed to another user.
+      parameters:
+        - $ref: "#/components/parameters/connectionId"
+        - name: repository
+          in: query
+          required: false
+          description: Restrict to one repository, as `<owner>/<repo>` (case-insensitive).
+          schema:
+            type: string
+            maxLength: 512
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/pageSize"
+      responses:
+        "200":
+          description: Imported designs page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MesheryPatternPage"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "404":
+          $ref: "#/components/responses/404"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/integrations/github/import/{connectionId}:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - designs
+      summary: Import files from a GitHub repository as designs
+      operationId: importGithubRepository
+      description: >
+        Imports the selected files (a selected directory is walked recursively)
+        from one repository reachable through the caller's GitHub App
+        connection. Matching is idempotent: a file whose
+        (owner, location.type, location.host, location.path, location.branch)
+        already identifies one of the caller's designs is handled per
+        `onExisting`. `connectionId` must name the caller's own live GitHub
+        connection (404 otherwise).
+        `403` means the repository is not reachable through one of the
+        caller's verified GitHub App installations - the installations GitHub
+        lists for the caller's own GitHub account when they authorize the App.
+        The refusal is deliberately uniform: the App not being installed on
+        the repository's account and its being installed there for someone
+        else answer the same body, so the route does not reveal where the App
+        is installed. A distinct `403` whose MeshKit error asks for re-authorization means
+        the caller's GitHub connection predates verification; re-authorize it
+        (see `startGithubAuthorization`) before use;
+        `502` means GitHub could
+        not be reached or rejected the request. Each imported or updated
+        design records the commit its file was read at in
+        `location.commitSha`.
+      parameters:
+        - $ref: "#/components/parameters/connectionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GithubImportPayload"
+      responses:
+        "200":
+          description: Import outcome. Per-file failures are reported in `errors`, not as a non-2xx status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GithubImportResponse"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/404"
+        "500":
+          $ref: "#/components/responses/500"
+        "502":
+          $ref: "#/components/responses/MeshkitError502"
+
+  /api/integrations/github/branches/{connectionId}:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - github
+      summary: List a repository's branches
+      operationId: getGithubRepositoryBranches
+      description: >
+        Lists the branches of one repository reachable through the caller's
+        GitHub App connection, with the repository's default branch, so a
+        client can offer the refs a design's source can track. Branch order
+        is GitHub's. `connectionId` must name the caller's own live GitHub
+        connection (404 otherwise, with the same body as "no such
+        connection").
+        `403` means the repository is not reachable through one of the
+        caller's verified GitHub App installations - the installations GitHub
+        lists for the caller's own GitHub account when they authorize the App.
+        The refusal is deliberately uniform: the App not being installed on
+        the repository's account and its being installed there for someone
+        else answer the same body, so the route does not reveal where the App
+        is installed. A distinct `403` whose MeshKit error asks for re-authorization means
+        the caller's GitHub connection predates verification; re-authorize it
+        (see `startGithubAuthorization`) before use;
+        `502` means GitHub could not be
+        reached or rejected the request.
+      parameters:
+        - $ref: "#/components/parameters/connectionId"
+        - name: repository
+          in: query
+          required: true
+          description: Repository as `<owner>/<repo>` (case-insensitive).
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 512
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/pageSize"
+      responses:
+        "200":
+          description: Repository branches page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GithubBranchPage"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/404"
+        "500":
+          $ref: "#/components/responses/500"
+        "502":
+          $ref: "#/components/responses/MeshkitError502"
 
   /api/catalog/content/{type}:
     get:
@@ -401,7 +716,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "409":
@@ -433,7 +748,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "409":
@@ -485,7 +800,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "409":
           description: Conflict
         "500":
@@ -511,7 +826,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "409":
           description: Conflict
         "500":
@@ -524,30 +839,63 @@ paths:
         - designs
       summary: Share a resource
       operationId: handleResourceShare
+      description: >-
+        Grants access to the actors listed in grantAccess, revokes access
+        from the actors listed in revokeAccess, and optionally notifies
+        the affected actors. Both lists are carried on a single request so
+        a caller can grant and revoke in the same call. An actor is a user
+        or a team, and a grant lets that user, or every member of that team,
+        edit the resource. Visibility never grants editing: public is
+        view-only.
+
+
+        Sharing takes edit access to the resource and the share permission
+        for its type. On a design whose editorsCanShare setting is false,
+        only the owner or a provider administrator may share it.
+
+
+        This one operation spans multiple resource types (design, filter,
+        view), chosen at call time by resourceType, so the generated RTK
+        Query client cannot auto-invalidate the affected resource's list
+        cache the way a single-resource-type operation would: RTK Query
+        cache tags are static per operation, derived from this operation's
+        own OpenAPI tag, not from a runtime path parameter. A caller of the
+        generated mutation must invalidate or refetch the relevant resource
+        list itself after a successful share.
       parameters:
         - name: resourceType
           in: path
           required: true
+          description: Kind of resource being shared - pattern (a design), filter or view.
           schema:
             type: string
         - name: resourceId
           in: path
           required: true
+          description: ID of the resource being shared.
           schema:
             type: string
       requestBody:
         $ref: "#/components/requestBodies/resourceSharePayload"
       responses:
         "200":
-          description: Resource access mapping
+          description: >-
+            The access records this request granted and revoked. Null when the
+            request changed no record.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ResourceAccessMapping"
+                type: array
+                nullable: true
+                items:
+                  $ref: "#/components/schemas/ResourceAccessMapping"
+                  x-go-type: ResourceAccessMapping
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -584,7 +932,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ResourceAccessActorsResponse"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -600,9 +948,12 @@ paths:
       description: |
         Shares a design (pattern), view, or filter with a list of email
         addresses. When `share` is true, the content's visibility is flipped to
-        public and an invitation email is sent to each recipient. When `share`
-        is false, visibility is reverted to private. Only the owner of the
-        content may change its sharing mode.
+        public, which lets anyone with the link view it and nobody else edit
+        it, and an invitation email is sent to each recipient. When `share`
+        is false, visibility is reverted to private. Changing the sharing
+        mode takes edit access and the share permission; on a design whose
+        editorsCanShare setting is false, only the owner or a provider
+        administrator may change it.
       requestBody:
         $ref: "#/components/requestBodies/contentSharePayload"
       responses:
@@ -611,9 +962,9 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
-          description: Caller is not the owner of the content.
+          description: Caller may not change how this content is shared.
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -644,7 +995,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/CatalogRequestsPage"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "500":
           $ref: "#/components/responses/500"
 components:
@@ -661,14 +1012,29 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/401"
     404:
       $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    409:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/409"
     500:
       $ref: "../../v1beta2/core/api.yml#/components/responses/500"
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
+    MeshkitError403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
+    MeshkitError502:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError502"
 
   parameters:
     designId:
       name: designId
       in: path
       description: Design (Pattern) ID
+      required: true
+      schema:
+        $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+    connectionId:
+      name: connectionId
+      in: path
+      description: ID of a GitHub App connection.
       required: true
       schema:
         $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
@@ -710,7 +1076,13 @@ components:
 
     MesheryPattern:
       type: object
-      description: Server-returned design (pattern) resource as persisted by meshery-cloud.
+      description: >
+        Server-returned design (pattern) resource as persisted in
+        `meshery_patterns`. `organizationId` is required and read-only: the
+        server assigns it from the session organization and clients never
+        send it.
+      required:
+        - organizationId
       properties:
         id:
           $ref: "../../v1beta2/core/api.yml#/components/schemas/Id"
@@ -730,6 +1102,20 @@ components:
           description: Owning user ID.
           x-oapi-codegen-extra-tags:
             db: owner
+        organizationId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: >
+            The organization the design belongs to. The server sets it from
+            the session organization (`X-Current-Orgid`, or the caller's
+            selected organization) on create, including import. Never accepted
+            from clients. A workspace this design is assigned to must belong
+            to this same organization.
+          readOnly: true
+          x-go-name: OrganizationID
+          x-go-type-skip-optional-pointer: true
+          x-oapi-codegen-extra-tags:
+            db: organization_id
+            json: organizationId
         user:
           $ref: "../../v1beta2/user/api.yml#/components/schemas/User"
           description: >
@@ -747,7 +1133,10 @@ components:
             db: "-"
         location:
           $ref: "../../v1beta2/core/api.yml#/components/schemas/MapObject"
-          description: Optional structured location metadata (branch, host, path, ...).
+          description: >
+            Optional structured location metadata (branch, host, path, ...).
+            For a design bound to a GitHub source the keys are those of
+            DesignSourceLocation, including commitSha.
         patternFile:
           type: string
           description: >
@@ -766,10 +1155,11 @@ components:
         visibility:
           type: string
           description: >
-            Visibility scope of the design — controls whether non-owners
-            may read or list it. `private` is owner-only, `public` is
-            readable by anyone in the org, and `published` is visible in
-            the catalog.
+            Who may view the design. `private` is limited to its owner,
+            provider administrators and the people and teams it is shared
+            with. `public` lets anyone with the link view it, and is
+            view-only: it never lets anyone edit. `published` is listed in
+            the catalog. Editing is reported by canEdit.
           enum:
             - private
             - public
@@ -778,6 +1168,31 @@ components:
           maxLength: 32
           x-oapi-codegen-extra-tags:
             db: visibility
+        canEdit:
+          type: boolean
+          readOnly: true
+          description: >
+            Server-computed: whether the caller may change this design -
+            true for its owner, a provider administrator, and a person or
+            team member named by a live access record, whatever the
+            visibility. Never accepted from clients. Absent when the server
+            does not report it.
+          x-oapi-codegen-extra-tags:
+            db: "-"
+            json: "canEdit,omitempty"
+        canShare:
+          type: boolean
+          readOnly: true
+          description: >
+            Server-computed, on single-design reads only: whether the caller
+            may share this design and change its visibility. Takes edit
+            access and the share permission, and, when the design's
+            editorsCanShare setting is false, being its owner or a provider
+            administrator. Never accepted from clients. Absent on lists and
+            when the server does not report it.
+          x-oapi-codegen-extra-tags:
+            db: "-"
+            json: "canShare,omitempty"
         designType:
           type: string
           description: >
@@ -914,16 +1329,30 @@ components:
             x-go-type: DeletePatternModel
           description: Designs targeted for deletion.
 
+    MesheryPatternClonePayload:
+      type: object
+      description: >
+        Payload for cloning a design. The optional name is applied to the
+        cloned design; the server derives ownership and visibility from the
+        request context.
+      properties:
+        name:
+          type: string
+          description: Optional name to apply to the cloned design.
+          minLength: 1
+          maxLength: 255
+
     MesheryPatternPayload:
       type: object
       description: >
         Client-settable subset of the design (pattern) entity used as the
         body of the inner `patternData` envelope on
-        POST /api/content/patterns. Server-generated fields (createdAt,
-        updatedAt, viewCount, downloadCount, cloneCount, deploymentCount,
-        shareCount, the joined `user` object, and the imported-source
-        `sourceContent` blob) are deliberately excluded — the server
-        ignores them on writes and re-projects them on the response.
+        POST /api/content/patterns. Server-generated fields (`organizationId`,
+        createdAt, updatedAt, viewCount, downloadCount, cloneCount,
+        deploymentCount, shareCount, the joined `user` object, and the
+        imported-source `sourceContent` blob) are deliberately excluded. The
+        server assigns `organizationId` from the session organization, ignores
+        any client value, and re-projects server-owned fields on the response.
       properties:
         id:
           $ref: "../../v1beta2/core/api.yml#/components/schemas/Id"
@@ -959,7 +1388,9 @@ components:
           maxLength: 16777216
         visibility:
           type: string
-          description: Visibility scope of the design.
+          description: >
+            Who may view the design - private, public (anyone with the link,
+            view-only) or published (listed in the catalog).
           enum:
             - private
             - public
@@ -1085,6 +1516,240 @@ components:
           type: string
           format: uri
           description: "A direct URL to a single file. Ensure the resource is in a supported format: Kubernetes Manifest, Helm Chart, Docker Compose, or Meshery Design."
+
+    GithubImportPayload:
+      type: object
+      description: Files to import from one repository and how to treat files that were imported before.
+      required:
+        - name
+        - paths
+      properties:
+        name:
+          type: string
+          description: Repository as `<owner>/<repo>`.
+          maxLength: 512
+        paths:
+          type: array
+          minItems: 1
+          description: >
+            Selected tree items, as served by `GET /api/integrations/github/scan`.
+            The server reads only `type` and `entry.path`; the remaining scan
+            fields are accepted and ignored.
+          items:
+            $ref: "#/components/schemas/GithubImportPath"
+            x-go-type: GithubImportPath
+        onExisting:
+          type: string
+          description: >
+            What to do with a selected file that already identifies one of the
+            caller's designs. `skip` (the default, "import new only") leaves it
+            untouched and reports it in `skippedPaths`, so a request that omits
+            `onExisting` never overwrites an existing design; `update` refreshes
+            that design in place under the same ID (idempotent import); `new`
+            imports it again as an additional design.
+          enum:
+            - update
+            - skip
+            - new
+          default: skip
+          # oapi-codegen only prefixes enum constants on collision; without
+          # explicit varnames it leaks bare `Update`, `Skip`, `New` into the
+          # Go package.
+          x-enum-varnames:
+            - GithubImportPayloadOnExistingUpdate
+            - GithubImportPayloadOnExistingSkip
+            - GithubImportPayloadOnExistingNew
+
+    GithubImportPath:
+      type: object
+      description: One selected file or directory in the repository tree.
+      required:
+        - type
+        - entry
+      properties:
+        type:
+          type: string
+          description: Tree item kind; a directory is imported recursively.
+          enum:
+            - file
+            - dir
+          x-enum-varnames:
+            - GithubImportPathTypeFile
+            - GithubImportPathTypeDir
+        entry:
+          $ref: "#/components/schemas/GithubImportPathEntry"
+      additionalProperties: true
+
+    GithubImportPathEntry:
+      type: object
+      description: >
+        The repository entry a selected tree item points at. Only `path` is
+        read; the other scan fields on the entry are accepted and ignored.
+      required:
+        - path
+      properties:
+        path:
+          type: string
+          description: Repository-relative path of the file or directory.
+          maxLength: 4096
+
+    GithubImportResponse:
+      type: object
+      description: Outcome of a GitHub repository import.
+      properties:
+        patterns:
+          type: array
+          description: >
+            Designs created or updated by this import, with `sourceContent`,
+            `patternFile` and `catalogData` omitted.
+          items:
+            $ref: "#/components/schemas/MesheryPattern"
+            x-go-type: MesheryPattern
+        updatedIds:
+          type: array
+          description: IDs (all also present in `patterns`) of designs updated in place rather than created.
+          items:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+        skippedPaths:
+          type: array
+          description: Repository-relative paths left untouched because `onExisting` was `skip` and a design already imports them.
+          items:
+            type: string
+            description: Repository-relative path of a skipped file.
+            maxLength: 4096
+        errors:
+          type: array
+          description: One Error-severity import event per selected path that failed.
+          items:
+            $ref: "../event/api.yml#/components/schemas/Event"
+            x-go-type: eventv1beta3.Event
+            x-go-type-import:
+              path: github.com/meshery/schemas/models/v1beta3/event
+              name: eventv1beta3
+
+    DesignSourceBindingPayload:
+      type: object
+      description: >
+        The GitHub file a design is bound to - what `refreshPatternFromSource`
+        re-reads.
+      required:
+        - connectionId
+        - host
+        - path
+      properties:
+        connectionId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: >
+            The caller's own live GitHub App connection, which authorizes
+            reading the repository.
+        host:
+          type: string
+          description: >
+            Repository as `github.com/<owner>/<repo>` - the same form
+            `location.host` stores.
+          pattern: '^github\.com/[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}$'
+          maxLength: 512
+        path:
+          type: string
+          description: >
+            Repository-relative path of a file (not a directory), with no
+            leading slash.
+          minLength: 1
+          maxLength: 4096
+        ref:
+          type: string
+          description: >
+            Branch or tag the binding tracks, stored as `location.branch`.
+            Empty or omitted means the repository's default branch.
+          maxLength: 255
+
+    DesignSourceLocation:
+      type: object
+      description: >
+        The keys of a design's `location` (a MapObject on MesheryPattern) when
+        the design is bound to a GitHub source. Written by
+        `importGithubRepository`, `refreshPatternFromSource` and
+        `updatePatternSource`. A design created by an upload or a URL import
+        retains no source - it carries no `github` location and cannot be
+        refreshed until it is bound to one.
+      properties:
+        type:
+          type: string
+          description: Source kind; `github` for a design bound to a GitHub file.
+          maxLength: 64
+        host:
+          type: string
+          description: Repository as `github.com/<owner>/<repo>`.
+          maxLength: 512
+        path:
+          type: string
+          description: Repository-relative path of the source file.
+          maxLength: 4096
+        branch:
+          type: string
+          description: >
+            Ref the binding tracks (a branch or tag name). Empty means the
+            repository's default branch.
+          maxLength: 255
+        commitSha:
+          type: string
+          description: >
+            The commit the design's stored content was last read from, by an
+            import or a refresh. Absent when the content was not read from the
+            current binding - after a remap without a refresh, or for a design
+            imported before commits were recorded. Compare it with the head of
+            `branch` to tell whether the source has drifted.
+          pattern: '^[0-9a-f]{40}([0-9a-f]{24})?$'
+      additionalProperties: true
+
+    GithubBranch:
+      type: object
+      description: One branch of a GitHub repository.
+      required:
+        - name
+        - commitSha
+      properties:
+        name:
+          type: string
+          description: Branch name.
+          maxLength: 255
+        commitSha:
+          type: string
+          description: Commit at the head of the branch.
+          pattern: '^[0-9a-f]{40}([0-9a-f]{24})?$'
+
+    GithubBranchPage:
+      type: object
+      description: >
+        A page of a repository's branches. GitHub does not report a total, so
+        the page says whether another follows instead of carrying a count.
+      required:
+        - defaultBranch
+        - branches
+        - page
+        - pageSize
+        - hasMore
+      properties:
+        defaultBranch:
+          type: string
+          description: The repository's default branch.
+          maxLength: 255
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/GithubBranch"
+            x-go-type: GithubBranch
+        page:
+          type: integer
+          description: Zero-based page index served.
+          minimum: 0
+        pageSize:
+          type: integer
+          description: Page size served.
+          minimum: 1
+        hasMore:
+          type: boolean
+          description: True when another page of branches follows.
 
     DesignPreferences:
       type: object
@@ -1318,9 +1983,166 @@ components:
           maxLength: 5000
       additionalProperties: true
 
+    ResourceAccessActorType:
+      type: string
+      description: >-
+        Kind of actor a resource is shared with - a single user, or a team,
+        whose members share the access.
+      enum:
+        - user
+        - team
+      x-enum-varnames:
+        - ResourceAccessActorTypeUser
+        - ResourceAccessActorTypeTeam
+
+    Actor:
+      type: object
+      additionalProperties: false
+      description: One grant or revoke target in a ResourceAccessMappingPayload.
+      required:
+        - actorId
+        - actorType
+      properties:
+        actorId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: Identifier of the user or team, as actorType says.
+          x-go-name: ActorId
+          x-oapi-codegen-extra-tags:
+            json: "actorId"
+        actorType:
+          $ref: "#/components/schemas/ResourceAccessActorType"
+          description: Whether actorId names a user or a team.
+          x-go-type: ResourceAccessActorType
+          x-go-name: ActorType
+          x-oapi-codegen-extra-tags:
+            json: "actorType"
+
+    ResourceAccessMappingPayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        Request body for POST /api/resource/{resourceType}/share/{resourceId}.
+        Send both lists, empty when there is nothing to grant or revoke, and
+        notifyUsers. The server drops a key it does not know without an
+        error, so a misspelled key reports success and changes nothing.
+      required:
+        - grantAccess
+        - revokeAccess
+        - notifyUsers
+      properties:
+        grantAccess:
+          type: array
+          description: Actors to grant access to. May be empty.
+          items:
+            $ref: "#/components/schemas/Actor"
+          x-go-name: GrantAccess
+          x-oapi-codegen-extra-tags:
+            json: "grantAccess"
+        revokeAccess:
+          type: array
+          description: Actors to revoke access from. May be empty.
+          items:
+            $ref: "#/components/schemas/Actor"
+          x-go-name: RevokeAccess
+          x-oapi-codegen-extra-tags:
+            json: "revokeAccess"
+        notifyUsers:
+          type: boolean
+          description: Whether to notify the affected actors of the change.
+          x-go-name: NotifyUsers
+          x-oapi-codegen-extra-tags:
+            json: "notifyUsers"
+        editorsCanShare:
+          type: boolean
+          description: >-
+            Sets the design's editorsCanShare setting; omit to leave it as
+            stored. Designs only, and only the owner or a provider
+            administrator may send it. A server refuses the whole request
+            with 400 when the resource is not a design, and with 403 when the
+            caller is anyone else. The answer lists access records only, so
+            read the design to confirm the stored value.
+          x-go-name: EditorsCanShare
+          x-oapi-codegen-extra-tags:
+            json: "editorsCanShare,omitempty"
+
     ResourceAccessMapping:
       type: object
-      additionalProperties: true
+      additionalProperties: false
+      description: >-
+        One access record - the grant of a resource to a user or team. A
+        revoked record is kept, with deletedAt set.
+      required:
+        - id
+        - actorId
+        - actorType
+        - resourceId
+        - resourceType
+        - owner
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: Record ID.
+          x-go-name: ID
+        actorId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: User or team the record names.
+          x-go-name: ActorId
+          x-oapi-codegen-extra-tags:
+            db: actor_id
+            json: "actorId"
+        actorType:
+          $ref: "#/components/schemas/ResourceAccessActorType"
+          description: Whether actorId names a user or a team.
+          x-go-type: ResourceAccessActorType
+          x-oapi-codegen-extra-tags:
+            db: actor_type
+            json: "actorType"
+        resourceId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: Shared resource.
+          x-go-name: ResourceId
+          x-oapi-codegen-extra-tags:
+            db: resource_id
+            json: "resourceId"
+        resourceType:
+          type: string
+          description: Kind of the shared resource - pattern (a design), filter or view.
+          maxLength: 255
+          x-oapi-codegen-extra-tags:
+            db: resource_type
+            json: "resourceType"
+        owner:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: Owner of the shared resource.
+          x-oapi-codegen-extra-tags:
+            db: owner
+            json: "owner"
+        createdAt:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Time"
+          description: When the record was created.
+          x-oapi-codegen-extra-tags:
+            db: created_at
+            json: "createdAt"
+        updatedAt:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Time"
+          description: When the record was last changed.
+          x-oapi-codegen-extra-tags:
+            db: updated_at
+            json: "updatedAt"
+        deletedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When access was revoked. Null or absent while the grant is live.
+          x-go-type: meshcore.NullTime
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: meshcore
+          x-oapi-codegen-extra-tags:
+            db: deleted_at
+            json: "deletedAt,omitempty"
 
     ResourceAccessActorsResponse:
       type: object
@@ -1367,8 +2189,8 @@ components:
         share:
           type: boolean
           description: |
-            When true, flip visibility to public and send invitation emails to
-            the recipients. When false, revert visibility to private.
+            When true, flip visibility to public (view-only) and send
+            invitation emails to the recipients. When false, revert visibility to private.
 
   requestBodies:
     catalogContentPayload:
@@ -1383,8 +2205,7 @@ components:
       content:
         application/json:
           schema:
-            type: object
-            additionalProperties: true
+            $ref: "#/components/schemas/ResourceAccessMappingPayload"
     contentSharePayload:
       description: Body for sharing a design, filter, or view with recipients by email.
       required: true

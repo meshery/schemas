@@ -1,0 +1,661 @@
+openapi: 3.0.0
+info:
+  title: AccountSignup
+  description: |
+    OpenAPI schema for programmatic account sign-up: creating a Layer5 Cloud
+    account over REST, with no browser, and receiving an API token for it once
+    the email address is verified.
+
+    The flow has four unauthenticated operations:
+    1. createAccountSignupChallenge issues a stateless proof-of-work challenge.
+    2. createAccountSignup solves it and submits the account details. The
+       server registers the account, sends a six-digit verification code to the
+       email address, and answers 202 with the sign-up and its verification
+       state.
+    3. verifyAccountSignup submits the code and the PKCE code verifier. On
+       success it answers 201 with the new user's ID and an API token. While
+       the account is still being provisioned it answers 202 with Retry-After.
+    4. resendAccountSignupCode sends a new code.
+
+    The caller proves it is the same party that started the sign-up with PKCE:
+    createAccountSignup carries `codeChallenge` (BASE64URL(SHA256(codeVerifier)))
+    and the two later operations carry `codeVerifier`. A verifier that does not
+    match answers the same 404 as an unknown `signupId`, so a response is never
+    an oracle for whether a sign-up exists.
+
+    Every operation is unauthenticated (`security: []`), rate limited per client
+    network and globally, and deliberately not exposed as an MCP tool: the
+    caller is anonymous and the act, creating an account, is consequential for a
+    human. There is no GET: every read of a sign-up needs the verifier, and the
+    202 bodies already report state.
+
+    Refusals other than 429 and 500 answer an AccountSignupError whose `code`
+    is a stable contract value. See docs/account-signup-contract.md.
+  version: v1beta3
+  contact:
+    name: Meshery Maintainers
+    email: maintainers@meshery.io
+    url: https://meshery.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+security:
+  - jwt: []
+tags:
+  - name: accountSignups
+    description: Programmatic, unauthenticated account sign-up with email verification.
+
+paths:
+  /api/identity/signup-challenges:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - accountSignups
+      summary: Create an account sign-up proof-of-work challenge
+      operationId: createAccountSignupChallenge
+      description: |
+        Issues a proof-of-work challenge the caller must solve before it can
+        call createAccountSignup. The challenge is stateless: it is signed by
+        the server, carries its own expiry, and is stored nowhere until it is
+        spent. The request has no body.
+
+        This operation is unauthenticated, rate limited per client network and
+        globally, and not exposed as an MCP tool. A 429 carries `Retry-After`.
+        A 503 with code `signup_unavailable` means the feature is disabled or
+        misconfigured on this server.
+      security: []
+      responses:
+        "201":
+          description: The proof-of-work challenge.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlNoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountSignupChallenge"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+        "503":
+          $ref: "#/components/responses/AccountSignupError503"
+  /api/identity/signups:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - accountSignups
+      summary: Create an account sign-up
+      operationId: createAccountSignup
+      description: |
+        Registers a new account and sends a six-digit verification code to its
+        email address. The body carries the account details, the PKCE
+        `codeChallenge`, and the solved `proofOfWork`. The answer is 202 with
+        the sign-up; call verifyAccountSignup with the emailed code to finish.
+
+        A repeat with the same email and the same `codeChallenge` as a live
+        sign-up returns that sign-up again, sends no new mail, and consumes no
+        new challenge. A new challenge for an email that already has an
+        identity answers 409 `email_in_use`, including an unverified identity
+        from an abandoned sign-up.
+
+        This operation is unauthenticated, rate limited per client network and
+        globally, and not exposed as an MCP tool. A 429 carries `Retry-After`.
+        The response is never cached.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountSignupPayload"
+      responses:
+        "202":
+          description: The sign-up was accepted and a verification code was sent.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlNoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountSignup"
+        "400":
+          $ref: "#/components/responses/AccountSignupError400"
+        "403":
+          $ref: "#/components/responses/AccountSignupError403"
+        "409":
+          $ref: "#/components/responses/AccountSignupError409"
+        "422":
+          $ref: "#/components/responses/AccountSignupError422"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+        "502":
+          $ref: "#/components/responses/AccountSignupError502"
+        "503":
+          $ref: "#/components/responses/AccountSignupError503"
+  /api/identity/signups/{signupId}/verify:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - accountSignups
+      summary: Verify an account sign-up
+      operationId: verifyAccountSignup
+      description: |
+        Submits the six-digit code from the verification email together with
+        the PKCE `codeVerifier`. On success the answer is 201 with the user ID
+        and a newly minted API token; `token.accessToken` is shown once. While
+        the account is still being provisioned the answer is 202 with the
+        sign-up (`status: provisioning`) and `Retry-After`; repeat the same
+        request after that many seconds.
+
+        A completed sign-up can be replayed with the same verifier for 15
+        minutes: the previously minted token is revoked and a new one is
+        minted, so a lost 201 is recoverable and at most one live token per
+        sign-up exists. After the window the answer is 409 `signup_completed`.
+
+        This operation is unauthenticated, rate limited per client network and
+        globally, and not exposed as an MCP tool. A 429 carries `Retry-After`.
+        The response is never cached because the 201 carries a credential.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/signupId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountSignupVerificationPayload"
+      responses:
+        "201":
+          description: The email address was verified and an API token was minted.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlNoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountSignupCompletion"
+        "202":
+          description: The account is still being provisioned. Repeat the request after `Retry-After` seconds.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlNoStore"
+            Retry-After:
+              description: Number of seconds to wait before repeating the request.
+              required: true
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountSignup"
+        "400":
+          $ref: "#/components/responses/AccountSignupError400"
+        "404":
+          $ref: "#/components/responses/AccountSignupError404"
+        "409":
+          $ref: "#/components/responses/AccountSignupError409"
+        "410":
+          $ref: "#/components/responses/AccountSignupError410"
+        "422":
+          $ref: "#/components/responses/AccountSignupError422"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+        "502":
+          $ref: "#/components/responses/AccountSignupError502"
+        "503":
+          $ref: "#/components/responses/AccountSignupError503"
+  /api/identity/signups/{signupId}/resend-code:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - accountSignups
+      summary: Resend an account sign-up verification code
+      operationId: resendAccountSignupCode
+      description: |
+        Sends a new verification code. It is allowed while the sign-up is
+        `pending_verification` or `locked`, invalidates the previous code, and
+        resets the wrong-code attempts. The resend budget and the earliest next
+        resend are reported in the sign-up's `verification` state. The body
+        carries the PKCE `codeVerifier`.
+
+        This operation is unauthenticated, rate limited per client network and
+        globally, and not exposed as an MCP tool. A 429 carries `Retry-After`.
+        The response is never cached.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/signupId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountSignupResendPayload"
+      responses:
+        "202":
+          description: A new verification code was sent.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlNoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountSignup"
+        "400":
+          $ref: "#/components/responses/AccountSignupError400"
+        "404":
+          $ref: "#/components/responses/AccountSignupError404"
+        "409":
+          $ref: "#/components/responses/AccountSignupError409"
+        "410":
+          $ref: "#/components/responses/AccountSignupError410"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+        "502":
+          $ref: "#/components/responses/AccountSignupError502"
+        "503":
+          $ref: "#/components/responses/AccountSignupError503"
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  headers:
+    CacheControlNoStore:
+      description: Always `no-store`. The body can carry a credential or per-caller state and must not be cached.
+      schema:
+        type: string
+        enum:
+          - no-store
+
+  responses:
+    MeshkitError429:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
+    MeshkitError500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError500"
+    AccountSignupError400:
+      description: Bad request - the body is not JSON, has unknown fields, or fails a pattern. The body's `code` is `invalid_request`; `reasons` lists the failures.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/AccountSignupError"
+    AccountSignupError403:
+      description: Forbidden - the sign-up was blocked by spam or validation checks. The body's `code` is `signup_rejected`. Do not retry.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/AccountSignupError"
+    AccountSignupError404:
+      description: Not found - unknown `signupId`, or the verifier does not match. The body's `code` is `signup_not_found`, uniform so the response is not an existence oracle.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/AccountSignupError"
+    AccountSignupError409:
+      description: Conflict. The body's `code` is one of `email_in_use`, `proof_of_work_reused`, `signup_in_progress`, `verification_locked`, `resend_limit_reached`, `signup_verified_elsewhere` or `signup_completed`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/AccountSignupError"
+    AccountSignupError410:
+      description: Gone - the sign-up is past `expiresAt`. The body's `code` is `signup_expired`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/AccountSignupError"
+    AccountSignupError422:
+      description: Unprocessable - a proof-of-work, password or verification-code refusal. The body's `code` is one of `proof_of_work_invalid`, `proof_of_work_expired`, `password_rejected`, `verification_code_invalid` or `verification_code_expired`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/AccountSignupError"
+    AccountSignupError502:
+      description: Bad gateway - the identity provider was unreachable or answered unexpectedly. The body's `code` is `upstream_unavailable`. Retry with backoff.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/AccountSignupError"
+    AccountSignupError503:
+      description: Service unavailable - the feature is disabled or misconfigured on this server. The body's `code` is `signup_unavailable`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/AccountSignupError"
+
+  parameters:
+    signupId:
+      name: signupId
+      in: path
+      description: Account sign-up ID, as returned by createAccountSignup.
+      required: true
+      schema:
+        type: string
+        format: uuid
+        x-go-name: SignupID
+
+  schemas:
+    AccountSignup:
+      $ref: "./account_signup.yaml"
+
+    AccountSignupChallenge:
+      type: object
+      description: >-
+        A proof-of-work challenge. Find a `solution` such that the SHA-256
+        digest of the UTF-8 bytes of `challenge + "|" + lowercase(trim(email)) +
+        "|" + solution` starts with at least `difficulty` zero bits, read most
+        significant bit first. `email` is the address sent in the sign-up body.
+        `solution` is any string of 1 to 64 characters from `[A-Za-z0-9_-]`; a
+        decimal counter is the expected choice.
+      additionalProperties: false
+      required:
+        - challenge
+        - algorithm
+        - difficulty
+        - expiresAt
+      properties:
+        challenge:
+          type: string
+          description: Opaque signed challenge. Echo it back unchanged in `proofOfWork.challenge`.
+          pattern: '^asc1\.[A-Za-z0-9_-]{22}\.[0-9]{1,2}\.[0-9]{10}\.[A-Za-z0-9_-]{43}$'
+          maxLength: 96
+          x-order: 1
+        algorithm:
+          type: string
+          description: The proof-of-work algorithm.
+          enum:
+            - sha256-leading-zero-bits
+          x-order: 2
+        difficulty:
+          type: integer
+          description: Number of leading zero bits the digest must have.
+          minimum: 8
+          maximum: 32
+          x-order: 3
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the challenge stops being accepted.
+          x-order: 4
+
+    AccountSignupProofOfWork:
+      type: object
+      description: A solved proof-of-work challenge.
+      additionalProperties: false
+      required:
+        - challenge
+        - solution
+      properties:
+        challenge:
+          type: string
+          description: The challenge exactly as AccountSignupChallenge issued it.
+          pattern: '^asc1\.[A-Za-z0-9_-]{22}\.[0-9]{1,2}\.[0-9]{10}\.[A-Za-z0-9_-]{43}$'
+          maxLength: 96
+          x-order: 1
+        solution:
+          type: string
+          description: The string that makes the digest meet the difficulty.
+          pattern: '^[A-Za-z0-9_-]{1,64}$'
+          maxLength: 64
+          x-order: 2
+
+    AccountSignupPayload:
+      type: object
+      description: Request body of createAccountSignup. Every field is required.
+      additionalProperties: false
+      required:
+        - email
+        - firstName
+        - lastName
+        - password
+        - clientName
+        - codeChallenge
+        - codeChallengeMethod
+        - proofOfWork
+      properties:
+        email:
+          type: string
+          format: email
+          description: Email address of the new account. The verification code is sent here.
+          maxLength: 254
+          x-order: 1
+        firstName:
+          type: string
+          description: Given name of the new user.
+          minLength: 1
+          maxLength: 64
+          x-order: 2
+        lastName:
+          type: string
+          description: Family name of the new user.
+          minLength: 1
+          maxLength: 64
+          x-order: 3
+        password:
+          type: string
+          format: password
+          description: >-
+            Password of the new account. The identity provider's policy is
+            authoritative; a violation answers 422 `password_rejected`.
+          minLength: 8
+          maxLength: 256
+          x-order: 4
+        clientName:
+          type: string
+          description: >-
+            Name of the calling client, as for native sign-in. It names the
+            minted API token and is recorded on the sign-up.
+          pattern: '^[A-Za-z0-9][A-Za-z0-9 ._-]{0,62}$'
+          maxLength: 63
+          x-order: 5
+        codeChallenge:
+          type: string
+          description: BASE64URL(SHA256(codeVerifier)), without padding.
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          maxLength: 43
+          x-order: 6
+        codeChallengeMethod:
+          type: string
+          description: The PKCE challenge method. Only `S256` is accepted.
+          enum:
+            - S256
+          x-order: 7
+        proofOfWork:
+          $ref: "#/components/schemas/AccountSignupProofOfWork"
+          description: The solved proof-of-work challenge.
+          x-order: 8
+
+    AccountSignupVerificationPayload:
+      type: object
+      description: Request body of verifyAccountSignup. Every field is required.
+      additionalProperties: false
+      required:
+        - code
+        - codeVerifier
+      properties:
+        code:
+          type: string
+          description: The six-digit code from the verification email.
+          pattern: '^[0-9]{6}$'
+          maxLength: 6
+          x-order: 1
+        codeVerifier:
+          type: string
+          description: The PKCE code verifier whose S256 challenge createAccountSignup received.
+          pattern: '^[A-Za-z0-9._~-]{43,128}$'
+          maxLength: 128
+          x-order: 2
+
+    AccountSignupResendPayload:
+      type: object
+      description: Request body of resendAccountSignupCode.
+      additionalProperties: false
+      required:
+        - codeVerifier
+      properties:
+        codeVerifier:
+          type: string
+          description: The PKCE code verifier whose S256 challenge createAccountSignup received.
+          pattern: '^[A-Za-z0-9._~-]{43,128}$'
+          maxLength: 128
+          x-order: 1
+
+    AccountSignupVerificationState:
+      type: object
+      description: Where the email verification stands, so a client can pace its retries and resends.
+      additionalProperties: false
+      required:
+        - method
+        - channel
+        - attemptsRemaining
+        - resendsRemaining
+        - resendAvailableAt
+      properties:
+        method:
+          type: string
+          description: How the address is verified.
+          enum:
+            - code
+          x-order: 1
+        channel:
+          type: string
+          description: Where the code is sent.
+          enum:
+            - email
+          x-order: 2
+        attemptsRemaining:
+          type: integer
+          description: Wrong codes still allowed before the sign-up locks.
+          minimum: 0
+          x-order: 3
+        resendsRemaining:
+          type: integer
+          description: Resends still allowed for this sign-up.
+          minimum: 0
+          x-order: 4
+        resendAvailableAt:
+          type: string
+          format: date-time
+          description: Earliest time resendAccountSignupCode is accepted.
+          x-order: 5
+
+    AccountSignupCompletion:
+      type: object
+      description: The result of a verified sign-up, carrying the new user's API token.
+      additionalProperties: false
+      required:
+        - signupId
+        - status
+        - userId
+        - token
+      properties:
+        signupId:
+          type: string
+          format: uuid
+          description: ID of the completed sign-up.
+          x-go-name: SignupID
+          x-order: 1
+        status:
+          type: string
+          description: Always `completed`.
+          enum:
+            - completed
+          x-order: 2
+        userId:
+          type: string
+          format: uuid
+          description: ID of the new user.
+          x-go-name: UserID
+          x-order: 3
+        token:
+          $ref: "../token/token.yaml"
+          description: The minted API token. `token.accessToken` is shown once.
+          x-go-type: tokenv1beta3.UserToken
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/token
+            name: tokenv1beta3
+          x-order: 4
+
+    AccountSignupError:
+      type: object
+      description: >-
+        A refusal of an account sign-up operation. Its `code` is a stable
+        contract value, not a MeshKit code, so a client can branch on it. The
+        server logs the matching MeshKit error for every refusal.
+      additionalProperties: false
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          description: Machine-readable reason. See docs/account-signup-contract.md for each code's HTTP status and client action.
+          enum:
+            - invalid_request
+            - signup_rejected
+            - signup_not_found
+            - email_in_use
+            - proof_of_work_reused
+            - signup_in_progress
+            - verification_locked
+            - resend_limit_reached
+            - signup_verified_elsewhere
+            - signup_completed
+            - signup_expired
+            - proof_of_work_invalid
+            - proof_of_work_expired
+            - password_rejected
+            - verification_code_invalid
+            - verification_code_expired
+            - upstream_unavailable
+            - signup_unavailable
+          x-enum-varnames:
+            - AccountSignupErrorCodeInvalidRequest
+            - AccountSignupErrorCodeSignupRejected
+            - AccountSignupErrorCodeSignupNotFound
+            - AccountSignupErrorCodeEmailInUse
+            - AccountSignupErrorCodeProofOfWorkReused
+            - AccountSignupErrorCodeSignupInProgress
+            - AccountSignupErrorCodeVerificationLocked
+            - AccountSignupErrorCodeResendLimitReached
+            - AccountSignupErrorCodeSignupVerifiedElsewhere
+            - AccountSignupErrorCodeSignupCompleted
+            - AccountSignupErrorCodeSignupExpired
+            - AccountSignupErrorCodeProofOfWorkInvalid
+            - AccountSignupErrorCodeProofOfWorkExpired
+            - AccountSignupErrorCodePasswordRejected
+            - AccountSignupErrorCodeVerificationCodeInvalid
+            - AccountSignupErrorCodeVerificationCodeExpired
+            - AccountSignupErrorCodeUpstreamUnavailable
+            - AccountSignupErrorCodeSignupUnavailable
+          x-order: 1
+        message:
+          type: string
+          description: The sentence shown to the caller.
+          minLength: 1
+          maxLength: 1024
+          x-order: 2
+        attemptsRemaining:
+          type: integer
+          description: Wrong codes still allowed. Present only on `verification_code_invalid`.
+          minimum: 0
+          x-order: 3
+        reasons:
+          type: array
+          description: The identity provider's field messages. Present only on `password_rejected` and `invalid_request`.
+          maxItems: 10
+          items:
+            type: string
+            description: One failure message.
+            maxLength: 512
+          x-order: 4

@@ -43,6 +43,20 @@ dist/
 **/.idea
 yarn.lock
 
+# Python (local venvs, caches, and build outputs; python/generated/ itself is committed)
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+python/generated/build/
+python/generated/dist/
+
+# Rust (cargo build output; rust/ itself, its Cargo.lock and build/rust-gen/Cargo.lock are committed)
+rust/target/
+build/rust-gen/target/
+
 # Generated files
 **/bin
 *.Identifier

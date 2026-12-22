@@ -40,21 +40,16 @@ properties:
       db: name
       json: name
   visibility:
-    type: string
-    description: Visibility level of the view.
-    maxLength: 255
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Visibility
+    description: Who may view the view. public is view-only; editing is reported by canEdit.
     x-order: 3
     x-go-type-skip-optional-pointer: true
     x-oapi-codegen-extra-tags:
       db: visibility
       json: visibility
   filters:
-    type: object
+    $ref: ./api.yml#/components/schemas/ViewFilters
     description: Filter configuration that defines which resources this view displays.
-    x-go-type: core.Map
-    x-go-type-import:
-      path: github.com/meshery/schemas/models/core
-      name: core
     x-go-type-skip-optional-pointer: true
     x-order: 4
     x-oapi-codegen-extra-tags:
@@ -62,6 +57,7 @@ properties:
       json: filters
   metadata:
     type: object
+    additionalProperties: true
     description: Additional metadata associated with the view.
     x-go-type: core.Map
     x-go-type-import:
@@ -114,3 +110,15 @@ properties:
       db: deleted_at
       json: "deletedAt,omitempty"
     x-order: 9
+  canEdit:
+    type: boolean
+    readOnly: true
+    description: >-
+      Server-computed: whether the caller may change this view - true for its
+      owner, a provider administrator, and a person or team member named by a
+      live access record, whatever the visibility. Never accepted from clients.
+      Absent when the server does not report it.
+    x-oapi-codegen-extra-tags:
+      db: "-"
+      json: "canEdit,omitempty"
+    x-order: 10
