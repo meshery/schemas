@@ -15,7 +15,12 @@ info:
     live schedules of the organization, and never written by a client.
     Workers take a schedule through the generic `claim` construct, with
     `resourceType` `schedule` on `POST /api/claims`; there is one claim
-    path and no schedule-specific claim route. The race between workers is
+    path. The one other way to hold a schedule is `POST
+    /api/schedules/claims` (`createScheduleClaim`), which creates a schedule
+    and takes its claim for the caller's connection in one transaction, so
+    a worker that starts an activity at once records and holds it in one
+    call; it applies the create rules and the claim rules unchanged and
+    stores neither when either refuses. The race between workers is
     decided server-side in a single statement, only the holder renews, and
     a claim past its `expiresAt` is stale so the schedule is claimable
     again. Taking a schedule's claim sets its `status` to `running` in the
@@ -231,6 +236,94 @@ paths:
           $ref: "#/components/responses/422"
         "409":
           $ref: "#/components/responses/CreateConflict"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/schedules/claims:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - schedules
+      summary: Create a schedule and claim it
+      operationId: createScheduleClaim
+      description: |
+        Creates a schedule and takes its claim for the caller's connection in
+        one transaction, and answers with both. It is `createSchedule`
+        followed by `createClaim` (`resourceType` `schedule`), and either both
+        happen or neither does: a refusal at any step stores no schedule and
+        no claim, so a refused start leaves no schedule row behind. It is for
+        a worker that begins an activity the moment it is asked and must also
+        record it: the schedule is the record, the claim is the right to run
+        it.
+        `schedule` is the `createSchedule` body, validated and refused by the
+        same rules (`SchedulePayload`: the commands and arguments, the plan
+        approval rule for live ad-hoc engagement, the Read Reddit key for a
+        watch, the `SchedulesPerDay` quantity). `connectionId` and
+        `durationMinutes` are the `createClaim` body, with the same rules:
+        `connectionId` must be the caller's own live connection in the
+        session organization (`404` otherwise, the same answer as an unknown
+        organization), and the server applies its default duration. The claim
+        is refused with `409` when the new schedule may not be taken now: it
+        is created disabled, paused or `cancelled`, or the organization's
+        schedule pause or stop is in force. The schedule is new, so no other
+        claimant can hold it: a held-by-another `409` and a replayed claim
+        cannot occur, and success is always `201`. Taking the claim sets the
+        schedule's `status` to `running`, so the answer's `schedule` carries
+        `status` `running` and its live `claim`. A claim on a `watch` that
+        reads Reddit needs the Read Reddit key (`403` without it).
+        The caller needs both keys, each checked in the session organization:
+        Create schedule and Take and renew claims. The optional
+        `Idempotency-Key` header makes a retry safe exactly as for
+        `createSchedule`: the same key and request returns the first answer
+        without creating another schedule or claim, and a different request
+        under the same key answers 422.
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+        - $ref: "#/components/parameters/currentOrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleClaimPayload"
+      responses:
+        "201":
+          description: Schedule created and claimed
+          headers:
+            ETag:
+              $ref: "#/components/headers/ScheduleETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleClaim"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          description: >-
+            Forbidden - the caller lacks the Create schedule or Take and renew
+            claims key; or the plan has publish approval and the write arms a
+            live ad-hoc engagement schedule for a caller without the Decide
+            Content Item Approvals key; or a `watch` on `reddit`, `all` or no
+            platform needs the Read Reddit key the caller lacks. Nothing is
+            stored. A plan without `SchedulesPerDay` is a plan miss whose
+            body carries `planRequirement`.
+          content:
+            application/json:
+              schema:
+                $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+            text/plain:
+              schema:
+                type: string
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/ScheduleClaimConflict"
+        "422":
+          $ref: "#/components/responses/422"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -583,6 +676,28 @@ components:
             oneOf:
               - $ref: "../../v1beta2/core/api.yml#/components/schemas/IdempotencyKeyInFlightError"
               - $ref: "../../v1beta2/core/api.yml#/components/schemas/OrganizationSelectionRequiredError"
+    ScheduleClaimConflict:
+      description: >
+        Conflict on create-and-claim. The new schedule may not be taken now
+        (created disabled, paused or `cancelled`, or the organization's
+        schedule pause or stop is in force), which the claim construct's
+        refusal answers as a `MeshkitError` or plain text; or the body's
+        `code` is `idempotency_key_in_flight` (a retry whose first request
+        with the same Idempotency-Key is still being processed) or
+        `organization_selection_required` (the call needs an organization,
+        none was named, and more than one of the caller's organizations
+        qualifies: repeat the call with one of `choices[].id` as
+        `X-Current-Orgid`). Nothing is stored in any case.
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: "../../v1beta2/core/api.yml#/components/schemas/IdempotencyKeyInFlightError"
+              - $ref: "../../v1beta2/core/api.yml#/components/schemas/OrganizationSelectionRequiredError"
+              - $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+        text/plain:
+          schema:
+            type: string
     400:
       $ref: "../../v1beta2/core/api.yml#/components/responses/400"
     403:
@@ -1447,6 +1562,56 @@ components:
             visibility is preserved.
           x-oapi-codegen-extra-tags:
             json: "visibility,omitempty"
+
+    ScheduleClaimPayload:
+      type: object
+      description: |
+        Payload for creating a schedule and taking its claim in one call: the
+        `createSchedule` body and the `createClaim` holder. The owning
+        `organizationId`, `claimantUserId`, `status` and timestamps are
+        server-managed.
+      required:
+        - schedule
+        - connectionId
+      properties:
+        schedule:
+          $ref: "#/components/schemas/SchedulePayload"
+          description: The schedule to create, exactly as `createSchedule` takes it.
+        connectionId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: >
+            ID of the connection taking the claim: the caller's own live
+            connection in the session organization, as for `createClaim`.
+          x-go-name: ConnectionID
+          x-go-type-skip-optional-pointer: true
+        durationMinutes:
+          type: integer
+          description: Requested claim duration in minutes; the server applies its default (30) when omitted and may cap it.
+          minimum: 1
+          maximum: 1440
+
+    ScheduleClaim:
+      type: object
+      description: >
+        A schedule created and claimed in one call: the schedule as
+        `getScheduleById` answers it (`status` `running`, its live claim in
+        `claim`) and the claim as `createClaim` answers it.
+      required:
+        - schedule
+        - claim
+      additionalProperties: false
+      properties:
+        schedule:
+          $ref: "#/components/schemas/Schedule"
+          description: The created schedule.
+        claim:
+          $ref: "../claim/api.yml#/components/schemas/Claim"
+          x-go-type: claimv1beta3.Claim
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/claim
+            name: claimv1beta3
+          x-go-type-skip-optional-pointer: true
+          description: The active claim the connection holds on the schedule.
 
     SchedulePage:
       type: object
