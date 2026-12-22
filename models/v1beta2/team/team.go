@@ -147,6 +147,9 @@ type TeamId = core.TeamId
 // UserId user's email or username
 type UserId = core.UserId
 
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
+
 // Getter for additional properties for TeamMember. Returns the specified
 // element and whether it was found
 func (a TeamMember) Get(fieldName string) (value interface{}, found bool) {

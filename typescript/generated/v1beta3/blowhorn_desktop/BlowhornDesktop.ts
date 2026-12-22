@@ -579,6 +579,11 @@ export interface components {
                         url?: string;
                         /** @description The platform's durable identifier of the account, when known. */
                         userId?: string;
+                        /**
+                         * Format: date-time
+                         * @description When the account's sign-in ends, as the client last read it; a time in the past means signed out.
+                         */
+                        expiresAt?: string;
                     };
                     /**
                      * Format: uuid
@@ -778,6 +783,11 @@ export interface components {
                     url?: string;
                     /** @description The platform's durable identifier of the account, when known. */
                     userId?: string;
+                    /**
+                     * Format: date-time
+                     * @description When the account's sign-in ends, as the client last read it; a time in the past means signed out.
+                     */
+                    expiresAt?: string;
                 };
                 /**
                  * Format: uuid
@@ -801,7 +811,7 @@ export interface components {
                 updatedAt?: string;
             }[];
         };
-        /** @description An account a profile acts through: a secret-free projection of the Connection the connection routes (getConnections, getProfileConnections) answer. Every field carries the value the Connection's field of the same name carries there, `status` included (for a desktop connection, its heartbeat liveness as those routes present it). It carries no secret: `credentialId` names the credential that holds the account's secret, which stays readable only through getCredentialById under its own rules, and `metadata` keeps only the two keys DestinationConnectionMetadata declares (`url` and `userId`); every other metadata key a connection can hold (install details, provider tokens) is left out. The connection's `description`, `credentialSchema`, `connectionSchema`, `styles`, `transitionMap`, `modelReference` and `environments` are not part of it. */
+        /** @description An account a profile acts through: a secret-free projection of the Connection the connection routes (getConnections, getProfileConnections) answer. Every field carries the value the Connection's field of the same name carries there, `status` included (for a desktop connection, its heartbeat liveness as those routes present it). It carries no secret: `credentialId` names the credential that holds the account's secret, which stays readable only through getCredentialById under its own rules, and `metadata` keeps only the keys DestinationConnectionMetadata declares (`url`, `userId` and `expiresAt`); every other metadata key a connection can hold (install details, provider tokens) is left out. The connection's `description`, `credentialSchema`, `connectionSchema`, `styles`, `transitionMap`, `modelReference` and `environments` are not part of it. */
         BlowhornDesktopAccount: {
             /**
              * Format: uuid
@@ -834,6 +844,11 @@ export interface components {
                 url?: string;
                 /** @description The platform's durable identifier of the account, when known. */
                 userId?: string;
+                /**
+                 * Format: date-time
+                 * @description When the account's sign-in ends, as the client last read it; a time in the past means signed out.
+                 */
+                expiresAt?: string;
             };
             /**
              * Format: uuid
@@ -862,6 +877,11 @@ export interface components {
             url?: string;
             /** @description The platform's durable identifier of the account, when known. */
             userId?: string;
+            /**
+             * Format: date-time
+             * @description When the account's sign-in ends, as the client last read it; a time in the past means signed out.
+             */
+            expiresAt?: string;
         };
         /** @description The counts the desktop shows, each the `totalCount` its list route answers the caller. A count the caller may not read is left out and named in the shell's `withheld`. */
         BlowhornDesktopCounts: {
@@ -910,14 +930,20 @@ export interface components {
                 /** @description The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set. */
                 data?: {
                     /**
-                     * @description The platform an item posts to, in every spelling the posting client
-                     *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-                     *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-                     *     the posting run does not publish to: such an item stays queued and
-                     *     is refused at posting time. Lower case only.
+                     * @description The platform an item posts to: the platforms the posting client
+                     *     publishes to, each spelled once in canonical lower case. Bluesky is
+                     *     `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+                     *     `layer5` and `meshery` name blog platforms the posting run does not
+                     *     publish to: such an item stays queued and is refused at posting time.
+                     *     The enum lists only these canonical values, which generated clients
+                     *     and the hosted MCP server send. Matching is case-insensitive: on
+                     *     create, replace and merge the server accepts a listed platform in
+                     *     any case, and `bsky`, and stores the canonical value (lowercased,
+                     *     `bsky` as `bluesky`); a stored value is answered in that form. An
+                     *     unknown platform is refused with 400.
                      * @enum {string}
                      */
-                    platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+                    platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "youtube" | "layer5" | "meshery";
                     /**
                      * @description Marked ready: the first posting gate. `true` lets the posting
                      *     client post the item once no hold is open (the typed `approved`
@@ -1593,14 +1619,20 @@ export interface components {
                     /** @description The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set. */
                     data?: {
                         /**
-                         * @description The platform an item posts to, in every spelling the posting client
-                         *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-                         *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-                         *     the posting run does not publish to: such an item stays queued and
-                         *     is refused at posting time. Lower case only.
+                         * @description The platform an item posts to: the platforms the posting client
+                         *     publishes to, each spelled once in canonical lower case. Bluesky is
+                         *     `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+                         *     `layer5` and `meshery` name blog platforms the posting run does not
+                         *     publish to: such an item stays queued and is refused at posting time.
+                         *     The enum lists only these canonical values, which generated clients
+                         *     and the hosted MCP server send. Matching is case-insensitive: on
+                         *     create, replace and merge the server accepts a listed platform in
+                         *     any case, and `bsky`, and stores the canonical value (lowercased,
+                         *     `bsky` as `bluesky`); a stored value is answered in that form. An
+                         *     unknown platform is refused with 400.
                          * @enum {string}
                          */
-                        platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+                        platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "youtube" | "layer5" | "meshery";
                         /**
                          * @description Marked ready: the first posting gate. `true` lets the posting
                          *     client post the item once no hold is open (the typed `approved`
@@ -2252,15 +2284,6 @@ export interface components {
                 "text/plain": string;
             };
         };
-        /** @description Expired JWT token used or insufficient privilege */
-        401: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "text/plain": string;
-            };
-        };
         /** @description Forbidden */
         403: {
             headers: {
@@ -2314,6 +2337,52 @@ export interface components {
                         /** @description Description of the organization. */
                         description: string;
                     }[];
+                };
+            };
+        };
+        /** @description Expired or missing session, or insufficient privilege */
+        MeshkitError401: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description The sentence the caller is shown. */
+                    error: string;
+                    /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                    code?: string;
+                    /**
+                     * @description MeshKit severity name. Omitted when MeshKit reports none.
+                     * @enum {string}
+                     */
+                    severity?: "emergency" | "alert" | "critical" | "fatal";
+                    /** @description MeshKit's probable causes of the error. */
+                    probableCause?: string[];
+                    /** @description MeshKit's suggested remediations for the error. */
+                    suggestedRemediation?: string[];
+                    /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                    planRequirement?: {
+                        /**
+                         * Format: uuid
+                         * @description The organization whose plan was checked, the acting organization of the call.
+                         */
+                        organizationId: string;
+                        /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                        feature?: string;
+                        /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                        featureTitle?: string;
+                        /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                        currentPlans: string[];
+                        /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                        eligiblePlans: string[];
+                        /**
+                         * Format: uri
+                         * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                         */
+                        upgradeUrl?: string;
+                        /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                        upgradeRoles: string[];
+                    };
                 };
             };
         };
@@ -2795,6 +2864,11 @@ export interface operations {
                                     url?: string;
                                     /** @description The platform's durable identifier of the account, when known. */
                                     userId?: string;
+                                    /**
+                                     * Format: date-time
+                                     * @description When the account's sign-in ends, as the client last read it; a time in the past means signed out.
+                                     */
+                                    expiresAt?: string;
                                 };
                                 /**
                                  * Format: uuid
@@ -2878,13 +2952,50 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Forbidden */
@@ -3057,14 +3168,20 @@ export interface operations {
                                 /** @description The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set. */
                                 data?: {
                                     /**
-                                     * @description The platform an item posts to, in every spelling the posting client
-                                     *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-                                     *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-                                     *     the posting run does not publish to: such an item stays queued and
-                                     *     is refused at posting time. Lower case only.
+                                     * @description The platform an item posts to: the platforms the posting client
+                                     *     publishes to, each spelled once in canonical lower case. Bluesky is
+                                     *     `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+                                     *     `layer5` and `meshery` name blog platforms the posting run does not
+                                     *     publish to: such an item stays queued and is refused at posting time.
+                                     *     The enum lists only these canonical values, which generated clients
+                                     *     and the hosted MCP server send. Matching is case-insensitive: on
+                                     *     create, replace and merge the server accepts a listed platform in
+                                     *     any case, and `bsky`, and stores the canonical value (lowercased,
+                                     *     `bsky` as `bluesky`); a stored value is answered in that form. An
+                                     *     unknown platform is refused with 400.
                                      * @enum {string}
                                      */
-                                    platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+                                    platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "youtube" | "layer5" | "meshery";
                                     /**
                                      * @description Marked ready: the first posting gate. `true` lets the posting
                                      *     client post the item once no hold is open (the typed `approved`
@@ -3716,13 +3833,50 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Forbidden */
@@ -3869,13 +4023,50 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Forbidden */

@@ -35,9 +35,8 @@ holds, and since the decision just consumed the single-use challenge, that
 refetch would answer `404` and flip the page into an error while the browser
 navigates to `redirectTo`. Keep the decisions off the read's tag.
 
-Every operation declares the same refusals. `400`, `403`, `404`, `500` and
-`503` carry the MeshKit JSON error body; `401` is the shared plain-text
-response of the authentication middleware.
+Every operation declares the same refusals, and each of `400`, `401`, `403`,
+`404`, `500` and `503` carries the MeshKit JSON error body.
 
 | Code | Meaning |
 | --- | --- |

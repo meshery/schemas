@@ -3,7 +3,8 @@ info:
   title: MediaAsset
   description: |
     OpenAPI schema for media assets - image and video files an organization
-    uploads so content items can post them without a link. A content item
+    uploads, or picks from Google Drive, so content items can post them
+    without a link. A content item
     refers to an asset by its ID; a download URL is minted only when the
     file is about to be used and is never stored.
     Upload flow: `createMediaAsset` records the declared size, type and
@@ -12,6 +13,10 @@ info:
     against the declaration and makes the asset `ready` (or `rejected`).
     `getMediaAssetDownload` then answers a short-lived download URL each
     time the file is needed.
+    Drive import: `createMediaAssetPickerSession` and
+    `getMediaAssetPickerSession` run Google Picker, and `importMediaAsset`
+    copies a picked file into the person's My Drive and answers a `ready`
+    asset with no upload.
     Storage: `backend` `r2` stores the bytes in the provider's own private
     object storage; `gdrive` stores them in the uploading person's Google
     Drive, through their Google Drive connection. The quota names the
@@ -28,8 +33,8 @@ info:
     the existence of another organization's assets is never disclosed.
     Authorization: media assets are the files of content items, so they take
     the Content Items keys in the session organization: View Content Items
-    for the reads, the quota and downloads, Create Content Item to create
-    and complete an asset, Edit Content Item to change its retention, and
+    for the reads, the quota and downloads, Create Content Item to create,
+    complete and import an asset and to run a Picker session, Edit Content Item to change its retention, and
     Delete Content Item to delete it. A caller without the key receives a
     403 before any row is read.
   version: v1beta3
@@ -90,7 +95,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -112,7 +117,7 @@ paths:
         title: Create a media asset and get its one-file upload URL
         scope: content:write
         description: >-
-          Starts the upload of an image or video file so a content item can post it. Read `getMediaAssetQuota` first and pick a backend from its `backends`; send `backend`, `contentType`, `bytes` and the file's `sha256`, and send `locationStripped` `false` unless you removed location metadata before hashing. For `gdrive`, omit `connectionId` to use the caller's single live Google Drive connection, or pass one id from the quota's `driveConnections` when there are several; never pass `connectionId` with `r2`. The answer carries an `upload` object. Send the file's bytes in one request, using `upload.method` to `upload.url` with exactly `upload.headers`, before `upload.expiresAt`. `upload.url` is a secret that grants one file transfer: never store, log, show or post it. Then call `completeMediaAsset` with the asset id. When the asset is `ready`, reference its id in the `mediaAssetIds` of `insertContentItem` or `updateContentItem`, which answer 400 for an asset that is not `ready`. A create that is never completed lapses when the upload window ends, and a member may hold only as many `pending` assets in the organization as their plan allows (the Pending media uploads per member quantity), whoever started them. A 400 means the type, size, backend, `connectionId` or `retainUntil` is not accepted, or `gdrive` was named with no `connectionId` while several Google Drive connections exist; a 404 means no live Google Drive connection, or a `connectionId` that is not the caller's own; a 409 means the organization is past its storage limit or no organization was named and several qualify (repeat with one of `choices[].id` as the `organizationId` argument); a 429 means the member already holds as many `pending` assets as their plan's positive quantity allows, or the call is rate limited, and a 403 with a plan requirement means the plan does not list the feature or lists it with quantity 0; a 502 means the storage provider could not start the upload.
+          Starts the upload of an image or video file so a content item can post it. Read `getMediaAssetQuota` first and pick a backend from its `backends`; send `backend`, `contentType`, `bytes` and the file's `sha256`, and send `locationStripped` `false` unless you removed location metadata before hashing. For `gdrive`, omit `connectionId` to use the caller's single live Google Drive connection, or pass one id from the quota's `driveConnections` when there are several; send `contentItemId` for its item; pass neither with `r2`. The answer carries an `upload` object. Send the file's bytes in one request, using `upload.method` to `upload.url` with exactly `upload.headers`, before `upload.expiresAt`. `upload.url` is a secret that grants one file transfer: never store, log, show or post it. Then call `completeMediaAsset` with the asset id. When the asset is `ready`, reference its id in the `mediaAssetIds` of `insertContentItem` or `updateContentItem`, which answer 400 for an asset that is not `ready`. A create that is never completed lapses when the upload window ends, and a member may hold only as many `pending` assets in the organization as their plan allows (the Pending media uploads per member quantity), whoever started them. A 400 means the type, size, backend, `connectionId`, `contentItemId` or `retainUntil` is not accepted, or `gdrive` was named with no `connectionId` while several Google Drive connections exist; a 404 means no live Google Drive connection, or a `connectionId` that is not the caller's own; a 409 means the organization is past its storage limit or no organization was named and several qualify (repeat with one of `choices[].id` as the `organizationId` argument); a 429 means the member already holds as many `pending` assets as their plan's positive quantity allows, or the call is rate limited, and a 403 with a plan requirement means the plan does not list the feature or lists it with quantity 0; a 502 means the storage provider could not start the upload.
       description: |
         Records a new `pending` asset from the declared `contentType`,
         `bytes` and `sha256`, and answers it with a short-lived upload URL.
@@ -125,11 +130,18 @@ paths:
         (`MediaAssetQuota.contentTypes`), when `bytes` exceeds the
         per-kind limit (`maxImageBytes`, `maxVideoBytes`), when `backend`
         is one the provider does not serve, when `r2` is named with a
-        `connectionId`, when `gdrive` is named without a `connectionId` while
-        the caller has more than one live Google Drive connection in the
-        session organization, and when `retainUntil` is not in the future or
+        `connectionId` or a `contentItemId`, when `contentItemId` does not
+        name a live content item of the session organization, when `gdrive`
+        is named without a `connectionId` while the caller has more than one
+        live Google Drive connection in the session organization, and when
+        `retainUntil` is not in the future or
         lies beyond `maxRetentionDays` from now. Refused with 409 when the
         asset would take the organization past `bytesLimit`.
+        With `gdrive`, `contentItemId` names the content item the file is
+        for and so the folder `Blowhorn/activity/<contentItemId>/` in the
+        person's My Drive that stores it; omitted, the file goes in the
+        provider's Blowhorn folder outside any activity folder. With `r2`
+        it is refused with 400.
         With `gdrive` and no `connectionId`, the server uses the caller's
         single live Google Drive connection in the session organization,
         and answers 404 when the caller has none. A `connectionId` that is
@@ -166,7 +178,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           description: >-
             Forbidden - the caller lacks the Create Content Item key. Nothing
@@ -190,6 +202,183 @@ paths:
           $ref: "#/components/responses/500"
         "502":
           $ref: "#/components/responses/MeshkitError502"
+
+  /api/media-assets/import:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - mediaAssets
+      summary: Make a ready media asset from a Google Drive file the person picked
+      operationId: importMediaAsset
+      description: |
+        Records a `ready` `gdrive` asset for a file the person picked with
+        Google Picker in the Picker session `pickerSessionId`, so a content
+        item can post it without a link. The client uploads no bytes: the
+        server reads the file through the session's Google Drive
+        connection (scope `drive.file`, which reaches a file the person
+        picked and no other), checks its type against
+        `MediaAssetQuota.contentTypes` and its size against
+        `maxImageBytes` or `maxVideoBytes`, and copies it into the
+        person's My Drive under `Blowhorn/activity/<contentItemId>/`, even
+        when the picked file is already in that Drive. The asset names the
+        copy by `externalId`, and `sha256` is the hash of the copied bytes.
+        The copy is the provider's own, kept like an uploaded `gdrive`
+        file, so a later edit or removal of the picked file never changes
+        the asset. `contentType`, `bytes`, `sha256` and `name` are
+        server-derived, `locationStripped` is `false` (the bytes are
+        copied as they are), `kind` follows `contentType`, and
+        `completedAt` is set at once. A Drive file name longer than 255
+        characters is shortened to 255, keeping its extension, so every
+        pickable file imports. Files in shared drives import the
+        same way as files in My Drive. A different version of the same
+        media is a new import, which makes a new copy: no versions are kept.
+        Refused with 400 when `driveFileId` is not among the files the
+        session picked, when the file's type is not accepted, when it is
+        larger than the limit of its kind, when it is not a regular file
+        (a folder, a Google Docs file), when `contentItemId` does not name a
+        live content item of the session organization, and when
+        `retainUntil` is not in
+        the future or lies beyond `maxRetentionDays` from now. Refused with
+        404 when the session is not the caller's own in the session
+        organization or its connection is gone. Refused with 409 when the
+        session is not `picked` (it is still `pending`, canceled or
+        expired) or when the asset would take the organization past
+        `bytesLimit`. Answered 502 when Google Drive could not be read.
+        Every import is a new asset: nothing is deduplicated by `sha256`
+        or `externalId`. An import never holds a `pending` asset, so it
+        counts against no pending limit. It takes the Create Content Item
+        key. It is not a hosted MCP tool: the pick happens in a browser
+        page only the person can use, and the call reads a file out of the
+        person's Drive on a pick an AI app cannot make.
+      parameters:
+        - $ref: "#/components/parameters/currentOrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MediaAssetImportPayload"
+      responses:
+        "201":
+          description: Media asset imported
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaAsset"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/409"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+        "502":
+          $ref: "#/components/responses/MeshkitError502"
+
+  /api/media-assets/picker-sessions:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - mediaAssets
+      summary: Start a Google Picker session
+      operationId: createMediaAssetPickerSession
+      description: |
+        Starts a Picker session: one pick of Google Drive files by the
+        caller, through one of their Google Drive connections. The answer
+        carries `pickerUrl`, the address of the provider's Picker page,
+        which the desktop app opens in the system browser. The person
+        picks files there, the page records the picked ids on the session,
+        and the app reads them back with `getMediaAssetPickerSession`
+        before it calls `importMediaAsset` for each. `includeSharedDrives`
+        (default `true`) lets the person pick from shared drives as well
+        as My Drive. The session is the caller's own, lapses at
+        `expiresAt` and is `pending` until the person confirms or cancels
+        the pick.
+        With no `connectionId` the server uses the caller's single live
+        Google Drive connection in the session organization, and refuses
+        with 400 asking for `connectionId` when there is more than one. A
+        `connectionId` that is not the caller's own live Google Drive
+        connection receives 404, as does a caller with none. Takes the
+        Create Content Item key. Not a hosted MCP tool: the Picker is a
+        page for a person.
+      parameters:
+        - $ref: "#/components/parameters/currentOrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MediaAssetPickerSessionPayload"
+      responses:
+        "201":
+          description: Picker session started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaAssetPickerSession"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+        "502":
+          $ref: "#/components/responses/MeshkitError502"
+
+  /api/media-assets/picker-sessions/{pickerSessionId}:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - mediaAssets
+      summary: Read a Google Picker session
+      operationId: getMediaAssetPickerSession
+      description: |
+        Returns the caller's own Picker session: its `status` and, once
+        the person confirmed the pick, the files they picked in
+        `pickedFiles`. The app polls it while the Picker page is open in
+        the browser. A session that is not the caller's own in the session
+        organization, and one that does not exist, receive the same 404.
+        Takes the Create Content Item key, the key of the import it feeds.
+        Not a hosted MCP tool.
+      parameters:
+        - $ref: "#/components/parameters/pickerSessionId"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: Picker session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaAssetPickerSession"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
 
   /api/media-assets/quota:
     get:
@@ -221,7 +410,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -259,7 +448,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -304,7 +493,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -337,7 +526,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -392,7 +581,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -443,7 +632,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -524,8 +713,6 @@ components:
   responses:
     400:
       $ref: "../../v1beta2/core/api.yml#/components/responses/400"
-    401:
-      $ref: "../../v1beta2/core/api.yml#/components/responses/401"
     403:
       $ref: "../../v1beta2/core/api.yml#/components/responses/403"
     404:
@@ -550,6 +737,8 @@ components:
             $ref: "../../v1beta2/core/api.yml#/components/schemas/OrganizationSelectionRequiredError"
     OrganizationSelectionRequired:
       $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
     MeshkitError429:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
     500:
@@ -564,6 +753,13 @@ components:
       name: mediaAssetId
       in: path
       description: Media asset ID
+      required: true
+      schema:
+        $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+    pickerSessionId:
+      name: pickerSessionId
+      in: path
+      description: Picker session ID
       required: true
       schema:
         $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
@@ -738,6 +934,20 @@ components:
           x-go-name: ConnectionID
           x-oapi-codegen-extra-tags:
             json: "connectionId,omitempty"
+        contentItemId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: >
+            The content item (the post, comment or repost) the file is for.
+            With `backend` `gdrive` the file is stored in
+            `Blowhorn/activity/<contentItemId>/` in the person's My Drive,
+            beside the files imported for the same item; omitted, it goes in
+            the provider's Blowhorn folder outside any activity folder.
+            Refused with 400 when `backend` is `r2`, and when it does not name
+            a live content item of the session organization (the check
+            `mediaAssetIds` gets); no folder is made for it.
+          x-go-name: ContentItemID
+          x-oapi-codegen-extra-tags:
+            json: "contentItemId,omitempty"
         retainUntil:
           type: string
           format: date-time
@@ -745,6 +955,171 @@ components:
             Time the asset must stay downloadable until, for example a
             little after the post that uses it is scheduled. Omitted, the
             organization's default retention applies from completion.
+
+    MediaAssetImportPayload:
+      type: object
+      description: |
+        Payload for making a `ready` asset from a Google Drive file the
+        person picked. Contains only client-settable fields: the type,
+        size, hash and name are read from the file by the server, and the
+        connection is the Picker session's.
+      additionalProperties: false
+      required:
+        - pickerSessionId
+        - driveFileId
+      properties:
+        pickerSessionId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: The Picker session in which the person picked the file. Its status must be `picked`.
+          x-go-name: PickerSessionID
+          x-oapi-codegen-extra-tags:
+            json: "pickerSessionId"
+        driveFileId:
+          $ref: "#/components/schemas/MediaAssetDriveFileId"
+          description: Google Drive file ID of one of the session's `pickedFiles`.
+          x-go-name: DriveFileID
+          x-oapi-codegen-extra-tags:
+            json: "driveFileId"
+        contentItemId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: >
+            The content item (the post, comment or repost) the media is
+            for. The server copies the file into
+            `Blowhorn/activity/<contentItemId>/` in the person's My Drive;
+            omitted, the copy goes in the provider's Blowhorn folder outside
+            any activity folder. Refused with 400 when it does not name a
+            live content item of the session organization (the check
+            `mediaAssetIds` gets); no folder is made for it.
+          x-go-name: ContentItemID
+          x-oapi-codegen-extra-tags:
+            json: "contentItemId,omitempty"
+        retainUntil:
+          type: string
+          format: date-time
+          description: >
+            Time the asset must stay usable until, for example a little
+            after the post that uses it is scheduled. Omitted, the
+            organization's default retention applies from the import.
+
+    MediaAssetDriveFileId:
+      type: string
+      description: Identifier of a file in Google Drive, as Google Picker returns it.
+      x-id-format: external
+      minLength: 1
+      maxLength: 255
+      pattern: '^[A-Za-z0-9_-]+$'
+
+    MediaAssetPickerSessionStatus:
+      type: string
+      description: >
+        Lifecycle of a Picker session. `pending` until the person confirms
+        or cancels the pick; `picked` once they confirmed and `pickedFiles`
+        holds their files; `canceled` when they closed the Picker; `expired`
+        once `expiresAt` passed. Evaluated when the session is read.
+      enum:
+        - pending
+        - picked
+        - canceled
+        - expired
+      x-enum-varnames:
+        - MediaAssetPickerSessionStatusPending
+        - MediaAssetPickerSessionStatusPicked
+        - MediaAssetPickerSessionStatusCanceled
+        - MediaAssetPickerSessionStatusExpired
+
+    MediaAssetPickerSessionPayload:
+      type: object
+      description: Payload for starting a Picker session. Contains only client-settable fields.
+      additionalProperties: false
+      properties:
+        connectionId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: >
+            The caller's own live Google Drive connection in the session
+            organization. Omitted, the server uses the caller's single live
+            Google Drive connection (404 when there is none, 400 asking for
+            `connectionId` when there is more than one).
+          x-go-name: ConnectionID
+          x-oapi-codegen-extra-tags:
+            json: "connectionId,omitempty"
+        includeSharedDrives:
+          type: boolean
+          default: true
+          description: Whether the person may also pick files from shared drives. `false` limits the Picker to My Drive.
+
+    MediaAssetPickedFile:
+      type: object
+      description: One file the person picked in a Picker session, as Google Picker described it.
+      additionalProperties: false
+      required:
+        - driveFileId
+        - name
+        - contentType
+      properties:
+        driveFileId:
+          $ref: "#/components/schemas/MediaAssetDriveFileId"
+          x-go-name: DriveFileID
+          x-oapi-codegen-extra-tags:
+            json: "driveFileId"
+        name:
+          type: string
+          description: File name in Drive, shortened to 255 characters (keeping its extension) when Drive's is longer.
+          minLength: 1
+          maxLength: 255
+        contentType:
+          type: string
+          description: Media type Google Drive reports. The import checks it against `MediaAssetQuota.contentTypes`; it can be one the provider refuses.
+          minLength: 1
+          maxLength: 255
+
+    MediaAssetPickerSession:
+      type: object
+      description: >
+        One pick of Google Drive files by a person. The session belongs to
+        the caller who started it. It carries no Google token: `pickerUrl`
+        is the provider's own page, and the Google Drive connection stays
+        on the server.
+      additionalProperties: false
+      required:
+        - id
+        - status
+        - pickerUrl
+        - includeSharedDrives
+        - pickedFiles
+        - expiresAt
+      properties:
+        id:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: Server-generated Picker session ID.
+        status:
+          $ref: "#/components/schemas/MediaAssetPickerSessionStatus"
+        pickerUrl:
+          type: string
+          format: uri
+          description: >
+            Absolute HTTPS URL of the provider's Picker page for this
+            session. The desktop app opens it in the system browser. It
+            works for the signed-in person only until `expiresAt`; never
+            log it or put it in a content item.
+          maxLength: 4096
+        connectionId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: The Google Drive connection the session picks through. Omitted when that connection was later deleted.
+          x-go-name: ConnectionID
+          x-oapi-codegen-extra-tags:
+            json: "connectionId,omitempty"
+        includeSharedDrives:
+          type: boolean
+          description: Whether the Picker offers shared drives as well as My Drive.
+        pickedFiles:
+          type: array
+          description: The files the person picked. Empty until `status` is `picked`.
+          items:
+            $ref: "#/components/schemas/MediaAssetPickedFile"
+          maxItems: 100
+        expiresAt:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Time"
+          description: Time the session stops working. After it the status reads `expired`.
 
     MediaAssetUpdatePayload:
       type: object

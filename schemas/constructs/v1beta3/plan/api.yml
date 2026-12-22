@@ -46,7 +46,7 @@ paths:
         '400':
           $ref: '#/components/responses/400'
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '500':
           $ref: '#/components/responses/500'
   /api/entitlement/summary:
@@ -98,7 +98,7 @@ paths:
         '400':
           $ref: '#/components/responses/400'
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '403':
           $ref: '#/components/responses/403'
         '404':
@@ -120,12 +120,12 @@ components:
       $ref: ../../v1beta2/core/api.yml#/components/responses/403
     404:
       $ref: ../../v1beta2/core/api.yml#/components/responses/404
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
     MeshkitError429:
       $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError429
     400:
       $ref: ../../v1beta2/core/api.yml#/components/responses/400
-    401:
-      $ref: ../../v1beta2/core/api.yml#/components/responses/401
     500:
       $ref: ../../v1beta2/core/api.yml#/components/responses/500
   securitySchemes:

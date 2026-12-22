@@ -19,7 +19,9 @@ export const addTagTypes = [
   "View_views",
   "Academy_API_Academy",
   "AccountSignup_accountSignups",
+  "Activity_analytics",
   "Activity_Metrics_analytics",
+  "Activity_Reading_analytics",
   "ActivityResult_analytics",
   "Analytics_History_analytics",
   "BlowhornDesktop_blowhornDesktop",
@@ -37,10 +39,15 @@ export const addTagTypes = [
   "Follower_Demographics_analytics",
   "Follower_Metrics_analytics",
   "GitHub_github",
+  "IdentityProvider_IdentityProviders",
   "Invitation_Invitation",
   "Ledger_ledgers",
   "MediaAsset_mediaAssets",
   "MentionAlias_mentionAliases",
+  "Metric_Daily_analytics",
+  "Metric_Definition_analytics",
+  "Metric_Rollup_analytics",
+  "Metric_Subject_analytics",
   "OauthConsent_oauthConsents",
   "OauthConsentRequest_oauthConsentRequests",
   "OauthConsentRequest_oauthConsentDecisions",
@@ -195,6 +202,38 @@ const injectedRtkApi = api
         SubmitAnonymousSupportRequestApiArg
       >({
         query: (queryArg) => ({ url: `/api/support/anonymous`, method: "POST", body: queryArg.body }),
+        invalidatesTags: ["Support_Support"],
+      }),
+      createSupportCase: build.mutation<CreateSupportCaseApiResponse, CreateSupportCaseApiArg>({
+        query: (queryArg) => ({
+          url: `/api/support/cases`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Support-Creation-Proof": queryArg["X-Support-Creation-Proof"],
+          },
+        }),
+        invalidatesTags: ["Support_Support"],
+      }),
+      getSupportCaseStatus: build.query<GetSupportCaseStatusApiResponse, GetSupportCaseStatusApiArg>({
+        query: (queryArg) => ({
+          url: `/api/support/cases/${queryArg.caseId}`,
+          headers: {
+            "X-Support-Case-Token": queryArg["X-Support-Case-Token"],
+          },
+        }),
+        providesTags: ["Support_Support"],
+      }),
+      uploadSupportCasePackage: build.mutation<UploadSupportCasePackageApiResponse, UploadSupportCasePackageApiArg>({
+        query: (queryArg) => ({
+          url: `/api/support/cases/${queryArg.caseId}/package`,
+          method: "PUT",
+          body: queryArg.body,
+          headers: {
+            "X-Support-Case-Token": queryArg["X-Support-Case-Token"],
+            "X-Content-SHA256": queryArg["X-Content-SHA256"],
+          },
+        }),
         invalidatesTags: ["Support_Support"],
       }),
       getSystemVersion: build.query<GetSystemVersionApiResponse, GetSystemVersionApiArg>({
@@ -679,6 +718,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             filter: queryArg?.filter,
@@ -979,6 +1020,38 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["AccountSignup_accountSignups"],
       }),
+      listActivities: build.query<ListActivitiesApiResponse, ListActivitiesApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/activities`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            subjectId: queryArg?.subjectId,
+            platform: queryArg?.platform,
+            kind: queryArg?.kind,
+            contentItemId: queryArg?.contentItemId,
+            platformRef: queryArg?.platformRef,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            rankBy: queryArg?.rankBy,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Activity_analytics"],
+      }),
+      upsertActivities: build.mutation<UpsertActivitiesApiResponse, UpsertActivitiesApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/activities`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Activity_analytics"],
+      }),
       listActivityMetrics: build.query<ListActivityMetricsApiResponse, ListActivityMetricsApiArg>({
         query: (queryArg) => ({
           url: `/api/analytics/activity-metrics`,
@@ -998,6 +1071,33 @@ const injectedRtkApi = api
         }),
         providesTags: ["Activity_Metrics_analytics"],
       }),
+      listActivityReadings: build.query<ListActivityReadingsApiResponse, ListActivityReadingsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/activity-readings`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            activityId: queryArg?.activityId,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Activity_Reading_analytics"],
+      }),
+      upsertActivityReadings: build.mutation<UpsertActivityReadingsApiResponse, UpsertActivityReadingsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/activity-readings`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Activity_Reading_analytics"],
+      }),
       getActivityResult: build.query<GetActivityResultApiResponse, GetActivityResultApiArg>({
         query: (queryArg) => ({
           url: `/api/analytics/activity-results/${queryArg.contentItemId}`,
@@ -1007,6 +1107,9 @@ const injectedRtkApi = api
           params: {
             profile: queryArg?.profile,
             platform: queryArg?.platform,
+            limit: queryArg?.limit,
+            since: queryArg?.since,
+            until: queryArg?.until,
           },
         }),
         providesTags: ["ActivityResult_analytics"],
@@ -1108,6 +1211,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             orgId: queryArg?.orgId,
@@ -1327,6 +1432,7 @@ const injectedRtkApi = api
           url: `/api/integrations/gdrive/authorize`,
           params: {
             scope: queryArg?.scope,
+            returnTo: queryArg?.returnTo,
           },
         }),
         providesTags: ["Connection_API_gdrive"],
@@ -1352,6 +1458,8 @@ const injectedRtkApi = api
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
             pagesize: queryArg?.pagesize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             profile: queryArg?.profile,
@@ -1734,7 +1842,14 @@ const injectedRtkApi = api
         providesTags: ["Events_events"],
       }),
       createEvent: build.mutation<CreateEventApiResponse, CreateEventApiArg>({
-        query: (queryArg) => ({ url: `/api/events`, method: "POST", body: queryArg.body }),
+        query: (queryArg) => ({
+          url: `/api/events`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
         invalidatesTags: ["Events_events"],
       }),
       getEvents: build.query<GetEventsApiResponse, GetEventsApiArg>({
@@ -1746,6 +1861,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pagesize: queryArg?.pagesize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             filter: queryArg?.filter,
@@ -1925,6 +2042,15 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["GitHub_github"],
       }),
+      getGithubAppInstallation: build.query<GetGithubAppInstallationApiResponse, GetGithubAppInstallationApiArg>({
+        query: (queryArg) => ({
+          url: `/api/integrations/github/app`,
+          params: {
+            returnTo: queryArg?.returnTo,
+          },
+        }),
+        providesTags: ["GitHub_github"],
+      }),
       startGithubAuthorization: build.query<StartGithubAuthorizationApiResponse, StartGithubAuthorizationApiArg>({
         query: (queryArg) => ({
           url: `/api/integrations/github/authorize`,
@@ -1945,6 +2071,75 @@ const injectedRtkApi = api
           },
         }),
         providesTags: ["GitHub_github"],
+      }),
+      getIdentityProvidersEnvironment: build.query<
+        GetIdentityProvidersEnvironmentApiResponse,
+        GetIdentityProvidersEnvironmentApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/identity-providers` }),
+        providesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      createIdentityProvidersEnvironment: build.mutation<
+        CreateIdentityProvidersEnvironmentApiResponse,
+        CreateIdentityProvidersEnvironmentApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/identity-providers`, method: "POST" }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      deleteIdentityProvidersEnvironment: build.mutation<
+        DeleteIdentityProvidersEnvironmentApiResponse,
+        DeleteIdentityProvidersEnvironmentApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/identity-providers`, method: "DELETE" }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      listIdentityProviderConnections: build.query<
+        ListIdentityProviderConnectionsApiResponse,
+        ListIdentityProviderConnectionsApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections` }),
+        providesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      createIdentityProviderConnection: build.mutation<
+        CreateIdentityProviderConnectionApiResponse,
+        CreateIdentityProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections`,
+          method: "POST",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      getIdentityProviderConnection: build.query<
+        GetIdentityProviderConnectionApiResponse,
+        GetIdentityProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections/${queryArg.providerId}`,
+        }),
+        providesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      updateIdentityProviderConnection: build.mutation<
+        UpdateIdentityProviderConnectionApiResponse,
+        UpdateIdentityProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections/${queryArg.providerId}`,
+          method: "PUT",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      deleteIdentityProviderConnection: build.mutation<
+        DeleteIdentityProviderConnectionApiResponse,
+        DeleteIdentityProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections/${queryArg.providerId}`,
+          method: "DELETE",
+        }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
       }),
       getInvitation: build.query<GetInvitationApiResponse, GetInvitationApiArg>({
         query: (queryArg) => ({ url: `/api/organizations/invitations/${queryArg.invitationId}` }),
@@ -2064,6 +2259,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
           },
@@ -2123,6 +2320,40 @@ const injectedRtkApi = api
           },
         }),
         invalidatesTags: ["MediaAsset_mediaAssets"],
+      }),
+      importMediaAsset: build.mutation<ImportMediaAssetApiResponse, ImportMediaAssetApiArg>({
+        query: (queryArg) => ({
+          url: `/api/media-assets/import`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["MediaAsset_mediaAssets"],
+      }),
+      createMediaAssetPickerSession: build.mutation<
+        CreateMediaAssetPickerSessionApiResponse,
+        CreateMediaAssetPickerSessionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/media-assets/picker-sessions`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["MediaAsset_mediaAssets"],
+      }),
+      getMediaAssetPickerSession: build.query<GetMediaAssetPickerSessionApiResponse, GetMediaAssetPickerSessionApiArg>({
+        query: (queryArg) => ({
+          url: `/api/media-assets/picker-sessions/${queryArg.pickerSessionId}`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        providesTags: ["MediaAsset_mediaAssets"],
       }),
       getMediaAssetQuota: build.query<GetMediaAssetQuotaApiResponse, GetMediaAssetQuotaApiArg>({
         query: (queryArg) => ({
@@ -2216,6 +2447,115 @@ const injectedRtkApi = api
       deleteMentionAlias: build.mutation<DeleteMentionAliasApiResponse, DeleteMentionAliasApiArg>({
         query: (queryArg) => ({ url: `/api/mention-aliases/${queryArg.mentionAliasId}`, method: "DELETE" }),
         invalidatesTags: ["MentionAlias_mentionAliases"],
+      }),
+      listMetricDaily: build.query<ListMetricDailyApiResponse, ListMetricDailyApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-daily`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            subjectId: queryArg?.subjectId,
+            platform: queryArg?.platform,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Metric_Daily_analytics"],
+      }),
+      upsertMetricDaily: build.mutation<UpsertMetricDailyApiResponse, UpsertMetricDailyApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-daily`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Metric_Daily_analytics"],
+      }),
+      listMetricDefinitions: build.query<ListMetricDefinitionsApiResponse, ListMetricDefinitionsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-definitions`,
+          params: {
+            platform: queryArg?.platform,
+            subjectKind: queryArg?.subjectKind,
+            scope: queryArg?.scope,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Metric_Definition_analytics"],
+      }),
+      listMetricRollups: build.query<ListMetricRollupsApiResponse, ListMetricRollupsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-rollups`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            grain: queryArg?.grain,
+            subjectId: queryArg?.subjectId,
+            platform: queryArg?.platform,
+            origin: queryArg?.origin,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            allRevisions: queryArg?.allRevisions,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Metric_Rollup_analytics"],
+      }),
+      upsertMetricRollups: build.mutation<UpsertMetricRollupsApiResponse, UpsertMetricRollupsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-rollups`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Metric_Rollup_analytics"],
+      }),
+      listMetricSubjects: build.query<ListMetricSubjectsApiResponse, ListMetricSubjectsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-subjects`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            platform: queryArg?.platform,
+            kind: queryArg?.kind,
+            profileId: queryArg?.profileId,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Metric_Subject_analytics"],
+      }),
+      upsertMetricSubjects: build.mutation<UpsertMetricSubjectsApiResponse, UpsertMetricSubjectsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-subjects`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Metric_Subject_analytics"],
+      }),
+      deleteMetricSubject: build.mutation<DeleteMetricSubjectApiResponse, DeleteMetricSubjectApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-subjects/${queryArg.metricSubjectId}`,
+          method: "DELETE",
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Metric_Subject_analytics"],
       }),
       getOauthConsents: build.query<GetOauthConsentsApiResponse, GetOauthConsentsApiArg>({
         query: (queryArg) => ({
@@ -2402,6 +2742,8 @@ const injectedRtkApi = api
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
             pagesize: queryArg?.pagesize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             orgId: queryArg?.orgId,
             userId: queryArg?.userId,
           },
@@ -2576,6 +2918,41 @@ const injectedRtkApi = api
         }),
         providesTags: ["Run_Record_runs"],
       }),
+      getRunSummary: build.query<GetRunSummaryApiResponse, GetRunSummaryApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/runs/summary`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            profile: queryArg?.profile,
+            platform: queryArg?.platform,
+            status: queryArg?.status,
+            kind: queryArg?.kind,
+            command: queryArg?.command,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            scope: queryArg?.scope,
+            groupBy: queryArg?.groupBy,
+          },
+        }),
+        providesTags: ["Run_Record_runs"],
+      }),
+      listRunKinds: build.query<ListRunKindsApiResponse, ListRunKindsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/run-kinds`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            kind: queryArg?.kind,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            scope: queryArg?.scope,
+          },
+        }),
+        providesTags: ["Run_Record_runs"],
+      }),
       listSchedules: build.query<ListSchedulesApiResponse, ListSchedulesApiArg>({
         query: (queryArg) => ({
           url: `/api/schedules`,
@@ -2585,6 +2962,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             workspaceId: queryArg?.workspaceId,
@@ -3164,7 +3543,7 @@ export type SubmitFailureDiagnosticApiArg = {
       /** Version of the client-server contract this report was built against. Kept a string so dotted versions and plain numbers both fit. */
       contractVersion: string;
     };
-    /** Optional per-install id, present only when the person has not opted out of failure reports. A random uuid4 minted once per install (the client's installationId, written beside cloud.yaml and reused), never a hardware id. Omitted entirely when opted out. */
+    /** Optional id for failure reports only: a random uuid4 the client mints for failure reports alone and keeps on its own. It is never the client's installationId, an account id or a hardware id. Omitted entirely when the person has opted out of failure reports. */
     installId?: string;
   };
 };
@@ -3829,6 +4208,100 @@ export type SubmitAnonymousSupportRequestApiArg = {
     diagnosticId?: string;
   };
 };
+export type CreateSupportCaseApiResponse =
+  /** status 200 A case with this `caseId` already exists; its current state. It carries the `managementToken` when the request's creation proof is the case's, and omits it otherwise. */
+    | {
+        /** The case's id, echoed. */
+        caseId: string;
+        /** Where the case is in filing. A new case is `pending`, then `issue-created` or straight to `awaiting-package` or `submitted` once its issue exists. A case that named a package waits in `awaiting-package` until it arrives. */
+        state: "pending" | "issue-created" | "awaiting-package" | "submitted";
+        /** Path of the case on the API, `/api/support/cases/{caseId}`. */
+        caseUrl: string;
+        /** Credential for the package upload (uploadSupportCasePackage) and status read (getSupportCaseStatus) of this case, sent as their `X-Support-Case-Token` header. It lasts 7 days from the case's creation. Present when the request's `X-Support-Creation-Proof` is the case's: on the 201 that created it and on a replay with the same proof. Omitted otherwise. */
+        managementToken?: string;
+        /** Address of the private issue, once one exists. Cloud sends it on every answer, replay included, whatever proof the request carried: a caller needs the client-minted `caseId` and either a client key or a signed-in session to reach it, and the issue itself is readable only by the support team. */
+        issueUrl?: string;
+      }
+    | /** status 201 Case created; always carries the `managementToken`. */ ({
+        /** The case's id, echoed. */
+        caseId: string;
+        /** Where the case is in filing. A new case is `pending`, then `issue-created` or straight to `awaiting-package` or `submitted` once its issue exists. A case that named a package waits in `awaiting-package` until it arrives. */
+        state: "pending" | "issue-created" | "awaiting-package" | "submitted";
+        /** Path of the case on the API, `/api/support/cases/{caseId}`. */
+        caseUrl: string;
+        /** Credential for the package upload (uploadSupportCasePackage) and status read (getSupportCaseStatus) of this case, sent as their `X-Support-Case-Token` header. It lasts 7 days from the case's creation. Present when the request's `X-Support-Creation-Proof` is the case's: on the 201 that created it and on a replay with the same proof. Omitted otherwise. */
+        managementToken?: string;
+        /** Address of the private issue, once one exists. Cloud sends it on every answer, replay included, whatever proof the request carried: a caller needs the client-minted `caseId` and either a client key or a signed-in session to reach it, and the issue itself is readable only by the support team. */
+        issueUrl?: string;
+      } & object);
+export type CreateSupportCaseApiArg = {
+  /** Required to create a new case, which Cloud refuses with a 400 without it; optional on a replay, which answers 200 without a `managementToken` when it is absent or not the case's. Random 256-bit secret, as 64 lowercase hex characters, that the client generates once per case and keeps for retries. It is folded into the management token, so only the creating client can later upload a package or read the status. Never derive it from the case's content: anyone who sees that content could then reproduce the token. */
+  "X-Support-Creation-Proof"?: string;
+  body: {
+    /** Client-generated id of the case. */
+    caseId: string;
+    /** Why the person is writing. */
+    reason: "issue" | "feedback" | "product" | "pricing" | "connect";
+    /** What the person wrote, at most 20000 characters. Cloud trims surrounding whitespace before it counts, but this schema counts the string as sent, so send the trimmed text. */
+    message: string;
+    /** `anonymous` stores no address. `reply` asks for an answer to this case. `fix-update` asks the support team to send an update once a fix ships; it is one request, not a subscription. */
+    contactPreference: "anonymous" | "reply" | "fix-update";
+    /** Bare address, no display name. Required when `contactPreference` is `reply` or `fix-update`. */
+    email?: string;
+    /** Optional name, without control characters. */
+    name?: string;
+    /** Lowercase hex SHA-256 of the diagnostics package the client will upload. Omit it for a case sent without a package. */
+    packageSha256?: string;
+    /** Version of the app that sent the case, as the app reports it, for example `1.4.2`. It is an opaque label for the support team, not parsed or compared. Optional so a client that cannot read its own version still sends the case. */
+    appVersion?: string;
+    /** Checksum of the exact text the person agreed to share. */
+    consentChecksum?: string;
+    /** When the person agreed to share it, RFC 3339. */
+    consentTime?: string;
+  };
+};
+export type GetSupportCaseStatusApiResponse = /** status 200 The case's current status. */ {
+  /** The case's id. */
+  caseId: string;
+  /** Where the case is in filing, as in SupportCaseState. */
+  state: "pending" | "issue-created" | "awaiting-package" | "submitted";
+  /** The reason the case was sent with. */
+  reason: "issue" | "feedback" | "product" | "pricing" | "connect";
+  /** When Cloud stored the case, RFC 3339 in UTC, whole seconds. */
+  createdAt: string;
+  /** Whether Cloud holds a reply address for the case. Always false for an anonymous case. */
+  hasContact: boolean;
+  /** Address of the case's private issue, readable only by the support team; null until the issue is filed. */
+  issueUrl: string | null;
+  /** Where the stored archive is kept, as in SupportCasePackageReceipt; null until a package is stored, for a case sent without one, and once Cloud's retention period has removed the package. */
+  packageReference: string | null;
+};
+export type GetSupportCaseStatusApiArg = {
+  /** The client-minted id of the case. */
+  caseId: string;
+  /** The case's `managementToken`, from createSupportCase. Opaque to clients. It lasts 7 days from the case's creation. */
+  "X-Support-Case-Token": string;
+};
+export type UploadSupportCasePackageApiResponse =
+  /** status 200 The package is stored, by this request or an earlier one with the same archive. */ {
+    /** The case's id, echoed. */
+    caseId: string;
+    /** Lowercase hex SHA-256 of the stored archive. On a replay it is the stored digest, not the request's header. */
+    sha256: string;
+    /** The case's state after the upload: `pending` while its private issue is not filed yet, which is usual for a new case, and `submitted` once it is. Both mean the package is stored. */
+    state: "pending" | "issue-created" | "awaiting-package" | "submitted";
+    /** Where the stored archive is kept, as Cloud's storage names it. Opaque to clients; the support team uses it. */
+    packageReference: string;
+  };
+export type UploadSupportCasePackageApiArg = {
+  /** The client-minted id of the case. */
+  caseId: string;
+  /** The case's `managementToken`, from createSupportCase. Opaque to clients. It lasts 7 days from the case's creation. */
+  "X-Support-Case-Token": string;
+  /** Lowercase hex SHA-256 of the archive bytes as sent. A missing value, or one that is not 64 hex characters or does not match the bytes, is 422. Cloud lowercases the value before comparing, but this schema takes only the lowercase form, so send it lowercase. */
+  "X-Content-SHA256": string;
+  body: Blob;
+};
 export type GetSystemVersionApiResponse = /** status 200 Server version metadata */ {
   /** Meshery Cloud deployment version. */
   version?: string;
@@ -3957,9 +4430,7 @@ export type GetAvailableBadgesApiArg = {
   /** Organization ID to scope the badge listing to. */
   orgId?: string;
 };
-export type AssignBadgesApiResponse = /** status 200 Badge assignment result */ {
-  [key: string]: any;
-};
+export type AssignBadgesApiResponse = unknown;
 export type AssignBadgesApiArg = {
   body: {
     /** Labels of the badges being assigned to the user. */
@@ -3985,6 +4456,8 @@ export type GetUserCredentialsApiResponse = /** status 200 Credentials response 
     type: string;
     /** Key-value pairs containing the sensitive credential data. */
     secret?: object;
+    /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+    fingerprint?: string;
     /** Timestamp when the credential was created. */
     createdAt: string;
     /** Timestamp when the credential was last updated. */
@@ -4026,6 +4499,8 @@ export type SaveUserCredentialApiResponse = /** status 201 Credential saved */ {
   type: string;
   /** Key-value pairs containing the sensitive credential data. */
   secret?: object;
+  /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+  fingerprint?: string;
   /** Timestamp when the credential was created. */
   createdAt: string;
   /** Timestamp when the credential was last updated. */
@@ -4047,6 +4522,8 @@ export type SaveUserCredentialApiArg = {
     type: string;
     /** Key-value pairs containing the sensitive credential data. */
     secret?: object;
+    /** The `fingerprint` of the credential as last read. Honored on update only: when supplied, the update applies only while the stored fingerprint still matches, and is refused with a 409 otherwise. Omit it for an unconditional write. Ignored on create. */
+    expectedFingerprint?: string;
   };
 };
 export type UpdateUserCredentialApiResponse = /** status 200 Credential updated */ {
@@ -4062,6 +4539,8 @@ export type UpdateUserCredentialApiResponse = /** status 200 Credential updated 
   type: string;
   /** Key-value pairs containing the sensitive credential data. */
   secret?: object;
+  /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+  fingerprint?: string;
   /** Timestamp when the credential was created. */
   createdAt: string;
   /** Timestamp when the credential was last updated. */
@@ -4083,6 +4562,8 @@ export type UpdateUserCredentialApiArg = {
     type: string;
     /** Key-value pairs containing the sensitive credential data. */
     secret?: object;
+    /** The `fingerprint` of the credential as last read. Honored on update only: when supplied, the update applies only while the stored fingerprint still matches, and is refused with a 409 otherwise. Omit it for an unconditional write. Ignored on create. */
+    expectedFingerprint?: string;
   };
 };
 export type DeleteUserCredentialApiResponse = unknown;
@@ -4103,6 +4584,8 @@ export type GetCredentialByIdApiResponse = /** status 200 Credential response */
   type: string;
   /** Key-value pairs containing the sensitive credential data. */
   secret?: object;
+  /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+  fingerprint?: string;
   /** Timestamp when the credential was created. */
   createdAt: string;
   /** Timestamp when the credential was last updated. */
@@ -4127,6 +4610,8 @@ export type TransferCredentialOwnershipApiResponse = /** status 200 Credential o
   type: string;
   /** Key-value pairs containing the sensitive credential data. */
   secret?: object;
+  /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+  fingerprint?: string;
   /** Timestamp when the credential was created. */
   createdAt: string;
   /** Timestamp when the credential was last updated. */
@@ -8316,6 +8801,8 @@ export type GetUsersForOrgApiResponse = /** status 200 Paginated list of organiz
       totalCount?: number | null;
     };
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetUsersForOrgApiArg = {
   /** Organization ID */
@@ -8324,6 +8811,10 @@ export type GetUsersForOrgApiArg = {
   page?: number;
   /** Get responses by page size */
   pageSize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -9108,8 +9599,8 @@ export type CreateViewApiResponse = /** status 201 Created view */ {
   id: string;
   /** Display name of the view. */
   name: string;
-  /** Visibility level of the view. */
-  visibility: string;
+  /** Who may view the view. public is view-only; editing is reported by canEdit. */
+  visibility: "private" | "public" | "published";
   /** Filter configuration that defines which resources this view displays. */
   filters?: {
     /** Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
@@ -9138,9 +9629,11 @@ export type CreateViewApiResponse = /** status 201 Created view */ {
   updatedAt: string;
   /** Timestamp when the view was soft deleted. Null while the view remains active. */
   deletedAt?: string | null;
+  /** Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+  canEdit?: boolean;
 };
 export type CreateViewApiArg = {
-  /** Body for creating or updating a view */
+  /** Body for creating a view */
   body: {
     /** Display name of the view. */
     name: string;
@@ -9160,8 +9653,8 @@ export type CreateViewApiArg = {
       search?: string;
       [key: string]: any;
     };
-    /** Visibility level of the view. */
-    visibility?: string;
+    /** Who may view the view. public is view-only. */
+    visibility?: "private" | "public" | "published";
     /** Metadata associated with the view. */
     metadata?: {
       [key: string]: any;
@@ -9180,8 +9673,8 @@ export type GetViewsApiResponse = /** status 200 Views page */ {
     id?: string;
     /** Display name of the view. */
     name?: string;
-    /** Visibility level of the view. */
-    visibility?: string;
+    /** Who may view the view. public is view-only. */
+    visibility?: "private" | "public" | "published";
     /** Filter configuration for this view. */
     filters?: {
       /** Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
@@ -9212,6 +9705,8 @@ export type GetViewsApiResponse = /** status 200 Views page */ {
     organizationId: string;
     /** Name of the organization this view belongs to. */
     organizationName?: string;
+    /** Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+    canEdit?: boolean;
     /** Timestamp when the view was created. */
     createdAt?: string;
     /** Timestamp when the view was last updated. */
@@ -9254,8 +9749,8 @@ export type ShareViewApiArg = {
     contentType: "view";
     /** Email addresses of the recipients to share this view with. */
     emails: string[];
-    /** When true, flip the view's visibility to public and send invitation
-        emails to the recipients. When false, revert visibility to private.
+    /** When true, flip the view's visibility to public (view-only) and send
+        invitation emails to the recipients. When false, revert visibility to private.
          */
     share: boolean;
   };
@@ -9265,8 +9760,8 @@ export type GetViewByIdApiResponse = /** status 200 View */ {
   id: string;
   /** Display name of the view. */
   name: string;
-  /** Visibility level of the view. */
-  visibility: string;
+  /** Who may view the view. public is view-only; editing is reported by canEdit. */
+  visibility: "private" | "public" | "published";
   /** Filter configuration that defines which resources this view displays. */
   filters?: {
     /** Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
@@ -9295,6 +9790,8 @@ export type GetViewByIdApiResponse = /** status 200 View */ {
   updatedAt: string;
   /** Timestamp when the view was soft deleted. Null while the view remains active. */
   deletedAt?: string | null;
+  /** Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+  canEdit?: boolean;
 };
 export type GetViewByIdApiArg = {
   /** View ID */
@@ -9305,8 +9802,8 @@ export type UpdateViewApiResponse = /** status 200 Updated view */ {
   id: string;
   /** Display name of the view. */
   name: string;
-  /** Visibility level of the view. */
-  visibility: string;
+  /** Who may view the view. public is view-only; editing is reported by canEdit. */
+  visibility: "private" | "public" | "published";
   /** Filter configuration that defines which resources this view displays. */
   filters?: {
     /** Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
@@ -9335,15 +9832,17 @@ export type UpdateViewApiResponse = /** status 200 Updated view */ {
   updatedAt: string;
   /** Timestamp when the view was soft deleted. Null while the view remains active. */
   deletedAt?: string | null;
+  /** Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+  canEdit?: boolean;
 };
 export type UpdateViewApiArg = {
   /** View ID */
   viewId: string;
-  /** Body for creating or updating a view */
+  /** The properties of a view to change */
   body: {
-    /** Display name of the view. */
-    name: string;
-    /** Filter configuration for this view. */
+    /** New display name of the view. */
+    name?: string;
+    /** New filter configuration for this view. */
     filters?: {
       /** Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
       k8sclusterIds?: string[];
@@ -9359,9 +9858,9 @@ export type UpdateViewApiArg = {
       search?: string;
       [key: string]: any;
     };
-    /** Visibility level of the view. */
-    visibility?: string;
-    /** Metadata associated with the view. */
+    /** New visibility. public is view-only. */
+    visibility?: "private" | "public" | "published";
+    /** New metadata of the view. */
     metadata?: {
       [key: string]: any;
     };
@@ -11561,6 +12060,136 @@ export type ResendAccountSignupCodeApiArg = {
     codeVerifier: string;
   };
 };
+export type ListActivitiesApiResponse = /** status 200 A page of activities */ {
+  /** The rows on this page, in the order the operation states. */
+  activities: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+    platformRef: string;
+    /** What the activity is. A message is a `post`. */
+    kind: "post" | "video" | "submission" | "comment";
+    /** When the activity was published; null when the source does not say. */
+    publishedAt?: string | null;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    contentItemId?: string;
+    /** The post's title or opening text, for display; omitted when unknown. */
+    title?: string;
+    /** Address of the post, for display; omitted when unknown. */
+    link?: string;
+    /** Each figure's value in the newest reading that carries it; empty before the first reading. */
+    latestValues: {
+      [key: string]: number;
+    };
+    /** Day of the newest reading; null before the first reading. */
+    latestReadingDate?: string | null;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListActivitiesApiArg = {
+  /** Only rows of these subjects (repeatable). */
+  subjectId?: string[];
+  /** Only rows of subjects on this platform. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only activities of this kind. */
+  kind?: "post" | "video" | "submission" | "comment";
+  /** Only activities this content item posted. */
+  contentItemId?: string;
+  /** Only the activity with this identifier on its platform. */
+  platformRef?: string;
+  /** Only rows published on or after this day (inclusive); a day is a UTC calendar day. */
+  since?: string;
+  /** Only rows published on or before this day (inclusive); a day is a UTC calendar day. */
+  until?: string;
+  /** Order by this figure of `latestValues` (a catalog key) instead of by `publishedAt`. Requires `since`. A ranked read is not a snapshot: a row whose figure changes between two pages can be skipped or read twice. */
+  rankBy?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpsertActivitiesApiResponse = /** status 200 The stored activities */ {
+  /** The rows. */
+  activities: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+    platformRef: string;
+    /** What the activity is. A message is a `post`. */
+    kind: "post" | "video" | "submission" | "comment";
+    /** When the activity was published; null when the source does not say. */
+    publishedAt?: string | null;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    contentItemId?: string;
+    /** The post's title or opening text, for display; omitted when unknown. */
+    title?: string;
+    /** Address of the post, for display; omitted when unknown. */
+    link?: string;
+    /** Each figure's value in the newest reading that carries it; empty before the first reading. */
+    latestValues: {
+      [key: string]: number;
+    };
+    /** Day of the newest reading; null before the first reading. */
+    latestReadingDate?: string | null;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+};
+export type UpsertActivitiesApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The rows. */
+    activities: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      subjectId: string;
+      /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+      platformRef: string;
+      /** What the activity is. A message is a `post`. */
+      kind: "post" | "video" | "submission" | "comment";
+      /** When the activity was published; null when the source does not say. */
+      publishedAt?: string | null;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      contentItemId?: string;
+      /** The post's title or opening text, for display; omitted when unknown. */
+      title?: string;
+      /** Address of the post, for display; omitted when unknown. */
+      link?: string;
+    }[];
+  };
+};
 export type ListActivityMetricsApiResponse = /** status 200 A page of per-post reception readings */ {
   /** The rows on this page, in the order the operation states. */
   activityMetrics: {
@@ -11641,6 +12270,101 @@ export type ListActivityMetricsApiArg = {
   limit?: number;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
+};
+export type ListActivityReadingsApiResponse = /** status 200 A page of readings */ {
+  /** The rows on this page, in the order the operation states. */
+  activityReadings: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    activityId: string;
+    /** The day the figures were true as of. */
+    readingDate: string;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** How the figures were obtained. */
+    source: "export" | "api" | "page";
+    /** Where the collector ran. */
+    collector?: "service" | "desktop";
+    /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+    readAt: string;
+    /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+    runId?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListActivityReadingsApiArg = {
+  /** The activity whose readings to return. */
+  activityId: string;
+  /** Only rows on or after this day (inclusive). */
+  since?: string;
+  /** Only rows on or before this day (inclusive). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpsertActivityReadingsApiResponse = /** status 200 The stored readings */ {
+  /** The rows. */
+  activityReadings: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    activityId: string;
+    /** The day the figures were true as of. */
+    readingDate: string;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** How the figures were obtained. */
+    source: "export" | "api" | "page";
+    /** Where the collector ran. */
+    collector?: "service" | "desktop";
+    /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+    readAt: string;
+    /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+    runId?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+};
+export type UpsertActivityReadingsApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The rows. */
+    activityReadings: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      activityId: string;
+      /** The day the figures were true as of. */
+      readingDate: string;
+      /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+      values: {
+        [key: string]: number;
+      };
+      /** How the figures were obtained. */
+      source: "export" | "api" | "page";
+      /** Where the collector ran. */
+      collector?: "service" | "desktop";
+      /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+      readAt: string;
+      /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+      runId?: string;
+    }[];
+  };
 };
 export type GetActivityResultApiResponse = /** status 200 The result of the content item */ {
   /** Identifier of the activity the result describes (for a content item, its row number as a string). */
@@ -11888,6 +12612,12 @@ export type GetActivityResultApiArg = {
   profile?: string;
   /** Only the entry on this platform (for example `linkedin`). */
   platform?: string;
+  /** Most entries to answer, 1 to 500: the first that many in the order entries are always answered. Omitted, every entry is answered, as before this parameter existed. A result with exactly `limit` entries may have been cut. */
+  limit?: number;
+  /** Only run records whose `ts` is at or after this time (RFC 3339), and readings on or after its UTC day, join. Omitted, the join's own windows alone apply, as before this parameter existed. */
+  since?: string;
+  /** Only run records whose `ts` is at or before this time (RFC 3339), and readings on or before its UTC day, join. Omitted, the join's own windows alone apply, as before this parameter existed. A `since` after it answers 400. */
+  until?: string;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
@@ -12218,6 +12948,8 @@ export type GetBlowhornDesktopShellApiResponse = /** status 200 The desktop shel
         url?: string;
         /** The platform's durable identifier of the account, when known. */
         userId?: string;
+        /** When the account's sign-in ends, as the client last read it; a time in the past means signed out. */
+        expiresAt?: string;
       };
       /** ID of the user who registered the connection. */
       owner?: string;
@@ -12292,11 +13024,17 @@ export type ListBlowhornDesktopActivityApiResponse = /** status 200 A page of ac
       /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
        */
       data?: {
-        /** The platform an item posts to, in every spelling the posting client
-                reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-                use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-                the posting run does not publish to: such an item stays queued and
-                is refused at posting time. Lower case only.
+        /** The platform an item posts to: the platforms the posting client
+                publishes to, each spelled once in canonical lower case. Bluesky is
+                `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+                `layer5` and `meshery` name blog platforms the posting run does not
+                publish to: such an item stays queued and is refused at posting time.
+                The enum lists only these canonical values, which generated clients
+                and the hosted MCP server send. Matching is case-insensitive: on
+                create, replace and merge the server accepts a listed platform in
+                any case, and `bsky`, and stores the canonical value (lowercased,
+                `bsky` as `bluesky`); a stored value is answered in that form. An
+                unknown platform is refused with 400.
                  */
         platform?:
           | "linkedin"
@@ -12306,7 +13044,6 @@ export type ListBlowhornDesktopActivityApiResponse = /** status 200 A page of ac
           | "hn"
           | "slack"
           | "bluesky"
-          | "bsky"
           | "github"
           | "youtube"
           | "layer5"
@@ -13370,6 +14107,8 @@ export type GetConnectionsApiResponse = /** status 200 Paginated list of connect
   page: number;
   /** Number of elements per page */
   pageSize: number;
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
   /** Aggregate count of connections grouped by status */
   statusSummary?: {
     [key: string]: number;
@@ -13380,6 +14119,10 @@ export type GetConnectionsApiArg = {
   page?: number;
   /** Number of items per page */
   pageSize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Search term */
   search?: string;
   /** Sort order */
@@ -14989,6 +15732,8 @@ export type ReportDesktopPlatformSessionsApiResponse = /** status 200 The stored
     identity?: "ok" | "drift" | "missing" | "unknown";
     /** The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection. */
     socialConnectionId?: string;
+    /** When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out. */
+    expiresAt?: string;
   }[];
 };
 export type ReportDesktopPlatformSessionsApiArg = {
@@ -15032,6 +15777,8 @@ export type ReportDesktopPlatformSessionsApiArg = {
       identity?: "ok" | "drift" | "missing" | "unknown";
       /** The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection. */
       socialConnectionId?: string;
+      /** When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out. */
+      expiresAt?: string;
     }[];
   };
 };
@@ -15097,6 +15844,8 @@ export type GetPlatformSessionsApiResponse = /** status 200 Where the matching a
       identity?: "ok" | "drift" | "missing" | "unknown";
       /** The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection. */
       socialConnectionId?: string;
+      /** When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out. */
+      expiresAt?: string;
     };
   }[];
   /** Total number of matches on all pages. */
@@ -16143,8 +16892,10 @@ export type DeleteConnectionDefinitionApiArg = {
 };
 export type StartGDriveAuthorizationApiResponse = unknown;
 export type StartGDriveAuthorizationApiArg = {
-  /** Space-separated extra OAuth scopes to request, each of which must be allowlisted. The server always requests `drive.file`, `openid` and `email`. An unknown scope redirects to `/connect/gdrive` with `gdriveError=authorization-failed` and does not call Google. */
+  /** Space-separated extra OAuth scopes to request, each of which must be allowlisted. The server always requests `drive.file`, `openid` and `email`. An unknown scope redirects to the return path with `gdriveError=authorization-failed` and does not call Google. */
   scope?: string;
+  /** Same-site path, with any query of its own, that the browser returns to with the outcome. When it is absent, or the server refuses it as unsafe (for example another site, a sign-in page or a static image), the browser returns to `/spaces/integrations`. */
+  returnTo?: string;
 };
 export type HandleGDriveCallbackApiResponse = unknown;
 export type HandleGDriveCallbackApiArg = {
@@ -16179,11 +16930,17 @@ export type ListContentItemsApiResponse = /** status 200 Content item page */ {
     /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
      */
     data?: {
-      /** The platform an item posts to, in every spelling the posting client
-            reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-            use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-            the posting run does not publish to: such an item stays queued and
-            is refused at posting time. Lower case only.
+      /** The platform an item posts to: the platforms the posting client
+            publishes to, each spelled once in canonical lower case. Bluesky is
+            `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+            `layer5` and `meshery` name blog platforms the posting run does not
+            publish to: such an item stays queued and is refused at posting time.
+            The enum lists only these canonical values, which generated clients
+            and the hosted MCP server send. Matching is case-insensitive: on
+            create, replace and merge the server accepts a listed platform in
+            any case, and `bsky`, and stores the canonical value (lowercased,
+            `bsky` as `bluesky`); a stored value is answered in that form. An
+            unknown platform is refused with 400.
              */
       platform?:
         | "linkedin"
@@ -16193,7 +16950,6 @@ export type ListContentItemsApiResponse = /** status 200 Content item page */ {
         | "hn"
         | "slack"
         | "bluesky"
-        | "bsky"
         | "github"
         | "youtube"
         | "layer5"
@@ -16333,6 +17089,8 @@ export type ListContentItemsApiResponse = /** status 200 Content item page */ {
      */
     retractionReason?: string;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type ListContentItemsApiArg = {
   /** Get responses by page */
@@ -16343,6 +17101,10 @@ export type ListContentItemsApiArg = {
     canonical `pageSize` wins when both are present.
      */
   pagesize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -16368,11 +17130,17 @@ export type InsertContentItemApiResponse = /** status 201 Content item created *
   /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
    */
   data?: {
-    /** The platform an item posts to, in every spelling the posting client
-        reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-        use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-        the posting run does not publish to: such an item stays queued and
-        is refused at posting time. Lower case only.
+    /** The platform an item posts to: the platforms the posting client
+        publishes to, each spelled once in canonical lower case. Bluesky is
+        `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+        `layer5` and `meshery` name blog platforms the posting run does not
+        publish to: such an item stays queued and is refused at posting time.
+        The enum lists only these canonical values, which generated clients
+        and the hosted MCP server send. Matching is case-insensitive: on
+        create, replace and merge the server accepts a listed platform in
+        any case, and `bsky`, and stores the canonical value (lowercased,
+        `bsky` as `bluesky`); a stored value is answered in that form. An
+        unknown platform is refused with 400.
          */
     platform?:
       | "linkedin"
@@ -16382,7 +17150,6 @@ export type InsertContentItemApiResponse = /** status 201 Content item created *
       | "hn"
       | "slack"
       | "bluesky"
-      | "bsky"
       | "github"
       | "youtube"
       | "layer5"
@@ -16547,11 +17314,17 @@ export type InsertContentItemApiArg = {
         and an omitted one keeps it.
          */
     data?: {
-      /** The platform an item posts to, in every spelling the posting client
-            reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-            use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-            the posting run does not publish to: such an item stays queued and
-            is refused at posting time. Lower case only.
+      /** The platform an item posts to: the platforms the posting client
+            publishes to, each spelled once in canonical lower case. Bluesky is
+            `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+            `layer5` and `meshery` name blog platforms the posting run does not
+            publish to: such an item stays queued and is refused at posting time.
+            The enum lists only these canonical values, which generated clients
+            and the hosted MCP server send. Matching is case-insensitive: on
+            create, replace and merge the server accepts a listed platform in
+            any case, and `bsky`, and stores the canonical value (lowercased,
+            `bsky` as `bluesky`); a stored value is answered in that form. An
+            unknown platform is refused with 400.
              */
       platform?:
         | "linkedin"
@@ -16561,7 +17334,6 @@ export type InsertContentItemApiArg = {
         | "hn"
         | "slack"
         | "bluesky"
-        | "bsky"
         | "github"
         | "youtube"
         | "layer5"
@@ -16712,11 +17484,17 @@ export type GetContentItemApiResponse = /** status 200 Content item response */ 
   /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
    */
   data?: {
-    /** The platform an item posts to, in every spelling the posting client
-        reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-        use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-        the posting run does not publish to: such an item stays queued and
-        is refused at posting time. Lower case only.
+    /** The platform an item posts to: the platforms the posting client
+        publishes to, each spelled once in canonical lower case. Bluesky is
+        `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+        `layer5` and `meshery` name blog platforms the posting run does not
+        publish to: such an item stays queued and is refused at posting time.
+        The enum lists only these canonical values, which generated clients
+        and the hosted MCP server send. Matching is case-insensitive: on
+        create, replace and merge the server accepts a listed platform in
+        any case, and `bsky`, and stores the canonical value (lowercased,
+        `bsky` as `bluesky`); a stored value is answered in that form. An
+        unknown platform is refused with 400.
          */
     platform?:
       | "linkedin"
@@ -16726,7 +17504,6 @@ export type GetContentItemApiResponse = /** status 200 Content item response */ 
       | "hn"
       | "slack"
       | "bluesky"
-      | "bsky"
       | "github"
       | "youtube"
       | "layer5"
@@ -16888,11 +17665,17 @@ export type UpdateContentItemApiResponse = /** status 200 Content item updated *
   /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
    */
   data?: {
-    /** The platform an item posts to, in every spelling the posting client
-        reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-        use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-        the posting run does not publish to: such an item stays queued and
-        is refused at posting time. Lower case only.
+    /** The platform an item posts to: the platforms the posting client
+        publishes to, each spelled once in canonical lower case. Bluesky is
+        `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+        `layer5` and `meshery` name blog platforms the posting run does not
+        publish to: such an item stays queued and is refused at posting time.
+        The enum lists only these canonical values, which generated clients
+        and the hosted MCP server send. Matching is case-insensitive: on
+        create, replace and merge the server accepts a listed platform in
+        any case, and `bsky`, and stores the canonical value (lowercased,
+        `bsky` as `bluesky`); a stored value is answered in that form. An
+        unknown platform is refused with 400.
          */
     platform?:
       | "linkedin"
@@ -16902,7 +17685,6 @@ export type UpdateContentItemApiResponse = /** status 200 Content item updated *
       | "hn"
       | "slack"
       | "bluesky"
-      | "bsky"
       | "github"
       | "youtube"
       | "layer5"
@@ -17067,11 +17849,17 @@ export type UpdateContentItemApiArg = {
         and an omitted one keeps it.
          */
     data?: {
-      /** The platform an item posts to, in every spelling the posting client
-            reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-            use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-            the posting run does not publish to: such an item stays queued and
-            is refused at posting time. Lower case only.
+      /** The platform an item posts to: the platforms the posting client
+            publishes to, each spelled once in canonical lower case. Bluesky is
+            `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+            `layer5` and `meshery` name blog platforms the posting run does not
+            publish to: such an item stays queued and is refused at posting time.
+            The enum lists only these canonical values, which generated clients
+            and the hosted MCP server send. Matching is case-insensitive: on
+            create, replace and merge the server accepts a listed platform in
+            any case, and `bsky`, and stores the canonical value (lowercased,
+            `bsky` as `bluesky`); a stored value is answered in that form. An
+            unknown platform is refused with 400.
              */
       platform?:
         | "linkedin"
@@ -17081,7 +17869,6 @@ export type UpdateContentItemApiArg = {
         | "hn"
         | "slack"
         | "bluesky"
-        | "bsky"
         | "github"
         | "youtube"
         | "layer5"
@@ -17241,11 +18028,17 @@ export type UpdateContentItemFieldsApiResponse = /** status 200 Content item upd
   /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
    */
   data?: {
-    /** The platform an item posts to, in every spelling the posting client
-        reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-        use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-        the posting run does not publish to: such an item stays queued and
-        is refused at posting time. Lower case only.
+    /** The platform an item posts to: the platforms the posting client
+        publishes to, each spelled once in canonical lower case. Bluesky is
+        `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+        `layer5` and `meshery` name blog platforms the posting run does not
+        publish to: such an item stays queued and is refused at posting time.
+        The enum lists only these canonical values, which generated clients
+        and the hosted MCP server send. Matching is case-insensitive: on
+        create, replace and merge the server accepts a listed platform in
+        any case, and `bsky`, and stores the canonical value (lowercased,
+        `bsky` as `bluesky`); a stored value is answered in that form. An
+        unknown platform is refused with 400.
          */
     platform?:
       | "linkedin"
@@ -17255,7 +18048,6 @@ export type UpdateContentItemFieldsApiResponse = /** status 200 Content item upd
       | "hn"
       | "slack"
       | "bluesky"
-      | "bsky"
       | "github"
       | "youtube"
       | "layer5"
@@ -17415,11 +18207,17 @@ export type UpdateContentItemFieldsApiArg = {
         level down.
          */
     data?: {
-      /** The platform an item posts to, in every spelling the posting client
-            reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-            use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-            the posting run does not publish to: such an item stays queued and
-            is refused at posting time. Lower case only.
+      /** The platform an item posts to: the platforms the posting client
+            publishes to, each spelled once in canonical lower case. Bluesky is
+            `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+            `layer5` and `meshery` name blog platforms the posting run does not
+            publish to: such an item stays queued and is refused at posting time.
+            The enum lists only these canonical values, which generated clients
+            and the hosted MCP server send. Matching is case-insensitive: on
+            create, replace and merge the server accepts a listed platform in
+            any case, and `bsky`, and stores the canonical value (lowercased,
+            `bsky` as `bluesky`); a stored value is answered in that form. An
+            unknown platform is refused with 400.
              */
       platform?:
         | "linkedin"
@@ -17429,7 +18227,6 @@ export type UpdateContentItemFieldsApiArg = {
         | "hn"
         | "slack"
         | "bluesky"
-        | "bsky"
         | "github"
         | "youtube"
         | "layer5"
@@ -17564,11 +18361,17 @@ export type RetractContentItemApiResponse =
     /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
      */
     data?: {
-      /** The platform an item posts to, in every spelling the posting client
-        reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-        use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-        the posting run does not publish to: such an item stays queued and
-        is refused at posting time. Lower case only.
+      /** The platform an item posts to: the platforms the posting client
+        publishes to, each spelled once in canonical lower case. Bluesky is
+        `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+        `layer5` and `meshery` name blog platforms the posting run does not
+        publish to: such an item stays queued and is refused at posting time.
+        The enum lists only these canonical values, which generated clients
+        and the hosted MCP server send. Matching is case-insensitive: on
+        create, replace and merge the server accepts a listed platform in
+        any case, and `bsky`, and stores the canonical value (lowercased,
+        `bsky` as `bluesky`); a stored value is answered in that form. An
+        unknown platform is refused with 400.
          */
       platform?:
         | "linkedin"
@@ -17578,7 +18381,6 @@ export type RetractContentItemApiResponse =
         | "hn"
         | "slack"
         | "bluesky"
-        | "bsky"
         | "github"
         | "youtube"
         | "layer5"
@@ -18038,9 +18840,15 @@ export type GetPatternsApiResponse = /** status 200 Designs response */ {
     /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
      */
     patternFile?: string;
-    /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+    /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
      */
     visibility?: "private" | "public" | "published";
+    /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+     */
+    canEdit?: boolean;
+    /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+     */
+    canShare?: boolean;
     /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
      */
     designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -18315,9 +19123,15 @@ export type UpsertPatternApiResponse = /** status 200 Design saved */ {
   /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
    */
   patternFile?: string;
-  /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+  /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
    */
   visibility?: "private" | "public" | "published";
+  /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+   */
+  canEdit?: boolean;
+  /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+   */
+  canShare?: boolean;
   /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
    */
   designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -18388,7 +19202,8 @@ export type UpsertPatternApiArg = {
       /** Raw design body to persist into the `pattern_file` column. See MesheryPattern.patternFile for the transcode boundary note that applies on both writes and reads.
        */
       patternFile?: string;
-      /** Visibility scope of the design. */
+      /** Who may view the design - private, public (anyone with the link, view-only) or published (listed in the catalog).
+       */
       visibility?: "private" | "public" | "published";
       /** Discriminator identifying the source format of the design body, stored in the `source_type` column. Optional on create (the server defaults missing values to `Design`).
        */
@@ -18635,9 +19450,15 @@ export type GetPatternApiResponse = /** status 200 Design response */ {
   /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
    */
   patternFile?: string;
-  /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+  /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
    */
   visibility?: "private" | "public" | "published";
+  /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+   */
+  canEdit?: boolean;
+  /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+   */
+  canShare?: boolean;
   /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
    */
   designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -18896,9 +19717,15 @@ export type ClonePatternApiResponse = /** status 200 Design cloned */ {
   /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
    */
   patternFile?: string;
-  /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+  /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
    */
   visibility?: "private" | "public" | "published";
+  /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+   */
+  canEdit?: boolean;
+  /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+   */
+  canShare?: boolean;
   /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
    */
   designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -18933,7 +19760,7 @@ export type ClonePatternApiArg = {
     name?: string;
   };
 };
-export type GetDesignPatternFileApiResponse = unknown;
+export type GetDesignPatternFileApiResponse = /** status 200 Design file content */ string;
 export type GetDesignPatternFileApiArg = {
   /** Design (Pattern) ID */
   designId: string;
@@ -19167,9 +19994,15 @@ export type RefreshPatternFromSourceApiResponse =
     /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
      */
     patternFile?: string;
-    /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+    /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
      */
     visibility?: "private" | "public" | "published";
+    /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+     */
+    canEdit?: boolean;
+    /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+     */
+    canShare?: boolean;
     /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
      */
     designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -19423,9 +20256,15 @@ export type UpdatePatternSourceApiResponse =
     /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
      */
     patternFile?: string;
-    /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+    /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
      */
     visibility?: "private" | "public" | "published";
+    /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+     */
+    canEdit?: boolean;
+    /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+     */
+    canShare?: boolean;
     /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
      */
     designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -19691,9 +20530,15 @@ export type ImportDesignApiResponse =
     /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
      */
     patternFile?: string;
-    /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+    /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
      */
     visibility?: "private" | "public" | "published";
+    /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+     */
+    canEdit?: boolean;
+    /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+     */
+    canShare?: boolean;
     /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
      */
     designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -19966,9 +20811,15 @@ export type GetGithubImportedDesignsApiResponse = /** status 200 Imported design
     /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
      */
     patternFile?: string;
-    /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+    /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
      */
     visibility?: "private" | "public" | "published";
+    /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+     */
+    canEdit?: boolean;
+    /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+     */
+    canShare?: boolean;
     /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
      */
     designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -20233,9 +21084,15 @@ export type ImportGithubRepositoryApiResponse =
       /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
        */
       patternFile?: string;
-      /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+      /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
        */
       visibility?: "private" | "public" | "published";
+      /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+       */
+      canEdit?: boolean;
+      /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+       */
+      canShare?: boolean;
       /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
        */
       designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -20616,9 +21473,15 @@ export type GetCatalogContentApiResponse = /** status 200 Catalog content page *
     /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
      */
     patternFile?: string;
-    /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+    /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
      */
     visibility?: "private" | "public" | "published";
+    /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+     */
+    canEdit?: boolean;
+    /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+     */
+    canShare?: boolean;
     /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
      */
     designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -20666,7 +21529,7 @@ export type GetCatalogContentApiResponse = /** status 200 Catalog content page *
     location?: {
       [key: string]: string;
     };
-    /** Visibility scope (private, public, published). */
+    /** Visibility scope (private, public, published). public is view-only; editing is reported by canEdit. */
     visibility?: "private" | "public" | "published";
     /** Catalog metadata attached to the filter when published. */
     catalogData?: {
@@ -20697,6 +21560,8 @@ export type GetCatalogContentApiResponse = /** status 200 Catalog content page *
     createdAt: string;
     /** Timestamp of last filter modification. */
     updatedAt: string;
+    /** Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+    canEdit?: boolean;
   }[];
   /** Model-by-count aggregates for the catalog page. */
   modelsCount?: {
@@ -21178,14 +22043,53 @@ export type DenyCatalogRequestApiArg = {
     [key: string]: any;
   };
 };
-export type HandleResourceShareApiResponse = /** status 200 Resource access mapping */ {
-  [key: string]: any;
-};
+export type HandleResourceShareApiResponse =
+  /** status 200 The access records this request granted and revoked. Null when the request changed no record. */
+    | {
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        id: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        actorId: string;
+        /** Whether actorId names a user or a team. */
+        actorType: "user" | "team";
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        resourceId: string;
+        /** Kind of the shared resource - pattern (a design), filter or view. */
+        resourceType: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        owner: string;
+        /** When the record was created. */
+        createdAt: string;
+        /** When the record was last changed. */
+        updatedAt: string;
+        /** When access was revoked. Null or absent while the grant is live. */
+        deletedAt?: string | null;
+      }[]
+    | null;
 export type HandleResourceShareApiArg = {
+  /** Kind of resource being shared - pattern (a design), filter or view. */
   resourceType: string;
+  /** ID of the resource being shared. */
   resourceId: string;
   body: {
-    [key: string]: any;
+    /** Actors to grant access to. May be empty. */
+    grantAccess: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      actorId: string;
+      /** Whether actorId names a user or a team. */
+      actorType: "user" | "team";
+    }[];
+    /** Actors to revoke access from. May be empty. */
+    revokeAccess: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      actorId: string;
+      /** Whether actorId names a user or a team. */
+      actorType: "user" | "team";
+    }[];
+    /** Whether to notify the affected actors of the change. */
+    notifyUsers: boolean;
+    /** Sets the design's editorsCanShare setting; omit to leave it as stored. Designs only, and only the owner or a provider administrator may send it. A server refuses the whole request with 400 when the resource is not a design, and with 403 when the caller is anyone else. The answer lists access records only, so read the design to confirm the stored value. */
+    editorsCanShare?: boolean;
   };
 };
 export type GetResourceAccessActorsByTypeApiResponse = /** status 200 Resource access actors */ {
@@ -21212,8 +22116,8 @@ export type ShareDesignApiArg = {
     contentType: "pattern" | "filter" | "view";
     /** Email addresses of the recipients to share this content with. */
     emails: string[];
-    /** When true, flip visibility to public and send invitation emails to
-        the recipients. When false, revert visibility to private.
+    /** When true, flip visibility to public (view-only) and send
+        invitation emails to the recipients. When false, revert visibility to private.
          */
     share: boolean;
   };
@@ -22095,6 +22999,8 @@ export type GetEventsOfWorkspaceApiResponse = /** status 200 Workspace events */
     /** Timestamp when the event was soft-deleted; omitted when it was not (see Event.deletedAt). */
     deletedAt?: string | null;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetEventsOfWorkspaceApiArg = {
   /** Workspace ID */
@@ -22120,7 +23026,7 @@ export type GetEventsAggregateApiArg = {
   cumulative?: boolean;
 };
 export type CreateEventApiResponse =
-  /** status 200 The event the create resolved to. When no new event was recorded, that is the one already recorded under this caller's `idempotencyKey` (`replayed`, unchanged) or, for a call that identifies a user, the open event of this `correlationKey` with the occurrence counted (`incremented`), or that event closed by the payload's `resolvedAt`, with its `severity` and `description` replaced by the payload's when the payload carries them (an omitted field keeps the stored value) and its `lastSeenAt` brought forward (`resolved`). A call that identifies no user records a new event instead, with the correlation fields stored exactly as sent. A server MAY also answer a legacy create, one carrying neither `correlationKey` nor `idempotencyKey`, with 200 and `Event-Disposition: created`, returning the event it just recorded, for compatibility with released Meshery Servers that treat any non-200 answer as failure. Clients accept any 2xx and read `Event-Disposition` rather than the status code to tell created from replayed.
+  /** status 200 The event the create resolved to. When no new event was recorded, that is the one already recorded under this caller's `idempotencyKey` (`replayed`, unchanged) or, for a call that identifies a user, the open event of this `correlationKey` with the occurrence counted (`incremented`), or that event closed by the payload's `resolvedAt`, with its `severity` and `description` replaced by the payload's when the payload carries them (an omitted field keeps the stored value) and its `lastSeenAt` brought forward (`resolved`). A call that identifies no user records a new event instead, with the correlation fields stored exactly as sent. A server MAY also answer a legacy create, one carrying neither `correlationKey` nor `idempotencyKey`, with 200 and `Event-Disposition: created`, returning the event it just recorded, for compatibility with released Meshery Servers that treat any non-200 answer as failure. Clients accept any 2xx and read `Event-Disposition` rather than the status code to tell created from replayed. A server MAY answer a public special token call with 200 and no body, whichever keys it carries; that call then cannot read back the organization its event was stored in.
      */
     | {
         /** Event ID. */
@@ -22262,6 +23168,8 @@ export type CreateEventApiResponse =
         parentId?: string;
       };
 export type CreateEventApiArg = {
+  /** Organization the created event is stored in, by ID (a UUID), for a signed-in caller who is a live member of it. A header naming an organization the caller is not in is not refused and gives no organization; an empty or malformed value counts as no header. A holder of View All Organizations may name any organization. `all` is accepted only from that holder on the canonical host, and then stores the event in the organization its own fields resolve to, even over the caller's selection. The public special token's requests ignore the header. The full order is in docs/event-organization-contract.md. This create never answers 404 or 409 over the organization, so a mistyped or stale ID is detectable only in the returned `organizationId`, which a signed-in caller's create answers. A public special token call may get no body (see the create's 200 response), so it cannot read it back. */
+  "X-Current-Orgid"?: string;
   body: {
     /** UUID of the user associated with the event. */
     owner?: string;
@@ -22395,12 +23303,18 @@ export type GetEventsApiResponse = /** status 200 Events page */ {
     /** Timestamp when the event was soft-deleted; omitted when it was not (see Event.deletedAt). */
     deletedAt?: string | null;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetEventsApiArg = {
   /** Get responses by page */
   page?: number;
   /** Get responses by pagesize */
   pagesize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -22529,7 +23443,7 @@ export type GetFiltersApiResponse = /** status 200 Filters response */ {
     location?: {
       [key: string]: string;
     };
-    /** Visibility scope (private, public, published). */
+    /** Visibility scope (private, public, published). public is view-only; editing is reported by canEdit. */
     visibility?: "private" | "public" | "published";
     /** Catalog metadata attached to the filter when published. */
     catalogData?: {
@@ -22560,6 +23474,8 @@ export type GetFiltersApiResponse = /** status 200 Filters response */ {
     createdAt: string;
     /** Timestamp of last filter modification. */
     updatedAt: string;
+    /** Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+    canEdit?: boolean;
   }[];
 };
 export type GetFiltersApiArg = {
@@ -22600,7 +23516,7 @@ export type UpsertFilterApiResponse = /** status 200 Filter saved */ {
   location?: {
     [key: string]: string;
   };
-  /** Visibility scope (private, public, published). */
+  /** Visibility scope (private, public, published). public is view-only; editing is reported by canEdit. */
   visibility?: "private" | "public" | "published";
   /** Catalog metadata attached to the filter when published. */
   catalogData?: {
@@ -22631,6 +23547,8 @@ export type UpsertFilterApiResponse = /** status 200 Filter saved */ {
   createdAt: string;
   /** Timestamp of last filter modification. */
   updatedAt: string;
+  /** Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+  canEdit?: boolean;
 };
 export type UpsertFilterApiArg = {
   body: {
@@ -22669,7 +23587,7 @@ export type UpsertFilterApiArg = {
       };
       /** Requested visibility scope. The server may downgrade a
             requested `published` value to `private` for callers that
-            do not own the filter.
+            do not own the filter. `public` is view-only.
              */
       visibility?: "private" | "public" | "published";
       /** Catalog metadata to attach when publishing. */
@@ -22741,7 +23659,7 @@ export type GetFilterApiResponse = /** status 200 Filter response */ {
   location?: {
     [key: string]: string;
   };
-  /** Visibility scope (private, public, published). */
+  /** Visibility scope (private, public, published). public is view-only; editing is reported by canEdit. */
   visibility?: "private" | "public" | "published";
   /** Catalog metadata attached to the filter when published. */
   catalogData?: {
@@ -22772,6 +23690,8 @@ export type GetFilterApiResponse = /** status 200 Filter response */ {
   createdAt: string;
   /** Timestamp of last filter modification. */
   updatedAt: string;
+  /** Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+  canEdit?: boolean;
 };
 export type GetFilterApiArg = {
   /** Filter ID */
@@ -22797,7 +23717,7 @@ export type UpdateFilterApiResponse = /** status 200 Filter updated */ {
   location?: {
     [key: string]: string;
   };
-  /** Visibility scope (private, public, published). */
+  /** Visibility scope (private, public, published). public is view-only; editing is reported by canEdit. */
   visibility?: "private" | "public" | "published";
   /** Catalog metadata attached to the filter when published. */
   catalogData?: {
@@ -22828,6 +23748,8 @@ export type UpdateFilterApiResponse = /** status 200 Filter updated */ {
   createdAt: string;
   /** Timestamp of last filter modification. */
   updatedAt: string;
+  /** Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+  canEdit?: boolean;
 };
 export type UpdateFilterApiArg = {
   /** Filter ID */
@@ -22857,7 +23779,7 @@ export type UpdateFilterApiArg = {
     };
     /** Requested visibility scope. The server may downgrade a
         requested `published` value to `private` for callers that
-        do not own the filter.
+        do not own the filter. `public` is view-only.
          */
     visibility?: "private" | "public" | "published";
     /** Catalog metadata to attach when publishing. */
@@ -22912,7 +23834,7 @@ export type CloneFilterApiResponse = /** status 200 Filter cloned */ {
   location?: {
     [key: string]: string;
   };
-  /** Visibility scope (private, public, published). */
+  /** Visibility scope (private, public, published). public is view-only; editing is reported by canEdit. */
   visibility?: "private" | "public" | "published";
   /** Catalog metadata attached to the filter when published. */
   catalogData?: {
@@ -22943,6 +23865,8 @@ export type CloneFilterApiResponse = /** status 200 Filter cloned */ {
   createdAt: string;
   /** Timestamp of last filter modification. */
   updatedAt: string;
+  /** Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+  canEdit?: boolean;
 };
 export type CloneFilterApiArg = {
   /** Filter ID */
@@ -22954,7 +23878,7 @@ export type CloneFilterApiArg = {
     name?: string;
   };
 };
-export type GetFilterFileApiResponse = unknown;
+export type GetFilterFileApiResponse = /** status 200 Filter file content */ Blob;
 export type GetFilterFileApiArg = {
   /** Filter ID */
   filterId: string;
@@ -23049,7 +23973,25 @@ export type GetGithubAppStatusApiResponse = unknown;
 export type GetGithubAppStatusApiArg = void;
 export type GetGithubInstallationRepositoriesApiResponse =
   /** status 200 One page of the installation's repositories. */ {
-    [key: string]: any;
+    /** Number of repositories the installation can access, across all pages. */
+    totalCount: number;
+    /** The repositories on this page. */
+    repositories: {
+      /** GitHub's repository id. */
+      id: number;
+      /** Repository name, without its owner. */
+      name: string;
+      /** Repository as `<owner>/<repo>`. */
+      fullName: string;
+      /** Whether the repository is private. */
+      private: boolean;
+      /** The repository's default branch. */
+      defaultBranch: string;
+      /** URL of the repository on GitHub. */
+      htmlUrl?: string;
+      /** Login of the account that owns the repository. */
+      ownerLogin?: string;
+    }[];
   };
 export type GetGithubInstallationRepositoriesApiArg = {
   /** GitHub App installation id; must be one of the caller's verified installations. */
@@ -23132,6 +24074,16 @@ export type InstallGithubWorkflowApiArg = {
     repositories: string[];
   };
 };
+export type GetGithubAppInstallationApiResponse = /** status 200 The installation URL and the App's slug. */ {
+  /** `https://github.com/apps/<appSlug>/installations/new`, carrying the issued single-use `state` as a query parameter. */
+  installUrl: string;
+  /** The GitHub App's slug. */
+  appSlug: string;
+};
+export type GetGithubAppInstallationApiArg = {
+  /** Relative path on the calling Meshery Server to return to after the install completes. Validated by Meshery Cloud; see `getGithubAppInstallation`. */
+  returnTo?: string;
+};
 export type StartGithubAuthorizationApiResponse = unknown;
 export type StartGithubAuthorizationApiArg = {
   /** `install` sends the browser to the GitHub App's installation page; `authorize` sends it to GitHub's user-authorization page for the App. */
@@ -23139,7 +24091,7 @@ export type StartGithubAuthorizationApiArg = {
 };
 export type GithubAppCallbackApiResponse = unknown;
 export type GithubAppCallbackApiArg = {
-  /** The single-use state `startGithubAuthorization` issued. */
+  /** The single-use state `startGithubAuthorization` or `getGithubAppInstallation` issued. */
   state: string;
   /** GitHub's one-time authorization code. */
   code?: string;
@@ -23147,6 +24099,221 @@ export type GithubAppCallbackApiArg = {
   installationId?: string;
   /** GitHub's setup action (GitHub's parameter name). */
   setupAction?: "install" | "update" | "request";
+};
+export type GetIdentityProvidersEnvironmentApiResponse =
+  /** status 200 The organization's identity-providers environment. */ {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** Name of the environment. */
+    name: string;
+    /** Description of the environment. */
+    description?: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    orgId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    createdByUserId?: string;
+    /** Time the environment was created. */
+    createdAt?: string;
+    /** Time the environment was last updated. */
+    updatedAt?: string;
+  };
+export type GetIdentityProvidersEnvironmentApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type CreateIdentityProvidersEnvironmentApiResponse =
+  /** status 200 The existing environment, when one has already been created. */
+    | {
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        id: string;
+        /** Name of the environment. */
+        name: string;
+        /** Description of the environment. */
+        description?: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        orgId: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        createdByUserId?: string;
+        /** Time the environment was created. */
+        createdAt?: string;
+        /** Time the environment was last updated. */
+        updatedAt?: string;
+      }
+    | /** status 201 The created environment. */ {
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        id: string;
+        /** Name of the environment. */
+        name: string;
+        /** Description of the environment. */
+        description?: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        orgId: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        createdByUserId?: string;
+        /** Time the environment was created. */
+        createdAt?: string;
+        /** Time the environment was last updated. */
+        updatedAt?: string;
+      };
+export type CreateIdentityProvidersEnvironmentApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type DeleteIdentityProvidersEnvironmentApiResponse = unknown;
+export type DeleteIdentityProvidersEnvironmentApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type ListIdentityProviderConnectionsApiResponse =
+  /** status 200 The organization's identity provider connections. */ {
+    /** The connections. */
+    connections: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      connectionId: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      orgId: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      environmentId: string;
+      /** Which identity provider the connection signs in with. */
+      provider: "github" | "google" | "oidc";
+      /** OAuth scopes requested at sign-in. */
+      scopes?: string[];
+      /** OAuth client ID issued by the identity provider. */
+      clientId: string;
+      /** Always the redaction sentinel `***`, never the stored secret. */
+      clientSecret: string;
+      /** OpenID Connect issuer URL. Present when `provider` is `oidc`. */
+      issuer?: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      createdByUserId?: string;
+      /** Time the connection was created. */
+      createdAt?: string;
+      /** Time the connection was last updated. */
+      updatedAt?: string;
+    }[];
+  };
+export type ListIdentityProviderConnectionsApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type CreateIdentityProviderConnectionApiResponse = /** status 201 The created connection. */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  connectionId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  orgId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  environmentId: string;
+  /** Which identity provider the connection signs in with. */
+  provider: "github" | "google" | "oidc";
+  /** OAuth scopes requested at sign-in. */
+  scopes?: string[];
+  /** OAuth client ID issued by the identity provider. */
+  clientId: string;
+  /** Always the redaction sentinel `***`, never the stored secret. */
+  clientSecret: string;
+  /** OpenID Connect issuer URL. Present when `provider` is `oidc`. */
+  issuer?: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  createdByUserId?: string;
+  /** Time the connection was created. */
+  createdAt?: string;
+  /** Time the connection was last updated. */
+  updatedAt?: string;
+};
+export type CreateIdentityProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  body: {
+    /** Kind of identity provider. */
+    provider: "github" | "google" | "oidc";
+    /** OAuth client ID issued by the identity provider. */
+    clientId: string;
+    /** OAuth client secret. Write-only: responses carry `***` instead. */
+    clientSecret: string;
+    /** OAuth scopes to request at sign-in. */
+    scopes?: string[];
+    /** OpenID Connect issuer URL. Required when `provider` is `oidc`; the schema does not enforce this. */
+    issuer?: string;
+  };
+};
+export type GetIdentityProviderConnectionApiResponse = /** status 200 The connection. */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  connectionId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  orgId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  environmentId: string;
+  /** Which identity provider the connection signs in with. */
+  provider: "github" | "google" | "oidc";
+  /** OAuth scopes requested at sign-in. */
+  scopes?: string[];
+  /** OAuth client ID issued by the identity provider. */
+  clientId: string;
+  /** Always the redaction sentinel `***`, never the stored secret. */
+  clientSecret: string;
+  /** OpenID Connect issuer URL. Present when `provider` is `oidc`. */
+  issuer?: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  createdByUserId?: string;
+  /** Time the connection was created. */
+  createdAt?: string;
+  /** Time the connection was last updated. */
+  updatedAt?: string;
+};
+export type GetIdentityProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  /** The identity provider the connection signs in with. An organization addresses a connection by its provider, not by `connectionId`. */
+  providerId: "github" | "google" | "oidc";
+};
+export type UpdateIdentityProviderConnectionApiResponse = /** status 200 The updated connection. */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  connectionId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  orgId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  environmentId: string;
+  /** Which identity provider the connection signs in with. */
+  provider: "github" | "google" | "oidc";
+  /** OAuth scopes requested at sign-in. */
+  scopes?: string[];
+  /** OAuth client ID issued by the identity provider. */
+  clientId: string;
+  /** Always the redaction sentinel `***`, never the stored secret. */
+  clientSecret: string;
+  /** OpenID Connect issuer URL. Present when `provider` is `oidc`. */
+  issuer?: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  createdByUserId?: string;
+  /** Time the connection was created. */
+  createdAt?: string;
+  /** Time the connection was last updated. */
+  updatedAt?: string;
+};
+export type UpdateIdentityProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  /** The identity provider the connection signs in with. An organization addresses a connection by its provider, not by `connectionId`. */
+  providerId: "github" | "google" | "oidc";
+  body: {
+    /** Kind of identity provider. */
+    provider: "github" | "google" | "oidc";
+    /** OAuth client ID issued by the identity provider. */
+    clientId: string;
+    /** OAuth client secret. Write-only: responses carry `***` instead. */
+    clientSecret: string;
+    /** OAuth scopes to request at sign-in. */
+    scopes?: string[];
+    /** OpenID Connect issuer URL. Required when `provider` is `oidc`; the schema does not enforce this. */
+    issuer?: string;
+  };
+};
+export type DeleteIdentityProviderConnectionApiResponse = unknown;
+export type DeleteIdentityProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  /** The identity provider the connection signs in with. An organization addresses a connection by its provider, not by `connectionId`. */
+  providerId: "github" | "google" | "oidc";
 };
 export type GetInvitationApiResponse = /** status 200 Invitation fetched */ {
   /** Unique identifier for the invitation, also used as the invitation code. */
@@ -23253,8 +24420,8 @@ export type UpdateInvitationApiArg = {
     description?: string;
     /** Email addresses or patterns this invitation is valid for. Optional; omitting it or sending an empty list means any email address may accept the invitation. */
     emails?: string[];
-    /** ID of the organization to which the user is invited. */
-    orgId: string;
+    /** ID of the organization to which the user is invited. Optional; omit it. The server takes the organization from the caller's selected organization, never from this property, and refuses a value that differs from it with a 400. When the caller has all organizations selected, updateInvitation uses the invitation's own organization instead. */
+    orgId?: string;
     /** Timestamp when the invitation expires, if applicable. */
     expiresAt?: string;
     /** Quota for the invitation; limits the number of users that can accept it. */
@@ -23388,8 +24555,8 @@ export type CreateInvitationApiArg = {
     description?: string;
     /** Email addresses or patterns this invitation is valid for. Optional; omitting it or sending an empty list means any email address may accept the invitation. */
     emails?: string[];
-    /** ID of the organization to which the user is invited. */
-    orgId: string;
+    /** ID of the organization to which the user is invited. Optional; omit it. The server takes the organization from the caller's selected organization, never from this property, and refuses a value that differs from it with a 400. When the caller has all organizations selected, updateInvitation uses the invitation's own organization instead. */
+    orgId?: string;
     /** Timestamp when the invitation expires, if applicable. */
     expiresAt?: string;
     /** Quota for the invitation; limits the number of users that can accept it. */
@@ -23611,6 +24778,8 @@ export type ListLedgerEntriesApiResponse = /** status 200 Ledger entries page */
     /** Timestamp of last ledger entry modification; advances on every update. */
     updatedAt: string;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type ListLedgerEntriesApiArg = {
   /** Name of the ledger, for example `processed-profiles`. */
@@ -23619,6 +24788,10 @@ export type ListLedgerEntriesApiArg = {
   page?: number;
   /** Number of responses to return per page. Canonical camelCase pagination parameter; prefer this over the deprecated all-lowercase `pagesize`. */
   pageSize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -23822,10 +24995,10 @@ export type ListMediaAssetsApiResponse = /** status 200 Media asset page */ {
     createdBy?: string;
     /** Where the bytes are stored (`r2` or `gdrive`). */
     backend: "r2" | "gdrive";
-    /** ID of the Google Drive connection (`connections.id`) the file was uploaded through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
+    /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
      */
     connectionId?: string;
-    /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+    /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
      */
     externalId?: string;
     /** Image or video, derived by the server from `contentType`. */
@@ -23840,16 +25013,16 @@ export type ListMediaAssetsApiResponse = /** status 200 Media asset page */ {
       | "video/mp4"
       | "video/quicktime"
       | "video/webm";
-    /** Size of the file in bytes, as declared at create. `completeMediaAsset` refuses an upload whose stored size differs.
+    /** Size of the file in bytes, as declared at create or, for an import, read from the Drive file. `completeMediaAsset` refuses an upload whose stored size differs.
      */
     bytes: number;
-    /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
+    /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create or, for an import, computed over the bytes the server copied. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
      */
     sha256: string;
     /** Display name of the file, typically its original file name. Shown to people only; the type is never inferred from it.
      */
     name?: string;
-    /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
+    /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. Always `false` on an imported asset, whose file is copied as it is. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
      */
     locationStripped: boolean;
     /** Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
@@ -23857,10 +25030,10 @@ export type ListMediaAssetsApiResponse = /** status 200 Media asset page */ {
     status: "pending" | "ready" | "rejected" | "expired";
     /** Why the upload was rejected. Set only on a `rejected` asset. */
     rejectionReason?: "missing" | "size" | "type" | "checksum";
-    /** Time the client asked the asset to stay downloadable until, from the create payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
+    /** Time the client asked the asset to stay downloadable until, from the create or import payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
      */
     retainUntil?: string | null;
-    /** Time `completeMediaAsset` accepted the upload. Null until the asset is `ready`, and on a `rejected` asset. */
+    /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
     completedAt?: string | null;
     /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
      */
@@ -23892,14 +25065,17 @@ export type ListMediaAssetsApiArg = {
 };
 export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ {
   /** Server-returned media asset: one image or video file an organization
-    uploaded so that a content item can post it without a link. A content
+    uploaded, or picked from their Google Drive, so that a content item can
+    post it without a link. A content
     item refers to an asset by its `id`, never by a URL; a short-lived
     download URL is minted only when the file is about to be used
     (`getMediaAssetDownload`) and is never stored.
     An asset is created `pending` with a short-lived upload URL, becomes
     `ready` once `completeMediaAsset` has checked the stored bytes against
     the declared size, type and SHA-256, or `rejected` when they do not
-    match. A `pending` asset that is never completed, and a `ready` asset
+    match. An asset made by `importMediaAsset` from a picked Google Drive
+    file has no upload: it is created `ready`, with its type, size and
+    SHA-256 read from the file. A `pending` asset that is never completed, and a `ready` asset
     whose retention ended, read as `expired` from `expiresAt` on: expiry is
     evaluated when the asset is read, so an asset never reads `pending` or
     `ready` past its `expiresAt`.
@@ -23917,10 +25093,10 @@ export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ 
     createdBy?: string;
     /** Where the bytes are stored (`r2` or `gdrive`). */
     backend: "r2" | "gdrive";
-    /** ID of the Google Drive connection (`connections.id`) the file was uploaded through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
+    /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
      */
     connectionId?: string;
-    /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+    /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
      */
     externalId?: string;
     /** Image or video, derived by the server from `contentType`. */
@@ -23935,16 +25111,16 @@ export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ 
       | "video/mp4"
       | "video/quicktime"
       | "video/webm";
-    /** Size of the file in bytes, as declared at create. `completeMediaAsset` refuses an upload whose stored size differs.
+    /** Size of the file in bytes, as declared at create or, for an import, read from the Drive file. `completeMediaAsset` refuses an upload whose stored size differs.
      */
     bytes: number;
-    /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
+    /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create or, for an import, computed over the bytes the server copied. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
      */
     sha256: string;
     /** Display name of the file, typically its original file name. Shown to people only; the type is never inferred from it.
      */
     name?: string;
-    /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
+    /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. Always `false` on an imported asset, whose file is copied as it is. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
      */
     locationStripped: boolean;
     /** Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
@@ -23952,10 +25128,10 @@ export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ 
     status: "pending" | "ready" | "rejected" | "expired";
     /** Why the upload was rejected. Set only on a `rejected` asset. */
     rejectionReason?: "missing" | "size" | "type" | "checksum";
-    /** Time the client asked the asset to stay downloadable until, from the create payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
+    /** Time the client asked the asset to stay downloadable until, from the create or import payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
      */
     retainUntil?: string | null;
-    /** Time `completeMediaAsset` accepted the upload. Null until the asset is `ready`, and on a `rejected` asset. */
+    /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
     completedAt?: string | null;
     /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
      */
@@ -24016,10 +25192,159 @@ export type CreateMediaAssetApiArg = {
     /** The caller's own live Google Drive connection in the session organization. Optional with `backend` `gdrive`: omitted, the server uses the caller's single live Google Drive connection in the session organization (404 when there is none, 400 asking for `connectionId` when there is more than one). Refused with 400 when `backend` is `r2`.
      */
     connectionId?: string;
+    /** The content item (the post, comment or repost) the file is for. With `backend` `gdrive` the file is stored in `Blowhorn/activity/<contentItemId>/` in the person's My Drive, beside the files imported for the same item; omitted, it goes in the provider's Blowhorn folder outside any activity folder. Refused with 400 when `backend` is `r2`, and when it does not name a live content item of the session organization (the check `mediaAssetIds` gets); no folder is made for it.
+     */
+    contentItemId?: string;
     /** Time the asset must stay downloadable until, for example a little after the post that uses it is scheduled. Omitted, the organization's default retention applies from completion.
      */
     retainUntil?: string;
   };
+};
+export type ImportMediaAssetApiResponse = /** status 201 Media asset imported */ {
+  /** Server-generated media asset ID. Reveals nothing about the file or where it is stored. */
+  id: string;
+  /** Owning organization ID. Derived from the authenticated session, never client-settable. */
+  organizationId: string;
+  /** ID of the user whose session created the asset. Derived from the authenticated session, never client-settable. Omitted when that user was later purged.
+   */
+  createdBy?: string;
+  /** Where the bytes are stored (`r2` or `gdrive`). */
+  backend: "r2" | "gdrive";
+  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
+   */
+  connectionId?: string;
+  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+   */
+  externalId?: string;
+  /** Image or video, derived by the server from `contentType`. */
+  kind: "image" | "video";
+  /** Media type of the file, from the closed allowlist; checked against the sniffed bytes on completion. */
+  contentType:
+    | "image/png"
+    | "image/jpeg"
+    | "image/gif"
+    | "image/webp"
+    | "image/heic"
+    | "video/mp4"
+    | "video/quicktime"
+    | "video/webm";
+  /** Size of the file in bytes, as declared at create or, for an import, read from the Drive file. `completeMediaAsset` refuses an upload whose stored size differs.
+   */
+  bytes: number;
+  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create or, for an import, computed over the bytes the server copied. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
+   */
+  sha256: string;
+  /** Display name of the file, typically its original file name. Shown to people only; the type is never inferred from it.
+   */
+  name?: string;
+  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. Always `false` on an imported asset, whose file is copied as it is. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
+   */
+  locationStripped: boolean;
+  /** Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
+   */
+  status: "pending" | "ready" | "rejected" | "expired";
+  /** Why the upload was rejected. Set only on a `rejected` asset. */
+  rejectionReason?: "missing" | "size" | "type" | "checksum";
+  /** Time the client asked the asset to stay downloadable until, from the create or import payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
+   */
+  retainUntil?: string | null;
+  /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
+  completedAt?: string | null;
+  /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+   */
+  expiresAt: string;
+  /** Timestamp of media asset creation. */
+  createdAt: string;
+  /** Timestamp of last media asset modification. */
+  updatedAt: string;
+  /** Timestamp when the media asset was deleted. A deleted asset is never returned by the API. */
+  deletedAt?: string | null;
+  /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
+   */
+  createdByClient?: string;
+};
+export type ImportMediaAssetApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The Picker session in which the person picked the file. Its status must be `picked`. */
+    pickerSessionId: string;
+    /** Google Drive file ID of one of the session's `pickedFiles`. */
+    driveFileId: string;
+    /** The content item (the post, comment or repost) the media is for. The server copies the file into `Blowhorn/activity/<contentItemId>/` in the person's My Drive; omitted, the copy goes in the provider's Blowhorn folder outside any activity folder. Refused with 400 when it does not name a live content item of the session organization (the check `mediaAssetIds` gets); no folder is made for it.
+     */
+    contentItemId?: string;
+    /** Time the asset must stay usable until, for example a little after the post that uses it is scheduled. Omitted, the organization's default retention applies from the import.
+     */
+    retainUntil?: string;
+  };
+};
+export type CreateMediaAssetPickerSessionApiResponse = /** status 201 Picker session started */ {
+  /** Server-generated Picker session ID. */
+  id: string;
+  /** Lifecycle of a Picker session. `pending` until the person confirms or cancels the pick; `picked` once they confirmed and `pickedFiles` holds their files; `canceled` when they closed the Picker; `expired` once `expiresAt` passed. Evaluated when the session is read.
+   */
+  status: "pending" | "picked" | "canceled" | "expired";
+  /** Absolute HTTPS URL of the provider's Picker page for this session. The desktop app opens it in the system browser. It works for the signed-in person only until `expiresAt`; never log it or put it in a content item.
+   */
+  pickerUrl: string;
+  /** The Google Drive connection the session picks through. Omitted when that connection was later deleted. */
+  connectionId?: string;
+  /** Whether the Picker offers shared drives as well as My Drive. */
+  includeSharedDrives: boolean;
+  /** The files the person picked. Empty until `status` is `picked`. */
+  pickedFiles: {
+    /** Identifier of a file in Google Drive, as Google Picker returns it. */
+    driveFileId: string;
+    /** File name in Drive, shortened to 255 characters (keeping its extension) when Drive's is longer. */
+    name: string;
+    /** Media type Google Drive reports. The import checks it against `MediaAssetQuota.contentTypes`; it can be one the provider refuses. */
+    contentType: string;
+  }[];
+  /** Time the session stops working. After it the status reads `expired`. */
+  expiresAt: string;
+};
+export type CreateMediaAssetPickerSessionApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The caller's own live Google Drive connection in the session organization. Omitted, the server uses the caller's single live Google Drive connection (404 when there is none, 400 asking for `connectionId` when there is more than one).
+     */
+    connectionId?: string;
+    /** Whether the person may also pick files from shared drives. `false` limits the Picker to My Drive. */
+    includeSharedDrives?: boolean;
+  };
+};
+export type GetMediaAssetPickerSessionApiResponse = /** status 200 Picker session */ {
+  /** Server-generated Picker session ID. */
+  id: string;
+  /** Lifecycle of a Picker session. `pending` until the person confirms or cancels the pick; `picked` once they confirmed and `pickedFiles` holds their files; `canceled` when they closed the Picker; `expired` once `expiresAt` passed. Evaluated when the session is read.
+   */
+  status: "pending" | "picked" | "canceled" | "expired";
+  /** Absolute HTTPS URL of the provider's Picker page for this session. The desktop app opens it in the system browser. It works for the signed-in person only until `expiresAt`; never log it or put it in a content item.
+   */
+  pickerUrl: string;
+  /** The Google Drive connection the session picks through. Omitted when that connection was later deleted. */
+  connectionId?: string;
+  /** Whether the Picker offers shared drives as well as My Drive. */
+  includeSharedDrives: boolean;
+  /** The files the person picked. Empty until `status` is `picked`. */
+  pickedFiles: {
+    /** Identifier of a file in Google Drive, as Google Picker returns it. */
+    driveFileId: string;
+    /** File name in Drive, shortened to 255 characters (keeping its extension) when Drive's is longer. */
+    name: string;
+    /** Media type Google Drive reports. The import checks it against `MediaAssetQuota.contentTypes`; it can be one the provider refuses. */
+    contentType: string;
+  }[];
+  /** Time the session stops working. After it the status reads `expired`. */
+  expiresAt: string;
+};
+export type GetMediaAssetPickerSessionApiArg = {
+  /** Picker session ID */
+  pickerSessionId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
 };
 export type GetMediaAssetQuotaApiResponse = /** status 200 Media asset quota */ {
   /** Backends this provider serves for the organization, and the only statement of what it serves. A create must name one of them in `backend` (there is no default); naming another is refused with 400.
@@ -24054,7 +25379,7 @@ export type GetMediaAssetQuotaApiResponse = /** status 200 Media asset quota */ 
   /** The caller's own live Google Drive connections in the session organization, server-set; empty when there are none. A client with only the content scopes reads it to pick a `connectionId` for a `gdrive` create when it holds more than one, without `connections:read`.
    */
   driveConnections: {
-    /** ID of the Google Drive connection. */
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     id: string;
     /** Display name of the Google Drive connection. */
     name: string;
@@ -24074,10 +25399,10 @@ export type GetMediaAssetApiResponse = /** status 200 Media asset response */ {
   createdBy?: string;
   /** Where the bytes are stored (`r2` or `gdrive`). */
   backend: "r2" | "gdrive";
-  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
+  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
    */
   connectionId?: string;
-  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
    */
   externalId?: string;
   /** Image or video, derived by the server from `contentType`. */
@@ -24092,16 +25417,16 @@ export type GetMediaAssetApiResponse = /** status 200 Media asset response */ {
     | "video/mp4"
     | "video/quicktime"
     | "video/webm";
-  /** Size of the file in bytes, as declared at create. `completeMediaAsset` refuses an upload whose stored size differs.
+  /** Size of the file in bytes, as declared at create or, for an import, read from the Drive file. `completeMediaAsset` refuses an upload whose stored size differs.
    */
   bytes: number;
-  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
+  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create or, for an import, computed over the bytes the server copied. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
    */
   sha256: string;
   /** Display name of the file, typically its original file name. Shown to people only; the type is never inferred from it.
    */
   name?: string;
-  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
+  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. Always `false` on an imported asset, whose file is copied as it is. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
    */
   locationStripped: boolean;
   /** Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
@@ -24109,10 +25434,10 @@ export type GetMediaAssetApiResponse = /** status 200 Media asset response */ {
   status: "pending" | "ready" | "rejected" | "expired";
   /** Why the upload was rejected. Set only on a `rejected` asset. */
   rejectionReason?: "missing" | "size" | "type" | "checksum";
-  /** Time the client asked the asset to stay downloadable until, from the create payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
+  /** Time the client asked the asset to stay downloadable until, from the create or import payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
    */
   retainUntil?: string | null;
-  /** Time `completeMediaAsset` accepted the upload. Null until the asset is `ready`, and on a `rejected` asset. */
+  /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
   completedAt?: string | null;
   /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
    */
@@ -24143,10 +25468,10 @@ export type UpdateMediaAssetApiResponse = /** status 200 Media asset updated */ 
   createdBy?: string;
   /** Where the bytes are stored (`r2` or `gdrive`). */
   backend: "r2" | "gdrive";
-  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
+  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
    */
   connectionId?: string;
-  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
    */
   externalId?: string;
   /** Image or video, derived by the server from `contentType`. */
@@ -24161,16 +25486,16 @@ export type UpdateMediaAssetApiResponse = /** status 200 Media asset updated */ 
     | "video/mp4"
     | "video/quicktime"
     | "video/webm";
-  /** Size of the file in bytes, as declared at create. `completeMediaAsset` refuses an upload whose stored size differs.
+  /** Size of the file in bytes, as declared at create or, for an import, read from the Drive file. `completeMediaAsset` refuses an upload whose stored size differs.
    */
   bytes: number;
-  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
+  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create or, for an import, computed over the bytes the server copied. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
    */
   sha256: string;
   /** Display name of the file, typically its original file name. Shown to people only; the type is never inferred from it.
    */
   name?: string;
-  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
+  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. Always `false` on an imported asset, whose file is copied as it is. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
    */
   locationStripped: boolean;
   /** Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
@@ -24178,10 +25503,10 @@ export type UpdateMediaAssetApiResponse = /** status 200 Media asset updated */ 
   status: "pending" | "ready" | "rejected" | "expired";
   /** Why the upload was rejected. Set only on a `rejected` asset. */
   rejectionReason?: "missing" | "size" | "type" | "checksum";
-  /** Time the client asked the asset to stay downloadable until, from the create payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
+  /** Time the client asked the asset to stay downloadable until, from the create or import payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
    */
   retainUntil?: string | null;
-  /** Time `completeMediaAsset` accepted the upload. Null until the asset is `ready`, and on a `rejected` asset. */
+  /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
   completedAt?: string | null;
   /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
    */
@@ -24223,10 +25548,10 @@ export type CompleteMediaAssetApiResponse = /** status 200 Media asset ready */ 
   createdBy?: string;
   /** Where the bytes are stored (`r2` or `gdrive`). */
   backend: "r2" | "gdrive";
-  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
+  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
    */
   connectionId?: string;
-  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
    */
   externalId?: string;
   /** Image or video, derived by the server from `contentType`. */
@@ -24241,16 +25566,16 @@ export type CompleteMediaAssetApiResponse = /** status 200 Media asset ready */ 
     | "video/mp4"
     | "video/quicktime"
     | "video/webm";
-  /** Size of the file in bytes, as declared at create. `completeMediaAsset` refuses an upload whose stored size differs.
+  /** Size of the file in bytes, as declared at create or, for an import, read from the Drive file. `completeMediaAsset` refuses an upload whose stored size differs.
    */
   bytes: number;
-  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
+  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create or, for an import, computed over the bytes the server copied. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
    */
   sha256: string;
   /** Display name of the file, typically its original file name. Shown to people only; the type is never inferred from it.
    */
   name?: string;
-  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
+  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. Always `false` on an imported asset, whose file is copied as it is. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
    */
   locationStripped: boolean;
   /** Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
@@ -24258,10 +25583,10 @@ export type CompleteMediaAssetApiResponse = /** status 200 Media asset ready */ 
   status: "pending" | "ready" | "rejected" | "expired";
   /** Why the upload was rejected. Set only on a `rejected` asset. */
   rejectionReason?: "missing" | "size" | "type" | "checksum";
-  /** Time the client asked the asset to stay downloadable until, from the create payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
+  /** Time the client asked the asset to stay downloadable until, from the create or import payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
    */
   retainUntil?: string | null;
-  /** Time `completeMediaAsset` accepted the upload. Null until the asset is `ready`, and on a `rejected` asset. */
+  /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
   completedAt?: string | null;
   /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
    */
@@ -24461,6 +25786,473 @@ export type DeleteMentionAliasApiResponse = unknown;
 export type DeleteMentionAliasApiArg = {
   /** Mention alias ID */
   mentionAliasId: string;
+};
+export type ListMetricDailyApiResponse = /** status 200 A page of daily rows */ {
+  /** The rows on this page, in the order the operation states. */
+  metricDaily: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** The platform's reporting day the figures are of. */
+    day: string;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** How the figures were obtained. */
+    source: "export" | "api" | "page";
+    /** Where the collector ran. */
+    collector?: "service" | "desktop";
+    /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+    readAt: string;
+    /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+    runId?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListMetricDailyApiArg = {
+  /** Only rows of these subjects (repeatable). */
+  subjectId?: string[];
+  /** Only rows of subjects on this platform. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only rows on or after this day (inclusive). */
+  since?: string;
+  /** Only rows on or before this day (inclusive). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpsertMetricDailyApiResponse = /** status 200 The stored rows */ {
+  /** The rows. */
+  metricDaily: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** The platform's reporting day the figures are of. */
+    day: string;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** How the figures were obtained. */
+    source: "export" | "api" | "page";
+    /** Where the collector ran. */
+    collector?: "service" | "desktop";
+    /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+    readAt: string;
+    /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+    runId?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+};
+export type UpsertMetricDailyApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The rows. */
+    metricDaily: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      subjectId: string;
+      /** The platform's reporting day the figures are of. */
+      day: string;
+      /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+      values: {
+        [key: string]: number;
+      };
+      /** How the figures were obtained. */
+      source: "export" | "api" | "page";
+      /** Where the collector ran. */
+      collector?: "service" | "desktop";
+      /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+      readAt: string;
+      /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+      runId?: string;
+    }[];
+  };
+};
+export type ListMetricDefinitionsApiResponse = /** status 200 A page of catalog rows */ {
+  /** The rows on this page, in the order the operation states. */
+  metricDefinitions: {
+    /** The platform that reports the figure. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
+    /** Whether a subject is a page (a page, channel, workspace or repository) or a person's profile. */
+    subjectKind: "page" | "profile";
+    /** `account` for a figure of the subject itself (`metric_daily`, `metric_rollups`), `activity` for a figure of one post (`activity_readings`). */
+    scope: "account" | "activity";
+    /** The figure's name in a `values` document. */
+    key: string;
+    /** How the figure combines. `flow` is a day's amount and adds across days; `stock` is a level at a moment and never adds across days; `cumulative` is a running total, where the latest reading wins; `window` covers a period as the platform measured it (a distinct count, a rate, a 30 day total) and never adds. */
+    kind: "flow" | "stock" | "cumulative" | "window";
+    /** Unit of the value. A `ratio` is a fraction (0.05 is 5%). */
+    unit: "count" | "ratio" | "minutes" | "seconds";
+    /** The platform's own name for the figure, for display. */
+    platformName: string;
+    /** What the figure counts. */
+    description: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListMetricDefinitionsApiArg = {
+  /** Only rows of subjects on this platform. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only figures of this kind of subject. */
+  subjectKind?: "page" | "profile";
+  /** Only account or only activity figures. */
+  scope?: "account" | "activity";
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+};
+export type ListMetricRollupsApiResponse = /** status 200 A page of rollups */ {
+  /** The rows on this page, in the order the operation states. */
+  metricRollups: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** Length of the period. A week starts on Monday; quarters and years are calendar. `window` is a span of `windowDays` days that the platform reported. */
+    grain: "week" | "month" | "quarter" | "year" | "window";
+    /** First day of the period. */
+    periodStart: string;
+    /** Whether the figures were computed from the daily rows or reported by the platform. */
+    origin: "computed" | "reported";
+    /** Days in the reported window; 0 unless `grain` is `window`. */
+    windowDays: number;
+    /** Revision of the row for its period, from 1. */
+    revision: number;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** Days of the period with collected figures. */
+    daysCovered: number;
+    /** Days the period has. */
+    daysExpected: number;
+    /** When the period was closed; null while it can still change. */
+    closedAt?: string | null;
+    /** Version of the arithmetic that computed the row; omitted on a reported row. */
+    kernelVersion?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListMetricRollupsApiArg = {
+  /** The length of period to return. */
+  grain: "week" | "month" | "quarter" | "year" | "window";
+  /** Only rows of these subjects (repeatable). */
+  subjectId?: string[];
+  /** Only rows of subjects on this platform. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only computed or only reported rows. */
+  origin?: "computed" | "reported";
+  /** Only rows on or after this day (inclusive). */
+  since?: string;
+  /** Only rows on or before this day (inclusive). */
+  until?: string;
+  /** Return every revision of each period, not only the latest. */
+  allRevisions?: boolean;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpsertMetricRollupsApiResponse = /** status 200 The stored rows */ {
+  /** The rows. */
+  metricRollups: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** Length of the period. A week starts on Monday; quarters and years are calendar. `window` is a span of `windowDays` days that the platform reported. */
+    grain: "week" | "month" | "quarter" | "year" | "window";
+    /** First day of the period. */
+    periodStart: string;
+    /** Whether the figures were computed from the daily rows or reported by the platform. */
+    origin: "computed" | "reported";
+    /** Days in the reported window; 0 unless `grain` is `window`. */
+    windowDays: number;
+    /** Revision of the row for its period, from 1. */
+    revision: number;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** Days of the period with collected figures. */
+    daysCovered: number;
+    /** Days the period has. */
+    daysExpected: number;
+    /** When the period was closed; null while it can still change. */
+    closedAt?: string | null;
+    /** Version of the arithmetic that computed the row; omitted on a reported row. */
+    kernelVersion?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+};
+export type UpsertMetricRollupsApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The rows. */
+    metricRollups: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      subjectId: string;
+      /** Length of the period. A week starts on Monday; quarters and years are calendar. `window` is a span of `windowDays` days that the platform reported. */
+      grain: "week" | "month" | "quarter" | "year" | "window";
+      /** First day of the period. */
+      periodStart: string;
+      /** Whether the figures were computed from the daily rows or reported by the platform. */
+      origin: "computed" | "reported";
+      /** Days in the reported window; 0 unless `grain` is `window`. */
+      windowDays: number;
+      /** Revision of the row for its period, from 1. */
+      revision: number;
+      /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+      values: {
+        [key: string]: number;
+      };
+      /** Days of the period with collected figures. */
+      daysCovered: number;
+      /** Days the period has. */
+      daysExpected: number;
+      /** When the period was closed; null while it can still change. */
+      closedAt?: string | null;
+      /** Version of the arithmetic that computed the row; omitted on a reported row. */
+      kernelVersion?: string;
+    }[];
+  };
+};
+export type ListMetricSubjectsApiResponse = /** status 200 A page of subjects */ {
+  /** The rows on this page, in the order the operation states. */
+  metricSubjects: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** The platform the subject is on. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
+    /** Whether the subject is a page or a person's profile. */
+    kind: "page" | "profile";
+    /** The platform's stable identifier of the subject (a page URN, a channel ID, a DID, a handle). Where only a name is known, as for readings taken from an export, that name. */
+    externalRef: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    profileId?: string;
+    /** Name shown for the subject. */
+    displayName: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListMetricSubjectsApiArg = {
+  /** Only rows of subjects on this platform. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only pages or only profiles. */
+  kind?: "page" | "profile";
+  /** Only subjects measured for this posting profile. */
+  profileId?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpsertMetricSubjectsApiResponse = /** status 200 The stored subjects */ {
+  /** The rows. */
+  metricSubjects: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** The platform the subject is on. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
+    /** Whether the subject is a page or a person's profile. */
+    kind: "page" | "profile";
+    /** The platform's stable identifier of the subject (a page URN, a channel ID, a DID, a handle). Where only a name is known, as for readings taken from an export, that name. */
+    externalRef: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    profileId?: string;
+    /** Name shown for the subject. */
+    displayName: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+};
+export type UpsertMetricSubjectsApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The rows. */
+    metricSubjects: {
+      /** The platform the subject is on. */
+      platform:
+        | "linkedin"
+        | "x"
+        | "reddit"
+        | "hn"
+        | "slack"
+        | "bluesky"
+        | "github"
+        | "blog"
+        | "youtube"
+        | "tiktok"
+        | "instagram"
+        | "facebook"
+        | "whatsapp"
+        | "layer5"
+        | "meshery";
+      /** Whether the subject is a page or a person's profile. */
+      kind: "page" | "profile";
+      /** The platform's stable identifier of the subject (a page URN, a channel ID, a DID, a handle). Where only a name is known, as for readings taken from an export, that name. */
+      externalRef: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      profileId?: string;
+      /** Name shown for the subject. */
+      displayName: string;
+    }[];
+  };
+};
+export type DeleteMetricSubjectApiResponse = unknown;
+export type DeleteMetricSubjectApiArg = {
+  /** Metric subject ID */
+  metricSubjectId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
 };
 export type GetOauthConsentsApiResponse = /** status 200 OAuth consents of the signed-in user */ {
   /** Current page number of the result set. */
@@ -25324,6 +27116,8 @@ export type GetProfilesApiResponse = /** status 200 Profiles */ {
     /** Timestamp when the profile was soft-deleted. Null while the profile remains active. */
     deletedAt?: string | null;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetProfilesApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
@@ -25340,6 +27134,10 @@ export type GetProfilesApiArg = {
   pageSize?: number;
   /** Get responses by pagesize. Deprecated alias of pageSize. */
   pagesize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Organization ID used to scope the listing. Defaults to the organization the session resolved to. */
   orgId?: string;
   /** Return only the profile that represents this user. */
@@ -25745,6 +27543,8 @@ export type GetProfileConnectionsApiResponse = /** status 200 Profile connection
   page: number;
   /** Number of elements per page */
   pageSize: number;
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
   /** Aggregate count of connections grouped by status */
   statusSummary?: {
     [key: string]: number;
@@ -26255,6 +28055,170 @@ export type ListRunsApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
+export type GetRunSummaryApiResponse = /** status 200 The summary of the matching run records */ {
+  /** Figures over a set of run records. `records` and `dryRuns` count
+    every record in the set and the dry runs among them; every other
+    figure describes only the records that are not dry runs, because a
+    dry run publishes nothing.
+     */
+  totals: {
+    /** Every record in the set, dry runs included. */
+    records: number;
+    /** The records in the set that are dry runs. */
+    dryRuns: number;
+    /** The records that are not dry runs, by outcome; the keys sum to `records` minus `dryRuns`. */
+    outcomes: {
+      /** Records with status ok. */
+      ok: number;
+      /** Records with status failed (the action did not go through). */
+      failed: number;
+      /** Records with status error (the run itself broke). */
+      error: number;
+      /** Records with status cancelled. */
+      cancelled: number;
+      /** Records with status noop (nothing to do). */
+      noop: number;
+      /** Records that carry no status. */
+      none: number;
+    };
+    /** Each count summed over the records that are not dry runs and carry it; a count none of them carries is absent, not zero. */
+    counts: {
+      /** Actions the run attempted. */
+      attempted?: number;
+      /** Actions whose outcome the run confirmed on the platform. */
+      confirmed?: number;
+      /** Actions the run skipped (for example already done). */
+      skipped?: number;
+      /** Actions that failed. */
+      failed?: number;
+      /** Actions taken whose outcome the run could not read. */
+      unconfirmed?: number;
+    };
+    /** The oldest `ts` among the records that are not dry runs; null when there are none. */
+    earliestTs: string | null;
+    /** The newest `ts` among the records that are not dry runs; null when there are none. */
+    latestTs: string | null;
+  };
+  /** The dimensions the groups are keyed by, as applied (`command` when the request named none). */
+  groupBy: ("command" | "profile" | "platform" | "host" | "source" | "kind")[];
+  /** One entry per distinct key among the matching records, most records first, then by key values in `groupBy` order; at most 500. */
+  groups: {
+    /** The value of each `groupBy` dimension that one group shares. Only
+        the dimensions named in `groupBy` are present. A text value the
+        records leave out is the empty string.
+         */
+    key: {
+      /** The records' `command`. */
+      command?: string;
+      /** The records' `profile`. */
+      profile?: string;
+      /** The records' `platform`. */
+      platform?: string;
+      /** The records' `host`. */
+      host?: string;
+      /** The records' `source`. */
+      source?: string;
+      /** The records' `kind`. */
+      kind?: "run" | "tick";
+    };
+    /** Figures over a set of run records. `records` and `dryRuns` count
+        every record in the set and the dry runs among them; every other
+        figure describes only the records that are not dry runs, because a
+        dry run publishes nothing.
+         */
+    totals: {
+      /** Every record in the set, dry runs included. */
+      records: number;
+      /** The records in the set that are dry runs. */
+      dryRuns: number;
+      /** The records that are not dry runs, by outcome; the keys sum to `records` minus `dryRuns`. */
+      outcomes: {
+        /** Records with status ok. */
+        ok: number;
+        /** Records with status failed (the action did not go through). */
+        failed: number;
+        /** Records with status error (the run itself broke). */
+        error: number;
+        /** Records with status cancelled. */
+        cancelled: number;
+        /** Records with status noop (nothing to do). */
+        noop: number;
+        /** Records that carry no status. */
+        none: number;
+      };
+      /** Each count summed over the records that are not dry runs and carry it; a count none of them carries is absent, not zero. */
+      counts: {
+        /** Actions the run attempted. */
+        attempted?: number;
+        /** Actions whose outcome the run confirmed on the platform. */
+        confirmed?: number;
+        /** Actions the run skipped (for example already done). */
+        skipped?: number;
+        /** Actions that failed. */
+        failed?: number;
+        /** Actions taken whose outcome the run could not read. */
+        unconfirmed?: number;
+      };
+      /** The oldest `ts` among the records that are not dry runs; null when there are none. */
+      earliestTs: string | null;
+      /** The newest `ts` among the records that are not dry runs; null when there are none. */
+      latestTs: string | null;
+    };
+  }[];
+  /** True when more groups existed than were answered. `totals` always covers every matching record. */
+  groupsTruncated: boolean;
+};
+export type GetRunSummaryApiArg = {
+  /** Only records of this profile, by its name as the record carries it. */
+  profile?: string;
+  /** Only records on this platform (for example `linkedin`). */
+  platform?: string;
+  /** Only records with this outcome. */
+  status?: "ok" | "failed" | "error" | "cancelled" | "noop";
+  /** Only action runs (`run`) or only scheduler ticks (`tick`). */
+  kind?: "run" | "tick";
+  /** Only records of this action (for example `post`). */
+  command?: string;
+  /** Only records whose `ts` is at or after this time (RFC 3339). */
+  since?: string;
+  /** Only records whose `ts` is at or before this time (RFC 3339). */
+  until?: string;
+  /** Whose records to list. `user` (the default) lists the records of the caller's own runs; `organization` lists every member's and requires organization administration permission (Edit Organization) in the organization, else 403. */
+  scope?: "user" | "organization";
+  /** The dimensions `getRunSummary` breaks its figures down by: one or two of `command`, `profile`, `platform`, `host`, `source` and `kind`, separated by a comma (`groupBy=profile,command`, the form the generated clients send); `command` when omitted. An unknown dimension, a repeated one or more than two answers 400. */
+  groupBy?: ("command" | "profile" | "platform" | "host" | "source" | "kind")[];
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type ListRunKindsApiResponse = /** status 200 The run kinds present */ {
+  /** The kinds present; at most 500. */
+  runKinds: {
+    /** An action run (`run`) or a scheduler tick (`tick`). */
+    kind: "run" | "tick";
+    /** The action the records performed (for example `post`); never blank. */
+    command: string;
+    /** The platform the records are for; empty for records that cover no single platform. */
+    platform: string;
+    /** How many records carry this kind, dry runs included. */
+    records: number;
+    /** The newest `ts` among them. */
+    latestTs: string;
+  }[];
+  /** True when more kinds existed than were answered. */
+  truncated: boolean;
+};
+export type ListRunKindsApiArg = {
+  /** Only action runs (`run`) or only scheduler ticks (`tick`). */
+  kind?: "run" | "tick";
+  /** Only records whose `ts` is at or after this time (RFC 3339). */
+  since?: string;
+  /** Only records whose `ts` is at or before this time (RFC 3339). */
+  until?: string;
+  /** Whose records to list. `user` (the default) lists the records of the caller's own runs; `organization` lists every member's and requires organization administration permission (Edit Organization) in the organization, else 403. */
+  scope?: "user" | "organization";
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
 export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
   /** Current page number of the result set. */
   page: number;
@@ -26523,6 +28487,8 @@ export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     lastOutcomeEventId?: string;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type ListSchedulesApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
@@ -26531,6 +28497,10 @@ export type ListSchedulesApiArg = {
   page?: number;
   /** Number of items per page. */
   pageSize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -28078,6 +30048,8 @@ export type GetSchedulesOfWorkspaceApiResponse = /** status 200 Schedules page *
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     lastOutcomeEventId?: string;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetSchedulesOfWorkspaceApiArg = {
   /** Workspace ID */
@@ -29898,6 +31870,9 @@ export type GetDesignsOfWorkspaceApiResponse = /** status 200 Designs */ {
     /** The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.
      */
     organizationId?: string;
+    /** Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it.
+     */
+    canEdit?: boolean;
     location?: {
       [key: string]: string;
     };
@@ -30967,6 +32942,8 @@ export type GetProfilesOfWorkspaceApiResponse = /** status 200 Profiles */ {
     /** Timestamp when the profile was soft-deleted. Null while the profile remains active. */
     deletedAt?: string | null;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetProfilesOfWorkspaceApiArg = {
   /** Workspace ID */
@@ -31047,6 +33024,8 @@ export type GetViewsOfWorkspaceApiResponse = /** status 200 Views */ {
     organization_id: string;
     /** Name of the organization this view belongs to. */
     organization_name?: string;
+    /** Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+    canEdit?: boolean;
     /** Timestamp when the resource was created. */
     created_at?: string;
     /** Timestamp when the resource was updated. */
@@ -31127,6 +33106,10 @@ export const {
   useVerifyOrganizationSmtpDomainMutation,
   useSubmitSupportRequestMutation,
   useSubmitAnonymousSupportRequestMutation,
+  useCreateSupportCaseMutation,
+  useGetSupportCaseStatusQuery,
+  useLazyGetSupportCaseStatusQuery,
+  useUploadSupportCasePackageMutation,
   useGetSystemVersionQuery,
   useLazyGetSystemVersionQuery,
   useSendTestEmailMutation,
@@ -31275,8 +33258,14 @@ export const {
   useCreateAccountSignupMutation,
   useVerifyAccountSignupMutation,
   useResendAccountSignupCodeMutation,
+  useListActivitiesQuery,
+  useLazyListActivitiesQuery,
+  useUpsertActivitiesMutation,
   useListActivityMetricsQuery,
   useLazyListActivityMetricsQuery,
+  useListActivityReadingsQuery,
+  useLazyListActivityReadingsQuery,
+  useUpsertActivityReadingsMutation,
   useGetActivityResultQuery,
   useLazyGetActivityResultQuery,
   useListFollowerHistoryQuery,
@@ -31421,10 +33410,23 @@ export const {
   useLazyScanGithubRepositoryQuery,
   useVerifyGithubRepositoryWorkflowMutation,
   useInstallGithubWorkflowMutation,
+  useGetGithubAppInstallationQuery,
+  useLazyGetGithubAppInstallationQuery,
   useStartGithubAuthorizationQuery,
   useLazyStartGithubAuthorizationQuery,
   useGithubAppCallbackQuery,
   useLazyGithubAppCallbackQuery,
+  useGetIdentityProvidersEnvironmentQuery,
+  useLazyGetIdentityProvidersEnvironmentQuery,
+  useCreateIdentityProvidersEnvironmentMutation,
+  useDeleteIdentityProvidersEnvironmentMutation,
+  useListIdentityProviderConnectionsQuery,
+  useLazyListIdentityProviderConnectionsQuery,
+  useCreateIdentityProviderConnectionMutation,
+  useGetIdentityProviderConnectionQuery,
+  useLazyGetIdentityProviderConnectionQuery,
+  useUpdateIdentityProviderConnectionMutation,
+  useDeleteIdentityProviderConnectionMutation,
   useGetInvitationQuery,
   useLazyGetInvitationQuery,
   useDeleteInvitationMutation,
@@ -31452,6 +33454,10 @@ export const {
   useListMediaAssetsQuery,
   useLazyListMediaAssetsQuery,
   useCreateMediaAssetMutation,
+  useImportMediaAssetMutation,
+  useCreateMediaAssetPickerSessionMutation,
+  useGetMediaAssetPickerSessionQuery,
+  useLazyGetMediaAssetPickerSessionQuery,
   useGetMediaAssetQuotaQuery,
   useLazyGetMediaAssetQuotaQuery,
   useGetMediaAssetQuery,
@@ -31467,6 +33473,18 @@ export const {
   useLazyGetMentionAliasesQuery,
   useUpsertMentionAliasesMutation,
   useDeleteMentionAliasMutation,
+  useListMetricDailyQuery,
+  useLazyListMetricDailyQuery,
+  useUpsertMetricDailyMutation,
+  useListMetricDefinitionsQuery,
+  useLazyListMetricDefinitionsQuery,
+  useListMetricRollupsQuery,
+  useLazyListMetricRollupsQuery,
+  useUpsertMetricRollupsMutation,
+  useListMetricSubjectsQuery,
+  useLazyListMetricSubjectsQuery,
+  useUpsertMetricSubjectsMutation,
+  useDeleteMetricSubjectMutation,
   useGetOauthConsentsQuery,
   useLazyGetOauthConsentsQuery,
   useDeleteOauthConsentMutation,
@@ -31522,6 +33540,10 @@ export const {
   useDenyRequestMutation,
   useListRunsQuery,
   useLazyListRunsQuery,
+  useGetRunSummaryQuery,
+  useLazyGetRunSummaryQuery,
+  useListRunKindsQuery,
+  useLazyListRunKindsQuery,
   useListSchedulesQuery,
   useLazyListSchedulesQuery,
   useCreateScheduleMutation,

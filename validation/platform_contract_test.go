@@ -15,7 +15,7 @@ type platformEnumSource struct {
 }
 
 var platformEnumSources = []platformEnumSource{
-	{"ContentItemPlatform", "schemas/constructs/v1beta3/content_item/api.yml", []string{"components", "schemas", "ContentItemPlatform"}, []string{"twitter", "bsky"}},
+	{"ContentItemPlatform", "schemas/constructs/v1beta3/content_item/api.yml", []string{"components", "schemas", "ContentItemPlatform"}, []string{"twitter"}},
 	{"SchedulePlatform", "schemas/constructs/v1beta3/schedule/api.yml", []string{"components", "schemas", "SchedulePlatform"}, []string{"all"}},
 	{"SocialSite", "schemas/constructs/v1beta3/user/api.yml", []string{"components", "schemas", "SocialSite"}, []string{"company", "personal"}},
 	{"EventFeedItem.platform", "schemas/constructs/v1beta3/event/api.yml", []string{"components", "schemas", "EventFeedItem", "properties", "platform"}, []string{"hacker-news"}},

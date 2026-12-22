@@ -117,6 +117,8 @@ Exception: a **read-through construct** (has endpoints but no stored row; every 
 
 Exception: a **definition construct** (no endpoints and no stored row; a document components publish as files, e.g. `error`) declares no `id`, `created_at`, `updated_at` or `deleted_at`. See [the authoring reference](docs/schema-authoring-reference.md#definition-constructs-have-neither-endpoints-nor-a-stored-row).
 
+Exception: a **time series construct** (one row per subject or post per day or period, e.g. `metric_daily`) is keyed by what it measures and declares no `id` or `deleted_at`; the seeded `metric_definition` catalog, which no API writes, also declares no `createdAt` or `updatedAt`. See [the authoring reference](docs/schema-authoring-reference.md#time-series-rows-are-keyed-by-what-they-measure).
+
 ### Rule 2: Every writable entity needs a `*Payload` schema in `api.yml`
 
 For any entity that has `POST` or `PUT` operations, define a `{Construct}Payload` schema in `api.yml` that:
@@ -219,14 +221,17 @@ Long-form reference material lives in `docs/` to keep this file concise. Consult
 - **[`docs/oauth-consent-contract.md`](docs/oauth-consent-contract.md)** - the OAuth consent construct: list and revoke a user's connected apps by `clientId`.
 - **[`docs/agent-approval-preference.md`](docs/agent-approval-preference.md)** - the typed `agentsActWithoutApproval` preference and its migration from the free-form `remoteProviderPreferences` value.
 - **[`docs/content-item-contract.md`](docs/content-item-contract.md)** - the content item's typed `data` keys and who may write each, the replace, merge and retract writes, the two-gate approval rules, and why rules of engagement and thread fields are not in the contract.
+- **[`docs/resource-sharing-contract.md`](docs/resource-sharing-contract.md)** - who may view, edit and share designs, views and filters: view-only `public`, `user` and `team` grants, `canEdit`, `canShare` and a design's `editorsCanShare`.
+- **[`docs/identity-provider-contract.md`](docs/identity-provider-contract.md)** - bring-your-own single sign-on: the identity-providers environment, its connections, the masked client secret and `issuer` for OpenID Connect.
 - **[`docs/claim-contract.md`](docs/claim-contract.md)** - the claim construct: connection holders, expiry at read time, kept history, release outcomes, and its permission keys.
 - **[`docs/oauth-consent-request-contract.md`](docs/oauth-consent-request-contract.md)** - the pending OAuth consent request: reading it by challenge, allow and deny, ownership, single-use challenges, and the verified mark that marks trust and never blocks.
 - **[`docs/media-asset-contract.md`](docs/media-asset-contract.md)** - the media asset construct: create-upload-complete flow, per-use download URLs, `r2`/`gdrive` backends with no credential on the wire, limits, expiry and `locationStripped`.
-- **[`docs/account-signup-contract.md`](docs/account-signup-contract.md)** - the unauthenticated programmatic account sign-up construct: proof-of-work challenge, PKCE-bound verification code, the 18 stable `AccountSignupError` codes, replay rules and why it has no `x-mcp`.
+- **[`docs/account-signup-contract.md`](docs/account-signup-contract.md)** - the unauthenticated programmatic account signup construct: proof-of-work challenge, PKCE-bound verification code, the 18 stable `AccountSignupError` codes, replay rules and why it has no `x-mcp`.
 - **[`docs/platform-session-contract.md`](docs/platform-session-contract.md)** - the platform session construct: a desktop install reports browser sign-ins and `getPlatformSessions` answers where an account is signed in.
 - **[`docs/chrome-profile-mapping-contract.md`](docs/chrome-profile-mapping-contract.md)** - the Chrome profile mappings a user registered and enabled: the report, the read, the report states and how sessions link to a mapping.
 - **[`docs/mcp-operation-contract.md`](docs/mcp-operation-contract.md)** - the `x-mcp` operation extension for the hosted MCP server, the OAuth scopes (each one a keychain), the Rule 48 lint, `X-Current-Orgid` and `Idempotency-Key`.
 - **[`docs/analytics-contract.md`](docs/analytics-contract.md)** - the typed, cursor-paged reads over the analytics ledgers and run records, the activity result of a content item, the entitlement summary, and the scope and key of each.
+- **[`docs/analytics-history-contract.md`](docs/analytics-history-contract.md)** - the typed analytics history tables (subjects, the figure catalog, daily figures, activities, readings, rollups): their keys, merge rules and range reads.
 - **[`docs/request-contract.md`](docs/request-contract.md)** - the generic request construct: kinds, the permission key that decides each, and why approve and deny are never tools.
 - **[`docs/organization-smtp-test-operation.md`](docs/organization-smtp-test-operation.md)** - `testOrganizationSmtpConfiguration`: the send and probe modes, what a test records, what is never returned, the rate limit and the recipient policy.
 - **[`docs/schedule-contract.md`](docs/schedule-contract.md)** - the schedule's schedulable actions, typed `params` with per-action `args` maps, the server-assigned `rowNumber`, run-now, `dryRun`, cancel as a state change, the ad-hoc approval rule and the hosted schedule tools.
@@ -240,6 +245,7 @@ Long-form reference material lives in `docs/` to keep this file concise. Consult
 - **[`docs/relationship-definition-taxonomy.md`](docs/relationship-definition-taxonomy.md)** - canonical kind/type/subType combinations and mutator vs mutated patch paths for relationship definitions.
 - **[`docs/tenant-email-contract.md`](docs/tenant-email-contract.md)** - tenant transactional email: the `tenant_email_template` and `tenant_email_message` constructs, the org-bound keychain-scoped worker token, the Mustache subset with standalone-tag rule, the HTML checks, URL variables, limits, idempotency, send statuses and the stored `serverReply`.
 - **[`docs/schedule-visibility-and-public-feed-contract.md`](docs/schedule-visibility-and-public-feed-contract.md)** - the schedule visibility enum and the unauthenticated public activity feed wire contract.
+- **[`docs/credential-contract.md`](docs/credential-contract.md)** - the conditional credential write: `Credential.fingerprint`, `expectedFingerprint` on `updateUserCredential`, the 409 and the refresh-token flow.
 - **[`docs/blowhorn-desktop-contract.md`](docs/blowhorn-desktop-contract.md)** - the Blowhorn desktop shell, activity and revision reads: the embedded constructs, the secret-free account and member shapes, the key per part and `withheld`, cursor paging and the revision token.
 
 ## Questions?

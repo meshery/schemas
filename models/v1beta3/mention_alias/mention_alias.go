@@ -32,8 +32,8 @@ type MentionAlias struct {
 	// destination connection kind, the entitlement platforms and the mention alias
 	// platform are this value itself. Every
 	// other platform list names a subset of these values plus only the extras
-	// its own description names: `twitter` and `bsky` on a content item are read
-	// as `x` and `bluesky`, `hacker-news` on an event is `hn`, a schedule's `all`
+	// its own description names: `twitter` on a content item is read as `x`,
+	// `hacker-news` on an event is `hn`, a schedule's `all`
 	// means every platform, and a social link's `company` and `personal` are
 	// websites, not platforms. validation/platform_contract_test.go fails when
 	// any of those lists gains a value that is neither a Platform value nor a
@@ -77,8 +77,8 @@ type MentionAliasPayload struct {
 	// destination connection kind, the entitlement platforms and the mention alias
 	// platform are this value itself. Every
 	// other platform list names a subset of these values plus only the extras
-	// its own description names: `twitter` and `bsky` on a content item are read
-	// as `x` and `bluesky`, `hacker-news` on an event is `hn`, a schedule's `all`
+	// its own description names: `twitter` on a content item is read as `x`,
+	// `hacker-news` on an event is `hn`, a schedule's `all`
 	// means every platform, and a social link's `company` and `personal` are
 	// websites, not platforms. validation/platform_contract_test.go fails when
 	// any of those lists gains a value that is neither a Platform value nor a
@@ -116,7 +116,10 @@ type Platform = []platformv1beta3.Platform
 // Search defines model for search.
 type Search = string
 
-// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
+
+// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError429 = core.MeshkitError
 
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).

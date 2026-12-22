@@ -589,6 +589,413 @@ func TestCheckRule21_NilDoc(t *testing.T) {
 	}
 }
 
+func rule24TestDocument(paths *openapi3.Paths, schemes openapi3.SecuritySchemes) *openapi3.T {
+	return &openapi3.T{
+		OpenAPI: "3.0.0",
+		Info:    &openapi3.Info{Title: "Test", Version: "v1"},
+		Paths:   paths,
+		Components: &openapi3.Components{
+			SecuritySchemes: schemes,
+		},
+	}
+}
+
+func rule24TestScheme(scheme *openapi3.SecurityScheme) *openapi3.SecuritySchemeRef {
+	return &openapi3.SecuritySchemeRef{Value: scheme}
+}
+
+func rule24OAuth2Document(name string, flows *openapi3.OAuthFlows) *openapi3.T {
+	return rule24TestDocument(openapi3.NewPaths(), openapi3.SecuritySchemes{
+		name: rule24TestScheme(&openapi3.SecurityScheme{Type: "oauth2", Flows: flows}),
+	})
+}
+
+func rule24SingleOAuthFlowDocument(name, flowType string, flow *openapi3.OAuthFlow) *openapi3.T {
+	flows := &openapi3.OAuthFlows{}
+	switch flowType {
+	case "authorizationCode":
+		flows.AuthorizationCode = flow
+	case "clientCredentials":
+		flows.ClientCredentials = flow
+	case "implicit":
+		flows.Implicit = flow
+	case "password":
+		flows.Password = flow
+	default:
+		panic("unsupported OAuth2 flow type: " + flowType)
+	}
+	return rule24OAuth2Document(name, flows)
+}
+
+func assertRule24Messages(t *testing.T, doc *openapi3.T, want ...string) {
+	t.Helper()
+	got := checkRule24("api.yml", doc, AuditOptions{})
+	if len(got) != len(want) {
+		t.Fatalf("expected %d Rule 24 violations, got %d: %+v", len(want), len(got), got)
+	}
+	for i, violation := range got {
+		if violation.RuleNumber != 24 {
+			t.Errorf("violation %d: expected Rule 24, got Rule %d", i, violation.RuleNumber)
+		}
+		if violation.Message != want[i] {
+			t.Errorf("violation %d: expected %q, got %q", i, want[i], violation.Message)
+		}
+	}
+}
+
+func TestCheckRule24_SecuritySchemeValidation(t *testing.T) {
+	t.Run("paths and operation edge cases", func(t *testing.T) {
+		t.Run("validates schemes when paths are nil", func(t *testing.T) {
+			doc := rule24TestDocument(nil, openapi3.SecuritySchemes{
+				"jwt": rule24TestScheme(&openapi3.SecurityScheme{Type: "apiKey", Name: "Authorization", In: "header"}),
+			})
+			assertRule24Messages(t, doc,
+				`Security scheme "jwt" should use type "http" when representing JWT/Bearer authentication.`)
+		})
+
+		t.Run("operations require a security scheme", func(t *testing.T) {
+			paths := openapi3.NewPaths()
+			paths.Set("/test", &openapi3.PathItem{Get: &openapi3.Operation{Responses: openapi3.NewResponses()}})
+			assertRule24Messages(t, rule24TestDocument(paths, nil),
+				"No security schemes declared. api.yml files with path operations must define at least one entry under `components.securitySchemes`.")
+		})
+
+		t.Run("component-only spec does not require security schemes", func(t *testing.T) {
+			assertRule24Messages(t, rule24TestDocument(nil, nil))
+		})
+
+		for _, method := range []string{"head", "options", "trace"} {
+			t.Run(method+" operation requires a security scheme", func(t *testing.T) {
+				operation := &openapi3.Operation{Responses: openapi3.NewResponses()}
+				item := &openapi3.PathItem{}
+				switch method {
+				case "head":
+					item.Head = operation
+				case "options":
+					item.Options = operation
+				case "trace":
+					item.Trace = operation
+				}
+				if getOperation(item, method) == nil {
+					t.Fatalf("getOperation did not detect %s operation", method)
+				}
+				paths := openapi3.NewPaths()
+				paths.Set("/test", item)
+				assertRule24Messages(t, rule24TestDocument(paths, nil),
+					"No security schemes declared. api.yml files with path operations must define at least one entry under `components.securitySchemes`.")
+			})
+		}
+	})
+
+	t.Run("JWT and Bearer naming", func(t *testing.T) {
+		for _, name := range []string{"bearerAuth", "jwtAuth", "jwt_token", "myJWTBearer"} {
+			t.Run(name+" requires HTTP", func(t *testing.T) {
+				doc := rule24TestDocument(openapi3.NewPaths(), openapi3.SecuritySchemes{
+					name: rule24TestScheme(&openapi3.SecurityScheme{Type: "apiKey", Name: "Authorization", In: "header"}),
+				})
+				assertRule24Messages(t, doc,
+					`Security scheme "`+name+`" should use type "http" when representing JWT/Bearer authentication.`)
+			})
+		}
+
+		for _, name := range []string{"jwt", "bearerAuth"} {
+			t.Run(name+" HTTP bearer is valid", func(t *testing.T) {
+				doc := rule24TestDocument(openapi3.NewPaths(), openapi3.SecuritySchemes{
+					name: rule24TestScheme(&openapi3.SecurityScheme{Type: "http", Scheme: "bearer"}),
+				})
+				assertRule24Messages(t, doc)
+			})
+		}
+	})
+
+	t.Run("API key fields and locations", func(t *testing.T) {
+		tests := []struct {
+			name   string
+			scheme *openapi3.SecurityScheme
+			want   []string
+		}{
+			{
+				name:   "missing name",
+				scheme: &openapi3.SecurityScheme{Type: "apiKey", In: "header"},
+				want:   []string{`Security scheme "apiKey" of type "apiKey" must define a "name".`},
+			},
+			{
+				name:   "missing location",
+				scheme: &openapi3.SecurityScheme{Type: "apiKey", Name: "X-API-Key"},
+				want:   []string{`Security scheme "apiKey" of type "apiKey" must define a valid "in" value (header, query, or cookie).`},
+			},
+			{
+				name:   "invalid location",
+				scheme: &openapi3.SecurityScheme{Type: "apiKey", Name: "X-API-Key", In: "foo"},
+				want:   []string{`Security scheme "apiKey" of type "apiKey" must define a valid "in" value (header, query, or cookie).`},
+			},
+			{
+				name:   "valid fields",
+				scheme: &openapi3.SecurityScheme{Type: "apiKey", Name: "X-API-Key", In: "header"},
+			},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				doc := rule24TestDocument(openapi3.NewPaths(), openapi3.SecuritySchemes{
+					"apiKey": rule24TestScheme(tt.scheme),
+				})
+				assertRule24Messages(t, doc, tt.want...)
+			})
+		}
+
+		for _, location := range []string{"header", "query", "cookie"} {
+			t.Run("valid "+location+" location", func(t *testing.T) {
+				doc := rule24TestDocument(openapi3.NewPaths(), openapi3.SecuritySchemes{
+					"apiKey": rule24TestScheme(&openapi3.SecurityScheme{Type: "apiKey", Name: "X-API-Key", In: location}),
+				})
+				assertRule24Messages(t, doc)
+			})
+		}
+	})
+
+	t.Run("HTTP schemes", func(t *testing.T) {
+		tests := []struct {
+			name   string
+			scheme string
+			want   string
+		}{
+			{name: "missing scheme", want: `Security scheme "httpAuth" of type "http" must define a scheme.`},
+			{name: "unsupported scheme", scheme: "potato", want: `Security scheme "httpAuth" uses unsupported http scheme "potato".`},
+			{name: "negotiate rejected", scheme: "negotiate", want: `Security scheme "httpAuth" uses unsupported http scheme "negotiate".`},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				doc := rule24TestDocument(openapi3.NewPaths(), openapi3.SecuritySchemes{
+					"httpAuth": rule24TestScheme(&openapi3.SecurityScheme{Type: "http", Scheme: tt.scheme}),
+				})
+				assertRule24Messages(t, doc, tt.want)
+			})
+		}
+		for _, scheme := range []string{"bearer", "basic"} {
+			t.Run("valid "+scheme, func(t *testing.T) {
+				doc := rule24TestDocument(openapi3.NewPaths(), openapi3.SecuritySchemes{
+					"httpAuth": rule24TestScheme(&openapi3.SecurityScheme{Type: "http", Scheme: scheme}),
+				})
+				assertRule24Messages(t, doc)
+			})
+		}
+	})
+
+	t.Run("OpenID Connect URL", func(t *testing.T) {
+		tests := []struct {
+			name string
+			url  string
+			want []string
+		}{
+			{
+				name: "missing URL",
+				want: []string{`Security scheme "oidc" of type "openIdConnect" must define a non-empty "openIdConnectUrl".`},
+			},
+			{name: "valid URL", url: "https://example.com/.well-known/openid-configuration"},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				doc := rule24TestDocument(openapi3.NewPaths(), openapi3.SecuritySchemes{
+					"oidc": rule24TestScheme(&openapi3.SecurityScheme{Type: "openIdConnect", OpenIdConnectUrl: tt.url}),
+				})
+				assertRule24Messages(t, doc, tt.want...)
+			})
+		}
+	})
+
+	t.Run("missing, unsupported, and supported types", func(t *testing.T) {
+		tests := []struct {
+			name   string
+			scheme *openapi3.SecurityScheme
+			want   []string
+		}{
+			{
+				name:   "missing type",
+				scheme: &openapi3.SecurityScheme{},
+				want:   []string{`Security scheme "scheme" must define a "type".`},
+			},
+			{
+				name:   "unsupported type",
+				scheme: &openapi3.SecurityScheme{Type: "foo"},
+				want:   []string{`Security scheme "scheme" uses unsupported type "foo". Supported types: apiKey, http, oauth2, openIdConnect.`},
+			},
+			{name: "apiKey", scheme: &openapi3.SecurityScheme{Type: "apiKey", Name: "X-API-Key", In: "header"}},
+			{name: "http", scheme: &openapi3.SecurityScheme{Type: "http", Scheme: "basic"}},
+			{name: "oauth2", scheme: &openapi3.SecurityScheme{
+				Type: "oauth2",
+				Flows: &openapi3.OAuthFlows{ClientCredentials: &openapi3.OAuthFlow{
+					TokenURL: "https://example.com/token", Scopes: map[string]string{"read": "Read access"},
+				}},
+			}},
+			{name: "openIdConnect", scheme: &openapi3.SecurityScheme{
+				Type: "openIdConnect", OpenIdConnectUrl: "https://example.com/.well-known/openid-configuration",
+			}},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				doc := rule24TestDocument(openapi3.NewPaths(), openapi3.SecuritySchemes{
+					"scheme": rule24TestScheme(tt.scheme),
+				})
+				assertRule24Messages(t, doc, tt.want...)
+			})
+		}
+	})
+
+	t.Run("violation ordering is deterministic", func(t *testing.T) {
+		doc := rule24TestDocument(openapi3.NewPaths(), openapi3.SecuritySchemes{
+			"zeta":  rule24TestScheme(&openapi3.SecurityScheme{Type: "http"}),
+			"alpha": rule24TestScheme(&openapi3.SecurityScheme{Type: "apiKey", In: "header"}),
+			"gamma": rule24TestScheme(&openapi3.SecurityScheme{Type: "openIdConnect"}),
+		})
+		want := []string{
+			`Security scheme "alpha" of type "apiKey" must define a "name".`,
+			`Security scheme "gamma" of type "openIdConnect" must define a non-empty "openIdConnectUrl".`,
+			`Security scheme "zeta" of type "http" must define a scheme.`,
+		}
+		assertRule24Messages(t, doc, want...)
+		assertRule24Messages(t, doc, want...)
+	})
+}
+
+func TestCheckRule24_OAuth2Validation(t *testing.T) {
+	t.Run("flow declaration and scopes", func(t *testing.T) {
+		tests := []struct {
+			name  string
+			flows *openapi3.OAuthFlows
+			want  []string
+		}{
+			{
+				name: "missing flows",
+				want: []string{`Security scheme "oauth2" of type "oauth2" must define flows.`},
+			},
+			{
+				name:  "empty flows",
+				flows: &openapi3.OAuthFlows{},
+				want:  []string{`Security scheme "oauth2" of type "oauth2" must define at least one OAuth flow.`},
+			},
+			{
+				name: "nil scopes rejected",
+				flows: &openapi3.OAuthFlows{ClientCredentials: &openapi3.OAuthFlow{
+					TokenURL: "https://example.com/token", Scopes: nil,
+				}},
+				want: []string{`OAuth2 security scheme "oauth2" flow "clientCredentials" must define at least one scope.`},
+			},
+			{
+				name: "empty non-nil scopes accepted",
+				flows: &openapi3.OAuthFlows{ClientCredentials: &openapi3.OAuthFlow{
+					TokenURL: "https://example.com/token", Scopes: map[string]string{},
+				}},
+			},
+			{
+				name: "populated scopes accepted",
+				flows: &openapi3.OAuthFlows{ClientCredentials: &openapi3.OAuthFlow{
+					TokenURL: "https://example.com/token", Scopes: map[string]string{"read": "Read access"},
+				}},
+			},
+			{
+				name: "nil scope does not skip validation of other flows",
+				flows: &openapi3.OAuthFlows{
+					AuthorizationCode: &openapi3.OAuthFlow{
+						AuthorizationURL: "https://example.com/auth",
+						TokenURL:         "https://example.com/token",
+						Scopes:           nil,
+					},
+					Password: &openapi3.OAuthFlow{Scopes: map[string]string{"read": "Read access"}},
+				},
+				want: []string{
+					`OAuth2 security scheme "oauth2" flow "authorizationCode" must define at least one scope.`,
+					`OAuth2 security scheme "oauth2" flow "password" must define "tokenUrl".`,
+				},
+			},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				assertRule24Messages(t, rule24OAuth2Document("oauth2", tt.flows), tt.want...)
+			})
+		}
+	})
+
+	t.Run("flow-specific required URLs", func(t *testing.T) {
+		validScopes := map[string]string{"read": "Read access"}
+		tests := []struct {
+			name     string
+			flowType string
+			flow     *openapi3.OAuthFlow
+			want     []string
+		}{
+			{
+				name:     "implicit missing authorizationUrl",
+				flowType: "implicit",
+				flow:     &openapi3.OAuthFlow{Scopes: validScopes},
+				want:     []string{`OAuth2 security scheme "oauth2" flow "implicit" must define "authorizationUrl".`},
+			},
+			{
+				name:     "implicit valid",
+				flowType: "implicit",
+				flow:     &openapi3.OAuthFlow{AuthorizationURL: "https://example.com/auth", Scopes: validScopes},
+			},
+			{
+				name:     "authorizationCode missing authorizationUrl",
+				flowType: "authorizationCode",
+				flow:     &openapi3.OAuthFlow{TokenURL: "https://example.com/token", Scopes: validScopes},
+				want:     []string{`OAuth2 security scheme "oauth2" flow "authorizationCode" must define "authorizationUrl".`},
+			},
+			{
+				name:     "authorizationCode missing tokenUrl",
+				flowType: "authorizationCode",
+				flow:     &openapi3.OAuthFlow{AuthorizationURL: "https://example.com/auth", Scopes: validScopes},
+				want:     []string{`OAuth2 security scheme "oauth2" flow "authorizationCode" must define "tokenUrl".`},
+			},
+			{
+				name:     "authorizationCode valid",
+				flowType: "authorizationCode",
+				flow: &openapi3.OAuthFlow{
+					AuthorizationURL: "https://example.com/auth", TokenURL: "https://example.com/token", Scopes: validScopes,
+				},
+			},
+			{
+				name:     "password missing tokenUrl",
+				flowType: "password",
+				flow:     &openapi3.OAuthFlow{Scopes: validScopes},
+				want:     []string{`OAuth2 security scheme "oauth2" flow "password" must define "tokenUrl".`},
+			},
+			{
+				name:     "password valid",
+				flowType: "password",
+				flow:     &openapi3.OAuthFlow{TokenURL: "https://example.com/token", Scopes: validScopes},
+			},
+			{
+				name:     "clientCredentials missing tokenUrl",
+				flowType: "clientCredentials",
+				flow:     &openapi3.OAuthFlow{Scopes: validScopes},
+				want:     []string{`OAuth2 security scheme "oauth2" flow "clientCredentials" must define "tokenUrl".`},
+			},
+			{
+				name:     "clientCredentials valid",
+				flowType: "clientCredentials",
+				flow:     &openapi3.OAuthFlow{TokenURL: "https://example.com/token", Scopes: validScopes},
+			},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				doc := rule24SingleOAuthFlowDocument("oauth2", tt.flowType, tt.flow)
+				assertRule24Messages(t, doc, tt.want...)
+			})
+		}
+	})
+
+	t.Run("JWT and Bearer names cannot bypass OAuth2 validation", func(t *testing.T) {
+		for _, name := range []string{"jwtAuth", "bearer"} {
+			t.Run(name, func(t *testing.T) {
+				doc := rule24OAuth2Document(name, &openapi3.OAuthFlows{})
+				assertRule24Messages(t, doc,
+					`Security scheme "`+name+`" should use type "http" when representing JWT/Bearer authentication.`,
+					`Security scheme "`+name+`" of type "oauth2" must define at least one OAuth flow.`)
+			})
+		}
+	})
+}
+
 // ---------------------------------------------------------------------------
 // Rule 28: Response codes match method semantics
 // ---------------------------------------------------------------------------
@@ -1307,5 +1714,62 @@ func TestCheckRule51_StrictIsBlocking(t *testing.T) {
 func TestCheckRule51_NilDoc(t *testing.T) {
 	if vs := checkRule51("api.yml", nil, AuditOptions{}); len(vs) != 0 {
 		t.Errorf("expected 0 violations for nil doc, got %d", len(vs))
+	}
+}
+
+// Rule 23's 404 requirement yields to x-not-found-status for an operation that
+// answers an unknown resource with a uniform refusal instead (the support case
+// status read and package upload answer 403 so a caller cannot learn whether a
+// case exists).
+func TestCheckRule23_NotFoundStatus(t *testing.T) {
+	findings := func(doc *openapi3.T, path string) []string {
+		var out []string
+		for _, v := range checkRule23(supportSpecPath, doc, AuditOptions{}) {
+			if strings.Contains(v.Message, " "+path+" ") {
+				out = append(out, v.Message)
+			}
+		}
+		return out
+	}
+	const statusPath = "/api/support/cases/{caseId}"
+
+	doc := loadSpec(t, supportSpecPath)
+	if got := findings(doc, statusPath); len(got) != 0 {
+		t.Errorf("status read declares x-not-found-status 403 and a 403; got %v", got)
+	}
+
+	op := doc.Paths.Value(statusPath).Get
+	op.Responses.Delete("403")
+	want := "GET /api/support/cases/{caseId} — x-not-found-status names `403`, which is not a declared response."
+	if got := findings(doc, statusPath); len(got) != 1 || got[0] != want {
+		t.Errorf("with its 403 removed, got %v, want [%s]", got, want)
+	}
+
+	doc = loadSpec(t, supportSpecPath)
+	op = doc.Paths.Value(statusPath).Get
+	delete(op.Extensions, "x-not-found-status")
+	want = "GET /api/support/cases/{caseId} — missing `404` (Not Found) response."
+	if got := findings(doc, statusPath); len(got) != 1 || got[0] != want {
+		t.Errorf("without the extension, got %v, want [%s]", got, want)
+	}
+
+	op.Extensions["x-not-found-status"] = "forbidden"
+	if got := findings(doc, statusPath); len(got) != 1 || got[0] != want {
+		t.Errorf("with a value that is not a status code, got %v, want [%s]", got, want)
+	}
+
+	// The status read declares a 200; naming it must not stand in for the 404.
+	op.Extensions["x-not-found-status"] = "200"
+	if got := findings(doc, statusPath); len(got) != 1 || got[0] != want {
+		t.Errorf("with a success code named, got %v, want [%s]", got, want)
+	}
+
+	doc = loadSpec(t, supportSpecPath)
+	op = doc.Paths.Value(statusPath).Get
+	op.Responses.Delete("403")
+	op.Responses.Set("404", op.Responses.Value("500"))
+	want = "GET /api/support/cases/{caseId} — x-not-found-status names `403`, which is not a declared response."
+	if got := findings(doc, statusPath); len(got) != 1 || got[0] != want {
+		t.Errorf("with a 404 declared and the named 403 removed, got %v, want [%s]", got, want)
 	}
 }

@@ -671,6 +671,9 @@ type ScheduleDriverMode string
 
 // SchedulePage Paginated collection of schedules.
 type SchedulePage struct {
+	// NextCursor Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode.
+	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
+
 	// Page Current page number of the result set.
 	Page int `json:"page" yaml:"page"`
 
@@ -983,11 +986,17 @@ type ScheduleWritableStatus string
 // CurrentOrgId defines model for currentOrgId.
 type CurrentOrgId = string
 
+// Cursor defines model for cursor.
+type Cursor = string
+
 // IdempotencyKey defines model for idempotencyKey.
 type IdempotencyKey = string
 
 // IfMatch defines model for ifMatch.
 type IfMatch = string
+
+// Limit defines model for limit.
+type Limit = int
 
 // Order defines model for order.
 type Order = string
@@ -1033,7 +1042,10 @@ type CreateConflict struct {
 // CoreIdempotencyKeyInFlight A retry whose Idempotency-Key is still in flight. Nothing was created by this request. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new.
 type CoreIdempotencyKeyInFlight = core.IdempotencyKeyInFlightError
 
-// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
+
+// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError429 = core.MeshkitError
 
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).

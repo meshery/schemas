@@ -58,7 +58,6 @@ const (
 // Defines values for ContentItemPlatform.
 const (
 	ContentItemPlatformBluesky  ContentItemPlatform = "bluesky"
-	ContentItemPlatformBsky     ContentItemPlatform = "bsky"
 	ContentItemPlatformGithub   ContentItemPlatform = "github"
 	ContentItemPlatformHn       ContentItemPlatform = "hn"
 	ContentItemPlatformLayer5   ContentItemPlatform = "layer5"
@@ -282,11 +281,17 @@ type ContentItemData struct {
 	// Hacker News text submission.
 	MessageText *string `json:"message_text" yaml:"message_text"`
 
-	// Platform The platform an item posts to, in every spelling the posting client
-	// reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-	// use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-	// the posting run does not publish to: such an item stays queued and
-	// is refused at posting time. Lower case only.
+	// Platform The platform an item posts to: the platforms the posting client
+	// publishes to, each spelled once in canonical lower case. Bluesky is
+	// `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+	// `layer5` and `meshery` name blog platforms the posting run does not
+	// publish to: such an item stays queued and is refused at posting time.
+	// The enum lists only these canonical values, which generated clients
+	// and the hosted MCP server send. Matching is case-insensitive: on
+	// create, replace and merge the server accepts a listed platform in
+	// any case, and `bsky`, and stores the canonical value (lowercased,
+	// `bsky` as `bluesky`); a stored value is answered in that form. An
+	// unknown platform is refused with 400.
 	Platform *ContentItemPlatform `json:"platform,omitempty" yaml:"platform,omitempty"`
 
 	// PromoteOn The earliest time the item may post, an RFC 3339 time with a
@@ -431,6 +436,9 @@ type ContentItemPage struct {
 	// ContentItems Content items included on this page of results.
 	ContentItems *[]ContentItem `json:"contentItems,omitempty" yaml:"contentItems,omitempty"`
 
+	// NextCursor Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode.
+	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
+
 	// Page Current page number of the result set.
 	Page *int `json:"page,omitempty" yaml:"page,omitempty"`
 
@@ -529,11 +537,17 @@ type ContentItemPayload struct {
 	RowNumber *int `json:"rowNumber,omitempty" yaml:"rowNumber,omitempty"`
 }
 
-// ContentItemPlatform The platform an item posts to, in every spelling the posting client
-// reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-// use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-// the posting run does not publish to: such an item stays queued and
-// is refused at posting time. Lower case only.
+// ContentItemPlatform The platform an item posts to: the platforms the posting client
+// publishes to, each spelled once in canonical lower case. Bluesky is
+// `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+// `layer5` and `meshery` name blog platforms the posting run does not
+// publish to: such an item stays queued and is refused at posting time.
+// The enum lists only these canonical values, which generated clients
+// and the hosted MCP server send. Matching is case-insensitive: on
+// create, replace and merge the server accepts a listed platform in
+// any case, and `bsky`, and stores the canonical value (lowercased,
+// `bsky` as `bluesky`); a stored value is answered in that form. An
+// unknown platform is refused with 400.
 type ContentItemPlatform string
 
 // ContentItemRetractPayload Body of `retractContentItem`. Both fields are optional, so `{}`
@@ -556,11 +570,17 @@ type ContentItemId = core.Uuid
 // CurrentOrgId defines model for currentOrgId.
 type CurrentOrgId = string
 
+// Cursor defines model for cursor.
+type Cursor = string
+
 // ExpectedFingerprint defines model for expectedFingerprint.
 type ExpectedFingerprint = string
 
 // IdempotencyKey defines model for idempotencyKey.
 type IdempotencyKey = string
+
+// Limit defines model for limit.
+type Limit = int
 
 // Order defines model for order.
 type Order = string
@@ -582,7 +602,10 @@ type InsertConflict struct {
 	union json.RawMessage
 }
 
-// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
+
+// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError429 = core.MeshkitError
 
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).

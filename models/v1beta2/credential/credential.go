@@ -37,6 +37,9 @@ type Credential struct {
 
 	// DeletedAt Timestamp when the credential was soft-deleted.
 	DeletedAt core.NullTime `db:"deleted_at" json:"deletedAt,omitempty" yaml:"deletedAt,omitempty"`
+
+	// Fingerprint Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it.
+	Fingerprint *string `db:"fingerprint" json:"fingerprint,omitempty" yaml:"fingerprint,omitempty"`
 }
 
 // CredentialPage A paginated list of credentials.
@@ -73,6 +76,9 @@ type CredentialPayload struct {
 
 	// Secret Key-value pairs containing the sensitive credential data.
 	Secret core.Map `json:"secret,omitempty" yaml:"secret,omitempty"`
+
+	// ExpectedFingerprint The `fingerprint` of the credential as last read. Honored on update only: when supplied, the update applies only while the stored fingerprint still matches, and is refused with a 409 otherwise. Omit it for an unconditional write. Ignored on create.
+	ExpectedFingerprint *string `json:"expectedFingerprint,omitempty" yaml:"expectedFingerprint,omitempty"`
 }
 
 // CredentialId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
@@ -98,6 +104,9 @@ type Pagesize = int
 
 // Search defines model for search.
 type Search = string
+
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
 
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
 type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError

@@ -91,10 +91,16 @@ paths:
         schedule carries its live claim, when one is held. The live claim names
         the connection (typically a desktop app install) that is currently
         running the schedule.
+        Optional keyset paging (`cursor` and `limit`, docs/http-api-design.md)
+        orders rows by `updatedAt DESC, id DESC` and returns `nextCursor`;
+        omitting both keeps offset paging unchanged. Combining `cursor` or
+        `limit` with `page`, `pageSize`, or `order` answers 400.
       parameters:
         - $ref: "#/components/parameters/currentOrgId"
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
         - $ref: "#/components/parameters/search"
         - $ref: "#/components/parameters/order"
         - $ref: "#/components/parameters/workspaceIdQuery"
@@ -109,7 +115,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "409":
@@ -201,7 +207,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           description: >-
             Forbidden - the caller lacks the Create schedule key; or the plan
@@ -262,7 +268,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "409":
@@ -353,7 +359,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           description: >-
             Forbidden - the caller lacks the Edit schedule key; or the plan
@@ -395,7 +401,7 @@ paths:
         "204":
           description: Schedule deleted
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "429":
@@ -429,7 +435,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "429":
@@ -461,7 +467,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "429":
@@ -484,7 +490,7 @@ paths:
         "204":
           description: Schedule unlinked
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "429":
@@ -550,7 +556,7 @@ components:
   securitySchemes:
     jwt:
       type: http
-      scheme: Bearer [REDACTED]
+      scheme: bearer
       bearerFormat: JWT
 
   responses:
@@ -579,12 +585,12 @@ components:
               - $ref: "../../v1beta2/core/api.yml#/components/schemas/OrganizationSelectionRequiredError"
     400:
       $ref: "../../v1beta2/core/api.yml#/components/responses/400"
-    401:
-      $ref: "../../v1beta2/core/api.yml#/components/responses/401"
     403:
       $ref: "../../v1beta2/core/api.yml#/components/responses/403"
     404:
       $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
     MeshkitError429:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
     500:
@@ -643,6 +649,10 @@ components:
       description: Only schedules in this status.
       schema:
         $ref: "#/components/schemas/ScheduleStatus"
+    cursor:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/cursor"
+    limit:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/limit"
     page:
       $ref: "../../v1beta2/core/api.yml#/components/parameters/page"
     pageSize:
@@ -1465,6 +1475,14 @@ components:
             $ref: "#/components/schemas/Schedule"
             x-go-type: Schedule
           description: Schedules included on this page of results.
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: >-
+            Opaque keyset cursor for the next page when paged with `cursor` or
+            `limit`. Send it back unchanged as `cursor` with the same filters;
+            null or omitted on the last cursor page, and omitted in offset mode.
 
     PublicActivityFeedItem:
       type: object

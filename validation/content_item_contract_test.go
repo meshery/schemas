@@ -186,11 +186,13 @@ func TestContentItemMediaAssetIds(t *testing.T) {
 	}
 }
 
-// postingClientPlatforms is every platform spelling the posting client reads
+// postingClientPlatforms is every platform the posting client publishes to
 // (SUPPORTED_POST_PLATFORMS in the Blowhorn engine,
 // engine/rust/core/src/content.rs). ContentItemPlatform must list exactly
-// these, so an item Cloud accepts is one the engine recognises.
-var postingClientPlatforms = []string{"linkedin", "x", "twitter", "reddit", "hn", "slack", "bluesky", "bsky", "github", "youtube", "layer5", "meshery"}
+// these, so an item Cloud accepts is one the engine recognizes. `bsky` is
+// absent: Bluesky has the one value `bluesky`, and the engine reads `bsky`
+// only as an alias of a stored value.
+var postingClientPlatforms = []string{"linkedin", "x", "twitter", "reddit", "hn", "slack", "bluesky", "github", "youtube", "layer5", "meshery"}
 
 // The keys of data the posting client reads are typed, with the Go type kept
 // as core.Map so stored keys outside the typed set survive a round trip.

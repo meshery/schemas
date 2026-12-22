@@ -165,6 +165,17 @@ shadow one in importers (`error`), set its Go package name in
 models are `models/v1beta3/errorcode`. The override names the generated
 TypeScript output too (`typescript/generated/v1beta3/errorcode/Errorcode.ts`).
 
+### Time series rows are keyed by what they measure
+
+A row of a measured series, one per subject or post per day or period
+(`metric_daily`, `activity_reading`, `metric_rollup`, and the catalog
+`metric_definition`), has no `id`: its natural key is its identity, and a second
+write of that key updates the row. Such an entity declares no `id` and no
+`deleted_at`. Its description states the key. A row the server writes still
+declares `createdAt` and `updatedAt`; `metric_definition`, which is seeded and
+never written by the server's API, declares neither
+([contract](analytics-history-contract.md)).
+
 ### Rule 2 example: `{Construct}Payload` schema in `api.yml`
 
 ```yaml
@@ -259,6 +270,22 @@ schema is doing the work.
 Full worked contract, including the uniqueness invariant and the migration path:
 [`environment-purpose-contract.md`](environment-purpose-contract.md).
 
+### Payload properties the server resolves from the request context
+
+Some payloads keep a property whose value the server always takes from the
+request context, such as the caller's selected organization. Do not list it in
+the payload's `required`: that makes every client send a value the server never
+uses, and the generated Go field is a plain value, so the server cannot tell an
+omitted property from a zero one. Make it optional with an `omitempty` JSON tag,
+and say in its `description` where the value comes from and what a differing one
+answers.
+
+`InvitationPayload.orgId` (`schemas/constructs/v1beta3/invitation/api.yml`) is
+the worked example: `createInvitation` and `updateInvitation` use the selected
+organization and refuse a differing `orgId` with a `400`. The generated
+`OrgID *uuid.UUID` is `nil` when the client omits it. The `Invitation` entity
+still requires `orgId`, because every response carries it.
+
 ## Defaults and optional fields in the generated TypeScript
 
 A property with a `default` that its object does not list in `required` reads two
@@ -296,6 +323,27 @@ Two consequences for authoring:
 2. **A default on a response property is a promise.** If old rows can come back
    without the field, state the default in the `description` instead; see the
    [`default: user` note](environment-purpose-contract.md#default-user).
+
+## Security Scheme Validation
+
+Rule 24 requires an OpenAPI spec with path operations to declare at least one
+entry under `components.securitySchemes`. Component-only specs with no
+operations are exempt. `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`,
+`OPTIONS`, and `TRACE` operations all count toward this requirement.
+
+Declared schemes must use a supported type and complete its required fields:
+
+| Scheme | Required contract |
+|---|---|
+| JWT/Bearer | Scheme name containing `jwt` or `bearer` (case-insensitive) uses `type: http` with an HTTP scheme |
+| `apiKey` | Non-empty `name`; `in` is `header`, `query`, or `cookie` |
+| `http` | Non-empty `scheme`; `bearer` and `basic` are supported |
+| `oauth2` | One or more flows, required flow URLs, and a scopes map (`{}` is valid) |
+| `openIdConnect` | Non-empty `openIdConnectUrl` |
+
+Other types are rejected. OAuth2 flow entries are checked consistently:
+`authorizationCode` and `implicit` require `authorizationUrl`;
+`authorizationCode`, `clientCredentials`, and `password` require `tokenUrl`.
 
 ## Per-Property Validation Constraints
 
@@ -353,6 +401,12 @@ components:
       schema:
         type: integer
 ```
+
+## Reference Integrity
+
+Rule 49 rejects broken local component references and filesystem-based external `$ref` targets as a blocking load failure. Scheme-based references (such as `https:` URLs) are not inspected by this rule. Malformed YAML and typed OpenAPI decoding errors remain Rule 12.
+
+Rule 52 reports multi-node circular `$ref` chains among local component schemas; it does not follow external schema references. Circular references are valid for recursive data structures, so the rule is advisory by default and blocks strict validation. Direct schema self-references are intentionally accepted.
 
 ## Canonical RJSF form schemas
 
@@ -599,6 +653,10 @@ designs through meshkit's decode in JSON and YAML, with `encoding.Marshal`,
 - `x-internal: ["cloud"]` - cloud-only (`_openapi_build/cloud_openapi.yml`)
 - `x-internal: ["meshery"]` - Meshery-only (`_openapi_build/meshery_openapi.yml`)
 - `x-internal: ["cloud", "meshery"]` - both bundled outputs
+
+## x-not-found-status annotation
+
+An operation on a path with a parameter declares a `404`, and Rule 23 reports one that does not. When the server answers an unknown resource with another status on purpose, such as a uniform `403` that does not reveal whether the resource exists, set `x-not-found-status` on the operation to that 4xx status as a string (`x-not-found-status: "403"`) and declare that response. Rule 23 then asks for the named response instead of a `404`, and asks for it even when a `404` is also declared. Any other value, a success code included, is ignored and the `404` is still required. See [HTTP response codes](http-api-design.md#http-response-codes).
 
 ## x-ts-const annotation (runtime constants for string enums)
 

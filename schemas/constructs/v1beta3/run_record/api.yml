@@ -2,18 +2,20 @@ openapi: 3.0.0
 info:
   title: Run Record
   description: |
-    OpenAPI schema for the posting client's run records, and the typed read
+    OpenAPI schema for the posting client's run records, and the typed reads
     over them. The posting client records each run as the `metadata` of an
     event (category `blowhorn`, action `run`; see the event construct and
     RunRecord), so the records are written through `createEvent` and this
-    construct declares only the read. The read answers the event metadata
-    as typed rows, so a client never needs `getEvents` and its filter to
-    find runs.
-    Organization scope: the read acts only in the organization the session
+    construct declares only reads: `listRuns` answers the event metadata as
+    typed rows, so a client never needs `getEvents` and its filter to find
+    runs; `getRunSummary` answers figures over the same records and
+    `listRunKinds` the distinct kinds present, both computed on the server
+    and carrying no record.
+    Organization scope: every read acts only in the organization the session
     resolved to (X-Current-Orgid, then the user's selected organization),
     and only when the caller is a live member of it.
-    Authorization: the read requires View Events (Events Management) in that
-    organization; a caller without it receives a 403 before any row is
+    Authorization: every read requires View Events (Events Management) in
+    that organization; a caller without it receives a 403 before any row is
     read. `scope` `organization` also requires organization administration
     permission there (Edit Organization, the rule `getEvents` applies to
     its own `organization` scope); a caller without it receives a 403.
@@ -89,7 +91,149 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/analytics/runs/summary:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - runs
+      summary: Summarize run records
+      operationId: getRunSummary
+      x-mcp:
+        expose: true
+        title: Summarize run history
+        scope: events:read
+        description: >-
+          Read-only. Returns counts over the posting client's run records, computed on the server, never the records themselves: the records `listRuns` would return for the same filters, summarized. `totals` has `records` (every matching record), `dryRuns` (how many were dry runs, which publish nothing), and over the records that are not dry runs `outcomes` (ok, failed, error, cancelled, noop, and `none` for a record with no status), `counts` (attempted, confirmed, skipped, failed and unconfirmed, summed) and `earliestTs` and `latestTs`. `groups` breaks the same figures down by `groupBy`: one or two of command (the default), profile, platform, host, source and kind, at most 500 groups, most records first; `groupsTruncated` is true when more existed. Filter by `profile`, `platform`, `status`, `kind`, `command`, and `since` and `until` times (RFC 3339, inclusive). Scope `user` (the default) summarizes the runs the signed-in person's computers recorded in the organization. Scope `organization` summarizes every member's runs and needs organization administration permission (Edit Organization) in the organization; no AI app scope carries that permission, so through an AI app it answers 403: read scope `user` instead. Runs appear only after the computer that ran them is online and synced. An `X-Current-Orgid` that is not a UUID, a malformed time, `since` after `until`, an unknown value or a repeated `groupBy` value answers 400.
+      description: |
+        Summarizes the run records of the session organization that
+        `listRuns` answers for the same `profile`, `platform`, `status`,
+        `kind`, `command`, `since`, `until` and `scope`, with the same
+        meaning, validation and 400 rules, computed on the server. It
+        answers figures only, never a record or its fields. The records
+        summarized are exactly those `listRuns` would page through: a
+        record whose `organization_id` differs from its event's
+        organization is left out, and of two records with the same (runId,
+        kind, ts, profile, platform) only the first recorded is counted.
+        `records` and `dryRuns` count every matching record and the dry
+        runs among them. Every other figure describes the records that are
+        not dry runs, because a dry run publishes nothing: `outcomes`
+        tallies them by `status` (their sum is `records` minus `dryRuns`),
+        `counts` sums each of their counts, and `earliestTs` and `latestTs`
+        bound their `ts`.
+        `groupBy` names one or two dimensions (default `command`); each
+        group is one distinct value, or pair of values, of them among the
+        matching records, with the same figures. `command` values are
+        trimmed of surrounding whitespace before filtering, grouping and
+        sorting. Groups come most records
+        first, then by their key values in `groupBy` order; at most 500 are
+        answered and `groupsTruncated` says whether more existed.
+        `scope` `user` (the default) summarizes the records of events the
+        caller owns in the session organization; `organization` summarizes
+        every member's, and requires organization administration permission
+        in the session organization (Edit Organization), as `listRuns`
+        does: a caller whose effective keys lack it receives a 403. An
+        OAuth client's token never carries that key, because no scope's
+        keychain does.
+        An `X-Current-Orgid` that is not a UUID, a malformed time, `since`
+        after `until`, a value outside an enum, or a `groupBy` that repeats
+        a dimension or names more than two answers 400.
+      parameters:
+        - $ref: "#/components/parameters/profile"
+        - $ref: "#/components/parameters/platform"
+        - $ref: "#/components/parameters/status"
+        - $ref: "#/components/parameters/kind"
+        - $ref: "#/components/parameters/command"
+        - $ref: "#/components/parameters/since"
+        - $ref: "#/components/parameters/until"
+        - $ref: "#/components/parameters/scope"
+        - $ref: "#/components/parameters/groupBy"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: The summary of the matching run records
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunSummary"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/analytics/run-kinds:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - runs
+      summary: List the run kinds present
+      operationId: listRunKinds
+      x-mcp:
+        expose: true
+        title: List run kinds
+        scope: events:read
+        description: >-
+          Read-only. Returns the distinct kinds of run the posting client has recorded, never the records themselves: one row per distinct (`kind`, `command`, `platform`) among run records whose `command` is not blank, with `records` (how many, dry runs included) and `latestTs` (the newest), sorted by `command`, `platform` and `kind`, at most 500 rows; `truncated` is true when more existed. Use it to offer filters for `listRuns` and `getRunSummary`. Filter by `kind` and by `since` and `until` times (RFC 3339, inclusive). Scope `user` (the default) covers the runs the signed-in person's computers recorded in the organization; scope `organization` covers every member's and needs organization administration permission (Edit Organization), which no AI app scope carries, so through an AI app it answers 403. An `X-Current-Orgid` that is not a UUID, a malformed time, `since` after `until` or an unknown value answers 400.
+      description: |
+        Returns the distinct (`kind`, `command`, `platform`) triples present
+        among the run records of the session organization, each with how
+        many records carry it and the newest `ts` among them. `command` values
+        are trimmed of surrounding whitespace before blank-checking,
+        distinct grouping and sorting; a record whose `command` is blank
+        once trimmed (a tick that ran nothing) is no kind and is left out; a record with no platform contributes an
+        empty `platform`. Dry runs count. The records considered are those
+        `listRuns` answers for the same `kind`, `since`, `until` and
+        `scope`, with the same meaning, validation and 400 rules: a record
+        whose `organization_id` differs from its event's organization is
+        left out, and of two records with the same (runId, kind, ts,
+        profile, platform) only the first recorded is counted. Rows come
+        sorted by `command`, then `platform`, then `kind`; at most 500 are
+        answered and `truncated` says whether more existed.
+        `scope` `user` (the default) covers the records of events the
+        caller owns in the session organization; `organization` covers
+        every member's, and requires organization administration permission
+        in the session organization (Edit Organization), as `listRuns`
+        does: a caller whose effective keys lack it receives a 403.
+        An `X-Current-Orgid` that is not a UUID, a malformed time, `since`
+        after `until`, or a value outside an enum answers 400.
+      parameters:
+        - $ref: "#/components/parameters/kind"
+        - $ref: "#/components/parameters/since"
+        - $ref: "#/components/parameters/until"
+        - $ref: "#/components/parameters/scope"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: The run kinds present
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunKindList"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -113,12 +257,12 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
     400:
       $ref: "../../v1beta2/core/api.yml#/components/responses/400"
-    401:
-      $ref: "../../v1beta2/core/api.yml#/components/responses/401"
     403:
       $ref: "../../v1beta2/core/api.yml#/components/responses/403"
     404:
       $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
     MeshkitError429:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
     500:
@@ -212,6 +356,28 @@ components:
           - user
           - organization
         default: user
+
+    groupBy:
+      name: groupBy
+      in: query
+      required: false
+      description: >-
+        The dimensions `getRunSummary` breaks its figures down by: one or
+        two of `command`, `profile`, `platform`, `host`, `source` and `kind`,
+        separated by a comma (`groupBy=profile,command`, the form the
+        generated clients send); `command` when omitted. An unknown
+        dimension, a repeated one or more than two answers 400.
+      style: form
+      explode: false
+      schema:
+        type: array
+        minItems: 1
+        maxItems: 2
+        uniqueItems: true
+        default:
+          - command
+        items:
+          $ref: "#/components/schemas/RunSummaryDimension"
 
   schemas:
     RunRecord:
@@ -382,3 +548,229 @@ components:
           nullable: true
           maxLength: 512
           description: Send it back as `cursor`, with the same filters, for the next page; null on the last page.
+
+    RunSummaryDimension:
+      type: string
+      description: A run record field `getRunSummary` can group by.
+      enum:
+        - command
+        - profile
+        - platform
+        - host
+        - source
+        - kind
+
+    RunOutcomeCounts:
+      type: object
+      description: |
+        How many records ended in each outcome (`status`). Every key is
+        present, 0 when no record ended that way; `none` counts the records
+        that carry no status.
+      additionalProperties: false
+      required:
+        - ok
+        - failed
+        - error
+        - cancelled
+        - noop
+        - none
+      properties:
+        ok:
+          type: integer
+          minimum: 0
+          description: Records with status ok.
+        failed:
+          type: integer
+          minimum: 0
+          description: Records with status failed (the action did not go through).
+        error:
+          type: integer
+          minimum: 0
+          description: Records with status error (the run itself broke).
+        cancelled:
+          type: integer
+          minimum: 0
+          description: Records with status cancelled.
+        noop:
+          type: integer
+          minimum: 0
+          description: Records with status noop (nothing to do).
+        none:
+          type: integer
+          minimum: 0
+          description: Records that carry no status.
+
+    RunSummaryFigures:
+      type: object
+      description: |
+        Figures over a set of run records. `records` and `dryRuns` count
+        every record in the set and the dry runs among them; every other
+        figure describes only the records that are not dry runs, because a
+        dry run publishes nothing.
+      additionalProperties: false
+      required:
+        - records
+        - dryRuns
+        - outcomes
+        - counts
+        - earliestTs
+        - latestTs
+      properties:
+        records:
+          type: integer
+          minimum: 0
+          description: Every record in the set, dry runs included.
+        dryRuns:
+          type: integer
+          minimum: 0
+          description: The records in the set that are dry runs.
+        outcomes:
+          $ref: "#/components/schemas/RunOutcomeCounts"
+          description: The records that are not dry runs, by outcome; the keys sum to `records` minus `dryRuns`.
+        counts:
+          $ref: "#/components/schemas/RunRecordCounts"
+          description: Each count summed over the records that are not dry runs and carry it; a count none of them carries is absent, not zero.
+        earliestTs:
+          type: string
+          format: date-time
+          nullable: true
+          description: The oldest `ts` among the records that are not dry runs; null when there are none.
+        latestTs:
+          type: string
+          format: date-time
+          nullable: true
+          description: The newest `ts` among the records that are not dry runs; null when there are none.
+
+    RunSummaryGroupKey:
+      type: object
+      description: |
+        The value of each `groupBy` dimension that one group shares. Only
+        the dimensions named in `groupBy` are present. A text value the
+        records leave out is the empty string.
+      additionalProperties: false
+      properties:
+        command:
+          type: string
+          maxLength: 255
+          description: The records' `command`.
+        profile:
+          type: string
+          maxLength: 255
+          description: The records' `profile`.
+        platform:
+          type: string
+          maxLength: 64
+          description: The records' `platform`.
+        host:
+          type: string
+          maxLength: 255
+          description: The records' `host`.
+        source:
+          type: string
+          maxLength: 64
+          description: The records' `source`.
+        kind:
+          type: string
+          enum:
+            - run
+            - tick
+          description: The records' `kind`.
+
+    RunSummaryGroup:
+      type: object
+      description: The figures of the matching records that share one key.
+      additionalProperties: false
+      required:
+        - key
+        - totals
+      properties:
+        key:
+          $ref: "#/components/schemas/RunSummaryGroupKey"
+        totals:
+          $ref: "#/components/schemas/RunSummaryFigures"
+
+    RunSummary:
+      type: object
+      description: |
+        The figures of the run records `listRuns` would answer for the same
+        filters, computed on the server, with a breakdown by `groupBy`. It
+        carries no record and no field of one.
+      additionalProperties: false
+      required:
+        - totals
+        - groupBy
+        - groups
+        - groupsTruncated
+      properties:
+        totals:
+          $ref: "#/components/schemas/RunSummaryFigures"
+        groupBy:
+          type: array
+          description: The dimensions the groups are keyed by, as applied (`command` when the request named none).
+          minItems: 1
+          maxItems: 2
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/RunSummaryDimension"
+        groups:
+          type: array
+          description: One entry per distinct key among the matching records, most records first, then by key values in `groupBy` order; at most 500.
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/RunSummaryGroup"
+        groupsTruncated:
+          type: boolean
+          description: True when more groups existed than were answered. `totals` always covers every matching record.
+
+    RunKind:
+      type: object
+      description: One distinct (kind, command, platform) present among the run records.
+      additionalProperties: false
+      required:
+        - kind
+        - command
+        - platform
+        - records
+        - latestTs
+      properties:
+        kind:
+          type: string
+          enum:
+            - run
+            - tick
+          description: An action run (`run`) or a scheduler tick (`tick`).
+        command:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: The action the records performed (for example `post`); never blank.
+        platform:
+          type: string
+          maxLength: 64
+          description: The platform the records are for; empty for records that cover no single platform.
+        records:
+          type: integer
+          minimum: 1
+          description: How many records carry this kind, dry runs included.
+        latestTs:
+          type: string
+          format: date-time
+          description: The newest `ts` among them.
+
+    RunKindList:
+      type: object
+      description: The distinct run kinds present, sorted by command, platform and kind.
+      additionalProperties: false
+      required:
+        - runKinds
+        - truncated
+      properties:
+        runKinds:
+          type: array
+          description: The kinds present; at most 500.
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/RunKind"
+        truncated:
+          type: boolean
+          description: True when more kinds existed than were answered.

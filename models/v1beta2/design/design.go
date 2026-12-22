@@ -30,6 +30,15 @@ type DesignPreferences struct {
 	Layers map[string]interface{} `json:"layers" yaml:"layers"`
 }
 
+// Actor One grant or revoke target in a ResourceAccessMappingPayload.
+type Actor struct {
+	// ActorId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ActorId core.Uuid `json:"actorId" yaml:"actorId"`
+
+	// ActorType Kind of actor, user or team. This version is superseded; v1beta3 design types the value.
+	ActorType string `json:"actorType" yaml:"actorType"`
+}
+
 // CatalogContentClass defines model for CatalogContentClass.
 type CatalogContentClass struct {
 	// Class The class of the catalogcontentclass.
@@ -237,8 +246,20 @@ type ResourceAccessActorsResponse struct {
 	Users *[]map[string]interface{} `json:"users,omitempty" yaml:"users,omitempty"`
 }
 
-// ResourceAccessMapping defines model for ResourceAccessMapping.
+// ResourceAccessMapping Response body for POST /api/resource/{resourceType}/share/{resourceId}. This version is superseded and leaves the body untyped; v1beta3 design declares the access records the server answers with.
 type ResourceAccessMapping map[string]interface{}
+
+// ResourceAccessMappingPayload Request body for POST /api/resource/{resourceType}/share/{resourceId}. Send all three fields. This version is superseded; v1beta3 design declares this request.
+type ResourceAccessMappingPayload struct {
+	// GrantAccess Actors to grant access to. May be empty.
+	GrantAccess []Actor `json:"grantAccess" yaml:"grantAccess"`
+
+	// NotifyUsers Whether to notify the affected actors of the change.
+	NotifyUsers bool `json:"notifyUsers" yaml:"notifyUsers"`
+
+	// RevokeAccess Actors to revoke access from. May be empty.
+	RevokeAccess []Actor `json:"revokeAccess" yaml:"revokeAccess"`
+}
 
 // Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 type Id = core.Uuid
@@ -258,8 +279,8 @@ type Search = string
 // CatalogContentPayload defines model for catalogContentPayload.
 type CatalogContentPayload map[string]interface{}
 
-// ResourceSharePayload defines model for resourceSharePayload.
-type ResourceSharePayload map[string]interface{}
+// ResourceSharePayload Request body for POST /api/resource/{resourceType}/share/{resourceId}. Send all three fields. This version is superseded; v1beta3 design declares this request.
+type ResourceSharePayload = ResourceAccessMappingPayload
 
 // Getter for additional properties for CatalogContentClass. Returns the specified
 // element and whether it was found

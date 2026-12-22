@@ -91,6 +91,11 @@ const (
 	OrganizationUnresolved   GDriveCallbackError = "organization-unresolved"
 )
 
+// Defines values for GDriveCallbackLandingKind.
+const (
+	Gdrive GDriveCallbackLandingKind = "gdrive"
+)
+
 // Defines values for GDriveCallbackLandingGdriveConnected.
 const (
 	N1 GDriveCallbackLandingGdriveConnected = "1"
@@ -400,6 +405,9 @@ type ConnectionPage struct {
 
 	// StatusSummary Aggregate count of connections grouped by status
 	StatusSummary *map[ConnectionStatusValue]int `json:"statusSummary,omitempty" yaml:"statusSummary,omitempty"`
+
+	// NextCursor Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode.
+	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
 }
 
 // ConnectionPayload Payload for creating or updating a connection. `organizationId` is not a client field. The server assigns it from the session organization.
@@ -661,9 +669,16 @@ type DesktopPlatformSessions struct {
 // another destination), not an organization member id. A reader that
 // has both prefers `userId` over the handle taken from `url`, so a
 // renamed handle still names the same account. Other keys may be
-// present. The secret stays in the credential named by `credentialId`
-// and never appears here.
+// present. `expiresAt` is when the account's sign-in ends, as the
+// client last read it (with several browser sessions, the latest
+// expiry among the `signed_in` ones the client can see); it is absent
+// when unknown, and a time in the past means signed out. The secret
+// stays in the credential named by `credentialId` and never appears
+// here.
 type DestinationConnectionMetadata struct {
+	// ExpiresAt When the sign-in a connection holds ends, as the client that recorded it last read it. For an OAuth sign-in it is the access token's expiry; for a browser session it is the earliest expiry among the login cookies in the Chrome profile that holds the session. A property of this type is absent when the expiry is unknown. A time in the past means the sign-in has ended and the account is signed out; a reader that needs the current state reads the sign-in again.
+	ExpiresAt *SignInExpiresAt `json:"expiresAt,omitempty" yaml:"expiresAt,omitempty"`
+
 	// Url Absolute https URL of the destination account page, channel, repository or blog.
 	Url *string `json:"url,omitempty" yaml:"url,omitempty"`
 
@@ -672,20 +687,26 @@ type DestinationConnectionMetadata struct {
 	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
-// GDriveCallbackError Reason on `/connect/gdrive?gdriveError=<reason>` when a Google Drive authorization attempt does not store a connection.
+// GDriveCallbackError The `gdriveError` reason on the return path when a Google Drive authorization attempt does not store a connection.
 type GDriveCallbackError string
 
-// GDriveCallbackLanding Query string of the `/connect/gdrive` landing that `startGDriveAuthorization` and `handleGDriveCallback` redirect to. Success sets `gdriveConnected=1` and `id`. Failure sets `gdriveError`.
+// GDriveCallbackLanding Query keys that `startGDriveAuthorization` and `handleGDriveCallback` add to the return path. The path keeps its own query, except that these outcome keys are replaced. Every outcome sets `kind`. Success also sets `connectionId` and `gdriveConnected=1`. Failure also sets `gdriveError`.
 type GDriveCallbackLanding struct {
+	// Kind Always `gdrive`, the connection kind the outcome belongs to.
+	Kind *GDriveCallbackLandingKind `json:"kind,omitempty" yaml:"kind,omitempty"`
+
+	// ConnectionID The stored connection id. Present only with `gdriveConnected=1`.
+	ConnectionID *uuid.UUID `json:"connectionId,omitempty" yaml:"connectionId,omitempty"`
+
 	// GdriveConnected Set to `1` when a Google Drive connection was stored.
 	GdriveConnected *GDriveCallbackLandingGdriveConnected `json:"gdriveConnected,omitempty" yaml:"gdriveConnected,omitempty"`
 
-	// Id The stored connection id. Present only with `gdriveConnected=1`.
-	ID *uuid.UUID `json:"id,omitempty" yaml:"id,omitempty"`
-
-	// GdriveError Reason on `/connect/gdrive?gdriveError=<reason>` when a Google Drive authorization attempt does not store a connection.
+	// GdriveError The `gdriveError` reason on the return path when a Google Drive authorization attempt does not store a connection.
 	GdriveError *GDriveCallbackError `json:"gdriveError,omitempty" yaml:"gdriveError,omitempty"`
 }
+
+// GDriveCallbackLandingKind Always `gdrive`, the connection kind the outcome belongs to.
+type GDriveCallbackLandingKind string
 
 // GDriveCallbackLandingGdriveConnected Set to `1` when a Google Drive connection was stored.
 type GDriveCallbackLandingGdriveConnected string
@@ -815,6 +836,9 @@ type PlatformSession struct {
 	// ChromeProfile The Chrome profile on the computer that holds the sign-in. The Google account email is never part of it.
 	ChromeProfile *PlatformSessionChromeProfile `json:"chromeProfile,omitempty" yaml:"chromeProfile,omitempty"`
 
+	// ExpiresAt When the sign-in a connection holds ends, as the client that recorded it last read it. For an OAuth sign-in it is the access token's expiry; for a browser session it is the earliest expiry among the login cookies in the Chrome profile that holds the session. A property of this type is absent when the expiry is unknown. A time in the past means the sign-in has ended and the account is signed out; a reader that needs the current state reads the sign-in again.
+	ExpiresAt *SignInExpiresAt `json:"expiresAt,omitempty" yaml:"expiresAt,omitempty"`
+
 	// Handle The account handle on the platform, without a leading `@`. Never an email address. Absent when the check could not read it.
 	Handle *string `json:"handle,omitempty" yaml:"handle,omitempty"`
 
@@ -908,6 +932,9 @@ type PlatformSessionsReport struct {
 	Sessions PlatformSessionList `json:"sessions" yaml:"sessions"`
 }
 
+// SignInExpiresAt When the sign-in a connection holds ends, as the client that recorded it last read it. For an OAuth sign-in it is the access token's expiry; for a browser session it is the earliest expiry among the login cookies in the Chrome profile that holds the session. A property of this type is absent when the expiry is unknown. A time in the past means the sign-in has ended and the account is signed out; a reader that needs the current state reads the sign-in again.
+type SignInExpiresAt = time.Time
+
 // ConnectionDefinitionId defines model for connectionDefinitionId.
 type ConnectionDefinitionId = uuid.UUID
 
@@ -920,6 +947,9 @@ type ConnectionKind = string
 // CurrentOrgId defines model for currentOrgId.
 type CurrentOrgId = string
 
+// Cursor defines model for cursor.
+type Cursor = string
+
 // EnvironmentId defines model for environmentId.
 type EnvironmentId = uuid.UUID
 
@@ -929,6 +959,9 @@ type GdriveCode = string
 // GdriveProviderError defines model for gdriveProviderError.
 type GdriveProviderError = string
 
+// GdriveReturnTo defines model for gdriveReturnTo.
+type GdriveReturnTo = string
+
 // GdriveScope defines model for gdriveScope.
 type GdriveScope = string
 
@@ -937,6 +970,9 @@ type GdriveState = string
 
 // InstallationId Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.
 type InstallationId = DesktopInstallationId
+
+// Limit defines model for limit.
+type Limit = int
 
 // MesheryServerId defines model for mesheryServerId.
 type MesheryServerId = uuid.UUID
@@ -956,13 +992,16 @@ type PageSize = int
 // Search defines model for search.
 type Search = string
 
-// CoreMeshkitError403 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
+
+// CoreMeshkitError403 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError403 = core.MeshkitError
 
-// CoreMeshkitError409 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+// CoreMeshkitError409 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError409 = core.MeshkitError
 
-// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError429 = core.MeshkitError
 
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
@@ -991,6 +1030,14 @@ func (a *DestinationConnectionMetadata) UnmarshalJSON(b []byte) error {
 	err := json.Unmarshal(b, &object)
 	if err != nil {
 		return err
+	}
+
+	if raw, found := object["expiresAt"]; found {
+		err = json.Unmarshal(raw, &a.ExpiresAt)
+		if err != nil {
+			return fmt.Errorf("error reading 'expiresAt': %w", err)
+		}
+		delete(object, "expiresAt")
 	}
 
 	if raw, found := object["url"]; found {
@@ -1027,6 +1074,13 @@ func (a *DestinationConnectionMetadata) UnmarshalJSON(b []byte) error {
 func (a DestinationConnectionMetadata) MarshalJSON() ([]byte, error) {
 	var err error
 	object := make(map[string]json.RawMessage)
+
+	if a.ExpiresAt != nil {
+		object["expiresAt"], err = json.Marshal(a.ExpiresAt)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'expiresAt': %w", err)
+		}
+	}
 
 	if a.Url != nil {
 		object["url"], err = json.Marshal(a.Url)

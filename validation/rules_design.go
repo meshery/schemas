@@ -264,29 +264,222 @@ func checkRule23(filePath string, doc *openapi3.T, opts AuditOptions) []Violatio
 			if (method == "post" || method == "put" || method == "patch") && !codes["400"] {
 				out = append(out, Violation{File: filePath, Message: fmt.Sprintf("%s — missing `400` (Bad Request) response.", label), Severity: classifyDesignIssue(opts), RuleNumber: 23})
 			}
-			if strings.Contains(path, "{") && !codes["404"] {
-				out = append(out, Violation{File: filePath, Message: fmt.Sprintf("%s — missing `404` (Not Found) response.", label), Severity: classifyDesignIssue(opts), RuleNumber: 23})
+			if strings.Contains(path, "{") {
+				// An operation that answers an unknown resource with another
+				// status, such as a uniform 403 that does not reveal whether
+				// the resource exists, names that status in x-not-found-status
+				// and must declare it instead; a 404 it never sends would put a
+				// branch in every generated client that cannot be reached. The
+				// named status is checked even beside a declared 404, so the
+				// extension never names a response the spec lacks.
+				if status, ok := notFoundStatus(op); ok {
+					if !codes[status] {
+						out = append(out, Violation{File: filePath, Message: fmt.Sprintf("%s — x-not-found-status names `%s`, which is not a declared response.", label, status), Severity: classifyDesignIssue(opts), RuleNumber: 23})
+					}
+				} else if !codes["404"] {
+					out = append(out, Violation{File: filePath, Message: fmt.Sprintf("%s — missing `404` (Not Found) response.", label), Severity: classifyDesignIssue(opts), RuleNumber: 23})
+				}
 			}
 		}
 	}
 	return out
 }
 
-// --- Rule 24: api.yml must declare a security scheme ---
+// notFoundStatus reads an operation's x-not-found-status, the status code it
+// answers in place of 404, as a string such as "403". Only a 4xx client
+// error stands in for a missing resource; any other value, a success code
+// included, reads as absent, so Rule 23 still asks for the 404.
+func notFoundStatus(op *openapi3.Operation) (string, bool) {
+	status, ok := op.Extensions["x-not-found-status"].(string)
+	if !ok || len(status) != 3 || status[0] != '4' || strings.Trim(status, "0123456789") != "" {
+		return "", false
+	}
+	return status, true
+}
 
+// --- Rule 24: validate security scheme declarations and configuration ---
+//
+// Rule 24 requires specs with at least one path operation to declare at least
+// one entry under `components.securitySchemes` (specs without path operations
+// are exempt from requiring schemes), and validates every declared scheme:
+//   - JWT/Bearer-named schemes (names containing "jwt" or "bearer",
+//     case-insensitively) must use type "http".
+//   - Schemes must define a supported "type" (apiKey, http, oauth2, or
+//     openIdConnect).
+//   - apiKey schemes must define a non-empty "name" and a valid "in"
+//     (header, query, or cookie).
+//   - http schemes must define a scheme from the supported allowlist (bearer,
+//     basic).
+//   - oauth2 schemes must define flows and at least one configured flow; each
+//     configured flow must define its required URLs (authorizationUrl and/or
+//     tokenUrl) and a non-nil scopes map (explicitly empty maps are accepted).
+//   - openIdConnect schemes must define a non-empty openIdConnectUrl.
+//
+// Schemes are visited in sorted name order and OAuth2 flows are checked in
+// fixed order so the validator output is stable regardless of Go map iteration
+// order.
 func checkRule24(filePath string, doc *openapi3.T, opts AuditOptions) []Violation {
-	if doc == nil || doc.Paths == nil {
+	sev := classifyDesignIssue(opts)
+	if doc == nil {
 		return nil
 	}
-	var out []Violation
+
+	hasOperations := false
+	if doc.Paths != nil {
+		for _, item := range doc.Paths.Map() {
+			if item == nil {
+				continue
+			}
+			for _, method := range httpMethods {
+				if getOperation(item, method) != nil {
+					hasOperations = true
+					break
+				}
+			}
+			if hasOperations {
+				break
+			}
+		}
+	}
+
 	schemes := doc.Components
-	if schemes == nil || schemes.SecuritySchemes == nil || len(schemes.SecuritySchemes) == 0 {
-		out = append(out, Violation{
-			File: filePath, Message: "No security schemes declared. api.yml files with path operations must define at least one entry under `components.securitySchemes`.",
-			Severity: classifyDesignIssue(opts), RuleNumber: 24,
-		})
+	if schemes == nil || len(schemes.SecuritySchemes) == 0 {
+		if !hasOperations {
+			return nil
+		}
+		return []Violation{{
+			File:       filePath,
+			Message:    "No security schemes declared. api.yml files with path operations must define at least one entry under `components.securitySchemes`.",
+			Severity:   sev,
+			RuleNumber: 24,
+		}}
+	}
+
+	validHTTPSchemes := map[string]bool{
+		"bearer": true,
+		"basic":  true,
+	}
+
+	validAPIKeyLocations := map[string]bool{
+		"header": true,
+		"query":  true,
+		"cookie": true,
+	}
+
+	var out []Violation
+
+	names := make([]string, 0, len(schemes.SecuritySchemes))
+	for name := range schemes.SecuritySchemes {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	for _, name := range names {
+		ref := schemes.SecuritySchemes[name]
+		if ref == nil || ref.Value == nil {
+			continue
+		}
+		scheme := ref.Value
+		lower := strings.ToLower(name)
+
+		if (strings.Contains(lower, "jwt") || strings.Contains(lower, "bearer")) && scheme.Type != "http" {
+			out = append(out, newRule24Violation(filePath, name, sev,
+				`Security scheme %q should use type "http" when representing JWT/Bearer authentication.`))
+		}
+
+		switch scheme.Type {
+		case "http":
+			if scheme.Scheme == "" {
+				out = append(out, newRule24Violation(filePath, name, sev,
+					`Security scheme %q of type "http" must define a scheme.`))
+				continue
+			}
+			if !validHTTPSchemes[strings.ToLower(scheme.Scheme)] {
+				out = append(out, newRule24Violation(filePath, name, sev,
+					`Security scheme %q uses unsupported http scheme %q.`,
+					scheme.Scheme))
+			}
+		case "apiKey":
+			if scheme.Name == "" {
+				out = append(out, newRule24Violation(filePath, name, sev,
+					`Security scheme %q of type "apiKey" must define a "name".`))
+			}
+			if !validAPIKeyLocations[scheme.In] {
+				out = append(out, newRule24Violation(filePath, name, sev,
+					`Security scheme %q of type "apiKey" must define a valid "in" value (header, query, or cookie).`))
+			}
+		case "oauth2":
+			if scheme.Flows == nil {
+				out = append(out, newRule24Violation(filePath, name, sev,
+					`Security scheme %q of type "oauth2" must define flows.`))
+				continue
+			}
+			if scheme.Flows.AuthorizationCode == nil &&
+				scheme.Flows.ClientCredentials == nil &&
+				scheme.Flows.Implicit == nil &&
+				scheme.Flows.Password == nil {
+				out = append(out, newRule24Violation(filePath, name, sev,
+					`Security scheme %q of type "oauth2" must define at least one OAuth flow.`))
+				continue
+			}
+
+			flowChecks := []struct {
+				flow     *openapi3.OAuthFlow
+				flowType string
+				authURL  bool
+				tokenURL bool
+			}{
+				{scheme.Flows.AuthorizationCode, "authorizationCode", true, true},
+				{scheme.Flows.ClientCredentials, "clientCredentials", false, true},
+				{scheme.Flows.Implicit, "implicit", true, false},
+				{scheme.Flows.Password, "password", false, true},
+			}
+			for _, fc := range flowChecks {
+				if fc.flow == nil {
+					continue
+				}
+				if fc.authURL && fc.flow.AuthorizationURL == "" {
+					out = append(out, newRule24Violation(filePath, name, sev,
+						`OAuth2 security scheme %q flow %q must define "authorizationUrl".`, fc.flowType))
+				}
+				if fc.tokenURL && fc.flow.TokenURL == "" {
+					out = append(out, newRule24Violation(filePath, name, sev,
+						`OAuth2 security scheme %q flow %q must define "tokenUrl".`, fc.flowType))
+				}
+
+				if fc.flow.Scopes == nil {
+					out = append(out, newRule24Violation(filePath, name, sev,
+						`OAuth2 security scheme %q flow %q must define at least one scope.`, fc.flowType))
+				}
+			}
+		case "openIdConnect":
+			if scheme.OpenIdConnectUrl == "" {
+				out = append(out, newRule24Violation(filePath, name, sev,
+					`Security scheme %q of type "openIdConnect" must define a non-empty "openIdConnectUrl".`))
+			}
+		default:
+
+			if scheme.Type == "" {
+				out = append(out, newRule24Violation(filePath, name, sev,
+					`Security scheme %q must define a "type".`))
+			} else {
+				out = append(out, newRule24Violation(filePath, name, sev,
+					`Security scheme %q uses unsupported type %q. Supported types: apiKey, http, oauth2, openIdConnect.`,
+					scheme.Type))
+			}
+		}
 	}
 	return out
+}
+
+// newRule24Violation constructs a Rule 24 violation for a security scheme.
+func newRule24Violation(filePath, name string, sev Severity, format string, args ...any) Violation {
+	return Violation{
+		File:       filePath,
+		Message:    fmt.Sprintf(format, append([]any{name}, args...)...),
+		Severity:   sev,
+		RuleNumber: 24,
+	}
 }
 
 // --- Rule 25: List endpoints must reference pagination parameters ---

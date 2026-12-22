@@ -8,6 +8,7 @@ import httpx
 from ... import errors
 from ...client import AuthenticatedClient, Client
 from ...models.get_user_keys_response_200 import GetUserKeysResponse200
+from ...models.get_user_keys_response_401 import GetUserKeysResponse401
 from ...types import UNSET, Response, Unset
 
 
@@ -42,14 +43,15 @@ def _get_kwargs(
 
 def _parse_response(
     *, client: AuthenticatedClient | Client, response: httpx.Response
-) -> GetUserKeysResponse200 | str | None:
+) -> GetUserKeysResponse200 | GetUserKeysResponse401 | str | None:
     if response.status_code == 200:
         response_200 = GetUserKeysResponse200.from_dict(response.json())
 
         return response_200
 
     if response.status_code == 401:
-        response_401 = response.text
+        response_401 = GetUserKeysResponse401.from_dict(response.json())
+
         return response_401
 
     if response.status_code == 404:
@@ -68,7 +70,7 @@ def _parse_response(
 
 def _build_response(
     *, client: AuthenticatedClient | Client, response: httpx.Response
-) -> Response[GetUserKeysResponse200 | str]:
+) -> Response[GetUserKeysResponse200 | GetUserKeysResponse401 | str]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -84,7 +86,7 @@ def sync_detailed(
     page: int | Unset = UNSET,
     page_size: int | Unset = UNSET,
     pagesize: int | Unset = UNSET,
-) -> Response[GetUserKeysResponse200 | str]:
+) -> Response[GetUserKeysResponse200 | GetUserKeysResponse401 | str]:
     """Get User Keys
 
      Get all keys based on roles assigned to user
@@ -101,7 +103,7 @@ def sync_detailed(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[GetUserKeysResponse200 | str]
+        Response[GetUserKeysResponse200 | GetUserKeysResponse401 | str]
     """
 
     kwargs = _get_kwargs(
@@ -125,7 +127,7 @@ def sync(
     page: int | Unset = UNSET,
     page_size: int | Unset = UNSET,
     pagesize: int | Unset = UNSET,
-) -> GetUserKeysResponse200 | str | None:
+) -> GetUserKeysResponse200 | GetUserKeysResponse401 | str | None:
     """Get User Keys
 
      Get all keys based on roles assigned to user
@@ -142,7 +144,7 @@ def sync(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        GetUserKeysResponse200 | str
+        GetUserKeysResponse200 | GetUserKeysResponse401 | str
     """
 
     return sync_detailed(
@@ -161,7 +163,7 @@ async def asyncio_detailed(
     page: int | Unset = UNSET,
     page_size: int | Unset = UNSET,
     pagesize: int | Unset = UNSET,
-) -> Response[GetUserKeysResponse200 | str]:
+) -> Response[GetUserKeysResponse200 | GetUserKeysResponse401 | str]:
     """Get User Keys
 
      Get all keys based on roles assigned to user
@@ -178,7 +180,7 @@ async def asyncio_detailed(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[GetUserKeysResponse200 | str]
+        Response[GetUserKeysResponse200 | GetUserKeysResponse401 | str]
     """
 
     kwargs = _get_kwargs(
@@ -200,7 +202,7 @@ async def asyncio(
     page: int | Unset = UNSET,
     page_size: int | Unset = UNSET,
     pagesize: int | Unset = UNSET,
-) -> GetUserKeysResponse200 | str | None:
+) -> GetUserKeysResponse200 | GetUserKeysResponse401 | str | None:
     """Get User Keys
 
      Get all keys based on roles assigned to user
@@ -217,7 +219,7 @@ async def asyncio(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        GetUserKeysResponse200 | str
+        GetUserKeysResponse200 | GetUserKeysResponse401 | str
     """
 
     return (
