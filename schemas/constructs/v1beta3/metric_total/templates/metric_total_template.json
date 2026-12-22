@@ -1,0 +1,10 @@
+{
+  "grain": "month",
+  "periodStart": "0001-01-01",
+  "subjects": 0,
+  "values": {},
+  "unaddable": [],
+  "daysCovered": 0,
+  "daysExpected": 0,
+  "closed": false
+}

@@ -4,11 +4,17 @@ Analytics figures accumulate as a time series: one row per subject per day, one
 per post per day it is read. This page is the contract for the six `v1beta3`
 constructs that keep that history in typed tables, so that a chart or a ranking
 reads a bounded range by key and does not filter JSON ledger entries. Every
-route is Cloud-only and none is an MCP tool.
+route is Cloud-only. The reads of subjects, figure definitions, ranked
+activities, rollups and workspace totals are MCP tools under `analytics:read`;
+the writes and the take-out are not.
 
 The ledger constructs ([analytics-contract.md](analytics-contract.md)) are
 unchanged. A server that adopts these tables moves the ledger's rows into them
 and decides when its ledger reads stop.
+
+Two further constructs, `analytics_takeout` and `metric_total`, store nothing:
+each is a read of what the tables keep. `HistoryWindow`, the object every
+windowed read answers, is defined once in `metric_definition`.
 
 ## The tables
 
@@ -112,9 +118,10 @@ Every read pages by `cursor` and `limit`
 columns. No parameter reads inside `values` or `latestValues`.
 
 Every read needs View Ledger Entries except `listMetricDefinitions`: the catalog
-is not organization data, so any signed-in caller reads it and no key is
-checked. A keychain-scoped token is refused on that read and on every write,
-because those routes check no key
+is not organization data, so a signed-in caller reads it with no key checked.
+A keychain-scoped token is accepted on that read only when its keychain holds
+View Ledger Entries (the hosted tools call it that way), and is refused on every
+write, because those routes check no key
 ([token-scoping-contract.md](token-scoping-contract.md), rule 3).
 
 | Operation | Route | Range | Order |
@@ -132,3 +139,101 @@ not a snapshot: its order follows figures that readings change, so a row whose
 figure changes between two pages can be skipped or read twice. A client that
 needs a stable list reads the unranked order or takes the top rows from one
 page.
+
+## The plan window
+
+What an organization may see is its plan's `BlowhornAnalyticsHistoryDays`, a
+cap in days (two years on every plan at first; Free's 30 days is set only after an app explains the window). What is kept is a separate
+rule of the server: every reading is kept up to two years on every plan. The
+store enforces the window on read; the engine and the apps only explain it.
+
+Every history read answers a `historyWindow` beside its rows: `listMetricDaily`,
+`listActivities`, `listActivityReadings`, `listMetricRollups` and
+`listMetricTotals`.
+
+| Field | Meaning |
+| --- | --- |
+| `days` | The organization's `BlowhornAnalyticsHistoryDays`. |
+| `earliestShown` | Today (UTC) minus `days`, never before 1970-01-01 (an unlimited `days` answers 1970-01-01). No row dated before it is returned, whatever `since` asked for. |
+| `earliestKept` | The earliest day kept for what the read selects, whatever the window; null when nothing is kept. It tells a client how much history waits. |
+| `narrowed` | True when the window hid rows the range would have reached: a kept row for the read's subjects falls inside `since` and `until` and before `earliestShown`. |
+| `followersAtStart` | The follower level as of the window's first day, as one figure: the sum over the subjects the read selects of each one's newest `followers` reading on or before `earliestShown`; null when none has one. A chart starts from it though the days before are hidden. |
+
+The date a row is held to is the date the read ranges on: `day`, `publishedAt`
+(as a UTC day), `readingDate` and `periodStart`. An activity with no `publishedAt` is held to the UTC day its row was first stored (`createdAt`), so it is shown or hidden like a post of that day. A period that starts before
+`earliestShown` is hidden whole, never trimmed.
+
+Rules:
+
+- Writes are never windowed. A collector on a Free account stores what the
+  platform returns, up to the cap of what is kept.
+- A feature a plan does not list is not granted
+  ([feature-entitlement-contract.md](feature-entitlement-contract.md)), so an
+  organization without `BlowhornAnalyticsHistoryDays` has `days` 0 and sees
+  nothing before today. A client reads `days` from the answer, not from the plan.
+- The take-out and the figure catalog and subjects reads are not windowed and
+  carry no `historyWindow`. Subjects and definitions are not dated.
+- The hosted MCP tools and the CLI use the same reads, so they get the same
+  window.
+
+## Take-out
+
+`listAnalyticsTakeOut` (`GET /api/analytics/take-out`) returns everything kept
+for the organization, raw, on every plan, never windowed. `table` (required)
+picks one of `metricSubjects`, `metricDaily`, `activities`, `activityReadings`
+and `metricRollups`; the answer carries that table's array and the others are
+absent. Rows come in the order of the table's key and `nextCursor` pages by that
+key. `limit` caps a page; `since` and `until` bound the table's dated column
+(`day`, `publishedAt`, `readingDate`, `periodStart`), and on `metricSubjects`,
+which is not dated, they answer 400. `metricRollups` answers every revision. The
+figure catalog is not organization data and is not part of it. Needs View
+Ledger Entries; a 404 means the organization is not the caller's and a 409 asks for `X-Current-Orgid`, as on every history read; it is not an MCP tool, because a model should not be able to
+copy the whole history out.
+
+## Workspace totals
+
+`listMetricTotals` (`GET /api/analytics/metric-totals`) answers one row a period
+for one `grain` (`week`, `month`, `quarter` or `year`), summed across subjects
+from stored `computed` rollups, oldest period first. `platform` and `subjectId`
+narrow the subjects. It is windowed and carries `historyWindow`.
+
+| Figure kind | In a total |
+| --- | --- |
+| `flow` | Summed over subjects |
+| `stock` | Summed: levels add at one moment |
+| `cumulative` | Summed: each subject's latest value |
+| `window` | Never summed: left out of `values` and named in `unaddable` |
+
+`reported` rollups are not summed. A row says how complete it is: `subjects`
+contributed, with `daysCovered` of `daysExpected` summed, and `closed` is true
+when every contributing rollup revision is closed (a later revision can still
+change the total). A figure no subject reported is absent,
+never zero. The read needs `BlowhornAnalyticsRollup` above 0 on the plan, else
+`403` with `planRequirement`
+([feature-entitlement-contract.md](feature-entitlement-contract.md)).
+
+## The plan features
+
+| Feature | Kind | Seeded as |
+| --- | --- | --- |
+| `BlowhornAnalyticsHistoryDays` | Cap, in days | 730 on every plan at first; Free 30 once the app explains the window, Solo and Team stay 730 |
+| `BlowhornAnalyticsReports` | Capability; scheduled delivery where quantity is 2 | Solo 1, Team 2 |
+| `BlowhornAnalyticsRollup` | Capability: figures across every seat of the workspace | Team 1 |
+
+The seeds are the server's, not the schema's. `BlowhornAnalyticsReports` gates
+report export, which no route here serves.
+
+## MCP
+
+The tools, all under `analytics:read` (View Ledger Entries) and read-only:
+`listMetricSubjects`, `listMetricDefinitions`, `listActivities` (the ranked
+list, through `rankBy`), `listMetricRollups` and `listMetricTotals`. The daily
+reads (`listMetricDaily`, `listActivityReadings`), every write and the take-out
+carry no `x-mcp`. A tool gets the same `historyWindow` as the HTTP read.
+
+`listMetricDefinitions` read no key and refused every keychain-scoped token. A
+hosted tool's token is keychain-scoped, so the read now accepts a scoped token
+whose keychain holds View Ledger Entries and refuses any other; it also
+accepts `X-Current-Orgid`, which selects the organization whose token is
+checked and changes nothing in the answer. A caller without a scoped token
+reads as before. The tool lint requires the header on every tool.

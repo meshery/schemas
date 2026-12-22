@@ -1,0 +1,80 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Metric Total Schema
+description: |
+  One period's figures summed across the organization's subjects from their
+  stored `computed` rollups. It is read from rollups at request time and is
+  never stored, so it has no identity or timestamps of its own.
+type: object
+additionalProperties: false
+required:
+  - grain
+  - periodStart
+  - subjects
+  - values
+  - unaddable
+  - daysCovered
+  - daysExpected
+  - closed
+properties:
+  grain:
+    type: string
+    enum: [week, month, quarter, year]
+    description: >-
+      Length of the period. A week starts on Monday; quarters and years are
+      calendar.
+  periodStart:
+    type: string
+    format: date
+    x-go-type: core.Date
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    description: >-
+      First day of the period.
+  subjects:
+    type: integer
+    minimum: 0
+    description: >-
+      Subjects that have a `computed` rollup for the period and so contributed to the
+      row.
+  values:
+    type: object
+    x-go-type-skip-optional-pointer: true
+    maxProperties: 100
+    additionalProperties:
+      type: number
+      format: double
+    x-go-type: core.Map
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    description: >-
+      The figures that add, keyed by the catalog's `key`, each summed over the
+      subjects that reported it. A figure no subject reported is absent, never zero.
+  unaddable:
+    type: array
+    maxItems: 100
+    description: >-
+      Catalog keys of kind `window` that contributing rollups carry and the sum
+      leaves out, because a distinct count, a rate or a platform-measured total is
+      not the sum of its parts. Empty when none was left out.
+    items:
+      type: string
+      maxLength: 64
+  daysCovered:
+    type: integer
+    minimum: 0
+    description: >-
+      Days with collected figures, summed over the contributing subjects.
+  daysExpected:
+    type: integer
+    minimum: 0
+    description: >-
+      Days the period has, summed over the contributing subjects; 0 when no subject
+      contributed.
+  closed:
+    type: boolean
+    description: >-
+      True when every contributing rollup revision is closed; false while any is
+      open. A closed rollup can still receive a new revision, so a closed total
+      can change.
