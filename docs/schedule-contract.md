@@ -166,7 +166,8 @@ and the optional `durationMinutes` (the `createClaim` body). The answer is
   stores neither the schedule nor the claim, with the status that step
   answers: `400`, `403`, `404`, `409`, `422` or `429`.
 - **Always `201`.** The schedule is new, so no other claimant holds it: there
-  is no held-by-another `409` and no replay.
+  is no held-by-another `409` and no `200` replay of an existing claim. A
+  repeated `Idempotency-Key` still answers the first call's stored `201`.
 - **Two keys.** The caller needs Create schedule and Take and renew claims.
 - **After the call** renewing and releasing the claim are `/api/claims/{claimId}/renew`
   and `/release`, and releasing records the outcome on the schedule as for any
