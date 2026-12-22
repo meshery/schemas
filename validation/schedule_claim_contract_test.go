@@ -375,7 +375,7 @@ func TestPublicActivityFeed(t *testing.T) {
 
 // createScheduleClaim records and holds a schedule in one call: its body is the
 // createSchedule body plus the createClaim holder, and its answer is the
-// schedule and the claim. Source: BLOW-844 part cloud-create-claim.
+// schedule and the claim.
 func TestCreateScheduleClaimContract(t *testing.T) {
 	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), scheduleV1beta3Spec))
 	op := mustLookup(t, doc, "paths", "/api/schedules/claims", "post")

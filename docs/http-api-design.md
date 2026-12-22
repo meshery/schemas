@@ -503,9 +503,10 @@ Workers take a schedule through a **claim**, the generic `v1beta3/claim` constru
 hold by one connection (`claimantConnectionId`, on behalf of the session user
 `claimantUserId`) on one resource (`resourceType`, `resourceId`), with `claimedAt`,
 `expiresAt`, `renewedAt`, `status` (`active`, `released`, `expired`) and, once released, an
-`outcome`. Released and expired claims are kept as history ([claim contract](claim-contract.md)). There
-is one claim path: a schedule is claimed at `POST /api/claims` with `resourceType` `schedule`,
-and renewed and released at `/api/claims/{claimId}/renew` and `/release`. The schedule carries its
+`outcome`. Released and expired claims are kept as history ([claim contract](claim-contract.md)). A
+schedule is claimed at `POST /api/claims` with `resourceType` `schedule` (or created and claimed
+in one transaction at `POST /api/schedules/claims`), and renewed and released at
+`/api/claims/{claimId}/renew` and `/release`. The schedule carries its
 live claim as the read-only `claim` field. Releasing a schedule's claim records the run's outcome
 on the schedule in the same transaction (`lastRunAt`, `lastError`, `status`, `retryCount`,
 `nextRunAt`), and deleting a schedule expires its live claim. `GET /api/schedules/{scheduleId}`
