@@ -459,7 +459,9 @@ paths:
               schema:
                 type: string
                 format: binary
-                description: Original OCI image archive for either Meshery design source type on a server with the OCI download fix.
+                description: >-
+                  Original OCI image archive for either Meshery design source type
+                  on a server with the OCI download fix.
             application/x-tar:
               schema:
                 type: string
@@ -469,7 +471,9 @@ paths:
               schema:
                 type: string
                 format: binary
-                description: Default media type for other sources, including text Meshery designs and OCI archives on earlier server builds.
+                description: >-
+                  Default media type for other sources, including text Meshery designs
+                  and OCI archives on earlier server builds.
         "302":
           description: |
             Meshery redirects to `/provider` when no configured provider
@@ -503,7 +507,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/DesignSourceDownloadError"
         "500":
-          description: Internal error while retrieving the design source, including a missing design with the local provider.
+          description: >-
+            Internal error while retrieving the design source, including a missing design
+            with the local provider.
           content:
             application/json:
               schema:
@@ -1191,7 +1197,8 @@ components:
           minLength: 1
         severity:
           type: string
-          description: Uppercase MeshKit severity label.
+          description: MeshKit severity label.
+          minLength: 1
         probableCause:
           type: array
           description: Possible reasons the download failed.

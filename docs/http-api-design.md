@@ -97,7 +97,7 @@ Every other error response keeps its plain-text body. Descriptions
 name a MeshKit refusal by its meaning, never by its numeric `code`: codes
 are the emitting service's internal allocation and are renumbered.
 
-See [`getDesignSourceContent`](../schemas/constructs/v1beta3/design/api.yml) for the original design download responses.
+For the design download exception, see [`getDesignSourceContent`](../schemas/constructs/v1beta3/design/api.yml).
 
 The `401` of a Meshery Cloud operation follows the server, not the construct. Cloud's
 authentication middleware answers a missing or refused sign-in with the MeshKit body, so an
