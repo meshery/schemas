@@ -102,10 +102,11 @@ The organization always comes from the session.
   `latestValues` and `latestReadingDate` from readings. `ActivityPayload`
   takes the seven detail fields above, all optional. The six nullable detail
   fields keep the stored value when the payload omits them or sends null;
-  `sourceFile` takes no null, so a null `sourceFile` is refused. A page read,
-  which never carries the export-only fields, does not clear what an export
-  stored, as an export and a page read of one day complete each other in
-  readings.
+  `sourceFile` takes no null, so a null `sourceFile` is refused; an omitted or
+  empty `sourceFile` means the row came from no file and keeps the stored
+  value. A page read, which never carries the export-only fields, does not
+  clear what an export stored, as an export and a page read of one day complete
+  each other in readings.
 - **Rollups** replace the figures of their key. A `computed` rollup is rewritten
   until `closedAt` is set; after that a write that changes it answers 409 and the
   change is a new `revision`. A `reported` rollup is the platform's own figure.

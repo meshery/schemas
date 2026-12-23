@@ -317,6 +317,7 @@ var analyticsExamples = []analyticsExample{
 		breaks: map[string]func(map[string]any){
 			"negative content row": func(b map[string]any) { b["contentRow"] = -1 },
 			"profile too long":     func(b map[string]any) { b["contentProfile"] = strings.Repeat("a", 256) },
+			"source file null":     func(b map[string]any) { b["sourceFile"] = nil },
 			"unknown detail field": func(b map[string]any) { b["postKind"] = "Organic" },
 		},
 	},
