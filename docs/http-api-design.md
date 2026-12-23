@@ -59,7 +59,7 @@ required, so `build/generate-rtk.js` (`markOptionalRequestBodies`) rewrites the 
 | 202 | Accepted | Request received; operation will complete asynchronously |
 | 204 | No Content | Request succeeded; no response body (e.g., a single-resource `DELETE`) |
 
-Use **201** (not 200) for `POST` endpoints that exclusively create a new resource. Use **200** for upsert operations where the resource may already exist. A create `POST` that accepts an `idempotencyKey` answers **201** on first creation and **200** with the originally recorded resource when the same caller repeats the key. `createEvent` also answers **200** when it counts an occurrence or resolves a condition, and a server may answer a legacy create with **200**; see [Event correlation](event-correlation-contract.md).
+Use **201** (not 200) for `POST` endpoints that exclusively create a new resource. Use **200** for upsert operations where the resource may already exist. A create `POST` that accepts an `idempotencyKey` answers **201** on first creation and **200** with the originally recorded resource when the same caller repeats the key. A repeated key on the three operations that take the `Idempotency-Key` header (`insertContentItem`, `createSchedule` and `createScheduleClaim`) is the exception: it replays the stored response, so the first call's `201` comes back, and a key still in flight answers `409`; see [the `Idempotency-Key` section](mcp-operation-contract.md#idempotency-key). `createEvent` also answers **200** when it counts an occurrence or resolves a condition, and a server may answer a legacy create with **200**; see [Event correlation](event-correlation-contract.md).
 
 Declare a success body only when the server sends one. Where it answers with the status alone, the response declares a `description` that says `No body` and no `content`, as the `200` of `assignBadges` and `getGithubAppStatus` do: a placeholder `type: object` makes every generated client type a value that never arrives. `make audit-schemas-gate` reports this shape (Rule 47), so the same pull request records the finding in the [advisory baseline](schema-tooling.md#advisory-baseline).
 
@@ -503,9 +503,10 @@ Workers take a schedule through a **claim**, the generic `v1beta3/claim` constru
 hold by one connection (`claimantConnectionId`, on behalf of the session user
 `claimantUserId`) on one resource (`resourceType`, `resourceId`), with `claimedAt`,
 `expiresAt`, `renewedAt`, `status` (`active`, `released`, `expired`) and, once released, an
-`outcome`. Released and expired claims are kept as history ([claim contract](claim-contract.md)). There
-is one claim path: a schedule is claimed at `POST /api/claims` with `resourceType` `schedule`,
-and renewed and released at `/api/claims/{claimId}/renew` and `/release`. The schedule carries its
+`outcome`. Released and expired claims are kept as history ([claim contract](claim-contract.md)). A
+schedule is claimed at `POST /api/claims` with `resourceType` `schedule` (or created and claimed
+in one transaction at `POST /api/schedules/claims`), and renewed and released at
+`/api/claims/{claimId}/renew` and `/release`. The schedule carries its
 live claim as the read-only `claim` field. Releasing a schedule's claim records the run's outcome
 on the schedule in the same transaction (`lastRunAt`, `lastError`, `status`, `retryCount`,
 `nextRunAt`), and deleting a schedule expires its live claim. `GET /api/schedules/{scheduleId}`

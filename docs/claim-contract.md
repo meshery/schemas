@@ -47,8 +47,11 @@ types it serves and refuses others with `400`, and verifies that the resource
 is live in the session organization; for example `content_item` (the hold a
 desktop client takes on an activity) and `schedule` (the hold a worker takes
 on a due schedule before it runs it). Every claim, a schedule's included, is
-taken, renewed and released through `/api/claims`; no construct defines its
-own claim routes. The schedule reads its live claim back as the read-only
+taken, renewed and released through `/api/claims`. The one other way to take a
+claim is `POST /api/schedules/claims` (`createScheduleClaim`), which creates a
+schedule and claims it for the caller's connection in one transaction (see
+[schedule-contract.md](schedule-contract.md#create-and-claim-in-one-call));
+renewing and releasing that claim use `/api/claims` as for any other. The schedule reads its live claim back as the read-only
 `claim` field. Releasing a `schedule` claim also records the run's outcome on
 the schedule in the same transaction (`lastRunAt`, `lastError`, `status`,
 `retryCount`, `nextRunAt`; see the schedule construct). Deleting a claimed
