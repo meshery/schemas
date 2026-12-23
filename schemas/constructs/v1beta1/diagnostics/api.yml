@@ -364,7 +364,7 @@ components:
                 command:
                   type: string
                   title: Command
-                  pattern: "^[a-z][a-z0-9-]*$"
+                  pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
                   maxLength: 32
                   description: >-
                     Short lowercase name of the command or operation that
@@ -373,7 +373,7 @@ components:
                 platform:
                   type: string
                   title: Platform
-                  pattern: "^[a-z][a-z0-9-]*$"
+                  pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
                   maxLength: 32
                   description: >-
                     Short lowercase name of the social platform the failure

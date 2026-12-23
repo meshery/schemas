@@ -99,7 +99,7 @@ header of whole seconds (at least 1), which is declared on the response.
 - `failure.context` is optional and closed (`additionalProperties: false`).
   It says where the failure happened, with every field optional and none
   free text: `command` and `platform` (short lowercase names matching
-  `^[a-z][a-z0-9-]*$`, at most 32 characters), `driver` (`extension` or
+  `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`, at most 32 characters), `driver` (`extension` or
   `cdp`), `route` (`api` or `browser`), `exitCode` (0 to 255),
   `extensionVersion` (dotted numbers, for example `1.4.2`) and
   `browserMajor` (1 to 999). `command` never carries arguments and
