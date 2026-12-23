@@ -358,7 +358,7 @@ func TestFailureDiagnosticExactFieldList(t *testing.T) {
 	created := responseSchema(t, doc, op, "201")
 	assertKeysEqual(t, "diagnostics 201 body", specMap(t, created, "properties"), "diagnosticId")
 	assertStringSliceEqual(t, "diagnostics 201 required", stringList(t, "required", created["required"]), "diagnosticId")
-	assertResponseCodes(t, "diagnostics operation", op, "200", "201", "400", "401", "413", "429", "500", "503")
+	assertResponseCodes(t, "diagnostics operation", op, "200", "201", "400", "401", "409", "413", "429", "500", "503")
 	assertRetryAfterOn429(t, doc, "diagnostics operation", op)
 }
 

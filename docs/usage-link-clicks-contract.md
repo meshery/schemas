@@ -71,6 +71,16 @@ body cap (a worst-case valid batch is about 13 KB).
   There is no opt-out variant of the batch: a client with the anonymous
   usage statistics setting off sends no batch at all.
 
+## Product management report
+
+Cloud's product management report, which reads these counts to show which
+links and features people use, also carries a Cloud-side daily count of
+failure reports whose `failure.context` does not fit their surface (see
+[Surfaces, context and repeats](diagnostics-support-contract.md#surfaces-context-and-repeats)).
+It is read beside the link counts as a measure of user frustration and
+feature value. It adds no field to `LinkClickBatchPayload`, and the
+failure reports it counts are never joined to a link count.
+
 ## Authentication on POST /api/usage/link-clicks
 
 `security` lists one alternative: the `X-Client-Key` pre-shared key (per

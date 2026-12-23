@@ -110,8 +110,23 @@ header of whole seconds (at least 1), which is declared on the response.
   update, not a conflict: the stored report keeps the larger `count` and
   the later `occurredAt` (a delayed retry of an earlier send never moves
   either backwards), keeps everything else, and the server answers 200 with
-  `{diagnosticId}`. Cloud must implement this, and accept the new surfaces,
+  `{diagnosticId}`. A repeat is applied only when it matches the stored
+  report's `client.kind` and, when the stored report carries one, its
+  `installId`; otherwise the server answers 409 and changes nothing, so a
+  reused id cannot inflate another report's `count` or move its
+  `occurredAt`. Cloud must implement this, and accept the new surfaces,
   before any app sends a repeat; it answers 500 to a repeat until then.
+- Context is advisory. The server stores `failure.context` as sent and
+  never rejects a report because its context does not fit its surface (for
+  example `cli` with an `extensionVersion`): a dropped failure report costs
+  more than a stray field. Clients keep pairs honest by building context
+  from one allowed-field list per surface. Cloud counts each report whose
+  context does not fit its surface, once per day, by surface and by the
+  context field that does not fit, never by report content, and includes
+  that count in the product management report that carries the link click
+  counts ([`usage-link-clicks-contract.md`](usage-link-clicks-contract.md)),
+  so maintainers see exceptions as they arise. That count is a Cloud-side
+  figure; it adds no field to the wire.
 - The 16 KB body cap, the closed objects and every earlier field are
   unchanged.
 
@@ -139,6 +154,7 @@ Cloud does not serve yet (see [Serving status](#serving-status)).
 | Success | `201 {diagnosticId}` - the client's id, or one the server generated; `200 {diagnosticId}` - a repeat of an id already stored, merged to the larger `count` and later `occurredAt` | `200 {status: "received", diagnosticId?}` |
 | 400 | MeshKit error: invalid or unknown field, wrong client kind | MeshKit error |
 | 401 | `{message}`: no session and no valid client key - rotate the key, this is not an expired session | same |
+| 409 | MeshKit error: a repeat whose `client.kind` or `installId` does not match the stored report; nothing changed | - |
 | 413 | MeshKit error: body over 16 KB - do not retry the same body | same |
 | 429 | MeshKit error plus `Retry-After` (whole seconds, at least 1) | same |
 | 500 | MeshKit error | MeshKit error |

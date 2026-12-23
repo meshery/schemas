@@ -39,7 +39,11 @@ paths:
         retry of an earlier send never moves either backwards), and the
         server answers 200 with the same body as the 201. A client sends
         the first occurrence at once and later occurrences as one daily
-        total this way. Served by Layer5 Cloud (meshery-cloud #6330),
+        total this way. A repeat is applied only when it matches the
+        stored report's client.kind and, when the stored report carries
+        one, its installId; otherwise the server answers 409 and changes
+        nothing, so a reused id cannot move another report's count or
+        occurredAt. Served by Layer5 Cloud (meshery-cloud #6330),
         which must implement the repeat merge before any app sends a
         repeat; see the downstream desktop diagnostics issue #771.
       operationId: submitFailureDiagnostic
@@ -92,6 +96,8 @@ paths:
           $ref: "#/components/responses/MeshkitError400"
         "401":
           $ref: "#/components/responses/ClientKeyUnauthorized"
+        "409":
+          $ref: "#/components/responses/MeshkitError409"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "429":
@@ -109,6 +115,8 @@ components:
   responses:
     MeshkitError400:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError400"
+    MeshkitError409:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError409"
     MeshkitError500:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError500"
     ClientKeyUnauthorized:
@@ -359,7 +367,11 @@ components:
                 happened. Every field is optional and none is free text:
                 each is an enum, a pattern or a range, so nothing a person
                 typed can ride in it. A client sends only the fields that
-                apply to the failure.
+                apply to the failure. It is advisory: the server stores it
+                as sent and does not check it against the surface, so a
+                pair that does not fit (for example surface cli with an
+                extensionVersion) is kept, and counted for the product
+                management report instead of rejected.
               properties:
                 command:
                   type: string
