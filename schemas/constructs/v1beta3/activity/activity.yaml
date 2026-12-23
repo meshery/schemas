@@ -108,7 +108,7 @@ properties:
     maxLength: 64
     nullable: true
     description: >-
-      The post's type as the platform or export gives it (for example `Organic`); null when none is named.
+      The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept.
     x-oapi-codegen-extra-tags:
       db: post_type
     x-order: 10
@@ -117,7 +117,7 @@ properties:
     maxLength: 255
     nullable: true
     description: >-
-      Who posted the activity, as the platform or export names them; null when none is named.
+      Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept.
     x-oapi-codegen-extra-tags:
       db: posted_by
     x-order: 11
@@ -126,7 +126,7 @@ properties:
     maxLength: 255
     nullable: true
     description: >-
-      The audience the activity was shown to, as named by the platform or export; null when none is named.
+      The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept.
     x-oapi-codegen-extra-tags:
       db: audience
     x-order: 12
@@ -135,7 +135,7 @@ properties:
     maxLength: 64
     nullable: true
     description: >-
-      The content type of the activity as named by the platform or export; null when none is named.
+      The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept.
     x-oapi-codegen-extra-tags:
       db: content_type
     x-order: 13
@@ -144,7 +144,7 @@ properties:
     nullable: true
     minimum: 0
     description: >-
-      The content row the activity matched, when it matched; null for an unmatched activity.
+      The content row the activity matched; null until a match is recorded, then the last matched row is kept.
     x-oapi-codegen-extra-tags:
       db: content_row
     x-order: 14
@@ -153,7 +153,7 @@ properties:
     maxLength: 255
     nullable: true
     description: >-
-      The profile whose promotion link matched, for a matched activity shared by several profiles; null when no single profile matched.
+      The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept.
     x-oapi-codegen-extra-tags:
       db: content_profile
     x-order: 15

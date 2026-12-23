@@ -78,8 +78,9 @@ demographics are not numeric figures of a day and have no rows.
 
 An `activity` carries the descriptive fields of an `activity_metrics` row:
 `postType`, `postedBy`, `audience`, `contentType`, `contentRow`,
-`contentProfile` and `sourceFile`. The first six are null when the source names
-none; `sourceFile` is omitted when the row did not come from a file export.
+`contentProfile` and `sourceFile`. The first six are null until a source names
+them, then keep the last value named; `sourceFile` is omitted when the row did
+not come from a file export.
 They sit on the activity, not on its readings. `matched` has no place in the
 tables.
 
@@ -100,7 +101,8 @@ The organization always comes from the session.
 - **Activities** upsert by (`subjectId`, `platformRef`). The server maintains
   `latestValues` and `latestReadingDate` from readings. `ActivityPayload`
   takes the seven detail fields above, all optional. A detail field the
-  payload omits or sends as null keeps the stored value, so a page read, which
+  payload omits or sends as null keeps the stored value; `sourceFile` is not
+  nullable, so a null `sourceFile` is refused. A page read, which
   never carries the export-only fields, does not clear what an export stored,
   as an export and a page read of one day complete each other in readings.
 - **Rollups** replace the figures of their key. A `computed` rollup is rewritten
