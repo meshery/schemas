@@ -16,14 +16,29 @@ const WRAPPER = path.join(__dirname, "..", "build", "no-mistakes.js");
 const BRANCH = "feature/pinned";
 const skip = commandExists("git") ? false : "git is not installed";
 
-// The stand-in answers `status` with the text in $STATUS_FILE and treats every
-// other command as a run, handing the current branch to the remote named
-// "no-mistakes" the way the real CLI does: it first asks the remote whether the
-// branch is already at this commit, and pushes only when it is not.
+// The stand-in answers `status` with the text in $STATUS_FILE and
+// `daemon status` with the text in $DAEMON_FILE. `daemon start` records the
+// git config entries its environment carries and marks the daemon running. Every other command
+// is a run. Like the real CLI, a run with the daemon down would start it with
+// the run's own environment (exit 3 here), and it hands the current branch to
+// the remote named "no-mistakes" by first asking the remote whether the branch
+// is already at this commit, pushing only when it is not.
 const STAND_IN = `#!/bin/sh
 if [ "$1" = "status" ]; then
   cat "$STATUS_FILE"
   exit 0
+fi
+if [ "$1 $2" = "daemon status" ]; then
+  cat "$DAEMON_FILE"
+  exit 0
+fi
+if [ "$1 $2" = "daemon start" ]; then
+  env | grep -E "^GIT_CONFIG_(COUNT|KEY_|VALUE_)" > "$DAEMON_ENV_FILE"
+  echo "  ● daemon running (pid 1)" > "$DAEMON_FILE"
+  exit 0
+fi
+if grep -q "daemon not running" "$DAEMON_FILE"; then
+  exit 3
 fi
 head=$(git rev-parse HEAD)
 at=$(git ls-remote no-mistakes "refs/heads/${BRANCH}" | cut -f1)
@@ -71,18 +86,27 @@ function withSharedWorktrees(fn) {
     fs.mkdirSync(bin);
     fs.writeFileSync(path.join(bin, "no-mistakes"), STAND_IN, { mode: 0o755 });
     const statusFile = path.join(root, "status.txt");
+    const daemonFile = path.join(root, "daemon.txt");
+    const daemonEnvFile = path.join(root, "daemon-env.txt");
 
-    const run = (statusText) => {
+    // The two answers of `no-mistakes daemon status` v1.106.1.
+    const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, STATUS_FILE: statusFile, DAEMON_FILE: daemonFile, DAEMON_ENV_FILE: daemonEnvFile };
+    // The fixture starts from a caller that passes no git config of its own.
+    for (const name of Object.keys(env)) {
+      if (/^GIT_CONFIG_(COUNT$|KEY_|VALUE_)/.test(name)) delete env[name];
+    }
+    const run = (statusText, daemonText = "  ● daemon running (pid 1998061)\n") => {
       fs.writeFileSync(statusFile, statusText);
+      fs.writeFileSync(daemonFile, daemonText);
       return spawnSync(process.execPath, [WRAPPER, "axi", "run", "--intent", "pinned"], {
         cwd: own.worktree,
         encoding: "utf-8",
-        env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, STATUS_FILE: statusFile },
+        env,
       });
     };
     const branchesIn = (gate) => git(gate, "for-each-ref", "--format=%(refname)", "refs/heads");
 
-    return fn({ own, other, run, branchesIn });
+    return fn({ own, other, run, branchesIn, daemonEnvFile });
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -108,6 +132,16 @@ test("a run reaches its own worktree's gate when the other worktree's gate alrea
     const result = run(statusNaming(own.worktree, own.gate));
 
     assert.equal(result.status, 0, result.stderr);
+    assert.equal(branchesIn(own.gate), `refs/heads/${BRANCH}`);
+  });
+});
+
+test("a daemon that is down is started without the pin, before the pinned run", { skip }, () => {
+  withSharedWorktrees(({ own, run, branchesIn, daemonEnvFile }) => {
+    const result = run(statusNaming(own.worktree, own.gate), "  ○ daemon not running\n");
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(fs.readFileSync(daemonEnvFile, "utf-8"), "");
     assert.equal(branchesIn(own.gate), `refs/heads/${BRANCH}`);
   });
 });

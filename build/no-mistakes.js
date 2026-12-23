@@ -14,8 +14,12 @@
 // push the gate already has), and a read follows the URL, not the push URL. So
 // two settings go into the environment of this one process tree: a push URL,
 // which outranks the shared URL for pushes, and a url.<gate>.insteadOf rewrite
-// of the shared URL, which covers reads. Nothing shared is written and no
-// other worktree is affected.
+// of the shared URL, which covers reads. Nothing shared is written.
+//
+// A no-mistakes command starts the daemon when it is down, and the daemon
+// keeps the environment of the command that started it while it serves every
+// worktree. So the daemon is brought up first, without the two settings, and
+// only then does the command run with them.
 
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -65,6 +69,29 @@ function readOwnGate({ cwd, env }) {
   throw new Error(
     `\`${TOOL} status\` (exit ${result.status}) did not name this worktree's gate:\n${output.trim()}`,
   );
+}
+
+/**
+ * Starts the no-mistakes daemon with env when it is not running.
+ *
+ * @throws {Error} when its state cannot be read or the start fails.
+ */
+function ensureDaemon({ cwd, env }) {
+  const status = spawnSync(TOOL, ["daemon", "status"], { cwd, env, encoding: "utf-8" });
+  if (status.error) {
+    throw new Error(`could not run \`${TOOL} daemon status\`: ${status.error.message}`);
+  }
+  const output = `${status.stdout || ""}\n${status.stderr || ""}`.replace(ANSI, "");
+  if (/daemon not running/.test(output)) {
+    const start = spawnSync(TOOL, ["daemon", "start"], { cwd, env, stdio: ["ignore", "inherit", "inherit"] });
+    if (start.error || start.status !== 0) {
+      throw new Error(`\`${TOOL} daemon start\` failed${start.error ? `: ${start.error.message}` : ` (exit ${start.status})`}`);
+    }
+    return;
+  }
+  if (!/daemon running/.test(output)) {
+    throw new Error(`\`${TOOL} daemon status\` (exit ${status.status}) did not say whether the daemon runs:\n${output.trim()}`);
+  }
 }
 
 /**
@@ -123,6 +150,7 @@ function main(args) {
     // Before init there is no gate to pin to, and no-mistakes itself refuses
     // every command that would push.
     if (!own.uninitialized) {
+      ensureDaemon({ cwd, env });
       childEnv = pinnedEnv(env, own.gate, readSharedUrls({ cwd, env }));
     }
   } catch (err) {
