@@ -385,13 +385,5 @@ of the session organization answers `400`. A `ready` asset's bytes never
 change, so an approver always reviews media whose bytes are final. See
 [content-item-contract.md](content-item-contract.md).
 
-`validation/media_asset_contract_test.go` also pins the copy and settings
-operations, the named import refusals, `fileIds` and the lifecycle wording,
-and the Drive import operations (no `x-mcp`, the payload's server-derived exclusions, the session
-statuses, the shared-drive default and `contentItemId`), and pins the absence of credential
-and URL fields, the payload's server-owned exclusions (including
-`createdByClient`), each operation's success schema and security, the nullable
-`bytesUsed`, `driveConnections`, the `409` of every operation that takes the
-organization header, and the hosted tools (which operations carry `x-mcp`,
-their scopes, the header, and the pinned phrases of the create and complete
-descriptions and of the readiness rule).
+The operation, schema and hosted-tool rules above are pinned by
+`validation/media_asset_contract_test.go`.
