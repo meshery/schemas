@@ -145,6 +145,36 @@ export interface components {
                  * @description Timestamp of the last write to the row.
                  */
                 updatedAt: string;
+                /** @description The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent. */
+                topLists?: {
+                    [key: string]: {
+                        /**
+                         * Format: date
+                         * @description The first day the list covers.
+                         */
+                        windowStart: string;
+                        /**
+                         * Format: date
+                         * @description The last day the list covers.
+                         */
+                        windowEnd: string;
+                        /** @description The ranked entries, the largest `count` first; at most 10. */
+                        entries: {
+                            /** @description What is ranked, as the platform names it, such as a site or a path. */
+                            name: string;
+                            /**
+                             * Format: double
+                             * @description The entry's total over the window.
+                             */
+                            count: number;
+                            /**
+                             * Format: double
+                             * @description The entry's distinct count over the window, omitted when the platform reports none.
+                             */
+                            uniqueCount?: number;
+                        }[];
+                    };
+                };
             }[];
             /** @description The rows when `table` is `activities`. */
             activities?: {
@@ -635,6 +665,36 @@ export interface operations {
                              * @description Timestamp of the last write to the row.
                              */
                             updatedAt: string;
+                            /** @description The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent. */
+                            topLists?: {
+                                [key: string]: {
+                                    /**
+                                     * Format: date
+                                     * @description The first day the list covers.
+                                     */
+                                    windowStart: string;
+                                    /**
+                                     * Format: date
+                                     * @description The last day the list covers.
+                                     */
+                                    windowEnd: string;
+                                    /** @description The ranked entries, the largest `count` first; at most 10. */
+                                    entries: {
+                                        /** @description What is ranked, as the platform names it, such as a site or a path. */
+                                        name: string;
+                                        /**
+                                         * Format: double
+                                         * @description The entry's total over the window.
+                                         */
+                                        count: number;
+                                        /**
+                                         * Format: double
+                                         * @description The entry's distinct count over the window, omitted when the platform reports none.
+                                         */
+                                        uniqueCount?: number;
+                                    }[];
+                                };
+                            };
                         }[];
                         /** @description The rows when `table` is `activities`. */
                         activities?: {

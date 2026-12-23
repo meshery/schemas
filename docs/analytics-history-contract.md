@@ -68,6 +68,10 @@ The figures of a GitHub repository, a Hacker News user, a Slack channel, Bluesky
 | Subject | Figures (key, kind) |
 | --- | --- |
 | GitHub repository (`github`, `page`, `account`) | `stars` (stock), `starsGained` (flow), `visits` (flow), `clones` (flow), `uniqueVisitors` (window), `uniqueCloners` (window), `releaseDownloads` (stock) |
+| GitHub repository, counts (`github`, `page`, `account`) | `forks` (stock), `forksGained` (flow), `watchers` (stock), `openIssues` (stock), `openPullRequests` (stock), `issuesOpened`, `issuesClosed`, `pullRequestsOpened`, `pullRequestsMerged` (flow), `commits` (flow), `contributors` (stock), `communityHealth` (stock, unit `ratio`) |
+| GitHub repository, top lists (`github`, `page`, `account`) | `referrers` and `popularPaths` (window, shape `topList`) |
+| GitHub profile (`github`, `profile`, `account`) | `publicRepos` (stock), `contributions`, `commitContributions`, `pullRequestContributions`, `reviewContributions`, `issueContributions` (flow), `sponsors` (stock) |
+| GitHub comment (`github`, both subject kinds, `activity`) | `reactions` (cumulative), the reactions on a comment Blowhorn posted |
 | GitHub release (`github`, `page`, `activity`) | `downloads` (cumulative), the downloads of one release's assets |
 | Hacker News user (`hn`, `profile`, `account`) | `karma` (stock) |
 | Slack channel (`slack`, `page`, `account`) | `members` (stock) |
@@ -82,6 +86,31 @@ distinct counts for one day and never add across days; GitHub reports `visits`,
 `clones` and their unique counts for the last 14 days only. A post's `reach` is
 a window figure, like LinkedIn's: a distinct count since posting that is never
 added or differenced across readings. A `release` activity carries `downloads`.
+
+`forksGained` counts forks from the forks that still exist, as `starsGained` counts
+stars, so a deleted fork is never subtracted. `communityHealth` is GitHub's
+health percentage as a fraction, 0.85 for 85%. Each GitHub figure keeps GitHub's
+own word in `platformName`: `Forks`, `Watchers`, `Open issues`, `Referring
+sites`, `Popular content`. `contributions` is the total of GitHub's
+contribution graph for the day, and the four kinds of contribution are its
+parts.
+
+### Top lists
+
+A figure whose catalog `shape` is `topList` is a ranked list of a window, not a
+number, so it is kept in a row's `topLists` document (on `metric_daily`
+and its payload) and never in `values`. Like `values`, the Go type of `topLists`
+is `core.Map`, so it stores as one JSON column; the TypeScript types carry the shape. A row without `shape` is a `number`.
+A `MetricTopList` carries `windowStart` and `windowEnd` (days), and `entries`,
+at most 10, largest `count` first; an entry is `name`, `count` and, when the
+platform reports one, `uniqueCount`. A top list is a window figure: it never
+adds across days, `listMetricTotals` leaves it out like every window figure,
+and the latest write of a key replaces the whole list, with no merge of
+entries. A write is validated against the catalog: a `topLists` key must be a
+`topList` row and a `values` key a `number` row. The first two are the
+repository's `referrers` (referring sites, `name` the site) and `popularPaths`
+(`name` the path), from GitHub's 14 day traffic report, with `uniqueCount` the
+unique visitors.
 
 The ledger's follower history holds three 30 day window figures. Their catalog
 keys name the window:
@@ -157,9 +186,11 @@ The organization always comes from the session.
 | Slack | `slack:message:<team>:<channel>:<ts>` |
 | GitHub | `github:release:<repository id>:<release id>`, kind `release` |
 | Instagram | `instagram:media:<id>` |
+| GitHub comment | `github:comment:<repository id>:<comment id>`, kind `comment` |
 
-`<repository id>` and `<release id>` are GitHub's numeric IDs, which survive a
-rename or a transfer of the repository, and `<id>` is the media's Instagram ID.
+`<repository id>`, `<release id>` and `<comment id>` are GitHub's numeric IDs, which survive a
+rename or a transfer of the repository, and `<id>` is the media's Instagram ID. A
+`<comment id>` is the ID of the comment on an issue or pull request that Blowhorn posted.
 
 ## Reads
 
