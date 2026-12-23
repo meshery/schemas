@@ -141,10 +141,13 @@ for (const target of ["cloud", "meshery"]) {
       method: "POST",
     });
     if (target === "cloud") {
-      assert.deepEqual(JSON.parse(JSON.stringify(definitions.deleteEvent.definition.query({ eventId: "fixture-id" }))), {
-        url: "/api/events/fixture-id",
-        method: "DELETE",
-      });
+      assert.deepEqual(
+        JSON.parse(JSON.stringify(definitions.deleteEvent.definition.query({ eventId: "fixture-id" }))),
+        {
+          url: "/api/events/fixture-id",
+          method: "DELETE",
+        },
+      );
     }
   });
 }
