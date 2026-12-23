@@ -137,7 +137,7 @@ export interface components {
          * @enum {string}
          */
         MetricShape: "number" | "topList";
-        /** @description A platform's ranked list for a window, such as the sites that sent the most visitors. It is a window figure: it never adds across days or readings, and the latest write of a key replaces the list. See docs/analytics-history-contract.md. */
+        /** @description A platform's ranked list for a window, such as the sites that sent the most visitors. It is a window figure: it never adds across days or readings, and a write that carries a key replaces the whole list, subject to the row's `readAt` rule. See docs/analytics-history-contract.md. */
         MetricTopList: {
             /**
              * Format: date

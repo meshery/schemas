@@ -68,7 +68,7 @@ The figures of a GitHub repository, a Hacker News user, a Slack channel, Bluesky
 | Subject | Figures (key, kind) |
 | --- | --- |
 | GitHub repository (`github`, `page`, `account`) | `stars` (stock), `starsGained` (flow), `visits` (flow), `clones` (flow), `uniqueVisitors` (window), `uniqueCloners` (window), `releaseDownloads` (stock) |
-| GitHub repository, counts (`github`, `page`, `account`) | `forks` (stock), `forksGained` (flow), `watchers` (stock), `openIssues` (stock), `openPullRequests` (stock), `issuesOpened`, `issuesClosed`, `pullRequestsOpened`, `pullRequestsMerged` (flow), `commits` (flow), `contributors` (stock), `communityHealth` (stock, unit `ratio`) |
+| GitHub repository, counts (`github`, `page`, `account`) | `forks` (stock), `forksGained` (flow), `watchers` (stock; GitHub's `subscribers_count`, never `watchers_count`, which repeats the stars), `openIssues` (stock), `openPullRequests` (stock), `issuesOpened`, `issuesClosed`, `pullRequestsOpened`, `pullRequestsMerged` (flow), `commits` (flow), `contributors` (stock), `communityHealth` (stock, unit `ratio`) |
 | GitHub repository, top lists (`github`, `page`, `account`) | `referrers` and `popularPaths` (window, shape `topList`) |
 | GitHub profile (`github`, `profile`, `account`) | `publicRepos` (stock), `contributions`, `commitContributions`, `pullRequestContributions`, `reviewContributions`, `issueContributions` (flow), `sponsors` (stock) |
 | GitHub comment (`github`, both subject kinds, `activity`) | `reactions` (cumulative), the reactions on a comment Blowhorn posted |
@@ -92,8 +92,9 @@ stars, so a deleted fork is never subtracted. `communityHealth` is GitHub's
 health percentage as a fraction, 0.85 for 85%. Each GitHub figure keeps GitHub's
 own word in `platformName`: `Forks`, `Watchers`, `Open issues`, `Referring
 sites`, `Popular content`. `contributions` is the total of GitHub's
-contribution graph for the day, and the four kinds of contribution are its
-parts.
+contribution graph for the day. The four kinds of contribution are four of its
+parts and need not add up to it: the graph also counts repository creation and
+private contributions, so a chart never stacks them as the total.
 
 ### Top lists
 
@@ -105,8 +106,10 @@ A `MetricTopList` carries `windowStart` and `windowEnd` (days), and `entries`,
 at most 10, largest `count` first; an entry is `name`, `count` and, when the
 platform reports one, `uniqueCount`. A top list is a window figure: it never
 adds across days, `listMetricTotals` leaves it out like every window figure,
-and the latest write of a key replaces the whole list, with no merge of
-entries. A write is validated against the catalog: a `topLists` key must be a
+and a key a write carries replaces the whole list, with no merge of entries,
+under the same `readAt` rule as `values`: a row whose `readAt` is older than the
+stored one adds only the lists the stored row lacks. Rollups and totals carry no
+top lists. A write is validated against the catalog: a `topLists` key must be a
 `topList` row and a `values` key a `number` row. The first two are the
 repository's `referrers` (referring sites, `name` the site) and `popularPaths`
 (`name` the path), from GitHub's 14 day traffic report, with `uniqueCount` the
@@ -158,7 +161,8 @@ The organization always comes from the session.
 - **Daily figures and readings** merge by figure: a key the row carries is set
   and the others are kept, so an export and a page read of one day complete each
   other. A row whose `readAt` is older than the stored one only adds keys the
-  stored row lacks. `source`, `collector`, `readAt` and `runId` describe the
+  stored row lacks. `topLists` merge by key the same way, a carried key replacing
+  its whole list. `source`, `collector`, `readAt` and `runId` describe the
   latest `readAt` written, not each figure, so rows cannot be deleted or
   filtered reliably by source.
 - **Activities** upsert by (`subjectId`, `platformRef`). The server maintains

@@ -153,7 +153,7 @@ type MetricSource string
 // MetricSubjectKind Whether a subject is a page (a page, channel, workspace or repository) or a person's profile.
 type MetricSubjectKind string
 
-// MetricTopList A platform's ranked list for a window, such as the sites that sent the most visitors. It is a window figure: it never adds across days or readings, and the latest write of a key replaces the list. See docs/analytics-history-contract.md.
+// MetricTopList A platform's ranked list for a window, such as the sites that sent the most visitors. It is a window figure: it never adds across days or readings, and a write that carries a key replaces the whole list, subject to the row's `readAt` rule. See docs/analytics-history-contract.md.
 type MetricTopList struct {
 	// Entries The ranked entries, the largest `count` first; at most 10.
 	Entries []MetricTopListEntry `json:"entries" yaml:"entries"`
