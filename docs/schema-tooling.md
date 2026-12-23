@@ -137,6 +137,23 @@ The secret is **provisioned** on `meshery/schemas` and authorises all three sibl
 
 If the secret is ever removed or becomes under-scoped, `actions/checkout@v7` receives an empty `token:` input and falls back to unauthenticated access. The public `meshery/meshery` checkout still succeeds; both private siblings will fail and - thanks to `continue-on-error: true` - be skipped cleanly. The job remains green, the comment surfaces only the public column, and the "Skipped consumer checkouts" note lists which consumers were omitted. When the PAT nears expiry it must be rotated in the repo secrets; the workflow itself needs no change.
 
+## Running no-mistakes from a worktree
+
+Run every `no-mistakes` command through the wrapper, with the same arguments:
+
+```bash
+node build/no-mistakes.js init                         # once, when `no-mistakes status` says "not initialized"
+node build/no-mistakes.js axi run --intent "<goal>"
+node build/no-mistakes.js axi status
+node build/no-mistakes.js axi respond --action approve
+```
+
+- **Why:** `no-mistakes` hands a run to its gate with `git push no-mistakes`, and looks the run up under the repo record of the directory it was started in. All worktrees of one checkout share one git config and so one `remote.no-mistakes.url`. When the shared git directory is a bare repository, `no-mistakes` (v1.106.1) keeps one record and one gate per worktree, and each `no-mistakes init` points the shared URL at its own gate. A bare `no-mistakes axi run` from any other worktree then pushes the branch into that gate: the run starts under the other worktree's record, and the caller's own run fails with `resolve gate head ... unknown revision`.
+- **What the wrapper does:** it reads this worktree's gate from `no-mistakes status` and runs the command with `remote.no-mistakes.pushurl` set to that gate through `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_<n>` and `GIT_CONFIG_VALUE_<n>`. A push URL outranks the shared URL, and the setting lives only in that command's environment, so no shared config is written and other worktrees are unaffected. Where worktrees hang off an ordinary clone, `no-mistakes` keeps one gate for all of them and the pin names the gate the URL already names.
+- **When it refuses:** if `no-mistakes status` answers without naming a gate and without saying the worktree is not initialized, the wrapper exits 1 and starts nothing, so a run never goes out unpinned.
+- **What it does not cover:** `no-mistakes init` still rewrites the shared URL, which is harmless to wrapped runs. A hand-typed `git push no-mistakes` or `git fetch no-mistakes` uses the shared URL: name the gate path from `no-mistakes status` instead of the remote.
+- **Tests:** `make test-no-mistakes-worktree` builds a bare repository with two worktrees and two gates and checks where a run's push lands. The `blocking-validation` job in `.github/workflows/schema-audit.yml` runs it.
+
 ## Python client generation (pilot, issue #1240)
 
 Typed Python clients are generated from the already-bundled `_openapi_build` specs with [`openapi-python-client`](https://github.com/openapi-generators/openapi-python-client), pinned to an exact version in `build/lib/config.js` (`config.python`) together with the `ruff` version that runs its post-processing (fix + format), so committed output reproduces byte-for-byte. That object is the single source of truth for both pins, the pilot scope, and the warning allow-list; the CI install steps read the pins from it rather than duplicating them, and `build/generate-python.js` refuses to run against any other generator or ruff version.

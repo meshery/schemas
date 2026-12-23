@@ -151,7 +151,7 @@ golang-generate: generate-golang
 #-----------------------------------------------------------------------------
 # Permissions
 #-----------------------------------------------------------------------------
-.PHONY: generate-permissions generate-permissions-go generate-permissions-ts test-oauth-scopes test-oauth-verified-clients test-golang
+.PHONY: generate-permissions generate-permissions-go generate-permissions-ts test-oauth-scopes test-oauth-verified-clients test-no-mistakes-worktree test-golang
 
 ## Generate Go permission key constants from permissions.csv
 generate-permissions-go:
@@ -173,6 +173,10 @@ test-oauth-scopes:
 ## Run verified-client list regression tests (entry rules, generated Go/TS equal the JSON)
 test-oauth-verified-clients:
 	node --test tests/oauth-verified-clients.test.js
+
+## Run the build/no-mistakes.js tests (a run reaches its own worktree's gate)
+test-no-mistakes-worktree:
+	node --test tests/no-mistakes-worktree.test.js
 
 ## Run Go tests
 test-golang:
