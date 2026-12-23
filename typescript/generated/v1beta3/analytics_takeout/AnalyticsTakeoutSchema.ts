@@ -513,7 +513,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                         },
                         "$schema": "http://json-schema.org/draft-07/schema#",
                         "title": "Activity Schema",
-                        "description": "A post, video, submission or comment of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
+                        "description": "A post, video, submission, comment or release of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
@@ -573,7 +573,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 512,
-                            "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`.",
+                            "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>` or, for a release, `github:release:<repository id>:<release id>`.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "platform_ref"
                             },
@@ -585,9 +585,10 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                               "post",
                               "video",
                               "submission",
-                              "comment"
+                              "comment",
+                              "release"
                             ],
-                            "description": "What the activity is. A message is a `post`.",
+                            "description": "What the activity is. A message is a `post`; a published release of a repository is a `release`.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "kind"
                             },
@@ -2329,7 +2330,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
               },
               "$schema": "http://json-schema.org/draft-07/schema#",
               "title": "Activity Schema",
-              "description": "A post, video, submission or comment of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
+              "description": "A post, video, submission, comment or release of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
               "type": "object",
               "additionalProperties": false,
               "required": [
@@ -2389,7 +2390,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 512,
-                  "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`.",
+                  "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>` or, for a release, `github:release:<repository id>:<release id>`.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "platform_ref"
                   },
@@ -2401,9 +2402,10 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                     "post",
                     "video",
                     "submission",
-                    "comment"
+                    "comment",
+                    "release"
                   ],
-                  "description": "What the activity is. A message is a `post`.",
+                  "description": "What the activity is. A message is a `post`; a published release of a repository is a `release`.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "kind"
                   },

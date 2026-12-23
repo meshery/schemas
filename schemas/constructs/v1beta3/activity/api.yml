@@ -2,7 +2,7 @@ openapi: 3.0.0
 info:
   title: Activity
   description: |
-    Posts, videos, submissions and comments, and their latest figures. The read
+    Posts, videos, submissions, comments and releases, and their latest figures. The read
     acts only in the organization of the session (X-Current-Orgid, then the
     selected organization). See docs/analytics-history-contract.md.
   version: v1beta3
@@ -33,7 +33,7 @@ paths:
         title: List ranked posts and activities
         scope: analytics:read
         description: >-
-          Read-only. Returns the organization's posts, videos, submissions and comments with their latest figures, newest first by `publishedAt`, or highest first by one figure when `rankBy` names it (which requires `since`). Filter by `subjectId`, `platform`, `kind`, `contentItemId`, `platformRef`, `since` and `until`. The plan's window applies: no activity published before `historyWindow.earliestShown` is returned, and `historyWindow` says how much more is kept. Send `nextCursor` back as `cursor`, with the same filters, until it is null; a ranked list can shift between pages.
+          Read-only. Returns the organization's posts, videos, submissions, comments and releases with their latest figures, newest first by `publishedAt`, or highest first by one figure when `rankBy` names it (which requires `since`). Filter by `subjectId`, `platform`, `kind`, `contentItemId`, `platformRef`, `since` and `until`. The plan's window applies: no activity published before `historyWindow.earliestShown` is returned, and `historyWindow` says how much more is kept. Send `nextCursor` back as `cursor`, with the same filters, until it is null; a ranked list can shift between pages.
       description: |
         Returns activities published in a range, newest first by (`publishedAt`,
         `id`), rows with no `publishedAt` last. With `rankBy`, ordered instead by

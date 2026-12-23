@@ -7,7 +7,7 @@ const ActivitySchema: Record<string, unknown> = {
   "openapi": "3.0.0",
   "info": {
     "title": "Activity",
-    "description": "Posts, videos, submissions and comments, and their latest figures. The read\nacts only in the organization of the session (X-Current-Orgid, then the\nselected organization). See docs/analytics-history-contract.md.\n",
+    "description": "Posts, videos, submissions, comments and releases, and their latest figures. The read\nacts only in the organization of the session (X-Current-Orgid, then the\nselected organization). See docs/analytics-history-contract.md.\n",
     "version": "v1beta3",
     "contact": {
       "name": "Meshery Maintainers",
@@ -45,7 +45,7 @@ const ActivitySchema: Record<string, unknown> = {
           "expose": true,
           "title": "List ranked posts and activities",
           "scope": "analytics:read",
-          "description": "Read-only. Returns the organization's posts, videos, submissions and comments with their latest figures, newest first by `publishedAt`, or highest first by one figure when `rankBy` names it (which requires `since`). Filter by `subjectId`, `platform`, `kind`, `contentItemId`, `platformRef`, `since` and `until`. The plan's window applies: no activity published before `historyWindow.earliestShown` is returned, and `historyWindow` says how much more is kept. Send `nextCursor` back as `cursor`, with the same filters, until it is null; a ranked list can shift between pages."
+          "description": "Read-only. Returns the organization's posts, videos, submissions, comments and releases with their latest figures, newest first by `publishedAt`, or highest first by one figure when `rankBy` names it (which requires `since`). Filter by `subjectId`, `platform`, `kind`, `contentItemId`, `platformRef`, `since` and `until`. The plan's window applies: no activity published before `historyWindow.earliestShown` is returned, and `historyWindow` says how much more is kept. Send `nextCursor` back as `cursor`, with the same filters, until it is null; a ranked list can shift between pages."
         },
         "description": "Returns activities published in a range, newest first by (`publishedAt`,\n`id`), rows with no `publishedAt` last. With `rankBy`, ordered instead by\nthat figure of `latestValues`, highest first, activities without it last,\nthen by `id`; `rankBy` requires `since`, which bounds the rows ranked.\nRanking is an order, never a filter. Paging is by cursor\n(docs/http-api-design.md, cursor paging). A ranked read is not a snapshot:\nits order follows figures that readings change, so a row whose figure\nchanges between two pages can be skipped or read twice. A client that\nneeds a stable list reads the unranked order or takes the top rows from one\npage. Authorization: View Ledger Entries (Workflow Management / Ledgers) in\nthe session organization.\nThe plan windows this read (docs/analytics-history-contract.md, \"The plan\nwindow\"): it answers no row dated before `historyWindow.earliestShown`,\nwhatever `since` asked for, and `historyWindow` says what happened. An\nactivity with no `publishedAt` is held to the UTC day its row was first\nstored (`createdAt`).\n",
         "parameters": [

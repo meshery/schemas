@@ -12902,10 +12902,10 @@ export type ListAnalyticsTakeOutApiResponse = /** status 200 A page of one table
     organizationId: string;
     /** The measured subject (`metric_subjects.id`). */
     subjectId: string;
-    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>` or, for a release, `github:release:<repository id>:<release id>`. */
     platformRef: string;
-    /** What the activity is. A message is a `post`. */
-    kind: "post" | "video" | "submission" | "comment";
+    /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
+    kind: "post" | "video" | "submission" | "comment" | "release";
     /** When the activity was published; null when the source does not say. */
     publishedAt?: string | null;
     /** The organization's content item that posted it (`content_items.id`); omitted for an activity made outside the queue. */
