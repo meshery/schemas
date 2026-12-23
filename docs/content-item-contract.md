@@ -241,8 +241,12 @@ posts, in posting order. An item refers to an asset by id, never by URL.
   `Blowhorn/drafts/` that the list names moves under
   `Blowhorn/activity/<item id>/media/` in the same call; one already filed
   under another item answers `400` naming the asset (`copyMediaAsset` makes
-  the copy this item needs). An asset the list drops is deleted at once when the caller holds Delete Content Item, and otherwise unfiled (its copy moving back to `Blowhorn/drafts/`) so it lapses `defaultRetentionDays` later (a hosted tool never holds that key); either way nothing is removed while another unposted, unretracted item still names it: no versions
-  are kept. Once the item is written back as posted, the organization's
+  the copy this item needs). An asset the list drops is deleted at once when
+  the caller holds Delete Content Item, and otherwise unfiled (its copy moving
+  back to `Blowhorn/drafts/`) so it lapses `defaultRetentionDays` later (a
+  hosted tool never holds that key); either way nothing is removed while
+  another unposted, unretracted item still names it: no versions are kept.
+  Once the item is written back as posted, the organization's
   `removeMediaAfterPosting` setting applies to its assets
   (see `docs/media-asset-contract.md`).
 - The fingerprint covers it when set; an item without it hashes as before.
