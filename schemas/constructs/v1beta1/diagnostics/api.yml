@@ -43,7 +43,8 @@ paths:
         stored report's client.kind and, when the stored report carries
         one, its installId; otherwise the server answers 409 and changes
         nothing, so a reused id cannot move another report's count or
-        occurredAt. Served by Layer5 Cloud (meshery-cloud #6330),
+        occurredAt. A 409 is final: the client drops that send and does
+        not retry it. Served by Layer5 Cloud (meshery-cloud #6330),
         which must implement the repeat merge before any app sends a
         repeat; see the downstream desktop diagnostics issue #771.
       operationId: submitFailureDiagnostic

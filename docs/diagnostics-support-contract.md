@@ -114,16 +114,21 @@ header of whole seconds (at least 1), which is declared on the response.
   report's `client.kind` and, when the stored report carries one, its
   `installId`; otherwise the server answers 409 and changes nothing, so a
   reused id cannot inflate another report's `count` or move its
-  `occurredAt`. Cloud must implement this, and accept the new surfaces,
+  `occurredAt`. A 409 is final: the client drops that send and never
+  retries it from its queue, as it does a 413. Cloud must implement this, and accept the new surfaces,
   before any app sends a repeat; it answers 500 to a repeat until then.
 - Context is advisory. The server stores `failure.context` as sent and
   never rejects a report because its context does not fit its surface (for
   example `cli` with an `extensionVersion`): a dropped failure report costs
   more than a stray field. Clients keep pairs honest by building context
-  from one allowed-field list per surface. Cloud counts each report whose
-  context does not fit its surface, once per day, by surface and by the
-  context field that does not fit, never by report content, and includes
-  that count in the product management report that carries the link click
+  from one allowed-field list per surface. This section owns that list, for
+  Cloud and every client: `command`, `platform` and `route` fit every
+  surface; `driver` and `browserMajor` fit `extension` and `cli`;
+  `extensionVersion` fits only `extension`; `exitCode` fits only `cli`.
+  Cloud counts a report once, when it is first stored and never again on a
+  repeat, under the UTC day it was stored, by surface and by each context
+  field that does not fit, never by report content. It includes that count
+  in the product management report that carries the link click
   counts ([`usage-link-clicks-contract.md`](usage-link-clicks-contract.md)),
   so maintainers see exceptions as they arise. That count is a Cloud-side
   figure; it adds no field to the wire.
@@ -146,15 +151,15 @@ not enforceable from this repo.
 
 Both operations declare what Cloud's handlers send
 (`server/handlers/diagnostics.go`); the contract test pins each code set.
-The one exception is the repeat's `200` on `submitFailureDiagnostic`, which
-Cloud does not serve yet (see [Serving status](#serving-status)).
+The exceptions are the repeat's `200` and `409` on `submitFailureDiagnostic`,
+which Cloud does not serve yet (see [Serving status](#serving-status)).
 
 | Code | `submitFailureDiagnostic` | `submitAnonymousSupportRequest` |
 | --- | --- | --- |
 | Success | `201 {diagnosticId}` - the client's id, or one the server generated; `200 {diagnosticId}` - a repeat of an id already stored, merged to the larger `count` and later `occurredAt` | `200 {status: "received", diagnosticId?}` |
 | 400 | MeshKit error: invalid or unknown field, wrong client kind | MeshKit error |
 | 401 | `{message}`: no session and no valid client key - rotate the key, this is not an expired session | same |
-| 409 | MeshKit error: a repeat whose `client.kind` or `installId` does not match the stored report; nothing changed | - |
+| 409 | MeshKit error: a repeat whose `client.kind` or `installId` does not match the stored report; nothing changed, and the client drops that send | - |
 | 413 | MeshKit error: body over 16 KB - do not retry the same body | same |
 | 429 | MeshKit error plus `Retry-After` (whole seconds, at least 1) | same |
 | 500 | MeshKit error | MeshKit error |
@@ -170,8 +175,9 @@ The schema was declared first, then Cloud implemented it:
 layer5io/meshery-cloud#6330 serves both operations
 (`server/handlers/diagnostics.go`). Where this contract and the handler
 disagree, the handler's wire wins, and the schema is corrected to match.
-The repeat merge (200) and the `extension` and `cli` surfaces are declared
-here but are not yet served; they are Cloud obligations under
+The repeat merge (200), the 409 for a repeat that does not match, the
+`extension` and `cli` surfaces and the count of context that does not fit
+its surface are declared here but are not yet served; they are Cloud obligations under
 [Surfaces, context and repeats](#surfaces-context-and-repeats).
 
 ## Support cases
