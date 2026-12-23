@@ -99,7 +99,10 @@ The organization always comes from the session.
   filtered reliably by source.
 - **Activities** upsert by (`subjectId`, `platformRef`). The server maintains
   `latestValues` and `latestReadingDate` from readings. `ActivityPayload`
-  takes the seven detail fields above, all optional.
+  takes the seven detail fields above, all optional. A detail field the
+  payload omits or sends as null keeps the stored value, so a page read, which
+  never carries the export-only fields, does not clear what an export stored,
+  as an export and a page read of one day complete each other in readings.
 - **Rollups** replace the figures of their key. A `computed` rollup is rewritten
   until `closedAt` is set; after that a write that changes it answers 409 and the
   change is a new `revision`. A `reported` rollup is the platform's own figure.
