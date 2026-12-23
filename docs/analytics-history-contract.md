@@ -68,19 +68,20 @@ The figures of a GitHub repository, a Hacker News user, a Slack channel, Bluesky
 | Subject | Figures (key, kind) |
 | --- | --- |
 | GitHub repository (`github`, `page`, `account`) | `stars` (stock), `starsGained` (flow), `visits` (flow), `clones` (flow), `uniqueVisitors` (window), `uniqueCloners` (window), `releaseDownloads` (stock) |
+| GitHub release (`github`, `page`, `activity`) | `downloads` (cumulative), the downloads of one release's assets |
 | Hacker News user (`hn`, `profile`, `account`) | `karma` (stock) |
 | Slack channel (`slack`, `page`, `account`) | `members` (stock) |
 | Bluesky post (`bluesky`, both subject kinds, `activity`) | `views` (cumulative), which Bluesky calls approximate |
 | Instagram account (`instagram`, both subject kinds, `account`) | `followers` (stock), `views` and `totalInteractions` (flow), `reach` and `accountsEngaged` (window) |
-| Instagram media (`instagram`, both subject kinds, `activity`) | `views`, `reach`, `likes`, `comments`, `shares`, `bookmarks` (Instagram's saves), `totalInteractions` (cumulative) |
+| Instagram media (`instagram`, both subject kinds, `activity`) | `reach` (window), `views`, `likes`, `comments`, `shares`, `bookmarks` (Instagram's saves), `totalInteractions` (cumulative) |
 
 Each platform keeps its own figure: `stars`, `karma` and `members` never share the
 `followers` key, so a chart never mixes a level of stars with a count of
 followers. `uniqueVisitors`, `uniqueCloners`, `reach` and `accountsEngaged` are
 distinct counts for one day and never add across days; GitHub reports `visits`,
-`clones` and their unique counts for the last 14 days only. A `release`
-activity carries no catalog row of its own yet, so its readings are rejected until
-one is added.
+`clones` and their unique counts for the last 14 days only. A post's `reach` is
+a window figure, like LinkedIn's: a distinct count since posting that is never
+added or differenced across readings. A `release` activity carries `downloads`.
 
 The ledger's follower history holds three 30 day window figures. Their catalog
 keys name the window:

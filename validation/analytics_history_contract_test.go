@@ -133,6 +133,7 @@ func TestMetricCatalogNewPlatformFigures(t *testing.T) {
 		"github/page/account/uniqueVisitors":   {window, "Unique visitors"},
 		"github/page/account/uniqueCloners":    {window, "Unique cloners"},
 		"github/page/account/releaseDownloads": {stock, "Downloads"},
+		"github/page/activity/downloads":       {cum, "Downloads"},
 		"hn/profile/account/karma":             {stock, "Karma"},
 		"slack/page/account/members":           {stock, "Members"},
 	}
@@ -143,7 +144,8 @@ func TestMetricCatalogNewPlatformFigures(t *testing.T) {
 		want["instagram/"+sk+"/account/totalInteractions"] = row{flow, "Total interactions"}
 		want["instagram/"+sk+"/account/reach"] = row{window, "Reach"}
 		want["instagram/"+sk+"/account/accountsEngaged"] = row{window, "Accounts engaged"}
-		for key, name := range map[string]string{"views": "Views", "reach": "Reach", "likes": "Likes", "comments": "Comments", "shares": "Shares", "bookmarks": "Saves", "totalInteractions": "Total interactions"} {
+		want["instagram/"+sk+"/activity/reach"] = row{window, "Reach"}
+		for key, name := range map[string]string{"views": "Views", "likes": "Likes", "comments": "Comments", "shares": "Shares", "bookmarks": "Saves", "totalInteractions": "Total interactions"} {
 			want["instagram/"+sk+"/activity/"+key] = row{cum, name}
 		}
 	}
