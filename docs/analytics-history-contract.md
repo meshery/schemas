@@ -22,7 +22,7 @@ windowed read answers, is defined once in `metric_definition`.
 | --- | --- | --- | --- |
 | `metric_subject` | `metric_subjects` | `organizationId`, `id`; unique on `organizationId`, `platform`, `kind`, `externalRef` | A page or profile whose figures are kept |
 | `metric_definition` | `metric_definitions` | `platform`, `subjectKind`, `scope`, `key` | A figure a platform can report |
-| `metric_daily` | `metric_daily` | `organizationId`, `subjectId`, `day` | A subject's figures for one day |
+| `metric_daily` | `metric_daily` | `organizationId`, `subjectId`, `day` | A subject's figures and ranked top lists for one day |
 | `activity` | `activities` | `organizationId`, `id`; unique on `organizationId`, `subjectId`, `platformRef` | A post, video, submission, comment or release with its latest figures |
 | `activity_reading` | `activity_readings` | `organizationId`, `activityId`, `readingDate` | An activity's running figures as read on one day |
 | `metric_rollup` | `metric_rollups` | `organizationId`, `subjectId`, `grain`, `periodStart`, `origin`, `windowDays`, `revision` | Stored figures for a week, month, quarter, year or platform-reported window |
@@ -162,8 +162,8 @@ The organization always comes from the session.
 - **Daily figures and readings** merge by figure: a key the row carries is set
   and the others are kept, so an export and a page read of one day complete each
   other. A row whose `readAt` is older than the stored one only adds keys the
-  stored row lacks. `topLists` merge by key the same way, a carried key replacing
-  its whole list. `source`, `collector`, `readAt` and `runId` describe the
+  stored row lacks. A daily row's `topLists` merge by key the same way, a carried
+  key replacing its whole list. `source`, `collector`, `readAt` and `runId` describe the
   latest `readAt` written, not each figure, so rows cannot be deleted or
   filtered reliably by source.
 - **Activities** upsert by (`subjectId`, `platformRef`). The server maintains
