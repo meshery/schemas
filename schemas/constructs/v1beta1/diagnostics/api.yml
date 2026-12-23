@@ -366,8 +366,10 @@ components:
               description: >-
                 Optional, closed description of where the failure
                 happened. Every field is optional and none is free text:
-                each is an enum, a pattern or a range, so nothing a person
-                typed can ride in it. A client sends only the fields that
+                each is an enum, a pattern or a range. The patterns check
+                spelling and length, not where a value came from, so a
+                client must build command and platform from its own fixed
+                lists and never from user input. A client sends only the fields that
                 apply to the failure. It is advisory: the server stores it
                 as sent and does not check it against the surface, so a
                 pair that does not fit (for example surface cli with an
@@ -381,8 +383,9 @@ components:
                   maxLength: 32
                   description: >-
                     Short lowercase name of the command or operation that
-                    failed, for example `publish` or `diagnostics`. Never
-                    its arguments.
+                    failed, for example `publish` or `diagnostics`. A client takes
+                    it from its own list of commands, never from its
+                    arguments.
                 platform:
                   type: string
                   title: Platform
@@ -390,7 +393,8 @@ components:
                   maxLength: 32
                   description: >-
                     Short lowercase name of the social platform the failure
-                    concerned, for example `linkedin`. Never an account.
+                    concerned, for example `linkedin`. A client takes it from its own
+                    list of platforms, never from an account.
                 driver:
                   type: string
                   title: Driver

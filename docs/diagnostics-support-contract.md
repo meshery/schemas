@@ -102,8 +102,9 @@ header of whole seconds (at least 1), which is declared on the response.
   `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`, at most 32 characters), `driver` (`extension` or
   `cdp`), `route` (`api` or `browser`), `exitCode` (0 to 255),
   `extensionVersion` (dotted numbers, for example `1.4.2`) and
-  `browserMajor` (1 to 999). `command` never carries arguments and
-  `platform` never an account. A report without it stays valid, so an older
+  `browserMajor` (1 to 999). `command` and `platform` are checked for spelling and length only, so a
+  client takes them from its own fixed lists, never from arguments or an
+  account. A report without it stays valid, so an older
   app's report still validates.
 - Repeats: the first occurrence is sent at once; later occurrences in the
   same day are one total. A second `POST` with the same `diagnosticId` is an
@@ -159,7 +160,7 @@ which Cloud does not serve yet (see [Serving status](#serving-status)).
 | Success | `201 {diagnosticId}` - the client's id, or one the server generated; `200 {diagnosticId}` - a repeat of an id already stored, merged to the larger `count` and later `occurredAt` | `200 {status: "received", diagnosticId?}` |
 | 400 | MeshKit error: invalid or unknown field, wrong client kind | MeshKit error |
 | 401 | `{message}`: no session and no valid client key - rotate the key, this is not an expired session | same |
-| 409 | MeshKit error: a repeat whose `client.kind` or `installId` does not match the stored report; nothing changed, and the client drops that send | - |
+| 409 | MeshKit error: a repeat whose `client.kind` does not match the stored report, or whose `installId` differs from or omits the one the stored report carries; nothing changed, and the client drops that send | - |
 | 413 | MeshKit error: body over 16 KB - do not retry the same body | same |
 | 429 | MeshKit error plus `Retry-After` (whole seconds, at least 1) | same |
 | 500 | MeshKit error | MeshKit error |

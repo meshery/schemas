@@ -449,20 +449,42 @@ func TestFailureDiagnosticRepeatUpdate(t *testing.T) {
 	assertAdditionalPropertiesFalse(t, "diagnostics 200 body", body)
 }
 
-// TestFailureDiagnosticEnumVarnames pins the Go constant names: the four
-// surfaces published earlier keep theirs, and every new value is prefixed so
-// no bare package constant leaks.
+// TestFailureDiagnosticEnumVarnames pins which Go constant name binds to
+// which wire value: the four surfaces published earlier keep theirs, and
+// every new value is prefixed so no bare package constant leaks.
 func TestFailureDiagnosticEnumVarnames(t *testing.T) {
 	doc := loadYAMLMap(t, diagnosticsSpecPath)
 	props, _ := schemaProps(t, doc, "FailureDiagnostic")
 	failureProps := nestedProps(t, props, "failure")
-	names := func(p map[string]any) []string { return stringList(t, "x-enum-varnames", p["x-enum-varnames"]) }
-	assertStringSliceEqual(t, "surface varnames", names(prop(t, failureProps, "surface")),
-		"Tray", "Popover", "Console", "Service",
-		"FailureDiagnosticFailureSurfaceExtension", "FailureDiagnosticFailureSurfaceCli")
 	ctx := nestedProps(t, failureProps, "context")
-	assertStringSliceEqual(t, "driver varnames", names(prop(t, ctx, "driver")),
-		"FailureDiagnosticFailureContextDriverExtension", "FailureDiagnosticFailureContextDriverCdp")
-	assertStringSliceEqual(t, "route varnames", names(prop(t, ctx, "route")),
-		"FailureDiagnosticFailureContextRouteApi", "FailureDiagnosticFailureContextRouteBrowser")
+	bound := func(p map[string]any) map[string]string {
+		values := stringList(t, "enum", p["enum"])
+		names := stringList(t, "x-enum-varnames", p["x-enum-varnames"])
+		if len(values) != len(names) {
+			t.Fatalf("enum has %d values and %d varnames", len(values), len(names))
+		}
+		out := map[string]string{}
+		for i, v := range values {
+			out[v] = names[i]
+		}
+		return out
+	}
+	check := func(what string, got, want map[string]string) {
+		t.Helper()
+		if len(got) != len(want) {
+			t.Errorf("%s = %v, want %v", what, got, want)
+		}
+		for v, name := range want {
+			if got[v] != name {
+				t.Errorf("%s: value %q binds to %q, want %q", what, v, got[v], name)
+			}
+		}
+	}
+	check("surface", bound(prop(t, failureProps, "surface")), map[string]string{
+		"tray": "Tray", "popover": "Popover", "console": "Console", "service": "Service",
+		"extension": "FailureDiagnosticFailureSurfaceExtension", "cli": "FailureDiagnosticFailureSurfaceCli"})
+	check("driver", bound(prop(t, ctx, "driver")), map[string]string{
+		"extension": "FailureDiagnosticFailureContextDriverExtension", "cdp": "FailureDiagnosticFailureContextDriverCdp"})
+	check("route", bound(prop(t, ctx, "route")), map[string]string{
+		"api": "FailureDiagnosticFailureContextRouteApi", "browser": "FailureDiagnosticFailureContextRouteBrowser"})
 }
