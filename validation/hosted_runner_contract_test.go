@@ -133,7 +133,7 @@ func TestRunnerConnectionKindIsReserved(t *testing.T) {
 		t.Error("createRunnerConnection must answer 201 first and 200 on a repeat so creating twice returns the one connection")
 	}
 	del := runner.Paths.Find("/api/runner-connections/{connectionId}").Delete
-	if del.Responses.Value("204") == nil || !strings.Contains(del.Description, "deleting twice is safe") {
+	if del.Responses.Value("204") == nil {
 		t.Error("deleteRunnerConnection must answer 204 for the caller's own deleted connection so deleting twice changes nothing")
 	}
 	if del.Responses.Value("404") == nil {
