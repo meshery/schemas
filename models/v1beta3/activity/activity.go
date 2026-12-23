@@ -78,6 +78,27 @@ type Activity struct {
 	// Link Address of the post, for display; omitted when unknown.
 	Link *string `db:"link" json:"link,omitempty" yaml:"link,omitempty"`
 
+	// PostType The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept.
+	PostType *string `db:"post_type" json:"postType" yaml:"postType"`
+
+	// PostedBy Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept.
+	PostedBy *string `db:"posted_by" json:"postedBy" yaml:"postedBy"`
+
+	// Audience The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept.
+	Audience *string `db:"audience" json:"audience" yaml:"audience"`
+
+	// ContentType The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept.
+	ContentType *string `db:"content_type" json:"contentType" yaml:"contentType"`
+
+	// ContentRow The content row the activity matched; null until a match is recorded, then the last matched row is kept.
+	ContentRow *int `db:"content_row" json:"contentRow" yaml:"contentRow"`
+
+	// ContentProfile The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept.
+	ContentProfile *string `db:"content_profile" json:"contentProfile" yaml:"contentProfile"`
+
+	// SourceFile The export file the activity was read from; empty when it did not come from a file export.
+	SourceFile *string `db:"source_file" json:"sourceFile,omitempty" yaml:"sourceFile,omitempty"`
+
 	// LatestValues Each figure's value in the newest reading that carries it; empty before the first reading.
 	LatestValues core.Map `db:"latest_values" json:"latestValues" yaml:"latestValues"`
 
@@ -104,8 +125,20 @@ type ActivityPage struct {
 
 // ActivityPayload One activity to write, upserted by (`subjectId`, `platformRef`). Its latest figures come from its readings and are not client-settable.
 type ActivityPayload struct {
+	// Audience The audience the activity was shown to, as named by the platform or export; omitted or null keeps the stored value.
+	Audience *string `db:"audience" json:"audience,omitempty" yaml:"audience,omitempty"`
+
 	// ContentItemId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	ContentItemID *core.Uuid `db:"content_item_id" json:"contentItemId,omitempty" yaml:"contentItemId,omitempty"`
+
+	// ContentProfile The profile whose promotion link matched, for an activity shared by several profiles; omitted or null keeps the stored value.
+	ContentProfile *string `db:"content_profile" json:"contentProfile,omitempty" yaml:"contentProfile,omitempty"`
+
+	// ContentRow The content row the activity matched; omitted or null keeps the stored value.
+	ContentRow *int `db:"content_row" json:"contentRow,omitempty" yaml:"contentRow,omitempty"`
+
+	// ContentType The content type of the activity as named by the platform or export; omitted or null keeps the stored value.
+	ContentType *string `db:"content_type" json:"contentType,omitempty" yaml:"contentType,omitempty"`
 
 	// Kind What the activity is. A message is a `post`.
 	Kind ActivityPayloadKind `db:"kind" json:"kind" yaml:"kind"`
@@ -116,8 +149,17 @@ type ActivityPayload struct {
 	// PlatformRef The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`.
 	PlatformRef string `db:"platform_ref" json:"platformRef" yaml:"platformRef"`
 
+	// PostType The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value.
+	PostType *string `db:"post_type" json:"postType,omitempty" yaml:"postType,omitempty"`
+
+	// PostedBy Who posted the activity, as the platform or export names them; omitted or null keeps the stored value.
+	PostedBy *string `db:"posted_by" json:"postedBy,omitempty" yaml:"postedBy,omitempty"`
+
 	// PublishedAt When the activity was published; null when the source does not say.
 	PublishedAt *core.NullTime `db:"published_at" json:"publishedAt,omitempty" yaml:"publishedAt,omitempty"`
+
+	// SourceFile The export file the activity was read from; empty when it did not come from a file export.
+	SourceFile *string `db:"source_file" json:"sourceFile,omitempty" yaml:"sourceFile,omitempty"`
 
 	// SubjectId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	SubjectID core.Uuid `db:"subject_id" json:"subjectId" yaml:"subjectId"`

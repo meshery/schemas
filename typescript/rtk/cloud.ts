@@ -12173,6 +12173,20 @@ export type ListActivitiesApiResponse = /** status 200 A page of activities */ {
     title?: string;
     /** Address of the post, for display; omitted when unknown. */
     link?: string;
+    /** The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
+    postType?: string | null;
+    /** Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept. */
+    postedBy?: string | null;
+    /** The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept. */
+    audience?: string | null;
+    /** The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept. */
+    contentType?: string | null;
+    /** The content row the activity matched; null until a match is recorded, then the last matched row is kept. */
+    contentRow?: number | null;
+    /** The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept. */
+    contentProfile?: string | null;
+    /** The export file the activity was read from; empty when it did not come from a file export. */
+    sourceFile?: string;
     /** Each figure's value in the newest reading that carries it; empty before the first reading. */
     latestValues: {
       [key: string]: number;
@@ -12260,6 +12274,20 @@ export type UpsertActivitiesApiResponse = /** status 200 The stored activities *
     title?: string;
     /** Address of the post, for display; omitted when unknown. */
     link?: string;
+    /** The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
+    postType?: string | null;
+    /** Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept. */
+    postedBy?: string | null;
+    /** The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept. */
+    audience?: string | null;
+    /** The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept. */
+    contentType?: string | null;
+    /** The content row the activity matched; null until a match is recorded, then the last matched row is kept. */
+    contentRow?: number | null;
+    /** The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept. */
+    contentProfile?: string | null;
+    /** The export file the activity was read from; empty when it did not come from a file export. */
+    sourceFile?: string;
     /** Each figure's value in the newest reading that carries it; empty before the first reading. */
     latestValues: {
       [key: string]: number;
@@ -12292,6 +12320,20 @@ export type UpsertActivitiesApiArg = {
       title?: string;
       /** Address of the post, for display; omitted when unknown. */
       link?: string;
+      /** The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value. */
+      postType?: string | null;
+      /** Who posted the activity, as the platform or export names them; omitted or null keeps the stored value. */
+      postedBy?: string | null;
+      /** The audience the activity was shown to, as named by the platform or export; omitted or null keeps the stored value. */
+      audience?: string | null;
+      /** The content type of the activity as named by the platform or export; omitted or null keeps the stored value. */
+      contentType?: string | null;
+      /** The content row the activity matched; omitted or null keeps the stored value. */
+      contentRow?: number | null;
+      /** The profile whose promotion link matched, for an activity shared by several profiles; omitted or null keeps the stored value. */
+      contentProfile?: string | null;
+      /** The export file the activity was read from; empty when it did not come from a file export. */
+      sourceFile?: string;
     }[];
   };
 };
@@ -12872,6 +12914,20 @@ export type ListAnalyticsTakeOutApiResponse = /** status 200 A page of one table
     title?: string;
     /** Address of the post, for display; omitted when unknown. */
     link?: string;
+    /** The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
+    postType?: string | null;
+    /** Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept. */
+    postedBy?: string | null;
+    /** The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept. */
+    audience?: string | null;
+    /** The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept. */
+    contentType?: string | null;
+    /** The content row the activity matched; null until a match is recorded, then the last matched row is kept. */
+    contentRow?: number | null;
+    /** The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept. */
+    contentProfile?: string | null;
+    /** The export file the activity was read from; empty when it did not come from a file export. */
+    sourceFile?: string;
     /** Each figure's value in the newest reading that carries it; empty before the first reading. */
     latestValues: {
       [key: string]: number;

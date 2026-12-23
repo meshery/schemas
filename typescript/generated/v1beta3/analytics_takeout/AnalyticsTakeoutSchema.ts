@@ -643,6 +643,76 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             },
                             "x-order": 9
                           },
+                          "postType": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "nullable": true,
+                            "description": "The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "post_type"
+                            },
+                            "x-order": 10
+                          },
+                          "postedBy": {
+                            "type": "string",
+                            "maxLength": 255,
+                            "nullable": true,
+                            "description": "Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "posted_by"
+                            },
+                            "x-order": 11
+                          },
+                          "audience": {
+                            "type": "string",
+                            "maxLength": 255,
+                            "nullable": true,
+                            "description": "The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "audience"
+                            },
+                            "x-order": 12
+                          },
+                          "contentType": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "nullable": true,
+                            "description": "The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "content_type"
+                            },
+                            "x-order": 13
+                          },
+                          "contentRow": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 0,
+                            "description": "The content row the activity matched; null until a match is recorded, then the last matched row is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "content_row"
+                            },
+                            "x-order": 14
+                          },
+                          "contentProfile": {
+                            "type": "string",
+                            "maxLength": 255,
+                            "nullable": true,
+                            "description": "The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "content_profile"
+                            },
+                            "x-order": 15
+                          },
+                          "sourceFile": {
+                            "type": "string",
+                            "maxLength": 1024,
+                            "description": "The export file the activity was read from; empty when it did not come from a file export.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "source_file",
+                              "json": "sourceFile,omitempty"
+                            },
+                            "x-order": 16
+                          },
                           "latestValues": {
                             "type": "object",
                             "x-go-type-skip-optional-pointer": true,
@@ -660,7 +730,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "latest_values"
                             },
-                            "x-order": 10
+                            "x-order": 17
                           },
                           "latestReadingDate": {
                             "type": "string",
@@ -675,14 +745,14 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "latest_reading_date"
                             },
-                            "x-order": 11
+                            "x-order": 18
                           },
                           "createdAt": {
                             "description": "Timestamp of row creation.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "created_at"
                             },
-                            "x-order": 12,
+                            "x-order": 19,
                             "type": "string",
                             "format": "date-time",
                             "x-go-type-skip-optional-pointer": true
@@ -692,7 +762,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "updated_at"
                             },
-                            "x-order": 13,
+                            "x-order": 20,
                             "type": "string",
                             "format": "date-time",
                             "x-go-type-skip-optional-pointer": true
@@ -2389,6 +2459,76 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   },
                   "x-order": 9
                 },
+                "postType": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "nullable": true,
+                  "description": "The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "post_type"
+                  },
+                  "x-order": 10
+                },
+                "postedBy": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "nullable": true,
+                  "description": "Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "posted_by"
+                  },
+                  "x-order": 11
+                },
+                "audience": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "nullable": true,
+                  "description": "The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "audience"
+                  },
+                  "x-order": 12
+                },
+                "contentType": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "nullable": true,
+                  "description": "The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "content_type"
+                  },
+                  "x-order": 13
+                },
+                "contentRow": {
+                  "type": "integer",
+                  "nullable": true,
+                  "minimum": 0,
+                  "description": "The content row the activity matched; null until a match is recorded, then the last matched row is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "content_row"
+                  },
+                  "x-order": 14
+                },
+                "contentProfile": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "nullable": true,
+                  "description": "The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "content_profile"
+                  },
+                  "x-order": 15
+                },
+                "sourceFile": {
+                  "type": "string",
+                  "maxLength": 1024,
+                  "description": "The export file the activity was read from; empty when it did not come from a file export.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "source_file",
+                    "json": "sourceFile,omitempty"
+                  },
+                  "x-order": 16
+                },
                 "latestValues": {
                   "type": "object",
                   "x-go-type-skip-optional-pointer": true,
@@ -2406,7 +2546,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "latest_values"
                   },
-                  "x-order": 10
+                  "x-order": 17
                 },
                 "latestReadingDate": {
                   "type": "string",
@@ -2421,14 +2561,14 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "latest_reading_date"
                   },
-                  "x-order": 11
+                  "x-order": 18
                 },
                 "createdAt": {
                   "description": "Timestamp of row creation.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "created_at"
                   },
-                  "x-order": 12,
+                  "x-order": 19,
                   "type": "string",
                   "format": "date-time",
                   "x-go-type-skip-optional-pointer": true
@@ -2438,7 +2578,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "updated_at"
                   },
-                  "x-order": 13,
+                  "x-order": 20,
                   "type": "string",
                   "format": "date-time",
                   "x-go-type-skip-optional-pointer": true
