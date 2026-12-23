@@ -34,7 +34,9 @@ paths:
         Cloud never attaches an organization or an account to a count.
         The server enforces a body cap, strict decoding (unknown fields
         are rejected), rate limits and a bounded retention, and stores no
-        client IP address. A client sends a batch only while the person's
+        client IP address. A batch that repeats a day, link id and surface
+        is rejected whole with a 400, and so is a batch with a day later
+        than tomorrow (UTC) or older than 35 days. A client sends a batch only while the person's
         anonymous usage statistics setting is on. See
         docs/usage-link-clicks-contract.md.
       operationId: submitLinkClickCounts

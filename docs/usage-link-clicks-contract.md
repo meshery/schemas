@@ -37,6 +37,12 @@ one count per day, link and surface. A day with no clicks is not sent.
   reject a whole batch carrying one it does not know yet. Consumers treat an
   unknown surface as opaque.
 - `count` is an integer from 1 to 100000. A zero count is a 400.
+- A batch holds at most one count per `(day, linkId, surface)`. Cloud
+  rejects a batch that repeats one with a 400 and adds none of it, so a 202
+  `accepted` always equals the number of counts sent.
+- `day` must fall from 35 days before today up to tomorrow (UTC). Cloud
+  rejects a batch carrying a day outside that window with a 400, whole. A
+  computer offline for more than 35 days loses the counts older than that.
 
 ## What a batch says
 
@@ -77,7 +83,7 @@ enforceable from this repo.
 | Code | Meaning |
 | --- | --- |
 | 202 | `{accepted}`: the number of counts in the batch. A batch is added whole or not at all, so a 202 is never a partial result and a client discards the batch on it. A resent batch is added again |
-| 400 | MeshKit error: invalid or unknown field |
+| 400 | MeshKit error: invalid or unknown field, a repeated day, link and surface, or a day outside the window |
 | 401 | `{message}`: no valid client key. Rotate the key |
 | 413 | MeshKit error: body over 16 KB. Do not retry the same body |
 | 429 | MeshKit error plus `Retry-After` (whole seconds, at least 1) |
