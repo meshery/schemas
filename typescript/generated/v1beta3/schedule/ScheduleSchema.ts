@@ -1655,6 +1655,7 @@ const ScheduleSchema: Record<string, unknown> = {
                       "analytics": [
                         "all",
                         "bluesky",
+                        "github",
                         "linkedin",
                         "x",
                         "youtube"
@@ -5037,6 +5038,7 @@ const ScheduleSchema: Record<string, unknown> = {
                       "analytics": [
                         "all",
                         "bluesky",
+                        "github",
                         "linkedin",
                         "x",
                         "youtube"
@@ -12023,6 +12025,7 @@ const ScheduleSchema: Record<string, unknown> = {
           "analytics": [
             "all",
             "bluesky",
+            "github",
             "linkedin",
             "x",
             "youtube"
@@ -13291,6 +13294,7 @@ const ScheduleSchema: Record<string, unknown> = {
               "analytics": [
                 "all",
                 "bluesky",
+                "github",
                 "linkedin",
                 "x",
                 "youtube"
