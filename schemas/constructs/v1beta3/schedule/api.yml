@@ -857,7 +857,7 @@ components:
         reconcile: [all, linkedin]
         follow: [all, bluesky, github, x]
         comment: [all, bluesky, linkedin, reddit]
-        analytics: [all, bluesky, linkedin, x, youtube]
+        analytics: [all, bluesky, github, linkedin, x, youtube]
         report: [all]
         watch: [all, bluesky, github, reddit]
       x-multi-profile: [post, invite, accept, follow, comment, analytics, report]
