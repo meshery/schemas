@@ -129,8 +129,10 @@ not enforceable from this repo.
 
 ## Responses
 
-Both operations declare exactly what Cloud's handlers send
+Both operations declare what Cloud's handlers send
 (`server/handlers/diagnostics.go`); the contract test pins each code set.
+The one exception is the repeat's `200` on `submitFailureDiagnostic`, which
+Cloud does not serve yet (see [Serving status](#serving-status)).
 
 | Code | `submitFailureDiagnostic` | `submitAnonymousSupportRequest` |
 | --- | --- | --- |
