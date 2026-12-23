@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Runs no-mistakes with its gate push pinned to this worktree's own gate.
+// Runs no-mistakes with its pushes to and reads of its gate pinned to this
+// worktree's own gate.
 //
 // no-mistakes pushes a run to the git remote named "no-mistakes" and looks the
 // run up under the repo record of the directory it was started in. Worktrees
@@ -9,9 +10,12 @@
 // URL at its own gate. A run started from any other worktree then lands in
 // that gate and runs under the wrong record.
 //
-// A push URL given through the environment outranks the shared URL for this
-// one process tree, so nothing shared is written and no other worktree is
-// affected.
+// no-mistakes also reads the remote before it pushes (git ls-remote, to skip a
+// push the gate already has), and a read follows the URL, not the push URL. So
+// two settings go into the environment of this one process tree: a push URL,
+// which outranks the shared URL for pushes, and a url.<gate>.insteadOf rewrite
+// of the shared URL, which covers reads. Nothing shared is written and no
+// other worktree is affected.
 
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -21,7 +25,7 @@ const REMOTE = "no-mistakes";
 
 const USAGE = `Usage: node build/no-mistakes.js <no-mistakes arguments>
 
-Runs no-mistakes with its push pinned to the gate that \`no-mistakes status\`
+Runs no-mistakes with its pushes and reads pinned to the gate that \`no-mistakes status\`
 reports for the current worktree, whatever the shared "${REMOTE}" remote URL
 says. Every argument is passed to no-mistakes unchanged.
 
@@ -64,32 +68,63 @@ function readOwnGate({ cwd, env }) {
 }
 
 /**
- * Returns env plus one git config entry that sends pushes to the "no-mistakes"
- * remote to gate alone. Entries a caller already passed through
- * GIT_CONFIG_COUNT are kept.
+ * Reads the URLs the shared config gives the "no-mistakes" remote, as written.
+ *
+ * @returns {string[]} empty when the remote has no URL.
+ * @throws {Error} when git cannot read the config.
  */
-function pinnedEnv(env, gate) {
+function readSharedUrls({ cwd, env }) {
+  const result = spawnSync("git", ["config", "--get-all", `remote.${REMOTE}.url`], { cwd, env, encoding: "utf-8" });
+  if (result.error) {
+    throw new Error(`could not run git: ${result.error.message}`);
+  }
+  // git config exits 1 when the key is unset.
+  if (result.status !== 0 && result.status !== 1) {
+    throw new Error(`git config --get-all remote.${REMOTE}.url failed (exit ${result.status}): ${result.stderr.trim()}`);
+  }
+  return result.stdout.split("\n").filter((url) => url !== "");
+}
+
+/**
+ * Returns env plus the git config entries that send every push to, and every
+ * read of, the "no-mistakes" remote to gate alone. Entries a caller already
+ * passed through GIT_CONFIG_COUNT are kept.
+ */
+function pinnedEnv(env, gate, sharedUrls) {
   const count = Number.parseInt(env.GIT_CONFIG_COUNT || "0", 10);
   if (!Number.isInteger(count) || count < 0) {
     throw new Error(`GIT_CONFIG_COUNT is not a count: ${env.GIT_CONFIG_COUNT}`);
   }
-  return {
-    ...env,
-    GIT_CONFIG_COUNT: String(count + 1),
-    [`GIT_CONFIG_KEY_${count}`]: `remote.${REMOTE}.pushurl`,
-    [`GIT_CONFIG_VALUE_${count}`]: gate,
-  };
+  const entries = [[`remote.${REMOTE}.pushurl`, gate]];
+  for (const url of sharedUrls) {
+    if (url !== gate) {
+      entries.push([`url.${gate}.insteadOf`, url]);
+    }
+  }
+  const pinned = { ...env, GIT_CONFIG_COUNT: String(count + entries.length) };
+  entries.forEach(([key, value], i) => {
+    pinned[`GIT_CONFIG_KEY_${count + i}`] = key;
+    pinned[`GIT_CONFIG_VALUE_${count + i}`] = value;
+  });
+  return pinned;
 }
 
-function main(args, { cwd = process.cwd(), env = process.env } = {}) {
+function main(args) {
+  const cwd = process.cwd();
+  const env = process.env;
   if (args.length === 0 || args[0] === "--help" || args[0] === "-h") {
     process.stdout.write(USAGE);
     return args.length === 0 ? 2 : 0;
   }
 
-  let own;
+  let childEnv = env;
   try {
-    own = readOwnGate({ cwd, env });
+    const own = readOwnGate({ cwd, env });
+    // Before init there is no gate to pin to, and no-mistakes itself refuses
+    // every command that would push.
+    if (!own.uninitialized) {
+      childEnv = pinnedEnv(env, own.gate, readSharedUrls({ cwd, env }));
+    }
   } catch (err) {
     process.stderr.write(
       `build/no-mistakes.js: refusing to run \`${TOOL} ${args.join(" ")}\` without a pinned gate: ${err.message}\n`,
@@ -97,9 +132,6 @@ function main(args, { cwd = process.cwd(), env = process.env } = {}) {
     return 1;
   }
 
-  // Before init there is no gate to pin to, and no-mistakes itself refuses
-  // every command that would push.
-  const childEnv = own.uninitialized ? env : pinnedEnv(env, own.gate);
   const result = spawnSync(TOOL, args, { cwd, env: childEnv, stdio: "inherit" });
   if (result.error) {
     process.stderr.write(`build/no-mistakes.js: could not run \`${TOOL}\`: ${result.error.message}\n`);
@@ -115,5 +147,3 @@ function main(args, { cwd = process.cwd(), env = process.env } = {}) {
 if (require.main === module) {
   process.exitCode = main(process.argv.slice(2));
 }
-
-module.exports = { main, pinnedEnv, readOwnGate };

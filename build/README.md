@@ -101,7 +101,7 @@ import ModelSchema from "@meshery/schemas/dist/constructs/v1beta1/model/ModelSch
 | `convert-openapi-yml-to-json.js` | Converts OpenAPI YAML to TypeScript JSON |
 | `filterOpenapiByTag.js` | Filters OpenAPI specs by x-internal tag |
 | `latest_release.sh` | Gets git version/release info (shell) |
-| `no-mistakes.js` | Runs `no-mistakes` with its push pinned to the current worktree's own gate; see [`docs/schema-tooling.md`](../docs/schema-tooling.md#running-no-mistakes-from-a-worktree) |
+| `no-mistakes.js` | Runs `no-mistakes` with its pushes and reads pinned to the current worktree's own gate; see [`docs/schema-tooling.md`](../docs/schema-tooling.md#running-no-mistakes-from-a-worktree) |
 
 ## Shared Libraries
 

@@ -17,11 +17,17 @@ const BRANCH = "feature/pinned";
 const skip = commandExists("git") ? false : "git is not installed";
 
 // The stand-in answers `status` with the text in $STATUS_FILE and treats every
-// other command as a run: it pushes the current branch to the remote named
-// "no-mistakes", which is how the real CLI hands a run to its gate.
+// other command as a run, handing the current branch to the remote named
+// "no-mistakes" the way the real CLI does: it first asks the remote whether the
+// branch is already at this commit, and pushes only when it is not.
 const STAND_IN = `#!/bin/sh
 if [ "$1" = "status" ]; then
   cat "$STATUS_FILE"
+  exit 0
+fi
+head=$(git rev-parse HEAD)
+at=$(git ls-remote no-mistakes "refs/heads/${BRANCH}" | cut -f1)
+if [ "$at" = "$head" ]; then
   exit 0
 fi
 exec git push --quiet no-mistakes "HEAD:refs/heads/${BRANCH}"
@@ -92,6 +98,17 @@ test("a run reaches its own worktree's gate when the shared remote URL names ano
     assert.equal(branchesIn(own.gate), `refs/heads/${BRANCH}`);
     assert.equal(branchesIn(other.gate), "");
     assert.equal(git(own.worktree, "config", "--get-all", "remote.no-mistakes.url"), other.gate);
+  });
+});
+
+test("a run reaches its own worktree's gate when the other worktree's gate already holds the branch at the same commit", { skip }, () => {
+  withSharedWorktrees(({ own, other, run, branchesIn }) => {
+    git(other.gate, "fetch", "--quiet", own.worktree, `HEAD:refs/heads/${BRANCH}`);
+
+    const result = run(statusNaming(own.worktree, own.gate));
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(branchesIn(own.gate), `refs/heads/${BRANCH}`);
   });
 });
 
