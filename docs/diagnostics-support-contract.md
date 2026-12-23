@@ -152,6 +152,9 @@ The schema was declared first, then Cloud implemented it:
 layer5io/meshery-cloud#6330 serves both operations
 (`server/handlers/diagnostics.go`). Where this contract and the handler
 disagree, the handler's wire wins, and the schema is corrected to match.
+The repeat merge (200) and the `extension` and `cli` surfaces are declared
+here but are not yet served; they are Cloud obligations under
+[Surfaces, context and repeats](#surfaces-context-and-repeats).
 
 ## Support cases
 

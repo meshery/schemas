@@ -34,12 +34,14 @@ paths:
         are rejected), rate limits, server-side re-redaction, and a
         90-day retention on stored rows.
         A second POST with the same diagnosticId is an update, not a
-        conflict: the stored report keeps its first values, keeps the
-        larger count and the later occurredAt (a delayed retry of an
-        earlier send never moves either backwards), and the server
-        answers 200 with the same body as the 201. A client sends the first occurrence at once and
-        later one daily total this way. Served by Layer5 Cloud
-        (meshery-cloud #6330); see the downstream desktop diagnostics issue #771.
+        conflict: the stored report keeps everything from its first
+        send, takes the larger count and the later occurredAt (a delayed
+        retry of an earlier send never moves either backwards), and the
+        server answers 200 with the same body as the 201. A client sends
+        the first occurrence at once and later occurrences as one daily
+        total this way. Served by Layer5 Cloud (meshery-cloud #6330),
+        which must implement the repeat merge before any app sends a
+        repeat; see the downstream desktop diagnostics issue #771.
       operationId: submitFailureDiagnostic
       security:
         - clientKey: []
