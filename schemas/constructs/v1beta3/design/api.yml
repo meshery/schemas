@@ -419,19 +419,14 @@ paths:
       summary: Download original design source
       operationId: getDesignSourceContent
       description: |
-        Returns the stored source bytes without conversion. The source type and
-        stored format determine the response media type. Meshery Server builds
-        with the [OCI download fix](https://github.com/meshery/meshery/issues/25966)
-        return OCI archives with `application/tar` and an attachment filename
-        for either Meshery design source type. Earlier builds return the same
-        archive bytes as `application/x-yaml` without an attachment filename.
+        Returns the stored source bytes. Servers with the OCI download fix
+        return OCI archives as `application/tar` with an attachment filename.
+        Earlier servers label the same bytes `application/x-yaml`.
 
-        Meshery uses the server's enforced `PROVIDER` when set. Otherwise,
-        select a configured provider using the `meshery-provider` cookie,
-        the same-named header, or the `provider` query parameter, in that order.
-        Once selected or enforced, the Local provider requires no session.
-        A remote provider also requires a valid Meshery session in the `token`
-        cookie.
+        Meshery uses the enforced `PROVIDER` when set. Otherwise provider
+        selection uses the `meshery-provider` cookie, the same-named header,
+        then the `provider` query parameter. Remote providers require a
+        session in the `token` cookie. Local does not require a session.
       security:
         - mesherySessionCookie: []
         - {}
@@ -491,13 +486,16 @@ paths:
               schema:
                 $ref: "#/components/schemas/DesignSourceDownloadError"
         "401":
-          description: |
-            Unauthorized. Meshery returns a JSON error, or an empty body if
-            the resolved provider fails the enforced-provider check.
+          description: Unauthorized. An enforced-provider mismatch returns an empty body without a Content-Type header.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/DesignSourceDownloadError"
+            '*/*':
+              schema:
+                type: string
+                format: binary
+                maxLength: 0
         "404":
           description: Design source not found, as reported by a remote provider.
           content:
@@ -1180,7 +1178,6 @@ components:
     DesignSourceDownloadError:
       type: object
       description: JSON error returned by Meshery Server for an original design source download.
-      additionalProperties: false
       required:
         - error
       properties:
@@ -1195,7 +1192,6 @@ components:
         severity:
           type: string
           description: Uppercase MeshKit severity label.
-          pattern: '^(EMERGENCY|ALERT|CRITICAL|FATAL|ERROR)$'
         probableCause:
           type: array
           description: Possible reasons the download failed.
