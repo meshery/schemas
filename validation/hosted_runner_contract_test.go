@@ -62,6 +62,10 @@ func TestSchedulePlacementDefaultsAndValues(t *testing.T) {
 			}
 		}
 	}
+	// The wait is one way: a hosted runner never takes a computer schedule.
+	if d := doc.Components.Schemas["SchedulePlacement"].Value.Description; !strings.Contains(d, "never taken by a hosted runner") {
+		t.Errorf("SchedulePlacement must say a computer schedule is never taken by a hosted runner: %q", d)
+	}
 	// The stored schedule's schema defaults placement to computer.
 	entity := loadRunnerContractYAML(t, "schemas/constructs/v1beta3/schedule/schedule.yaml")
 	props := entity["properties"].(map[string]any)
@@ -122,6 +126,9 @@ func TestRunnerConnectionKindIsReserved(t *testing.T) {
 	del := runner.Paths.Find("/api/runner-connections/{connectionId}").Delete
 	if del.Responses.Value("204") == nil || del.Responses.Value("404") != nil {
 		t.Error("deleteRunnerConnection must answer 204 with no 404 so deleting twice changes nothing")
+	}
+	if del.Responses.Value("409") != nil {
+		t.Error("deleteRunnerConnection must not answer 409: it would reveal another member's connection")
 	}
 }
 
@@ -200,6 +207,12 @@ func TestHostedFeaturesAreDeclared(t *testing.T) {
 	if !strings.Contains(text.(string), "Hosted readings are never counted") {
 		t.Error("HostedSendsPerDay must say readings are not counted")
 	}
+	for _, capName := range []string{"HostedSendsPerDay", "HostedRunsAtOnce"} {
+		c, _ := mappingValue(desc, capName)
+		if !strings.Contains(c.(string), "unlisted reads as 0") {
+			t.Errorf("%s must read unlisted as 0, like every cap: %q", capName, c)
+		}
+	}
 	text, _ = mappingValue(desc, "HostedReadings")
 	if !strings.Contains(text.(string), "never counted against `HostedSendsPerDay`") {
 		t.Error("HostedReadings must say it is not counted against the daily sending amount")
@@ -235,5 +248,9 @@ func TestRunRecordAndActivityResultNameHostedRunner(t *testing.T) {
 	}
 	if d := rr.Components.Schemas["RunRecord"].Value.Properties["host"].Value.Description; !strings.Contains(d, "hosted runner") {
 		t.Errorf("RunRecord.host description lacks hosted runner: %q", d)
+	}
+	ar := loadRunnerContractSpec(t, "schemas/constructs/v1beta3/activity_result/api.yml")
+	if d := ar.Components.Schemas["ActivityDelivery"].Value.Properties["computer"].Value.Description; !strings.Contains(d, "hosted runner") {
+		t.Errorf("activity_result delivery computer description lacks hosted runner: %q", d)
 	}
 }

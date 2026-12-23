@@ -104,8 +104,9 @@ carry them are in [analytics-history-contract.md](analytics-history-contract.md#
 the plan grants `HostedSending` and the organization is under
 `HostedSendsPerDay`; it may collect analytics readings when the plan grants
 `HostedReadings`, and readings never count against the daily sending amount. A
-plan that grants `HostedSending` but does not list `HostedSendsPerDay` sets no
-daily amount, the one cap whose absence is not zero. See
+plan that has not decided an amount lists `HostedSendsPerDay` and
+`HostedRunsAtOnce` with the sentinel `999999999999`; unlisted reads as `0`,
+like every cap. See
 [hosted-runner-contract.md](hosted-runner-contract.md).
 
 ## Consumers

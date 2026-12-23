@@ -250,7 +250,9 @@ paths:
       operationId: createScheduleClaim
       description: |
         Creates a schedule and takes its claim for the caller's connection in
-        one transaction, and answers with both. It is `createSchedule`
+        one transaction, and answers with both. A computer's claim on a
+        `hosted` schedule is refused with `409` and nothing is stored, as in
+        `createClaim`. It is `createSchedule`
         followed by `createClaim` (`resourceType` `schedule`), and either both
         happen or neither does: a refusal at any step stores no schedule and
         no claim, so a refused start leaves no schedule row behind. It is for
@@ -901,11 +903,14 @@ components:
     SchedulePlacement:
       type: string
       description: |
-        Which kind of runner runs the schedule first: `computer` (the default)
-        is a client computer, `hosted` is a hosted runner of the account. The
-        other kind may take a due, unclaimed schedule once it has waited
-        `fallbackWaitMinutes` past its due time, so a stopped runner of one
-        kind never strands the schedule. The claim enforces it. Whether a
+        Which kind of runner runs the schedule: `computer` (the default) is a
+        client computer, `hosted` is a hosted runner of the account. The wait
+        is one-way: a hosted runner takes only a `hosted` schedule, and a
+        client computer may also take a due, unclaimed `hosted` schedule once
+        it is `fallbackWaitMinutes` past due, so a stopped hosted runner never
+        strands it. A `computer` schedule is never taken by a hosted runner,
+        so a routine nobody moves behaves as it did. The claim enforces it
+        (a claim that placement refuses answers `409`). Whether a
         platform or action may run hosted is decided by the Blowhorn routes
         registry, which the runner and the client enforce; this value carries
         no list of platforms.
@@ -919,9 +924,9 @@ components:
     ScheduleFallbackWaitMinutes:
       type: integer
       description: |
-        Minutes past a schedule's due time after which the other kind of
-        runner than `placement` names may claim it while it is still
-        unclaimed. Default 5.
+        Minutes past a `hosted` schedule's due time after which a client
+        computer may claim it while it is still unclaimed. It has no effect on
+        a `computer` schedule. Default 5.
       minimum: 0
       maximum: 1440
       default: 5
@@ -1603,8 +1608,9 @@ components:
         fallbackWaitMinutes:
           $ref: "#/components/schemas/ScheduleFallbackWaitMinutes"
           description: |
-            Minutes past due after which the other kind of runner may claim
-            the schedule while it is unclaimed. Defaults to 5 on creation.
+            Minutes past due after which a client computer may claim a
+            `hosted` schedule while it is unclaimed. Defaults to 5 on
+            creation.
             Omitted on update, the stored value is kept.
           x-oapi-codegen-extra-tags:
             json: "fallbackWaitMinutes,omitempty"
