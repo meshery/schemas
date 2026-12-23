@@ -66,9 +66,9 @@ func TestClaimContract(t *testing.T) {
 	}
 }
 
-// A schedule is a job. It is claimed only through the generic claim at
-// /api/claims: the schedule contract defines no claim route of its own and
-// carries its live claim as a read-only view.
+// A schedule is a job. It is claimed through the generic claim at
+// /api/claims; the schedule contract's only claim route is the create-and-claim
+// one, and it carries its live claim as a read-only view.
 func TestScheduleClaimContract(t *testing.T) {
 	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), scheduleV1beta3Spec))
 	ops := []struct{ path, method, operationID string }{
@@ -92,8 +92,9 @@ func TestScheduleClaimContract(t *testing.T) {
 	}
 	paths := mustValue(doc, "paths").(map[string]any)
 	for path := range paths {
-		// One claim path: schedules are claimed at /api/claims.
-		if strings.Contains(path, "/claim") {
+		// Schedules are claimed at /api/claims; the one other route creates
+		// and claims in a single transaction (TestCreateScheduleClaimContract).
+		if strings.Contains(path, "/claim") && path != "/api/schedules/claims" {
 			t.Errorf("schedule contract must not define its own claim route: %s", path)
 		}
 		// Status never goes in a path: pause and resume are fields, not routes.
@@ -369,5 +370,71 @@ func TestPublicActivityFeed(t *testing.T) {
 		if _, has := itemProps[banned]; has {
 			t.Errorf("PublicActivityFeedItem must NEVER expose %s", banned)
 		}
+	}
+}
+
+// createScheduleClaim records and holds a schedule in one call: its body is the
+// createSchedule body plus the createClaim holder, and its answer is the
+// schedule and the claim.
+func TestCreateScheduleClaimContract(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), scheduleV1beta3Spec))
+	op := mustLookup(t, doc, "paths", "/api/schedules/claims", "post")
+	if got := mustValue(op, "operationId"); got != "createScheduleClaim" {
+		t.Fatalf("operationId = %v, want createScheduleClaim", got)
+	}
+	if got := sequenceStrings(mustValue(op, "x-internal")); !reflect.DeepEqual(got, []string{"cloud"}) {
+		t.Errorf("x-internal = %v, want [cloud]", got)
+	}
+	responses := mustLookup(t, doc, "paths", "/api/schedules/claims", "post", "responses")
+	for _, code := range []string{"201", "400", "401", "403", "404", "409", "422", "429", "500"} {
+		if _, ok := mappingValue(responses, code); !ok {
+			t.Errorf("createScheduleClaim must answer %s", code)
+		}
+	}
+	for _, never := range []string{"200", "412"} {
+		if _, ok := mappingValue(responses, never); ok {
+			t.Errorf("createScheduleClaim never answers %s: the schedule is new, so no replay and no precondition", never)
+		}
+	}
+	if got := mustLookup(t, doc, "paths", "/api/schedules/claims", "post", "requestBody", "content", "application/json", "schema", "$ref"); got != "#/components/schemas/ScheduleClaimPayload" {
+		t.Errorf("request body = %v, want ScheduleClaimPayload", got)
+	}
+	if got := mustLookup(t, doc, "paths", "/api/schedules/claims", "post", "responses", "201", "content", "application/json", "schema", "$ref"); got != "#/components/schemas/ScheduleClaim" {
+		t.Errorf("201 body = %v, want ScheduleClaim", got)
+	}
+	params := mustLookup(t, doc, "paths", "/api/schedules/claims", "post", "parameters").([]any)
+	refs := []string{}
+	for _, p := range params {
+		refs = append(refs, p.(map[string]any)["$ref"].(string))
+	}
+	if !reflect.DeepEqual(refs, []string{"#/components/parameters/idempotencyKey", "#/components/parameters/currentOrgId"}) {
+		t.Errorf("parameters = %v, want the createSchedule Idempotency-Key and X-Current-Orgid", refs)
+	}
+
+	payload := mustLookup(t, doc, "components", "schemas", "ScheduleClaimPayload").(map[string]any)
+	if got := sequenceStrings(payload["required"]); !reflect.DeepEqual(got, []string{"schedule", "connectionId"}) {
+		t.Errorf("ScheduleClaimPayload required = %v", got)
+	}
+	if got := payload["additionalProperties"]; got != false {
+		t.Errorf("ScheduleClaimPayload additionalProperties = %v, want false", got)
+	}
+	props := payload["properties"].(map[string]any)
+	if got := props["schedule"].(map[string]any)["$ref"]; got != "#/components/schemas/SchedulePayload" {
+		t.Errorf("ScheduleClaimPayload.schedule = %v, want the createSchedule body", got)
+	}
+	for _, name := range []string{"organizationId", "claimantUserId", "status", "resourceType", "resourceId"} {
+		if _, has := props[name]; has {
+			t.Errorf("ScheduleClaimPayload must not carry server-managed or implied %q", name)
+		}
+	}
+	answer := mustLookup(t, doc, "components", "schemas", "ScheduleClaim").(map[string]any)
+	if got := sequenceStrings(answer["required"]); !reflect.DeepEqual(got, []string{"schedule", "claim"}) {
+		t.Errorf("ScheduleClaim required = %v", got)
+	}
+	if got := answer["additionalProperties"]; got != false {
+		t.Errorf("ScheduleClaim additionalProperties = %v, want false", got)
+	}
+	if got := answer["properties"].(map[string]any)["claim"].(map[string]any)["$ref"]; got != "../claim/api.yml#/components/schemas/Claim" {
+		t.Errorf("ScheduleClaim.claim = %v, want the claim construct's Claim", got)
 	}
 }

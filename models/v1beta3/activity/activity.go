@@ -14,6 +14,7 @@ import (
 const (
 	ActivityKindComment    ActivityKind = "comment"
 	ActivityKindPost       ActivityKind = "post"
+	ActivityKindRelease    ActivityKind = "release"
 	ActivityKindSubmission ActivityKind = "submission"
 	ActivityKindVideo      ActivityKind = "video"
 )
@@ -22,6 +23,7 @@ const (
 const (
 	ActivityPayloadKindComment    ActivityPayloadKind = "comment"
 	ActivityPayloadKindPost       ActivityPayloadKind = "post"
+	ActivityPayloadKindRelease    ActivityPayloadKind = "release"
 	ActivityPayloadKindSubmission ActivityPayloadKind = "submission"
 	ActivityPayloadKindVideo      ActivityPayloadKind = "video"
 )
@@ -30,6 +32,7 @@ const (
 const (
 	Comment    Kind = "comment"
 	Post       Kind = "post"
+	Release    Kind = "release"
 	Submission Kind = "submission"
 	Video      Kind = "video"
 )
@@ -46,7 +49,7 @@ type ActivitiesPayload struct {
 	Activities []ActivityPayload `json:"activities" yaml:"activities"`
 }
 
-// Activity A post, video, submission or comment of a subject, with its latest figures. Stored in
+// Activity A post, video, submission, comment or release of a subject, with its latest figures. Stored in
 // `activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,
 // `platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the
 // activity's readings, so ranking posts never reads `activity_readings`.
@@ -60,10 +63,10 @@ type Activity struct {
 	// SubjectId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	SubjectID core.Uuid `db:"subject_id" json:"subjectId" yaml:"subjectId"`
 
-	// PlatformRef The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`.
+	// PlatformRef The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>` or, for a release, `github:release:<repository id>:<release id>`.
 	PlatformRef string `db:"platform_ref" json:"platformRef" yaml:"platformRef"`
 
-	// Kind What the activity is. A message is a `post`.
+	// Kind What the activity is. A message is a `post`; a published release of a repository is a `release`.
 	Kind ActivityKind `db:"kind" json:"kind" yaml:"kind"`
 
 	// PublishedAt When the activity was published; null when the source does not say.
@@ -78,6 +81,27 @@ type Activity struct {
 	// Link Address of the post, for display; omitted when unknown.
 	Link *string `db:"link" json:"link,omitempty" yaml:"link,omitempty"`
 
+	// PostType The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept.
+	PostType *string `db:"post_type" json:"postType" yaml:"postType"`
+
+	// PostedBy Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept.
+	PostedBy *string `db:"posted_by" json:"postedBy" yaml:"postedBy"`
+
+	// Audience The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept.
+	Audience *string `db:"audience" json:"audience" yaml:"audience"`
+
+	// ContentType The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept.
+	ContentType *string `db:"content_type" json:"contentType" yaml:"contentType"`
+
+	// ContentRow The content row the activity matched; null until a match is recorded, then the last matched row is kept.
+	ContentRow *int `db:"content_row" json:"contentRow" yaml:"contentRow"`
+
+	// ContentProfile The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept.
+	ContentProfile *string `db:"content_profile" json:"contentProfile" yaml:"contentProfile"`
+
+	// SourceFile The export file the activity was read from; empty when it did not come from a file export.
+	SourceFile *string `db:"source_file" json:"sourceFile,omitempty" yaml:"sourceFile,omitempty"`
+
 	// LatestValues Each figure's value in the newest reading that carries it; empty before the first reading.
 	LatestValues core.Map `db:"latest_values" json:"latestValues" yaml:"latestValues"`
 
@@ -87,7 +111,7 @@ type Activity struct {
 	UpdatedAt         core.Time  `db:"updated_at" json:"updatedAt" yaml:"updatedAt"`
 }
 
-// ActivityKind What the activity is. A message is a `post`.
+// ActivityKind What the activity is. A message is a `post`; a published release of a repository is a `release`.
 type ActivityKind string
 
 // ActivityPage One cursor page of activities.
@@ -104,20 +128,41 @@ type ActivityPage struct {
 
 // ActivityPayload One activity to write, upserted by (`subjectId`, `platformRef`). Its latest figures come from its readings and are not client-settable.
 type ActivityPayload struct {
+	// Audience The audience the activity was shown to, as named by the platform or export; omitted or null keeps the stored value.
+	Audience *string `db:"audience" json:"audience,omitempty" yaml:"audience,omitempty"`
+
 	// ContentItemId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	ContentItemID *core.Uuid `db:"content_item_id" json:"contentItemId,omitempty" yaml:"contentItemId,omitempty"`
 
-	// Kind What the activity is. A message is a `post`.
+	// ContentProfile The profile whose promotion link matched, for an activity shared by several profiles; omitted or null keeps the stored value.
+	ContentProfile *string `db:"content_profile" json:"contentProfile,omitempty" yaml:"contentProfile,omitempty"`
+
+	// ContentRow The content row the activity matched; omitted or null keeps the stored value.
+	ContentRow *int `db:"content_row" json:"contentRow,omitempty" yaml:"contentRow,omitempty"`
+
+	// ContentType The content type of the activity as named by the platform or export; omitted or null keeps the stored value.
+	ContentType *string `db:"content_type" json:"contentType,omitempty" yaml:"contentType,omitempty"`
+
+	// Kind What the activity is. A message is a `post`; a published release of a repository is a `release`.
 	Kind ActivityPayloadKind `db:"kind" json:"kind" yaml:"kind"`
 
 	// Link Address of the post, for display; omitted when unknown.
 	Link *string `db:"link" json:"link,omitempty" yaml:"link,omitempty"`
 
-	// PlatformRef The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`.
+	// PlatformRef The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>` or, for a release, `github:release:<repository id>:<release id>`.
 	PlatformRef string `db:"platform_ref" json:"platformRef" yaml:"platformRef"`
+
+	// PostType The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value.
+	PostType *string `db:"post_type" json:"postType,omitempty" yaml:"postType,omitempty"`
+
+	// PostedBy Who posted the activity, as the platform or export names them; omitted or null keeps the stored value.
+	PostedBy *string `db:"posted_by" json:"postedBy,omitempty" yaml:"postedBy,omitempty"`
 
 	// PublishedAt When the activity was published; null when the source does not say.
 	PublishedAt *core.NullTime `db:"published_at" json:"publishedAt,omitempty" yaml:"publishedAt,omitempty"`
+
+	// SourceFile The export file the activity was read from; empty when it did not come from a file export.
+	SourceFile *string `db:"source_file" json:"sourceFile,omitempty" yaml:"sourceFile,omitempty"`
 
 	// SubjectId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	SubjectID core.Uuid `db:"subject_id" json:"subjectId" yaml:"subjectId"`
@@ -126,7 +171,7 @@ type ActivityPayload struct {
 	Title *string `db:"title" json:"title,omitempty" yaml:"title,omitempty"`
 }
 
-// ActivityPayloadKind What the activity is. A message is a `post`.
+// ActivityPayloadKind What the activity is. A message is a `post`; a published release of a repository is a `release`.
 type ActivityPayloadKind string
 
 // ContentItemId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.

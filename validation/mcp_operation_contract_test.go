@@ -349,7 +349,7 @@ func TestSharedHeaderParameters(t *testing.T) {
 			}
 		}
 	})
-	if want := map[string]bool{"insertContentItem": true, "createSchedule": true}; !reflect.DeepEqual(idempotentOps, want) {
+	if want := map[string]bool{"insertContentItem": true, "createSchedule": true, "createScheduleClaim": true}; !reflect.DeepEqual(idempotentOps, want) {
 		t.Errorf("Idempotency-Key operations = %v, want exactly %v", sortedBoolKeys(idempotentOps), sortedBoolKeys(want))
 	}
 	for id := range hostedMcpTools() {
@@ -360,12 +360,13 @@ func TestSharedHeaderParameters(t *testing.T) {
 }
 
 // A retry that arrives while the first request with its key is still being
-// processed answers 409 with the distinct in-flight body, and both operations
-// that take Idempotency-Key declare it. createSchedule declares its own
-// CreateConflict, the shared in-flight body or the shared organization
-// selection body. insertContentItem declares its own InsertConflict, which is
-// the shared in-flight body or its content-specific permanent conflicts, so a
-// client tells the cases apart by code.
+// processed answers 409 with the distinct in-flight body, and all three
+// operations that take Idempotency-Key declare it. createScheduleClaim declares
+// ScheduleClaimConflict: the same two core bodies plus a claim refusal.
+// createSchedule declares its own CreateConflict, the shared in-flight body or
+// the shared organization selection body. insertContentItem declares its own
+// InsertConflict, which is the shared in-flight body or its content-specific
+// permanent conflicts, so a client tells the cases apart by code.
 func TestIdempotencyKeyInFlightIsDeclared(t *testing.T) {
 	root := repoRootDir(t)
 	core := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta2/core/api.yml"))
@@ -426,6 +427,21 @@ func TestIdempotencyKeyInFlightIsDeclared(t *testing.T) {
 	wantScheduleRefs := []string{"../../v1beta2/core/api.yml#/components/schemas/IdempotencyKeyInFlightError", "../../v1beta2/core/api.yml#/components/schemas/OrganizationSelectionRequiredError"}
 	if !reflect.DeepEqual(scheduleRefs, wantScheduleRefs) {
 		t.Errorf("schedule CreateConflict oneOf refs = %v, want %v", scheduleRefs, wantScheduleRefs)
+	}
+
+	// createScheduleClaim: the same two core bodies, referenced, and the claim
+	// refusal for a schedule that may not be taken now.
+	if got := mustValue(mustLookup(t, schedule, "paths", "/api/schedules/claims", "post", "responses", "409"), "$ref"); got != "#/components/responses/ScheduleClaimConflict" {
+		t.Errorf("createScheduleClaim 409 $ref = %v, want ScheduleClaimConflict", got)
+	}
+	claimBranches, _ := mustLookup(t, schedule, "components", "responses", "ScheduleClaimConflict", "content", "application/json", "schema", "oneOf").([]any)
+	var claimRefs []string
+	for _, branch := range claimBranches {
+		claimRefs = append(claimRefs, fmt.Sprint(mustValue(branch, "$ref")))
+	}
+	wantClaimRefs := append(append([]string{}, wantScheduleRefs...), "../../v1beta2/core/api.yml#/components/schemas/MeshkitError")
+	if !reflect.DeepEqual(claimRefs, wantClaimRefs) {
+		t.Errorf("ScheduleClaimConflict oneOf refs = %v, want %v", claimRefs, wantClaimRefs)
 	}
 }
 

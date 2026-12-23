@@ -595,12 +595,15 @@ organization.
 ## `Idempotency-Key`
 
 `components.parameters.idempotencyKey` in `v1beta2/core/api.yml` is an
-optional header on `insertContentItem` and `createSchedule`. The server keeps
+optional header on `insertContentItem`, `createSchedule` and `createScheduleClaim`. The server keeps
 the organization, the user, the key, a hash of the request and the final
 response for 24 hours. Only a final response that is not a `5xx` is stored:
 
 - the same key with the same request hash returns the stored response and
-  creates nothing again;
+  creates nothing again. For `createScheduleClaim` a successful first call stores
+  its `201`, so the claim it carries is a snapshot of that moment: it may since
+  have been renewed, released or expired, and `getScheduleById` reads the live
+  claim;
 - the same key with a different request hash answers `422` and creates nothing;
 - a retry with the same key that arrives while the first request with that key
   is still being processed answers `409` and creates nothing; once the first
@@ -643,9 +646,10 @@ in-flight case by that `code`.
   other `409`: `row_number_taken` for a `rowNumber` a live item holds. The
   in-flight code is distinct from it.
 
-Both operations declare the `422` and the `409` responses. A test pins that
-only those two operations declare the header, that both declare the `409`, and
-that the in-flight code is declared on both and is distinct from the permanent
+All three operations declare the `422` and the `409` responses; the
+`createScheduleClaim` `409` is `ScheduleClaimConflict`. A test pins that only
+those three operations declare the header, that each declares the `409`, and
+that the in-flight code is declared on each and is distinct from the permanent
 insert codes.
 
 ## Tool errors

@@ -81,10 +81,13 @@ Always run `make build`, `go test ./...`, and `npm run build` before committing 
   has merged. `treehouse status` lists the pool. Never make one with `git worktree add` or a
   second clone.
 - **Land every change through no-mistakes.** Commit in
-  the worktree, then run `no-mistakes axi run --intent "<goal>"` (a clone without a
-  `no-mistakes` remote needs `no-mistakes init` once). `no-mistakes axi status` shows the step
-  and its findings, and `no-mistakes axi respond` answers a review gate. The pipeline reviews,
-  tests, pushes and opens the pull request. Drive it with the vendored skill at
+  the worktree, then run `node build/no-mistakes.js axi run --intent "<goal>"` (a worktree
+  that `no-mistakes status` reports as not initialized needs `node build/no-mistakes.js init`
+  once). Run every `no-mistakes` command through `node build/no-mistakes.js`: it sends the run to
+  this worktree's own gate, where the bare command can send it to another worktree's (see
+  [`docs/schema-tooling.md`](docs/schema-tooling.md#running-no-mistakes-from-a-worktree)).
+  `axi status` shows the step and its findings, and `axi respond` answers a review gate. The
+  pipeline reviews, tests, pushes and opens the pull request. Drive it with the vendored skill at
   `.agents/skills/no-mistakes/SKILL.md`. Run as many times as needed. If repeated runs keep
   flagging the same issue, open an issue and hand the pull request to a human. Rerunning does
   not waive the merge gate.

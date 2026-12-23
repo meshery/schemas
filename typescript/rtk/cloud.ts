@@ -5,6 +5,7 @@ export const addTagTypes = [
   "Organization_SMTP_Configuration_OrganizationSmtp",
   "Support_Support",
   "System_API_System",
+  "Usage_Usage",
   "Badge_Badge",
   "credential_credentials",
   "Key_users",
@@ -245,6 +246,10 @@ const injectedRtkApi = api
       sendTestEmail: build.mutation<SendTestEmailApiResponse, SendTestEmailApiArg>({
         query: (queryArg) => ({ url: `/api/system/email/test`, method: "POST", body: queryArg.body }),
         invalidatesTags: ["System_API_System"],
+      }),
+      submitLinkClickCounts: build.mutation<SubmitLinkClickCountsApiResponse, SubmitLinkClickCountsApiArg>({
+        query: (queryArg) => ({ url: `/api/usage/link-clicks`, method: "POST", body: queryArg.body }),
+        invalidatesTags: ["Usage_Usage"],
       }),
       deleteBadgeById: build.mutation<DeleteBadgeByIdApiResponse, DeleteBadgeByIdApiArg>({
         query: (queryArg) => ({ url: `/api/organizations/badges/${queryArg.badgeId}`, method: "DELETE" }),
@@ -3023,6 +3028,18 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["Schedule_schedules"],
       }),
+      createScheduleClaim: build.mutation<CreateScheduleClaimApiResponse, CreateScheduleClaimApiArg>({
+        query: (queryArg) => ({
+          url: `/api/schedules/claims`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "Idempotency-Key": queryArg["Idempotency-Key"],
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Schedule_schedules"],
+      }),
       getScheduleById: build.query<GetScheduleByIdApiResponse, GetScheduleByIdApiArg>({
         query: (queryArg) => ({
           url: `/api/schedules/${queryArg.scheduleId}`,
@@ -4379,6 +4396,36 @@ export type SendTestEmailApiArg = {
     to: string;
     /** Subject line for the test message. A default subject is used when omitted. */
     subject?: string;
+  };
+};
+export type SubmitLinkClickCountsApiResponse = /** status 202 Link click counts accepted */ {
+  /** How many counts were added: always the number of counts in the batch, because a batch is added whole or not at all (any answer other than 202 adds nothing). Counts are added to the stored total for their day, link, surface and install; a resent count is not deduplicated, so a client discards a batch once it is accepted. */
+  accepted: number;
+};
+export type SubmitLinkClickCountsApiArg = {
+  body: {
+    /** Random per-install id: a uuid4 minted once per install and reused, never derived from hardware, an account or a name. It lets the server count how many computers clicked a link, not who they are. It is not an account id and Cloud never joins it to one. */
+    installId: string;
+    /** The client build that produced this batch. */
+    client: {
+      /** The client that produced this batch. */
+      kind: "blowhorn-desktop";
+      /** Client version, for example the app release version. */
+      version: string;
+      /** Release channel the client build belongs to. Kept a free string rather than an enum: channel names are release-process values, and a new channel must not make older clients' batches undecodable. */
+      channel: string;
+    };
+    /** The counts in this batch. A client sends at most one count per day, link and surface. */
+    counts: {
+      /** The calendar day of the clicks, as `YYYY-MM-DD` in the client's local time zone. A date and not a time, so a count does not say when in the day anyone clicked. */
+      day: string;
+      /** Coarse id of the link: `docs:<key>` for a link the client's documentation table names, otherwise `host:<hostname>`. The pattern has no room for a path, a query string, a fragment, a port or a user name (after `host:` only letters, digits, `.` and `-`; after `docs:` only those and `_`), because those can name an account. */
+      linkId: string;
+      /** Where in the client the click came from, for example `popover-link`, `console-link` or `console-tip`. Deliberately a patterned string, not a closed enum: a client names a new surface over time, and a closed enum would make the server reject a whole batch that carries one it does not know yet. Consumers treat an unknown surface as opaque, never as an error. */
+      surface: string;
+      /** How many clicks the client counted for this day, link and surface. A day with no clicks is not sent. */
+      count: number;
+    }[];
   };
 };
 export type DeleteBadgeByIdApiResponse = unknown;
@@ -12114,10 +12161,10 @@ export type ListActivitiesApiResponse = /** status 200 A page of activities */ {
     organizationId: string;
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     subjectId: string;
-    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>` or, for a release, `github:release:<repository id>:<release id>`. */
     platformRef: string;
-    /** What the activity is. A message is a `post`. */
-    kind: "post" | "video" | "submission" | "comment";
+    /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
+    kind: "post" | "video" | "submission" | "comment" | "release";
     /** When the activity was published; null when the source does not say. */
     publishedAt?: string | null;
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
@@ -12126,6 +12173,20 @@ export type ListActivitiesApiResponse = /** status 200 A page of activities */ {
     title?: string;
     /** Address of the post, for display; omitted when unknown. */
     link?: string;
+    /** The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
+    postType?: string | null;
+    /** Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept. */
+    postedBy?: string | null;
+    /** The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept. */
+    audience?: string | null;
+    /** The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept. */
+    contentType?: string | null;
+    /** The content row the activity matched; null until a match is recorded, then the last matched row is kept. */
+    contentRow?: number | null;
+    /** The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept. */
+    contentProfile?: string | null;
+    /** The export file the activity was read from; empty when it did not come from a file export. */
+    sourceFile?: string;
     /** Each figure's value in the newest reading that carries it; empty before the first reading. */
     latestValues: {
       [key: string]: number;
@@ -12174,7 +12235,7 @@ export type ListActivitiesApiArg = {
     | "layer5"
     | "meshery";
   /** Only activities of this kind. */
-  kind?: "post" | "video" | "submission" | "comment";
+  kind?: "post" | "video" | "submission" | "comment" | "release";
   /** Only activities this content item posted. */
   contentItemId?: string;
   /** Only the activity with this identifier on its platform. */
@@ -12201,10 +12262,10 @@ export type UpsertActivitiesApiResponse = /** status 200 The stored activities *
     organizationId: string;
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     subjectId: string;
-    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>` or, for a release, `github:release:<repository id>:<release id>`. */
     platformRef: string;
-    /** What the activity is. A message is a `post`. */
-    kind: "post" | "video" | "submission" | "comment";
+    /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
+    kind: "post" | "video" | "submission" | "comment" | "release";
     /** When the activity was published; null when the source does not say. */
     publishedAt?: string | null;
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
@@ -12213,6 +12274,20 @@ export type UpsertActivitiesApiResponse = /** status 200 The stored activities *
     title?: string;
     /** Address of the post, for display; omitted when unknown. */
     link?: string;
+    /** The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
+    postType?: string | null;
+    /** Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept. */
+    postedBy?: string | null;
+    /** The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept. */
+    audience?: string | null;
+    /** The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept. */
+    contentType?: string | null;
+    /** The content row the activity matched; null until a match is recorded, then the last matched row is kept. */
+    contentRow?: number | null;
+    /** The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept. */
+    contentProfile?: string | null;
+    /** The export file the activity was read from; empty when it did not come from a file export. */
+    sourceFile?: string;
     /** Each figure's value in the newest reading that carries it; empty before the first reading. */
     latestValues: {
       [key: string]: number;
@@ -12233,10 +12308,10 @@ export type UpsertActivitiesApiArg = {
     activities: {
       /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
       subjectId: string;
-      /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+      /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>` or, for a release, `github:release:<repository id>:<release id>`. */
       platformRef: string;
-      /** What the activity is. A message is a `post`. */
-      kind: "post" | "video" | "submission" | "comment";
+      /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
+      kind: "post" | "video" | "submission" | "comment" | "release";
       /** When the activity was published; null when the source does not say. */
       publishedAt?: string | null;
       /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
@@ -12245,6 +12320,20 @@ export type UpsertActivitiesApiArg = {
       title?: string;
       /** Address of the post, for display; omitted when unknown. */
       link?: string;
+      /** The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value. */
+      postType?: string | null;
+      /** Who posted the activity, as the platform or export names them; omitted or null keeps the stored value. */
+      postedBy?: string | null;
+      /** The audience the activity was shown to, as named by the platform or export; omitted or null keeps the stored value. */
+      audience?: string | null;
+      /** The content type of the activity as named by the platform or export; omitted or null keeps the stored value. */
+      contentType?: string | null;
+      /** The content row the activity matched; omitted or null keeps the stored value. */
+      contentRow?: number | null;
+      /** The profile whose promotion link matched, for an activity shared by several profiles; omitted or null keeps the stored value. */
+      contentProfile?: string | null;
+      /** The export file the activity was read from; empty when it did not come from a file export. */
+      sourceFile?: string;
     }[];
   };
 };
@@ -12813,10 +12902,10 @@ export type ListAnalyticsTakeOutApiResponse = /** status 200 A page of one table
     organizationId: string;
     /** The measured subject (`metric_subjects.id`). */
     subjectId: string;
-    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>` or, for a release, `github:release:<repository id>:<release id>`. */
     platformRef: string;
-    /** What the activity is. A message is a `post`. */
-    kind: "post" | "video" | "submission" | "comment";
+    /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
+    kind: "post" | "video" | "submission" | "comment" | "release";
     /** When the activity was published; null when the source does not say. */
     publishedAt?: string | null;
     /** The organization's content item that posted it (`content_items.id`); omitted for an activity made outside the queue. */
@@ -12825,6 +12914,20 @@ export type ListAnalyticsTakeOutApiResponse = /** status 200 A page of one table
     title?: string;
     /** Address of the post, for display; omitted when unknown. */
     link?: string;
+    /** The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
+    postType?: string | null;
+    /** Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept. */
+    postedBy?: string | null;
+    /** The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept. */
+    audience?: string | null;
+    /** The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept. */
+    contentType?: string | null;
+    /** The content row the activity matched; null until a match is recorded, then the last matched row is kept. */
+    contentRow?: number | null;
+    /** The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept. */
+    contentProfile?: string | null;
+    /** The export file the activity was read from; empty when it did not come from a file export. */
+    sourceFile?: string;
     /** Each figure's value in the newest reading that carries it; empty before the first reading. */
     latestValues: {
       [key: string]: number;
@@ -28079,6 +28182,15 @@ export type GetProviderCapabilitiesApiResponse = /** status 200 The capabilities
       overLimit: boolean;
     };
   };
+  /** Path that accepts anonymous failure diagnostics, for example `/api/diagnostics/failures` (`v1beta1/diagnostics`). Absent when the provider does not serve it.
+   */
+  diagnosticsEndpoint?: string;
+  /** Path that accepts anonymous support requests, for example `/api/support/anonymous` (`v1beta1/support`). Absent when the provider does not serve it.
+   */
+  supportEndpoint?: string;
+  /** Path that accepts anonymous link click counts, for example `/api/usage/link-clicks` (`v1beta1/usage`). Authenticated by the `X-Client-Key` pre-shared key alone. Absent when the provider does not serve it, and a client then sends no counts and keeps no queue for it. Added in contract 1.3. A path relative to the provider's base URL, never an absolute or protocol-relative URL: a client sends the `X-Client-Key` to it, so a client resolves it against the base URL it fetched the document from and sends the key nowhere else.
+   */
+  usageEndpoint?: string;
   /** Extension points; shape owned by the provider. */
   extensions?: {
     [key: string]: any;
@@ -29354,6 +29466,578 @@ export type CreateScheduleApiArg = {
         visibility is preserved.
          */
     visibility?: "public" | "org" | "private";
+  };
+};
+export type CreateScheduleClaimApiResponse = /** status 201 Schedule created and claimed */ {
+  /** Server-returned schedule. A schedule is a job: an action to run, what it
+    acts on (`targetType`, `targetId`) and its parameters, when it is due
+    (`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and
+    its outcome. Schedules belong to an organization and may be linked to a
+    workspace. A worker takes a schedule through the generic `claim`
+    construct (`POST /api/claims` with `resourceType` `schedule`), or creates
+    and claims one in a single call with `POST /api/schedules/claims`. While the claim is live no other worker
+    can take the schedule, and a claim past its `expiresAt` is stale so the
+    schedule is claimable again. Releasing the claim records the run's
+    outcome on the schedule in the same transaction (see `status`,
+    `lastOutcome` and `lastOutcomeEventId`). The `claim` and the status
+    values `assigned`, `claimed` and `running` are server-managed; taking the
+    claim sets `running`. Pausing is data, not an operation: a client sets
+    `paused` (and optionally `pauseReason`) on create or update, and the
+    server records `pausedAt` and `pausedBy`. Cancelling is data too: a
+    client sets `status` `cancelled`, and the schedule is never claimed
+    again until it is re-armed. Server-managed fields are absent from
+    SchedulePayload, so a write that carries one is refused
+    (docs/schedule-contract.md).
+     */
+  schedule: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    workspaceId?: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    createdBy?: string;
+    /** Human-readable name for the schedule. */
+    name: string;
+    /** The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid.
+     */
+    action: string;
+    /** Type of the resource the schedule acts on, named the way a claim's
+        `resourceType` is (lowercase snake_case construct name, for example
+        `content_item` or `profile`). A server verifies the target types it
+        serves and refuses others with 400. Set together with `targetId` or
+        not at all.
+         */
+    targetType?: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    targetId?: string;
+    /** The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here.
+     */
+    params?: {
+      /** The schedule's activity number: assigned by the server in the
+            create transaction (one more than the highest number the
+            organization's schedules have used, soft-deleted ones included)
+            and unique among the live schedules of the organization. Never
+            client-settable and never changed by an update.
+             */
+      rowNumber: number;
+      /** Name of the publishing profile the action runs as. */
+      profile?: string;
+      /** The platform a schedule's action runs on. `all` runs it on every
+            platform the action supports; an omitted `params.platform` reads as
+            `all`. `tiktok` is accepted for `post` only. Which platforms each
+            action accepts is the `x-platforms` map on `ScheduleAction`.
+             */
+      platform?:
+        | "all"
+        | "bluesky"
+        | "github"
+        | "hn"
+        | "layer5"
+        | "linkedin"
+        | "meshery"
+        | "reddit"
+        | "slack"
+        | "x"
+        | "youtube"
+        | "tiktok";
+      /** How the desktop app drives the browser for the run. `default` (the
+            value an omitted `params.driverMode` reads as) lets the app choose.
+             */
+      driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
+      /** The action's own options, in camelCase; the posting client maps
+            each key to its command's flag (`olderThan` to `--older-than`).
+            This schema is the union of every action's keys; the keys one
+            action accepts, and the ones it requires, are the component
+            `x-args-schema` names for it on `ScheduleAction`, and a server
+            refuses a key the action does not accept with 400. The run's Posture
+            and visibility are not arguments: they are the schedule's `posture`
+            and `visibility`.
+             */
+      args?: {
+        /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+        target?: string;
+        /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
+        amplify?: string;
+        /** The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
+        message?: string;
+        /** The page `invite` invites connections to follow. */
+        page?: string;
+        /** Where `invite` finds the people to invite. The client's default is `scrape`. */
+        source?: string;
+        /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
+        limit?: number;
+        /** For `withdraw`, the age in days an invitation must exceed. */
+        olderThan?: number;
+        /** For `analytics`, how many days back to collect. */
+        lookback?: number;
+        /** How many roster entries `connect` or `reconcile` samples. */
+        sample?: number;
+        /** For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
+        apply?: boolean;
+        /** For `connect`, reconcile the roster first. */
+        reconcile?: boolean;
+        /** File name of a connections export in the desktop app's own data
+                folder, where the app resolves it. A name only: a path (a `/` or
+                `\`, or a leading `.`) is refused, so a write cannot point the app
+                at any other file on the computer that runs the schedule.
+                 */
+        connections?: string;
+        /** Comma-separated accounts or items the run leaves alone. */
+        exclude?: string;
+        /** Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
+        headless?: boolean;
+        /** Write a detailed run log. */
+        verbose?: boolean;
+        /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+        query?: string;
+        /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+        subreddit?: string;
+        /** The order a `watch` ranks results in. The posting client reads `top`
+                or `latest` on every platform, and `latest` when it is left out; its
+                Reddit and GitHub searches refuse any other value.
+                 */
+        sort?: "top" | "latest";
+        /** The time window of a `watch` on `platform` `reddit` that sorts by
+                `top`. A write that sets it with any other platform, or without
+                `sort` `top`, is refused with 400.
+                 */
+        window?: "hour" | "day" | "week" | "month" | "year" | "all";
+        /** Deprecated and ignored: it grants nothing and withholds nothing.
+                Still accepted so existing clients are not refused, and slated
+                for removal in a later API version. Whether Reddit is read is
+                decided by the Read Reddit permission key (scope `platforms:read`)
+                alone; see docs/schedule-contract.md.
+                 */
+        redditConsent?: boolean;
+      };
+      /** Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
+      heldMaxRetries?: number;
+    };
+    /** Whether the schedule is eligible to run. A disabled schedule is never claimed. */
+    enabled: boolean;
+    /** Time the schedule first becomes due. */
+    runAt?: string | null;
+    /** Next time the schedule becomes due. Null when it is never due again. */
+    nextRunAt?: string | null;
+    /** How the schedule repeats once it has run. Empty, `once` and `none`
+        mean run once. `hourly` repeats every hour; `daily`, `weekly` and
+        `monthly` repeat at the same wall-clock time one calendar day, week
+        or month later in the schedule's `timezone`, so a daily schedule
+        keeps its local time across daylight-saving changes. `every:<n>`
+        repeats every `n` minutes (1 to 999999). Occurrences are counted
+        from `runAt` (else from the current `nextRunAt`); the next due time
+        is the first occurrence after the run is released, so missed runs
+        are not replayed.
+         */
+    recurrence?: string;
+    /** IANA time zone name (for example `UTC` or `America/Chicago`) in which
+        `daily`, `weekly` and `monthly` recurrences keep their wall-clock
+        time. Instants (`runAt`, `nextRunAt`) are always absolute. The server
+        refuses a name it does not know with 400.
+         */
+    timezone: string;
+    /** Lifecycle status of a schedule. `pending`: created, not yet
+        due-scheduled. `scheduled`: waiting for its due time. `assigned`:
+        designated for a particular worker but not yet claimed. `claimed`: a
+        worker holds the claim and has not started. `running`: a worker
+        took the claim (the claim sets it) and has not released it; once
+        that claim is stale the schedule is claimable again whatever its
+        stored `running`. `retrying`: the last attempt failed and
+        another is due. `completed` and `failed` are terminal for a run-once
+        schedule; a recurring schedule returns to `scheduled` when its claim
+        is released. `cancelled` is set by a client (it needs the Cancel
+        schedule key) or by a run-once release with a `cancelled` outcome; a
+        cancelled schedule is never claimed until a client re-arms it with
+        `scheduled`.
+         */
+    status:
+      | "pending"
+      | "scheduled"
+      | "assigned"
+      | "claimed"
+      | "running"
+      | "retrying"
+      | "completed"
+      | "failed"
+      | "cancelled";
+    /** Attempts already retried for the current run. */
+    retryCount: number;
+    /** Maximum retries before the run is marked failed. */
+    maxRetries: number;
+    /** Minutes to wait before a retry becomes due. */
+    retryDelayMinutes?: number;
+    /** Time the most recent attempt ended (the release time of its claim). Server-managed. */
+    lastRunAt?: string | null;
+    /** Error reported by the most recent attempt; empty after a successful one. Server-managed. */
+    lastError?: string;
+    /** The schedule's live claim, when one is held. A read-only view of the claim construct; omitted when the schedule is unclaimed. */
+    claim?: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      id: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      organizationId: string;
+      /** Type of the claimed resource, the construct name in snake_case, for example `content_item` or `schedule`. */
+      resourceType: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      resourceId: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      claimantConnectionId?: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      claimantUserId?: string;
+      /** Lifecycle of the claim. `active` while held, `released` once the holder (or a member allowed to release it) lets it go, `expired` once `expiresAt` passed without a renewal or the holding connection was deleted. Expiry is evaluated when the claim is read, so a claim never reads `active` past its `expiresAt`.
+       */
+      status: "active" | "released" | "expired";
+      /** Time the claim was taken. */
+      claimedAt: string;
+      /** Time the claim lapses unless the holder renews it. Always set by the server; a claim past this time is stale. */
+      expiresAt: string;
+      /** Time of the last renewal. Null until the claim is first renewed. */
+      renewedAt?: string | null;
+      /** Time the claim was released. Null while the claim is active or after it expired. */
+      releasedAt?: string | null;
+      /** What the releaser reported when the claim was released: `completed` when the work behind it finished, `failed` when it was attempted and did not succeed, `cancelled` when it was let go without the work being done (including a release by another member). Omitted while the claim is active and on an expired claim.
+       */
+      outcome?: "completed" | "failed" | "cancelled";
+      /** Error reported with a `failed` outcome. Omitted otherwise. */
+      outcomeError?: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      outcomeEventId?: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      releasedBy?: string;
+      /** Timestamp of claim creation. */
+      createdAt: string;
+      /** Timestamp of last claim modification. */
+      updatedAt: string;
+    };
+    /** Time the schedule was paused. Null when the schedule is not paused. Server-managed. */
+    pausedAt?: string | null;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    pausedBy?: string;
+    /** Reason given for pausing the schedule, set with `paused` on create or update. Empty when not paused. */
+    pauseReason?: string;
+    /** Timestamp of schedule creation. */
+    createdAt: string;
+    /** Timestamp of last schedule modification. */
+    updatedAt: string;
+    /** Timestamp when the schedule was soft-deleted. Null while live. */
+    deletedAt?: string | null;
+    /** Optional Posture this schedule runs under, resolved above the
+        profile x platform resolution and below an explicit per-run flag.
+        Omitted when the schedule has no override: it then runs under whatever
+        profile x platform, configuration, environment, account or default
+        resolves to, exactly as before. Any value outside the Posture
+        enum is refused with 400.
+         */
+    posture?: "cautious" | "standard" | "brisk";
+    /** Visibility of the schedule: `public` (the default) allows completed runs
+        to appear on the unauthenticated public activity feed (subject to user
+        preferences), `org` restricts visibility to members of the schedule's
+        organization, and `private` restricts it to the schedule owner.
+         */
+    visibility: "public" | "org" | "private";
+    /** Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
+     */
+    dryRun?: boolean;
+    /** OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.
+     */
+    createdByClient?: string;
+    /** The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
+     */
+    lastOutcome?: "completed" | "failed" | "cancelled";
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    lastOutcomeEventId?: string;
+  };
+  /** The active claim the connection holds on the schedule. */
+  claim: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** Type of the claimed resource, the construct name in snake_case, for example `content_item` or `schedule`. */
+    resourceType: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    resourceId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    claimantConnectionId?: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    claimantUserId?: string;
+    /** Lifecycle of the claim. `active` while held, `released` once the holder (or a member allowed to release it) lets it go, `expired` once `expiresAt` passed without a renewal or the holding connection was deleted. Expiry is evaluated when the claim is read, so a claim never reads `active` past its `expiresAt`.
+     */
+    status: "active" | "released" | "expired";
+    /** Time the claim was taken. */
+    claimedAt: string;
+    /** Time the claim lapses unless the holder renews it. Always set by the server; a claim past this time is stale. */
+    expiresAt: string;
+    /** Time of the last renewal. Null until the claim is first renewed. */
+    renewedAt?: string | null;
+    /** Time the claim was released. Null while the claim is active or after it expired. */
+    releasedAt?: string | null;
+    /** What the releaser reported when the claim was released: `completed` when the work behind it finished, `failed` when it was attempted and did not succeed, `cancelled` when it was let go without the work being done (including a release by another member). Omitted while the claim is active and on an expired claim.
+     */
+    outcome?: "completed" | "failed" | "cancelled";
+    /** Error reported with a `failed` outcome. Omitted otherwise. */
+    outcomeError?: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    outcomeEventId?: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    releasedBy?: string;
+    /** Timestamp of claim creation. */
+    createdAt: string;
+    /** Timestamp of last claim modification. */
+    updatedAt: string;
+  };
+};
+export type CreateScheduleClaimApiArg = {
+  /** Client-chosen key that makes a create safe to retry. The server keeps the organization, the user, the key, a hash of the request and the final response for 24 hours. Only a final response that is not a 5xx is stored. The server answers a 5xx only after it has rolled back the write; a 5xx it answers is not stored and releases the key's claim, so a retry with the same key is processed as new. A response the server has committed is final and is stored, even if a gateway in front of the server later fails the client's connection. A retry with the same key and the same request hash returns the stored response without creating anything again. A retry with the same key and a different request hash answers 422 and creates nothing. A retry with the same key that arrives while the earlier request with that key is still being processed answers 409 with the body `code` `idempotency_key_in_flight` and creates nothing. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new. Precedence: while the first request with a key is in flight, every retry with that key answers 409 whatever its body; only once the first request has finished does a retry with a different body answer 422. The in-flight claim of a request that never finished expires 24 hours after it was taken, the same TTL as the stored response; no shorter in-flight lease applies. A retry after that expiry is processed as new. Omitted, the create is not deduplicated. Use a fresh random value (a UUID) per intended create. */
+  "Idempotency-Key"?: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** Payload for creating or updating a schedule. Contains only
+        client-settable fields; the owning `organizationId`, `createdBy`, the
+        claim, `pausedAt`, `pausedBy`, `lastRunAt`, `lastError` and the
+        timestamps are server-managed and refused as unknown fields, as are
+        `createdByClient`, `lastOutcome`, `lastOutcomeEventId` and
+        `params.rowNumber`. Pausing is a field, not an operation: `paused`
+        pauses or resumes the schedule. `status` accepts only `pending`,
+        `scheduled` and `cancelled` here (otherwise 400); the other values
+        are set by the server as the schedule is claimed and released.
+        `expectedUpdatedAt` is a precondition, not a stored field.
+         */
+    schedule: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      id?: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      workspaceId?: string;
+      /** Human-readable name for the schedule. */
+      name: string;
+      /** The command the posting client runs when it holds the schedule's
+            claim: one of its schedulable commands. Commands that are not here
+            (unfollow, find, star, send, session checks, sign-in) cannot be
+            scheduled. Three maps keyed by action carry the rest of the
+            contract as data: `x-args-schema` names the component schema of the
+            action's `args` (the keys it accepts, their types and the ones it
+            requires), `x-platforms` lists the platforms it may run on (`all`
+            among them where it may run on every platform it supports), and
+            `x-multi-profile` lists the actions whose `params.profile` may be a
+            comma-separated list or `all`; every other action acts as one
+            profile. `x-ad-hoc` marks the ad-hoc engagement schedules, the ones
+            that act on an audience the person did not queue content for: an
+            action mapped to an empty list is always ad-hoc, and an action mapped
+            to argument names is ad-hoc when `args` carries any of them. A server
+            validates a write against these maps, and a live ad-hoc write (not a dry
+            run) follows the approval rule (createSchedule).
+             */
+      action:
+        | "post"
+        | "invite"
+        | "connect"
+        | "accept"
+        | "withdraw"
+        | "reconcile"
+        | "follow"
+        | "comment"
+        | "analytics"
+        | "report"
+        | "watch";
+      /** Type of the resource the schedule acts on (`content_item` or
+            `profile` where the server serves them). Stored and checked, but
+            the posting client does not act on it yet: a `post` schedule
+            posts every approved, due queue item of its profile and platform
+            until the client supports a `content_item` target.
+             */
+      targetType?: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      targetId?: string;
+      /** Client-settable schedule parameters. Sent on a write, it replaces the
+            stored parameters as a whole, except `rowNumber`, which the server
+            assigns on create and keeps on every update; a payload that carries
+            `rowNumber` is refused with 400, as is any other key not listed here.
+            `profile` is required unless the action is `report`, and the server
+            checks `platform` and `args` against the action (`ScheduleAction`).
+            `args.subreddit` and `args.window` are refused with 400 unless
+            `platform` is `reddit`: the posting client refuses them on a Bluesky
+            or GitHub leg before it searches, so a watch on those platforms would
+            never run, and one on `all` (or with no platform) would read only
+            Reddit and fail its other legs on every run.
+             */
+      params?: {
+        /** Name of the publishing profile the action runs as. A
+                comma-separated list or `all` is accepted only for the actions in
+                `x-multi-profile` on `ScheduleAction`. Required unless the action
+                is `report`.
+                 */
+        profile?: string;
+        /** The platform a schedule's action runs on. `all` runs it on every
+                platform the action supports; an omitted `params.platform` reads as
+                `all`. `tiktok` is accepted for `post` only. Which platforms each
+                action accepts is the `x-platforms` map on `ScheduleAction`.
+                 */
+        platform?:
+          | "all"
+          | "bluesky"
+          | "github"
+          | "hn"
+          | "layer5"
+          | "linkedin"
+          | "meshery"
+          | "reddit"
+          | "slack"
+          | "x"
+          | "youtube"
+          | "tiktok";
+        /** How the desktop app drives the browser for the run. `default` (the
+                value an omitted `params.driverMode` reads as) lets the app choose.
+                 */
+        driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
+        /** The action's own options, in camelCase; the posting client maps
+                each key to its command's flag (`olderThan` to `--older-than`).
+                This schema is the union of every action's keys; the keys one
+                action accepts, and the ones it requires, are the component
+                `x-args-schema` names for it on `ScheduleAction`, and a server
+                refuses a key the action does not accept with 400. The run's Posture
+                and visibility are not arguments: they are the schedule's `posture`
+                and `visibility`.
+                 */
+        args?: {
+          /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+          target?: string;
+          /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
+          amplify?: string;
+          /** The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
+          message?: string;
+          /** The page `invite` invites connections to follow. */
+          page?: string;
+          /** Where `invite` finds the people to invite. The client's default is `scrape`. */
+          source?: string;
+          /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
+          limit?: number;
+          /** For `withdraw`, the age in days an invitation must exceed. */
+          olderThan?: number;
+          /** For `analytics`, how many days back to collect. */
+          lookback?: number;
+          /** How many roster entries `connect` or `reconcile` samples. */
+          sample?: number;
+          /** For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
+          apply?: boolean;
+          /** For `connect`, reconcile the roster first. */
+          reconcile?: boolean;
+          /** File name of a connections export in the desktop app's own data
+                    folder, where the app resolves it. A name only: a path (a `/` or
+                    `\`, or a leading `.`) is refused, so a write cannot point the app
+                    at any other file on the computer that runs the schedule.
+                     */
+          connections?: string;
+          /** Comma-separated accounts or items the run leaves alone. */
+          exclude?: string;
+          /** Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
+          headless?: boolean;
+          /** Write a detailed run log. */
+          verbose?: boolean;
+          /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+          query?: string;
+          /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+          subreddit?: string;
+          /** The order a `watch` ranks results in. The posting client reads `top`
+                    or `latest` on every platform, and `latest` when it is left out; its
+                    Reddit and GitHub searches refuse any other value.
+                     */
+          sort?: "top" | "latest";
+          /** The time window of a `watch` on `platform` `reddit` that sorts by
+                    `top`. A write that sets it with any other platform, or without
+                    `sort` `top`, is refused with 400.
+                     */
+          window?: "hour" | "day" | "week" | "month" | "year" | "all";
+          /** Deprecated and ignored: it grants nothing and withholds nothing.
+                    Still accepted so existing clients are not refused, and slated
+                    for removal in a later API version. Whether Reddit is read is
+                    decided by the Read Reddit permission key (scope `platforms:read`)
+                    alone; see docs/schedule-contract.md.
+                     */
+          redditConsent?: boolean;
+        };
+        /** Bookkeeping of the posting client: the schedule's own
+                `maxRetries` while the client raised it for one retry its Posture
+                granted. Written and removed by that client only; other clients
+                leave it out.
+                 */
+        heldMaxRetries?: number;
+      };
+      /** `true` makes every run a rehearsal: the posting client walks the
+            action without acting on any platform and records nothing as
+            done, then releases the claim with the rehearsal's outcome and
+            event. Omitted on create it is false; omitted on update it is
+            kept. A dry-run schedule is never held by the approval rule.
+             */
+      dryRun?: boolean;
+      /** Precondition for an update: the `updatedAt` the schedule carried
+            when it was last read. When it no longer equals the stored
+            `updatedAt` the update is refused with 412 and nothing is
+            written. Ignored on create.
+             */
+      expectedUpdatedAt?: string;
+      /** Whether the schedule is eligible to run. */
+      enabled?: boolean;
+      /** Time the schedule first becomes due. */
+      runAt?: string | null;
+      /** Next time the schedule becomes due. Omitted on create, it defaults to `runAt`; omitted on update, it is kept. Send null for never due again. */
+      nextRunAt?: string | null;
+      /** How the schedule repeats once it has run. Empty, `once` and `none`
+            mean run once. `hourly` repeats every hour; `daily`, `weekly` and
+            `monthly` repeat at the same wall-clock time one calendar day, week
+            or month later in the schedule's `timezone`, so a daily schedule
+            keeps its local time across daylight-saving changes. `every:<n>`
+            repeats every `n` minutes (1 to 999999). Occurrences are counted
+            from `runAt` (else from the current `nextRunAt`); the next due time
+            is the first occurrence after the run is released, so missed runs
+            are not replayed.
+             */
+      recurrence?: string;
+      /** IANA time zone name (for example `UTC` or `America/Chicago`) in which
+            `daily`, `weekly` and `monthly` recurrences keep their wall-clock
+            time. Instants (`runAt`, `nextRunAt`) are always absolute. The server
+            refuses a name it does not know with 400.
+             */
+      timezone?: string;
+      /** The statuses a client may write. `pending` and `scheduled` arm the
+            schedule; `cancelled` ends it without deleting it (moving a schedule
+            into `cancelled` needs the Cancel schedule key). Every other
+            `ScheduleStatus` value is set by the server as the schedule is
+            claimed and released.
+             */
+      status?: "pending" | "scheduled" | "cancelled";
+      /** Retries used so far for the current run, for example 0 to re-arm a schedule. Omitted on update, it is kept. */
+      retryCount?: number;
+      /** Maximum retries before the run is marked failed. */
+      maxRetries?: number;
+      /** Minutes to wait before a retry becomes due. */
+      retryDelayMinutes?: number;
+      /** `true` pauses the schedule so it is never claimed; `false`
+            resumes it. Omit to leave the pause unchanged. The server records
+            `pausedAt` and `pausedBy`.
+             */
+      paused?: boolean;
+      /** Reason for pausing; stored only while `paused` is true and cleared on resume. */
+      pauseReason?: string;
+      /** Optional Posture this schedule runs under, resolved above
+            the profile x platform resolution and below an explicit per-run
+            flag. Omit to inherit: the schedule then runs under whatever
+            profile x platform, configuration, environment, account or
+            default resolves to, exactly as before.
+             */
+      posture?: "cautious" | "standard" | "brisk";
+      /** Visibility of the schedule: `public`, `org`, or `private`.
+            Defaults to `public` on creation. Omitted on update, the existing
+            visibility is preserved.
+             */
+      visibility?: "public" | "org" | "private";
+    };
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    connectionId: string;
+    /** Requested claim duration in minutes; the server applies its default (30) when omitted and may cap it. */
+    durationMinutes?: number;
   };
 };
 export type GetScheduleByIdApiResponse = /** status 200 Schedule response */ {
@@ -33456,6 +34140,7 @@ export const {
   useGetSystemVersionQuery,
   useLazyGetSystemVersionQuery,
   useSendTestEmailMutation,
+  useSubmitLinkClickCountsMutation,
   useDeleteBadgeByIdMutation,
   useGetBadgeByIdQuery,
   useLazyGetBadgeByIdQuery,
@@ -33894,6 +34579,7 @@ export const {
   useListSchedulesQuery,
   useLazyListSchedulesQuery,
   useCreateScheduleMutation,
+  useCreateScheduleClaimMutation,
   useGetScheduleByIdQuery,
   useLazyGetScheduleByIdQuery,
   useUpdateScheduleMutation,
