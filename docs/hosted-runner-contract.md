@@ -67,12 +67,17 @@ computer.
 **Taking is safe to repeat.** While a lease taken by `holder` holds, taking
 again with the same `holder` returns the same runs with the same claim and the
 same token scope, never a second run or claim. A different `holder` is never
-given a schedule whose lease holds.
+given a schedule whose lease holds. Taking again never extends the lease or
+the token's `expiresAt`: the answer keeps the original `leaseExpiresAt`,
+whatever `leaseSeconds` the repeat asks for, so a run cannot be kept past its
+first lease by re-taking it.
 
 `RunnerRunTokenClaims` is everything a token asserts: `memberId`,
 `organizationId`, `scheduleId`, `runnerConnectionId`, `issuedAt`, `expiresAt`
 and `lifetimeSeconds`. The lifetime is at most 1800 seconds (30 minutes) and
-never beyond the claim's own `expiresAt`. The server checks the claims on every
+never beyond the claim's own `expiresAt`. `expiresAt` is the one that
+decides: a checker reads `expiresAt`, and the server always sets
+`lifetimeSeconds` to `expiresAt` minus `issuedAt`, never a mismatched pair. The server checks the claims on every
 call the token makes; the runner never decides whose data a run may read.
 
 ## Run records
