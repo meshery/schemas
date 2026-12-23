@@ -600,8 +600,8 @@ the organization, the user, the key, a hash of the request and the final
 response for 24 hours. Only a final response that is not a `5xx` is stored:
 
 - the same key with the same request hash returns the stored response and
-  creates nothing again. For `createScheduleClaim` the stored response is the
-  first `201`, so the claim it carries is a snapshot of that moment: it may since
+  creates nothing again. For `createScheduleClaim` a successful first call stores
+  its `201`, so the claim it carries is a snapshot of that moment: it may since
   have been renewed, released or expired, and `getScheduleById` reads the live
   claim;
 - the same key with a different request hash answers `422` and creates nothing;
