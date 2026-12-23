@@ -35,8 +35,8 @@ A server that creates the tables must hold to these:
 - `metric_daily` is partitioned by month on `day`, and `activity_readings` by
   month on `readingDate`. OpenAPI cannot express partitioning, so nothing
   generates it.
-- `values` (and `latestValues`) is one JSON document per row, keyed by catalog
-  key. `values` is a reserved word in SQL, so quote the column.
+- `values`, `latestValues` and `topLists` are each one JSON document per row,
+  keyed by catalog key. `values` is a reserved word in SQL, so quote the column.
 
 ## The figure catalog
 
@@ -101,7 +101,8 @@ private contributions, so a chart never stacks them as the total.
 A figure whose catalog `shape` is `topList` is a ranked list of a window, not a
 number, so it is kept in a row's `topLists` document (on `metric_daily`
 and its payload) and never in `values`. Like `values`, the Go type of `topLists`
-is `core.Map`, so it stores as one JSON column; the TypeScript types carry the shape. A row without `shape` is a `number`.
+is `core.Map`, so it stores as one JSON column; the TypeScript types carry the
+shape. A row without `shape` is a `number`.
 A `MetricTopList` carries `windowStart` and `windowEnd` (days), and `entries`,
 at most 10, largest `count` first; an entry is `name`, `count` and, when the
 platform reports one, `uniqueCount`. A top list is a window figure: it never
