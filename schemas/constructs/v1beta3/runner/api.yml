@@ -100,9 +100,10 @@ paths:
         member's consent: a claim the hosted runner holds on the member's
         schedules is released, no run token for it is honored again, and the
         member's schedules run on a client computer from then on. The call is
-        idempotent: it answers `204` and changes nothing when the connection
-        is already deleted, and for an ID that is unknown or is not the
-        caller's own runner connection, so a response never discloses
+        idempotent: it answers `204` and changes nothing when the caller's own
+        runner connection is already deleted, so deleting twice is safe. An
+        ID that is unknown or is not the caller's own runner connection
+        answers `404`, the same for both, so a response never discloses
         another member's connection. `deleteConnection` in turn refuses a
         runner connection with `409`.
       parameters:
@@ -110,9 +111,11 @@ paths:
         - $ref: "#/components/parameters/currentOrgId"
       responses:
         "204":
-          description: The runner connection is deleted, now or earlier.
+          description: The caller's own runner connection is deleted, now or earlier.
         "400":
           $ref: "#/components/responses/400"
+        "404":
+          $ref: "#/components/responses/404"
         "401":
           $ref: "#/components/responses/MeshkitError401"
         "429":
