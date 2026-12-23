@@ -17,7 +17,8 @@ const BRANCH = "feature/pinned";
 const skip = commandExists("git") ? false : "git is not installed";
 
 // The stand-in answers `status` with the text in $STATUS_FILE and
-// `daemon status` with the text in $DAEMON_FILE. `daemon start` records the
+// `daemon status` with the text in $DAEMON_FILE; `status` exits with
+// $STATUS_EXIT when that is set. `daemon start` records the
 // git config entries its environment carries and marks the daemon running. Every other command
 // is a run. Like the real CLI, a run with the daemon down would start it with
 // the run's own environment (exit 3 here), and it hands the current branch to
@@ -26,7 +27,7 @@ const skip = commandExists("git") ? false : "git is not installed";
 const STAND_IN = `#!/bin/sh
 if [ "$1" = "status" ]; then
   cat "$STATUS_FILE"
-  exit 0
+  exit "\${STATUS_EXIT:-0}"
 fi
 if [ "$1 $2" = "daemon status" ]; then
   cat "$DAEMON_FILE"
@@ -40,6 +41,7 @@ fi
 if grep -q "daemon not running" "$DAEMON_FILE"; then
   exit 3
 fi
+git config --get schemas.caller > "$CALLER_FILE"
 head=$(git rev-parse HEAD)
 at=$(git ls-remote no-mistakes "refs/heads/${BRANCH}" | cut -f1)
 if [ "$at" = "$head" ]; then
@@ -102,21 +104,22 @@ function withSharedWorktrees(fn) {
     const statusFile = path.join(root, "status.txt");
     const daemonFile = path.join(root, "daemon.txt");
     const daemonEnvFile = path.join(root, "daemon-env.txt");
+    const callerFile = path.join(root, "caller.txt");
 
     // The two answers of `no-mistakes daemon status` v1.106.1.
-    const env = { ...fixtureEnv, PATH: `${bin}${path.delimiter}${fixtureEnv.PATH}`, STATUS_FILE: statusFile, DAEMON_FILE: daemonFile, DAEMON_ENV_FILE: daemonEnvFile };
-    const run = (statusText, daemonText = "  ● daemon running (pid 1998061)\n") => {
+    const env = { ...fixtureEnv, PATH: `${bin}${path.delimiter}${fixtureEnv.PATH}`, STATUS_FILE: statusFile, DAEMON_FILE: daemonFile, DAEMON_ENV_FILE: daemonEnvFile, CALLER_FILE: callerFile };
+    const run = (statusText, daemonText = "  ● daemon running (pid 1998061)\n", extraEnv = {}) => {
       fs.writeFileSync(statusFile, statusText);
       fs.writeFileSync(daemonFile, daemonText);
       return spawnSync(process.execPath, [WRAPPER, "axi", "run", "--intent", "pinned"], {
         cwd: own.worktree,
         encoding: "utf-8",
-        env,
+        env: { ...env, ...extraEnv },
       });
     };
     const branchesIn = (gate) => git(gate, "for-each-ref", "--format=%(refname)", "refs/heads");
 
-    return fn({ own, other, run, branchesIn, daemonEnvFile });
+    return fn({ own, other, run, branchesIn, daemonEnvFile, callerFile });
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -154,6 +157,42 @@ test("a run is refused, and nothing is pushed, when the remote already has a pus
 
     assert.equal(result.status, 1);
     assert.match(result.stderr, /pushurl is already set/);
+    assert.equal(branchesIn(own.gate), "");
+    assert.equal(branchesIn(other.gate), "");
+  });
+});
+
+test("a run is refused, and nothing is pushed, when status names a gate but fails", { skip }, () => {
+  withSharedWorktrees(({ own, other, run, branchesIn }) => {
+    const result = run(statusNaming(own.worktree, own.gate), undefined, { STATUS_EXIT: "1" });
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /without a pinned gate/);
+    assert.equal(branchesIn(own.gate), "");
+    assert.equal(branchesIn(other.gate), "");
+  });
+});
+
+test("git config the caller passes through the environment still reaches a pinned run", { skip }, () => {
+  withSharedWorktrees(({ own, run, branchesIn, callerFile }) => {
+    const result = run(statusNaming(own.worktree, own.gate), undefined, {
+      GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_KEY_0: "schemas.caller",
+      GIT_CONFIG_VALUE_0: "kept",
+    });
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(fs.readFileSync(callerFile, "utf-8"), "kept\n");
+    assert.equal(branchesIn(own.gate), `refs/heads/${BRANCH}`);
+  });
+});
+
+test("a run is refused when the caller's GIT_CONFIG_COUNT is not a number", { skip }, () => {
+  withSharedWorktrees(({ own, other, run, branchesIn }) => {
+    const result = run(statusNaming(own.worktree, own.gate), undefined, { GIT_CONFIG_COUNT: "2abc" });
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /GIT_CONFIG_COUNT is not a count: 2abc/);
     assert.equal(branchesIn(own.gate), "");
     assert.equal(branchesIn(other.gate), "");
   });

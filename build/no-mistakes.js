@@ -55,7 +55,8 @@ function readOwnGate({ cwd, env }) {
     throw new Error(`could not run \`${TOOL} status\`: ${result.error.message}`);
   }
   const output = `${result.stdout || ""}\n${result.stderr || ""}`.replace(ANSI, "");
-  const match = output.match(/^\s*gate:\s+(\S.*?)\s*$/m);
+  // A failed status is not an answer, whatever words its output holds.
+  const match = result.status === 0 ? output.match(/^\s*gate:\s+(\S.*?)\s*$/m) : null;
   if (match) {
     const gate = match[1];
     if (!fs.existsSync(gate) || !fs.statSync(gate).isDirectory()) {
@@ -63,7 +64,7 @@ function readOwnGate({ cwd, env }) {
     }
     return { gate };
   }
-  if (/not initialized/i.test(output)) {
+  if (result.status === 0 && /not initialized/i.test(output)) {
     return { uninitialized: true };
   }
   throw new Error(
@@ -82,6 +83,9 @@ function ensureDaemon({ cwd, env }) {
     throw new Error(`could not run \`${TOOL} daemon status\`: ${status.error.message}`);
   }
   const output = `${status.stdout || ""}\n${status.stderr || ""}`.replace(ANSI, "");
+  if (status.status !== 0) {
+    throw new Error(`\`${TOOL} daemon status\` failed (exit ${status.status}):\n${output.trim()}`);
+  }
   if (/daemon not running/.test(output)) {
     const start = spawnSync(TOOL, ["daemon", "start"], { cwd, env, stdio: ["ignore", "inherit", "inherit"] });
     if (start.error || start.status !== 0) {
@@ -131,15 +135,26 @@ function refuseOtherPushUrls(gate, context) {
 }
 
 /**
+ * Returns how many git config entries the caller passes through the
+ * environment. git rejects a malformed count; so does this, by name.
+ *
+ * @throws {Error} when GIT_CONFIG_COUNT is not a whole number.
+ */
+function callerConfigCount(env) {
+  const raw = env.GIT_CONFIG_COUNT || "0";
+  if (!/^\d+$/.test(raw)) {
+    throw new Error(`GIT_CONFIG_COUNT is not a count: ${raw}`);
+  }
+  return Number(raw);
+}
+
+/**
  * Returns env plus the git config entries that send every push to, and every
  * read of, the "no-mistakes" remote to gate alone. Entries a caller already
  * passed through GIT_CONFIG_COUNT are kept.
  */
 function pinnedEnv(env, gate, sharedUrls) {
-  const count = Number.parseInt(env.GIT_CONFIG_COUNT || "0", 10);
-  if (!Number.isInteger(count) || count < 0) {
-    throw new Error(`GIT_CONFIG_COUNT is not a count: ${env.GIT_CONFIG_COUNT}`);
-  }
+  const count = callerConfigCount(env);
   const entries = [[`remote.${REMOTE}.pushurl`, gate]];
   for (const url of sharedUrls) {
     if (url !== gate) {
@@ -168,6 +183,7 @@ function main(args) {
     // Before init there is no gate to pin to, and no-mistakes itself refuses
     // every command that would push.
     if (!own.uninitialized) {
+      callerConfigCount(env);
       refuseOtherPushUrls(own.gate, { cwd, env });
       ensureDaemon({ cwd, env });
       childEnv = pinnedEnv(env, own.gate, readRemoteValues("url", { cwd, env }));
