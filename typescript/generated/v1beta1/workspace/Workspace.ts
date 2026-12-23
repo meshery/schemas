@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Get all workspaces
-         * @description Gets all workspaces accessible to the current user.
+         * @description Gets all workspaces accessible to the current user. When a named organization is supplied, the request is answered with 403 if the caller is not a live member of that organization. Membership may be direct, through a live team, or through the Provider Organization. Provider admins and the existing all-organizations key path are exempt; the response is the same whether the organization exists or not.
          */
         get: operations["getWorkspaces"];
         put?: never;
@@ -37,7 +37,7 @@ export interface paths {
         };
         /**
          * Get a workspace by ID
-         * @description Gets a workspace by its ID.
+         * @description Gets a workspace by its ID. When a named organization is supplied, the request is answered with 403 if the caller is not a live member of that organization. Membership may be direct, through a live team, or through the Provider Organization. Provider admins and the existing all-organizations key path are exempt; the response is the same whether the organization exists or not.
          */
         get: operations["getWorkspaceById"];
         /**
