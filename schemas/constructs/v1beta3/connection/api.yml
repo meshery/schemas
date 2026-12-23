@@ -112,7 +112,12 @@ paths:
         GitHub App connection's identity (name `GitHub App`, sub_type `git`):
         only its GitHub authorization flow creates that connection, so a
         request naming it is refused with a `409` MeshKit error that names the
-        reserved GitHub App connection identity.
+        reserved GitHub App connection identity. The kind `runner` is
+        reserved the same way: a hosted runner connection is created only by
+        `createRunnerConnection` and deleted only by `deleteRunnerConnection`
+        (the runner construct), so a body whose kind is `runner` is refused
+        with a `409` MeshKit error that names the reserved kind, and so is a
+        generic update or delete of such a connection.
 
 
         Every connection belongs to exactly one organization. The server assigns
@@ -306,8 +311,9 @@ paths:
       description: >
         Update an existing connection. Meshery Cloud refuses, with a `409` MeshKit
         error naming the reserved identity, an edit that would give a connection the GitHub
-        App connection's identity (name `GitHub App`, sub_type `git`). On the
-        GitHub App connection itself, the server-written metadata keys
+        App connection's identity (name `GitHub App`, sub_type `git`), and any
+        edit of a hosted runner connection (kind `runner`) or to that kind.
+        On the GitHub App connection itself, the server-written metadata keys
         `installations`, `installationId` and `installationsVerifiedAt` are
         carried forward from the stored row: a client edit can neither set nor
         erase them (other metadata keys are written as sent). Their shape is
@@ -353,7 +359,7 @@ paths:
         - Connections
       operationId: deleteConnection
       summary: Delete a connection
-      description: Delete a specific connection. Deleting a connection that has a `metadata.tokenId` revokes that token, unless another live connection of the same owner still links it.
+      description: Delete a specific connection. Deleting a connection that has a `metadata.tokenId` revokes that token, unless another live connection of the same owner still links it. A hosted runner connection (kind `runner`) is reserved and refused with `409`; `deleteRunnerConnection` deletes it.
       parameters:
         - $ref: "#/components/parameters/connectionId"
       responses:
@@ -363,6 +369,8 @@ paths:
           $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/MeshkitError409"
         "500":
           $ref: "#/components/responses/500"
 
@@ -1499,6 +1507,7 @@ components:
         - prometheus
         - grafana
         - github
+        - runner
       # Without explicit varnames oapi-codegen emits unprefixed constants
       # (`Kubernetes`, `Grafana`, ...) into the package namespace, because it only
       # prefixes on collision.
@@ -1508,6 +1517,7 @@ components:
         - CoreKindPrometheus
         - CoreKindGrafana
         - CoreKindGithub
+        - CoreKindRunner
 
     # A connection whose kind is a Platform value (v1beta3/platform) is a
     # publishing destination: clients read their destinations as connections

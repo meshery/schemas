@@ -898,6 +898,34 @@ components:
         - ScheduleVisibilityOrg
         - ScheduleVisibilityPrivate
 
+    SchedulePlacement:
+      type: string
+      description: |
+        Which kind of runner runs the schedule first: `computer` (the default)
+        is a client computer, `hosted` is a hosted runner of the account. The
+        other kind may take a due, unclaimed schedule once it has waited
+        `fallbackWaitMinutes` past its due time, so a stopped runner of one
+        kind never strands the schedule. The claim enforces it. Whether a
+        platform or action may run hosted is decided by the Blowhorn routes
+        registry, which the runner and the client enforce; this value carries
+        no list of platforms.
+      enum:
+        - computer
+        - hosted
+      x-enum-varnames:
+        - SchedulePlacementComputer
+        - SchedulePlacementHosted
+
+    ScheduleFallbackWaitMinutes:
+      type: integer
+      description: |
+        Minutes past a schedule's due time after which the other kind of
+        runner than `placement` names may claim it while it is still
+        unclaimed. Default 5.
+      minimum: 0
+      maximum: 1440
+      default: 5
+
     ScheduleAction:
       type: string
       description: |
@@ -1564,6 +1592,22 @@ components:
             visibility is preserved.
           x-oapi-codegen-extra-tags:
             json: "visibility,omitempty"
+        placement:
+          $ref: "#/components/schemas/SchedulePlacement"
+          description: |
+            Which kind of runner runs the schedule first: `computer` or
+            `hosted`. Defaults to `computer` on creation. Omitted on update,
+            the stored value is kept.
+          x-oapi-codegen-extra-tags:
+            json: "placement,omitempty"
+        fallbackWaitMinutes:
+          $ref: "#/components/schemas/ScheduleFallbackWaitMinutes"
+          description: |
+            Minutes past due after which the other kind of runner may claim
+            the schedule while it is unclaimed. Defaults to 5 on creation.
+            Omitted on update, the stored value is kept.
+          x-oapi-codegen-extra-tags:
+            json: "fallbackWaitMinutes,omitempty"
 
     ScheduleClaimPayload:
       type: object

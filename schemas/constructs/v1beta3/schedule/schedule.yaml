@@ -363,3 +363,25 @@ properties:
       db: last_outcome_event_id
       json: "lastOutcomeEventId,omitempty"
     x-order: 33
+  placement:
+    $ref: ./api.yml#/components/schemas/SchedulePlacement
+    description: >
+      Which kind of runner runs the schedule first: `computer` (the
+      default) or `hosted`. The claim enforces it: the preferred kind takes
+      the schedule at its due time, and the other kind may take it once it
+      is `fallbackWaitMinutes` past due and unclaimed. A hosted runner takes
+      only schedules the Blowhorn routes registry allows to run hosted.
+    default: computer
+    x-oapi-codegen-extra-tags:
+      db: placement
+      json: "placement,omitempty"
+    x-order: 34
+  fallbackWaitMinutes:
+    $ref: ./api.yml#/components/schemas/ScheduleFallbackWaitMinutes
+    description: >
+      Minutes past due after which the other kind of runner than `placement`
+      names may claim the schedule while it is unclaimed. Default 5.
+    x-oapi-codegen-extra-tags:
+      db: fallback_wait_minutes
+      json: "fallbackWaitMinutes,omitempty"
+    x-order: 35

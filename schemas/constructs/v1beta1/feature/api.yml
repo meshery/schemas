@@ -90,6 +90,10 @@ components:
         - BlowhornAnalyticsHistoryDays
         - BlowhornAnalyticsReports
         - BlowhornAnalyticsRollup
+        - HostedSending
+        - HostedSendsPerDay
+        - HostedRunsAtOnce
+        - HostedReadings
       x-enumDescriptions:
         ComponentsInDesign: Maximum number of components in a single design; 999999999999 is unlimited.
         RelationshipsInDesign: Maximum number of relationships in a single design; 999999999999 is unlimited.
@@ -115,6 +119,10 @@ components:
         BlowhornAnalyticsHistoryDays: Maximum number of days, counted back from today, of analytics history the organization may see on a read; 999999999999 is unlimited. It limits what is shown, never what is kept or written.
         BlowhornAnalyticsReports: The client may export analytics reports; granted when quantity is greater than 0, and scheduled delivery where quantity is 2.
         BlowhornAnalyticsRollup: The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0.
+        HostedSending: A hosted runner may run the organization's schedules that send (post, upload and the other actions that change a platform), instead of a client computer; granted when quantity is greater than 0. The plan grants it; `HostedSendsPerDay` limits how much.
+        HostedSendsPerDay: Maximum number of hosted sending runs an organization may start per UTC day, counting every run a hosted runner took since UTC midnight for a schedule that sends, whoever owns the schedule; 999999999999 is unlimited. Granted only with `HostedSending`. When `HostedSending` is granted and this feature is not listed, no daily amount is set and no daily limit applies. Hosted readings are never counted.
+        HostedRunsAtOnce: Maximum number of hosted runs of any kind (sending or readings) an organization may have in progress at once, counting every live hosted claim; 999999999999 is unlimited. Not listed means no limit beyond the runner's own.
+        HostedReadings: A hosted runner may collect the organization's analytics readings (the `analytics` action) instead of a client computer; granted when quantity is greater than 0. Independent of `HostedSending`, and never counted against `HostedSendsPerDay`.
       x-enumTitles:
         ComponentsInDesign: Components per design
         RelationshipsInDesign: Relationships per design
@@ -140,6 +148,10 @@ components:
         BlowhornAnalyticsHistoryDays: Blowhorn analytics history days
         BlowhornAnalyticsReports: Blowhorn analytics reports
         BlowhornAnalyticsRollup: Blowhorn workspace analytics
+        HostedSending: Hosted sending
+        HostedSendsPerDay: Hosted sends per day
+        HostedRunsAtOnce: Hosted runs at once
+        HostedReadings: Hosted analytics readings
       description: >-
         Enumeration of feature names that can be granted by a plan. A feature is
         either a cap, where `quantity` is the maximum and 999999999999 denotes

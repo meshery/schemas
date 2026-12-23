@@ -1,0 +1,345 @@
+openapi: 3.0.0
+info:
+  title: Runner
+  description: |
+    OpenAPI schema for the hosted runner: a process of the account (not a
+    client computer) that takes due schedules and runs them. It is
+    additive and generic: it names no platform and no product. Which actions
+    and platforms may run hosted is decided by the Blowhorn routes registry,
+    which the runner and the client enforce; nothing here lists them.
+
+    A member consents to hosted runs by creating their runner connection
+    (`createRunnerConnection`), one per member and organization, and
+    withdraws consent by deleting it (`deleteRunnerConnection`). Both are
+    idempotent. Generic connection registration never creates or deletes
+    this kind. The hosted runner itself calls one internal operation,
+    `takeRunnerRuns`, to take due schedules and receive a short-lived run
+    token for each; the token's claims are `RunnerRunTokenClaims`. Taking is
+    safe to repeat: while a lease holds, asking again returns the same run
+    and token scope, never a second run.
+    See docs/hosted-runner-contract.md.
+  version: v1beta3
+  contact:
+    name: Meshery Maintainers
+    email: maintainers@meshery.io
+    url: https://meshery.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+security:
+  - jwt: []
+tags:
+  - name: runners
+    description: Operations related to hosted runner connections and the runs a hosted runner takes.
+
+paths:
+  /api/runner-connections:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - runners
+      summary: Consent to hosted runs
+      operationId: createRunnerConnection
+      description: >-
+        Creates the caller's runner connection (kind `runner`) in the
+        organization the session acts in, which is the member's consent to run
+        their schedules on a hosted runner. The server assigns every field
+        (the organization from `X-Current-Orgid`, then the caller's selected
+        organization; the owner from the session), so there is no request
+        body. A member has at most one runner connection per organization:
+        the first call answers `201` with the new connection and a repeat
+        answers `200` with that same connection and changes nothing. The
+        caller must be a live member of the organization, else `404`, as for
+        an unknown organization. The organization's plan must grant
+        `HostedSending` or `HostedReadings`, else `403` with a
+        `planRequirement`; an organization that turned hosted runs off
+        (`preferences.hostedRuns.enabled` false) answers `409` and nothing is
+        created. This operation and `deleteRunnerConnection` are the only
+        ways to create or delete a runner connection; `registerConnection`
+        refuses the kind with `409`.
+      parameters:
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: The caller already had a runner connection in the organization; it is returned unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunnerConnection"
+        "201":
+          description: Runner connection created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunnerConnection"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/MeshkitError409"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/runner-connections/{connectionId}:
+    delete:
+      x-internal: ["cloud"]
+      tags:
+        - runners
+      summary: Withdraw consent to hosted runs
+      operationId: deleteRunnerConnection
+      description: >-
+        Deletes the caller's own runner connection, which withdraws the
+        member's consent: a claim the hosted runner holds on the member's
+        schedules is released, no run token for it is honored again, and the
+        member's schedules run on a client computer from then on. The call is
+        idempotent: it answers `204` and changes nothing when the connection
+        is already deleted, and for an ID that is unknown or is not the
+        caller's own runner connection, so a response never discloses
+        another member's connection. A connection of another kind answers
+        `409`; `deleteConnection` in turn refuses a runner connection.
+      parameters:
+        - $ref: "#/components/parameters/connectionId"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "204":
+          description: The runner connection is deleted, now or earlier.
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "409":
+          $ref: "#/components/responses/MeshkitError409"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/runner-runs/take:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - runners
+      summary: Take due runs for a hosted runner
+      operationId: takeRunnerRuns
+      security:
+        - runnerSecret: []
+      description: >-
+        Internal: the hosted runner calls it, over an internal port the
+        public ingress does not route, authenticated by the deployment secret
+        (`runnerSecret`) and no member session. It takes up to `limit` due,
+        unclaimed schedules and, for each, takes the claim for the owning
+        member's runner connection and mints a run token. A schedule is
+        taken only when all of these hold: its `placement` is `hosted`, or
+        its `placement` is `computer` and it is `fallbackWaitMinutes` past
+        due and unclaimed; the owner holds a live runner connection in the
+        schedule's organization; the organization's `preferences.hostedRuns`
+        is not off; the plan grants `HostedSending` (for an action that
+        sends) or `HostedReadings` (for the analytics action); the
+        organization is under `HostedSendsPerDay` (sends only; readings are
+        never counted against it) and `HostedRunsAtOnce`; the schedule is
+        enabled, not paused and not stopped by the organization; and the
+        Blowhorn routes registry allows the action and platform to run
+        hosted. A schedule that fails any of these is left for a client
+        computer. Taking is safe to repeat. The lease lasts `leaseSeconds`
+        (at most 1800). While a lease taken by `holder` holds, taking again
+        with the same `holder` returns the same runs with the same claim and
+        the same token scope (`claims`), never a second run or a second
+        claim; the token string may be reissued with those claims. A
+        different `holder` is never given a schedule whose lease holds. An
+        empty `runs` means nothing is due. The answer never carries a
+        credential.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RunnerTakePayload"
+      responses:
+        "200":
+          description: The runs taken, possibly none.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunnerRunsPage"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    runnerSecret:
+      type: http
+      scheme: bearer
+      description: The deployment secret shared by the account server and the hosted runner. It is never given to a member.
+
+  responses:
+    400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/400"
+    403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/403"
+    404:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
+    MeshkitError409:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError409
+    MeshkitError429:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
+    500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/500"
+
+  parameters:
+    connectionId:
+      name: connectionId
+      in: path
+      required: true
+      description: ID of the runner connection.
+      schema:
+        $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
+
+  schemas:
+    RunnerConnection:
+      $ref: "./runner.yaml"
+
+    RunnerTakePayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        Body of takeRunnerRuns: who is taking and how much. `holder` names
+        the runner process taking, and an unchanged `holder` is what makes a
+        repeat return the same runs.
+      required:
+        - holder
+      properties:
+        holder:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Stable name of the taking runner process, such as its pod name. Not a secret.
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 1
+          description: The most runs to take in this call.
+        leaseSeconds:
+          type: integer
+          minimum: 60
+          maximum: 1800
+          default: 1800
+          description: How long the lease on each taken run lasts, and the longest its run token lives. Never more than 30 minutes.
+
+    RunnerRunTokenClaims:
+      type: object
+      additionalProperties: false
+      description: >-
+        What a run token asserts, and everything it asserts: one member, one
+        organization, one schedule and one runner connection, for at most 30
+        minutes. The server checks them on every call the token makes, so a
+        run can act only as that member, in that organization, on that
+        schedule, and read only that schedule's credentials. `expiresAt` is
+        never later than the claim's own `expiresAt`, and never more than
+        `lifetimeSeconds` (at most 1800) after `issuedAt`.
+      required:
+        - memberId
+        - organizationId
+        - scheduleId
+        - runnerConnectionId
+        - issuedAt
+        - expiresAt
+        - lifetimeSeconds
+      properties:
+        memberId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: The member the run acts as, the schedule's owner.
+          x-go-name: MemberID
+        organizationId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: The organization the run is bound to.
+          x-go-name: OrganizationID
+        scheduleId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: The one schedule the token may act on.
+          x-go-name: ScheduleID
+        runnerConnectionId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: The member's runner connection that holds the claim.
+          x-go-name: RunnerConnectionID
+        issuedAt:
+          type: string
+          format: date-time
+          description: When the token was minted.
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the token stops working. At most 30 minutes after `issuedAt`.
+        lifetimeSeconds:
+          type: integer
+          minimum: 1
+          maximum: 1800
+          description: Seconds from `issuedAt` to `expiresAt`. Never more than 1800, 30 minutes.
+
+    RunnerRun:
+      type: object
+      additionalProperties: false
+      description: One schedule a hosted runner took, with the claim it holds and the run token to act with.
+      required:
+        - schedule
+        - claimId
+        - leaseExpiresAt
+        - token
+        - claims
+      properties:
+        schedule:
+          $ref: "../schedule/api.yml#/components/schemas/Schedule"
+          x-go-type: "schedulev1beta3.Schedule"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/schedule
+            name: schedulev1beta3
+          description: The schedule taken, as the schedule construct reads it.
+        claimId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: ID of the claim the runner connection holds on the schedule.
+          x-go-name: ClaimID
+        leaseExpiresAt:
+          type: string
+          format: date-time
+          description: When the lease and the claim lapse unless the run ends first.
+        token:
+          type: string
+          minLength: 1
+          description: The run token, an opaque bearer value, held in memory for this one run and never stored or logged.
+        claims:
+          $ref: "#/components/schemas/RunnerRunTokenClaims"
+
+    RunnerRunsPage:
+      type: object
+      additionalProperties: false
+      description: The answer of takeRunnerRuns.
+      required:
+        - runs
+      properties:
+        runs:
+          type: array
+          description: The runs taken; empty when nothing is due.
+          items:
+            $ref: "#/components/schemas/RunnerRun"

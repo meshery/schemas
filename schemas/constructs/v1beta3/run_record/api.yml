@@ -48,7 +48,7 @@ paths:
         title: Read run history
         scope: events:read
         description: >-
-          Read-only. Returns the posting client's run records, newest first: one row per action run and profile and platform (`kind` run) or per scheduler tick (`kind` tick), with `command` (such as post, comment or analytics), `profile`, `platform`, `source` (cli, scheduler or desktop), `scheduleRow` (the schedule that started it), `dryRun`, `status` (ok, failed, error, cancelled or noop), `counts` (attempted, confirmed, skipped, failed, unconfirmed), `error`, `note` (one plain sentence beside a clean run that did less than its counts suggest, such as a page with no invite credits left), `durationS`, `host` (the computer) and `ts` (when it ended, UTC). Filter by `profile`, `platform`, `status`, `kind`, `command`, and `since` and `until` times (RFC 3339, inclusive). Scope `user` (the default) lists the runs the signed-in person's computers recorded in the organization. Scope `organization` lists every member's runs and needs organization administration permission (Edit Organization) in the organization; no AI app scope carries that permission, so through an AI app it answers 403: read scope `user` instead. Send `nextCursor` back as `cursor`, with the same filters, until it is null. Runs appear only after the computer that ran them is online and synced. For one content item's delivery, read `getActivityResult`. An `X-Current-Orgid` that is not a UUID, a malformed time, `since` after `until` or a cursor the server did not issue answers 400.
+          Read-only. Returns the posting client's run records, newest first: one row per action run and profile and platform (`kind` run) or per scheduler tick (`kind` tick), with `command` (such as post, comment or analytics), `profile`, `platform`, `source` (cli, scheduler, desktop or hosted, a hosted runner), `scheduleRow` (the schedule that started it), `dryRun`, `status` (ok, failed, error, cancelled or noop), `counts` (attempted, confirmed, skipped, failed, unconfirmed), `error`, `note` (one plain sentence beside a clean run that did less than its counts suggest, such as a page with no invite credits left), `durationS`, `host` (the computer, or the hosted runner's name when `source` is hosted) and `ts` (when it ended, UTC). Filter by `profile`, `platform`, `status`, `kind`, `command`, and `since` and `until` times (RFC 3339, inclusive). Scope `user` (the default) lists the runs the signed-in person's computers recorded in the organization. Scope `organization` lists every member's runs and needs organization administration permission (Edit Organization) in the organization; no AI app scope carries that permission, so through an AI app it answers 403: read scope `user` instead. Send `nextCursor` back as `cursor`, with the same filters, until it is null. Runs appear only after the computer that ran them is online and synced. For one content item's delivery, read `getActivityResult`. An `X-Current-Orgid` that is not a UUID, a malformed time, `since` after `until` or a cursor the server did not issue answers 400.
       description: |
         Returns the run records of the session organization, newest `ts`
         first, then by `runId`, `profile` and `platform`. Each row is the
@@ -450,7 +450,7 @@ components:
         source:
           type: string
           maxLength: 64
-          description: What started the run (`cli`, `scheduler` or `desktop`); empty when unknown.
+          description: What started the run (`cli`, `scheduler`, `desktop` or `hosted`, a hosted runner); empty when unknown.
         scheduleRow:
           type: integer
           nullable: true
@@ -496,7 +496,7 @@ components:
         host:
           type: string
           maxLength: 255
-          description: Host name of the computer that ran it; empty when unknown.
+          description: Host name of the computer that ran it, or the name of the hosted runner when `source` is `hosted`; empty when unknown.
         note:
           type: string
           nullable: true

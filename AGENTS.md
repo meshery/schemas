@@ -249,6 +249,7 @@ Long-form reference material lives in `docs/` to keep this file concise. Consult
 - **[`docs/tenant-email-contract.md`](docs/tenant-email-contract.md)** - tenant transactional email: the `tenant_email_template` and `tenant_email_message` constructs, the org-bound keychain-scoped worker token, the Mustache subset with standalone-tag rule, the HTML checks, URL variables, limits, idempotency, send statuses and the stored `serverReply`.
 - **[`docs/schedule-visibility-and-public-feed-contract.md`](docs/schedule-visibility-and-public-feed-contract.md)** - the schedule visibility enum and the unauthenticated public activity feed wire contract.
 - **[`docs/credential-contract.md`](docs/credential-contract.md)** - the conditional credential write: `Credential.fingerprint`, `expectedFingerprint` on `updateUserCredential`, the 409 and the refresh-token flow.
+- **[`docs/hosted-runner-contract.md`](docs/hosted-runner-contract.md)** - the hosted runner: schedule `placement` and `fallbackWaitMinutes`, the reserved `runner` connection kind and its consent operations, the internal `takeRunnerRuns` and run token claims, the organization `hostedRuns` switch and the four hosted features.
 - **[`docs/blowhorn-desktop-contract.md`](docs/blowhorn-desktop-contract.md)** - the Blowhorn desktop shell, activity and revision reads: the embedded constructs, the secret-free account and member shapes, the key per part and `withheld`, cursor paging and the revision token.
 
 ## Questions?

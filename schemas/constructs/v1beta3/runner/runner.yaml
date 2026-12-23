@@ -1,0 +1,86 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Runner Connection Schema
+description: |
+  A member's hosted runner connection: the one connection (kind `runner`) a
+  hosted runner acts through for one member in one organization. It is the
+  holder of the claims the hosted runner takes on the member's schedules and
+  the connection a run token names. A member has at most one per
+  organization. Only `createRunnerConnection` creates it and only
+  `deleteRunnerConnection` deletes it: generic connection registration,
+  update and delete refuse the kind `runner` (see docs/hosted-runner-contract.md).
+  Creating it is the member's consent to run their schedules on a hosted
+  runner; deleting it withdraws that consent, and their schedules run on a
+  client computer again. It carries no secret and no credential.
+type: object
+additionalProperties: false
+required:
+  - id
+  - organizationId
+  - ownerId
+  - kind
+  - name
+  - createdAt
+  - updatedAt
+properties:
+  id:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: Server-generated ID of the runner connection (`connections.id`).
+    x-order: 1
+  organizationId:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: Owning organization ID. Derived from the authenticated session, never client-settable.
+    x-go-name: OrganizationID
+    x-oapi-codegen-extra-tags:
+      db: organization_id
+    x-order: 2
+  ownerId:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: ID of the member the runner connection acts for. Server-set from the session.
+    x-go-name: OwnerID
+    x-oapi-codegen-extra-tags:
+      db: owner
+    x-order: 3
+  kind:
+    type: string
+    description: Always `runner`, the kind reserved for hosted runner connections.
+    enum:
+      - runner
+    default: runner
+    x-oapi-codegen-extra-tags:
+      db: kind
+    x-order: 4
+  name:
+    type: string
+    description: Server-assigned display name.
+    minLength: 1
+    maxLength: 255
+    x-oapi-codegen-extra-tags:
+      db: name
+    x-order: 5
+  createdAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: Time the member consented, which is when the connection was created.
+    readOnly: true
+    x-oapi-codegen-extra-tags:
+      db: created_at
+    x-order: 6
+  updatedAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: Time the connection last changed.
+    readOnly: true
+    x-oapi-codegen-extra-tags:
+      db: updated_at
+    x-order: 7
+  deletedAt:
+    type: string
+    format: date-time
+    description: Time the connection was deleted. Null while live.
+    nullable: true
+    readOnly: true
+    x-go-type: core.NullTime
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    x-oapi-codegen-extra-tags:
+      db: deleted_at
+    x-order: 8
