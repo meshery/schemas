@@ -34,9 +34,10 @@ paths:
         are rejected), rate limits, server-side re-redaction, and a
         90-day retention on stored rows.
         A second POST with the same diagnosticId is an update, not a
-        conflict: the stored report keeps its first values, takes the new
-        count and occurredAt, and the server answers 200 with the same
-        body as the 201. A client sends the first occurrence at once and
+        conflict: the stored report keeps its first values, keeps the
+        larger count and the later occurredAt (a delayed retry of an
+        earlier send never moves either backwards), and the server
+        answers 200 with the same body as the 201. A client sends the first occurrence at once and
         later one daily total this way. Served by Layer5 Cloud
         (meshery-cloud #6330); see the downstream desktop diagnostics issue #771.
       operationId: submitFailureDiagnostic
@@ -52,8 +53,9 @@ paths:
       responses:
         "200":
           description: >-
-            A report with this diagnosticId already existed; its count and
-            occurredAt were updated and nothing else changed.
+            A report with this diagnosticId already existed; it kept the
+            larger count and the later occurredAt, and nothing else
+            changed.
           content:
             application/json:
               schema:
@@ -286,6 +288,15 @@ components:
               type: string
               title: Surface
               enum: ["tray", "popover", "console", "service", "extension", "cli"]
+              # The first four keep the Go names published before extension and
+              # cli existed, so a consumer's constants do not change under it.
+              x-enum-varnames:
+                - Tray
+                - Popover
+                - Console
+                - Service
+                - FailureDiagnosticFailureSurfaceExtension
+                - FailureDiagnosticFailureSurfaceCli
               description: >-
                 Where the failure first became visible to the person.
                 `extension` is the Chrome extension and `cli` is a
@@ -369,11 +380,17 @@ components:
                   type: string
                   title: Driver
                   enum: ["extension", "cdp"]
+                  x-enum-varnames:
+                    - FailureDiagnosticFailureContextDriverExtension
+                    - FailureDiagnosticFailureContextDriverCdp
                   description: "How the browser was driven: the Chrome extension or the DevTools protocol."
                 route:
                   type: string
                   title: Route
                   enum: ["api", "browser"]
+                  x-enum-varnames:
+                    - FailureDiagnosticFailureContextRouteApi
+                    - FailureDiagnosticFailureContextRouteBrowser
                   description: "Whether the work went through a platform API or through the browser."
                 exitCode:
                   type: integer

@@ -107,10 +107,11 @@ header of whole seconds (at least 1), which is declared on the response.
   app's report still validates.
 - Repeats: the first occurrence is sent at once; later occurrences in the
   same day are one total. A second `POST` with the same `diagnosticId` is an
-  update, not a conflict: the stored report takes the new `count` and
-  `occurredAt`, keeps everything else, and the server answers 200 with
-  `{diagnosticId}`. Cloud answers 500 to that today; the fix lands in
-  Cloud, with the new surfaces, before any app sends a repeat.
+  update, not a conflict: the stored report keeps the larger `count` and
+  the later `occurredAt` (a delayed retry of an earlier send never moves
+  either backwards), keeps everything else, and the server answers 200 with
+  `{diagnosticId}`. Cloud must implement this, and accept the new surfaces,
+  before any app sends a repeat; it answers 500 to a repeat until then.
 - The 16 KB body cap, the closed objects and every earlier field are
   unchanged.
 
@@ -133,7 +134,7 @@ Both operations declare exactly what Cloud's handlers send
 
 | Code | `submitFailureDiagnostic` | `submitAnonymousSupportRequest` |
 | --- | --- | --- |
-| Success | `201 {diagnosticId}` - the client's id, or one the server generated; `200 {diagnosticId}` - a repeat of an id already stored, its `count` and `occurredAt` updated | `200 {status: "received", diagnosticId?}` |
+| Success | `201 {diagnosticId}` - the client's id, or one the server generated; `200 {diagnosticId}` - a repeat of an id already stored, merged to the larger `count` and later `occurredAt` | `200 {status: "received", diagnosticId?}` |
 | 400 | MeshKit error: invalid or unknown field, wrong client kind | MeshKit error |
 | 401 | `{message}`: no session and no valid client key - rotate the key, this is not an expired session | same |
 | 413 | MeshKit error: body over 16 KB - do not retry the same body | same |

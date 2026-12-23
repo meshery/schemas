@@ -435,16 +435,31 @@ func TestFailureDiagnosticSurfacesAndContext(t *testing.T) {
 }
 
 // TestFailureDiagnosticRepeatUpdate pins the second-POST contract: the
-// operation declares 200 beside 201 and says what a repeat updates.
+// operation declares a closed 200 receipt beside the 201.
 func TestFailureDiagnosticRepeatUpdate(t *testing.T) {
 	doc := loadYAMLMap(t, diagnosticsSpecPath)
 	op := operation(t, doc, "/api/diagnostics/failures", "post")
-	desc, _ := op["description"].(string)
-	for _, want := range []string{"same diagnosticId", "count", "occurredAt", "200"} {
-		if !strings.Contains(desc, want) {
-			t.Errorf("operation description does not state %q for a repeated POST", want)
-		}
-	}
-	ok := specMap(t, specMap(t, op, "responses"), "200")
-	assertKeysEqual(t, "diagnostics 200 body", specMap(t, specMap(t, specMap(t, specMap(t, ok, "content"), "application/json"), "schema"), "properties"), "diagnosticId")
+	ok := specMap(t, specMap(t, specMap(t, specMap(t, op, "responses"), "200"), "content"), "application/json")
+	body := specMap(t, ok, "schema")
+	assertKeysEqual(t, "diagnostics 200 body", specMap(t, body, "properties"), "diagnosticId")
+	assertStringSliceEqual(t, "diagnostics 200 required", stringList(t, "required", body["required"]), "diagnosticId")
+	assertAdditionalPropertiesFalse(t, "diagnostics 200 body", body)
+}
+
+// TestFailureDiagnosticEnumVarnames pins the Go constant names: the four
+// surfaces published earlier keep theirs, and every new value is prefixed so
+// no bare package constant leaks.
+func TestFailureDiagnosticEnumVarnames(t *testing.T) {
+	doc := loadYAMLMap(t, diagnosticsSpecPath)
+	props, _ := schemaProps(t, doc, "FailureDiagnostic")
+	failureProps := nestedProps(t, props, "failure")
+	names := func(p map[string]any) []string { return stringList(t, "x-enum-varnames", p["x-enum-varnames"]) }
+	assertStringSliceEqual(t, "surface varnames", names(prop(t, failureProps, "surface")),
+		"Tray", "Popover", "Console", "Service",
+		"FailureDiagnosticFailureSurfaceExtension", "FailureDiagnosticFailureSurfaceCli")
+	ctx := nestedProps(t, failureProps, "context")
+	assertStringSliceEqual(t, "driver varnames", names(prop(t, ctx, "driver")),
+		"FailureDiagnosticFailureContextDriverExtension", "FailureDiagnosticFailureContextDriverCdp")
+	assertStringSliceEqual(t, "route varnames", names(prop(t, ctx, "route")),
+		"FailureDiagnosticFailureContextRouteApi", "FailureDiagnosticFailureContextRouteBrowser")
 }
