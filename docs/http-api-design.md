@@ -575,7 +575,10 @@ Full contract: [`blowhorn-desktop-contract.md`](blowhorn-desktop-contract.md).
 call a native client makes after it authenticates. Besides the provider's
 features and their endpoints, it carries `contractVersion` (`MAJOR.MINOR`;
 a client refuses a different major; 1.1 added `compatibility` and `session`,
-1.2 added `permissionKeys` to `session`) and, on an authenticated request that
+1.2 added `permissionKeys` to `session`; 1.3 adds `usageEndpoint`, the path
+of the anonymous link click counts route; `diagnosticsEndpoint` and
+`supportEndpoint` name the anonymous diagnostics and support routes under
+1.2) and, on an authenticated request that
 sends `X-Current-Orgid`, `membership { organizationId, bound }`. The three
 cases stay distinguishable: no `contractVersion` means an older provider, no
 `membership` means the request was not authenticated or named no
