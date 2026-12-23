@@ -158,7 +158,10 @@ paths:
         (at most 1800). While a lease taken by `holder` holds, taking again
         with the same `holder` returns the same runs with the same claim and
         the same token scope (`claims`), never a second run or a second
-        claim; the token string may be reissued with those claims. A
+        claim; the token string may be reissued with those claims. Taking again
+        never extends the lease or the token's `expiresAt`: the answer keeps the
+        original `leaseExpiresAt`, whatever `leaseSeconds` the repeat asks for,
+        so a run cannot be kept past its first lease by re-taking it. A
         different `holder` is never given a schedule whose lease holds. An
         empty `runs` means nothing is due. The answer never carries a
         credential.
@@ -264,7 +267,10 @@ components:
         run can act only as that member, in that organization, on that
         schedule, and read only that schedule's credentials. `expiresAt` is
         never later than the claim's own `expiresAt`, and never more than
-        `lifetimeSeconds` (at most 1800) after `issuedAt`.
+        `lifetimeSeconds` (at most 1800) after `issuedAt`. `expiresAt` is the one
+        that decides: a checker reads `expiresAt`, and the server always sets
+        `lifetimeSeconds` to `expiresAt` minus `issuedAt`, never a mismatched
+        pair.
       required:
         - memberId
         - organizationId
@@ -302,7 +308,7 @@ components:
           type: integer
           minimum: 1
           maximum: 1800
-          description: Seconds from `issuedAt` to `expiresAt`. Never more than 1800, 30 minutes.
+          description: Seconds from `issuedAt` to `expiresAt`, always equal to that difference. Never more than 1800, 30 minutes. `expiresAt` decides.
 
     RunnerRun:
       type: object
