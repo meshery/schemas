@@ -17,8 +17,10 @@ description: |
   evaluated when the asset is read, so an asset never reads `pending` or
   `ready` past its `expiresAt`.
   A `gdrive` asset is a copy Blowhorn owns in the Drive connection owner's
-  My Drive, in `Blowhorn/drafts/` until a content item write names it and
-  then in `Blowhorn/activity/<content item id>/media/`. While an unposted,
+  My Drive, in `Blowhorn/drafts/` while no content item names it, and in
+  `Blowhorn/activity/<content item id>/media/` once one does: at once when
+  the create, import or copy names it, or when a later content item write
+  does. While an unposted,
   unretracted content item names it, the asset does not expire
   (`expiresAt` is null). Once the item is written back as posted, the
   organization's `removeMediaAfterPosting` setting applies. An asset that

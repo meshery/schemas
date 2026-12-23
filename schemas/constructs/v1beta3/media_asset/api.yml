@@ -20,7 +20,8 @@ info:
     connection can already read, or refuses it by name.
     Every Google Drive asset is a copy Blowhorn owns in the Drive
     connection owner's My Drive: `Blowhorn/drafts/` while no content item
-    names it, `Blowhorn/activity/<content item id>/media/` once one does.
+    names it, `Blowhorn/activity/<content item id>/media/` once one does
+    (at once when the create, import or copy names it).
     `copyMediaAsset` makes a further copy for another activity of the same
     order. The person's original is never touched. An organization setting
     (`getMediaAssetSettings`, `updateMediaAssetSettings`) says when the
