@@ -190,8 +190,9 @@ paths:
       summary: Update an organization
       description: >-
         Updates the organization. Changing `preferences.schedulePause` or
-        `preferences.riskDefaults` is restricted to organization admins
-        (otherwise 403); omitting either keeps its current value unchanged.
+        `preferences.riskDefaults` or `preferences.hostedRuns` is restricted to
+        organization admins (otherwise 403); omitting any keeps its current
+        value unchanged.
       operationId: updateOrg
       parameters:
         - $ref: "#/components/parameters/orgId"
@@ -338,8 +339,8 @@ paths:
         omitted stays unchanged. An empty body changes nothing and returns the
         current preferences. Members may not be null. Authorization is the same
         as updating the organization (updateOrg) for every member, and changing
-        `schedulePause` or `riskDefaults` is additionally restricted to
-        organization admins (otherwise 403, and nothing is written). Lifting the pause clears its
+        `schedulePause`, `riskDefaults` or `hostedRuns` is additionally
+        restricted to organization admins (otherwise 403, and nothing is written). Lifting the pause clears its
         reason and server-recorded fields exactly as updateOrg does. The
         optional `If-Match` header makes the write conditional on the entity
         tag the preferences carried when they were read (see the `ETag`
@@ -984,6 +985,37 @@ components:
             admin; a write from anyone else that changes it is refused with
             403. Omitting riskDefaults from a preferences write keeps the
             current value unchanged; it does not clear any platform's preset.
+        hostedRuns:
+          x-go-type: "HostedRunsPreference"
+          $ref: "#/components/schemas/HostedRunsPreference"
+          description: >-
+            Whether hosted runners may run the organization's schedules; false
+            turns hosted runs off and every schedule runs on a client computer.
+            Changing it through updateOrg or patchOrgPreferences requires
+            organization admin; a write from anyone else that changes it is
+            refused with 403. Omitting hostedRuns from a preferences write keeps
+            the current value; unset reads as enabled.
+
+    HostedRunsPreference:
+      type: object
+      additionalProperties: false
+      description: >-
+        Organization-wide switch for hosted runners, stored in
+        organization.metadata.preferences under `hostedRuns`. While `enabled`
+        is false no hosted runner takes a schedule of the organization, and a
+        schedule whose `placement` is `hosted` runs on a client computer as
+        if its fallback wait had passed. Unset reads as enabled. The plan
+        still decides whether the organization may use hosted runs at all
+        (the `HostedSending` and `HostedReadings` features); this switch only
+        turns them off. Only organization admins may change it. Carries no
+        server-recorded field, so the payload and the read are the same schema.
+      required:
+        - enabled
+      properties:
+        enabled:
+          type: boolean
+          default: true
+          description: Whether hosted runners may run the organization's schedules.
 
     SchedulePause:
       type: object
@@ -1175,6 +1207,16 @@ components:
             admin; a write from anyone else that changes it is refused with
             403. Omitting riskDefaults from a preferences write keeps the
             current value unchanged; it does not clear any platform's preset.
+        hostedRuns:
+          x-go-type: "HostedRunsPreference"
+          $ref: "#/components/schemas/HostedRunsPreference"
+          description: >-
+            Whether hosted runners may run the organization's schedules; false
+            turns hosted runs off and every schedule runs on a client computer.
+            Changing it through updateOrg or patchOrgPreferences requires
+            organization admin; a write from anyone else that changes it is
+            refused with 403. Omitting hostedRuns from a preferences write keeps
+            the current value; unset reads as enabled.
 
     PreferencesPatchPayload:
       type: object
@@ -1220,6 +1262,15 @@ components:
             whole when present. Changing it requires organization admin; a
             write from anyone else that changes it is refused with 403.
             Omitted keeps the current value unchanged.
+        hostedRuns:
+          x-go-type: "HostedRunsPreference"
+          $ref: "#/components/schemas/HostedRunsPreference"
+          description: >-
+            Whether hosted runners may run the organization's schedules; false
+            turns hosted runs off and every schedule runs on a client computer.
+            Changing it through updateOrg or patchOrgPreferences requires
+            organization admin; a write from anyone else that changes it is
+            refused with 403. Omitted keeps the current value unchanged.
 
     OrgMetadata:
       type: object
