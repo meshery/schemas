@@ -102,6 +102,11 @@ for (const target of ["cloud", "meshery"]) {
       for (const [name] of mutations) {
         assert.equal(typeof definitions[name], target === "cloud" ? "object" : "undefined", name);
       }
+      assert.equal(typeof definitions.markAllEventsRead, "object", "markAllEventsRead");
+      assert.deepEqual(JSON.parse(JSON.stringify(definitions.markAllEventsRead.query())), {
+        url: "/api/events/mark-all-read",
+        method: "POST",
+      });
       if (target === "cloud") {
         assert.deepEqual(JSON.parse(JSON.stringify(definitions.deleteEvent.query({ eventId: "fixture-id" }))), {
           url: "/api/events/fixture-id",
