@@ -318,6 +318,68 @@ components:
           x-oapi-codegen-extra-tags:
             db: link
             json: "link,omitempty"
+        postType:
+          type: string
+          maxLength: 64
+          nullable: true
+          description: >-
+            The post's type as the platform or export gives it (for example `Organic`); null when none is named.
+          x-oapi-codegen-extra-tags:
+            db: post_type
+            json: "postType,omitempty"
+        postedBy:
+          type: string
+          maxLength: 255
+          nullable: true
+          description: >-
+            Who posted the activity, as the platform or export names them; null when none is named.
+          x-oapi-codegen-extra-tags:
+            db: posted_by
+            json: "postedBy,omitempty"
+        audience:
+          type: string
+          maxLength: 255
+          nullable: true
+          description: >-
+            The audience the activity was shown to, as named by the platform or export; null when none is named.
+          x-oapi-codegen-extra-tags:
+            db: audience
+            json: "audience,omitempty"
+        contentType:
+          type: string
+          maxLength: 64
+          nullable: true
+          description: >-
+            The content type of the activity as named by the platform or export; null when none is named.
+          x-oapi-codegen-extra-tags:
+            db: content_type
+            json: "contentType,omitempty"
+        contentRow:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: >-
+            The content row the activity matched, when it matched; null for an unmatched activity.
+          x-oapi-codegen-extra-tags:
+            db: content_row
+            json: "contentRow,omitempty"
+        contentProfile:
+          type: string
+          maxLength: 255
+          nullable: true
+          description: >-
+            The profile whose promotion link matched, for a matched activity shared by several profiles; null when no single profile matched.
+          x-oapi-codegen-extra-tags:
+            db: content_profile
+            json: "contentProfile,omitempty"
+        sourceFile:
+          type: string
+          maxLength: 1024
+          description: >-
+            The export file the activity was read from; empty when it did not come from a file export.
+          x-oapi-codegen-extra-tags:
+            db: source_file
+            json: "sourceFile,omitempty"
 
     ActivitiesPayload:
       type: object

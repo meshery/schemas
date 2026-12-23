@@ -76,9 +76,12 @@ keys name the window:
 `content_metrics` and `activity_metrics` keep their field names. Follower
 demographics are not numeric figures of a day and have no rows.
 
-The tables do not hold every `activity_metrics` field: `postType`, `postedBy`,
-`audience`, `contentType`, `matched`, `contentRow`, `contentProfile` and
-`sourceFile` have no place in them, so a move of those rows leaves them behind.
+An `activity` carries the descriptive fields of an `activity_metrics` row:
+`postType`, `postedBy`, `audience`, `contentType`, `contentRow`,
+`contentProfile` and `sourceFile`. The first six are null when the source names
+none; `sourceFile` is omitted when the row did not come from a file export.
+They sit on the activity, not on its readings. `matched` has no place in the
+tables.
 
 ## Writes
 
@@ -95,7 +98,8 @@ The organization always comes from the session.
   latest `readAt` written, not each figure, so rows cannot be deleted or
   filtered reliably by source.
 - **Activities** upsert by (`subjectId`, `platformRef`). The server maintains
-  `latestValues` and `latestReadingDate` from readings.
+  `latestValues` and `latestReadingDate` from readings. `ActivityPayload`
+  takes the seven detail fields above, all optional.
 - **Rollups** replace the figures of their key. A `computed` rollup is rewritten
   until `closedAt` is set; after that a write that changes it answers 409 and the
   change is a new `revision`. A `reported` rollup is the platform's own figure.

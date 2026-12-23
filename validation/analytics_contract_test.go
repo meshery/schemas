@@ -300,6 +300,27 @@ var analyticsExamples = []analyticsExample{
 		},
 	},
 	{
+		spec: "schemas/constructs/v1beta3/activity/api.yml", schema: "Activity",
+		valid: `{"id":"33333333-3333-4333-8333-333333333333","organizationId":"11111111-1111-4111-8111-111111111111","subjectId":"44444444-4444-4444-8444-444444444444","platformRef":"urn:li:activity:7100000000000000000","kind":"post","publishedAt":"2026-11-30T09:00:00Z","title":"Launch week","link":"https://www.linkedin.com/feed/update/urn:li:activity:7100000000000000000","postType":"Organic","postedBy":"Acme","audience":"All followers","contentType":"Image","contentRow":42,"contentProfile":null,"sourceFile":"export.xlsx","latestValues":{"impressions":900},"latestReadingDate":"2026-11-30","createdAt":"2026-11-30T10:00:00Z","updatedAt":"2026-11-30T10:00:00Z"}`,
+		breaks: map[string]func(map[string]any){
+			"negative content row":  func(b map[string]any) { b["contentRow"] = -1 },
+			"post type too long":    func(b map[string]any) { b["postType"] = strings.Repeat("a", 65) },
+			"source file too long":  func(b map[string]any) { b["sourceFile"] = strings.Repeat("a", 1025) },
+			"source file null":      func(b map[string]any) { b["sourceFile"] = nil },
+			"snake_case post type":  func(b map[string]any) { b["post_type"] = "Organic" },
+			"content row as string": func(b map[string]any) { b["contentRow"] = "42" },
+		},
+	},
+	{
+		spec: "schemas/constructs/v1beta3/activity/api.yml", schema: "ActivityPayload",
+		valid: `{"subjectId":"44444444-4444-4444-8444-444444444444","platformRef":"urn:li:activity:7100000000000000000","kind":"post","postType":"Organic","postedBy":"Acme","audience":null,"contentType":"Image","contentRow":42,"contentProfile":"alice","sourceFile":"export.xlsx"}`,
+		breaks: map[string]func(map[string]any){
+			"negative content row": func(b map[string]any) { b["contentRow"] = -1 },
+			"profile too long":     func(b map[string]any) { b["contentProfile"] = strings.Repeat("a", 256) },
+			"unknown detail field": func(b map[string]any) { b["postKind"] = "Organic" },
+		},
+	},
+	{
 		spec: "schemas/constructs/v1beta3/plan/api.yml", schema: "EntitlementSummary",
 		valid: `{"organizationId":"11111111-1111-4111-8111-111111111111","plan":{"id":"22222222-2222-4222-8222-222222222222","name":"Solo","status":"trialing"},"platforms":["linkedin","x","bluesky"],"browserAutomation":true,"scheduler":true,"publishApprovalRequired":false,"profiles":{"limit":5,"used":2},"devicesPerSeat":2,"contentItemsPerDay":{"limit":100,"used":7,"resetsAt":"2026-12-02T00:00:00Z"},"mediaPendingPerMember":{"limit":25,"used":1}}`,
 		breaks: map[string]func(map[string]any){
