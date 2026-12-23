@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Get all workspaces
-         * @description Gets all workspaces accessible to the current user, optionally scoped to a specific organization. Without orgId the listing spans every organization the caller is a member of, so a caller with one organization (an anonymous user, for example) gets that organization's workspaces. An orgId that is not a UUID is answered 400. When `X-Current-Orgid` is also sent, it must name the same organization as the `orgId` query; a mismatch is refused with a 400 (the organization selector in docs/mcp-operation-contract.md).
+         * @description Gets all workspaces accessible to the current user, optionally scoped to a specific organization. Without orgId the listing spans every organization the caller is a member of, so a caller with one organization (an anonymous user, for example) gets that organization's workspaces. An orgId that is not a UUID is answered 400. When `X-Current-Orgid` is also sent, it must name the same organization as the `orgId` query; a mismatch is refused with a 400 (the organization selector in docs/mcp-operation-contract.md). When a named organization is supplied, the request is answered with 403 if the caller is not a live member of that organization. Membership may be direct, through a live team, or through the Provider Organization. Provider admins and the existing all-organizations key path are exempt; the response is the same whether the organization exists or not.
          */
         get: operations["getWorkspaces"];
         put?: never;
@@ -37,7 +37,7 @@ export interface paths {
         };
         /**
          * Get a workspace by ID
-         * @description Gets a workspace by its ID. With `X-Current-Orgid`, a workspace outside the named organization answers the same 404 as an unknown one.
+         * @description Gets a workspace by its ID. With `X-Current-Orgid`, a workspace outside the named organization answers the same 404 as an unknown one. When a named organization is supplied, the request is answered with 403 if the caller is not a live member of that organization. Membership may be direct, through a live team, or through the Provider Organization. Provider admins and the existing all-organizations key path are exempt; the response is the same whether the organization exists or not.
          */
         get: operations["getWorkspaceById"];
         /**
