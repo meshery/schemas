@@ -163,13 +163,13 @@ export interface components {
                  * @description The measured subject (`metric_subjects.id`).
                  */
                 subjectId: string;
-                /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+                /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>` or, for a release, `github:release:<repository id>:<release id>`. */
                 platformRef: string;
                 /**
-                 * @description What the activity is. A message is a `post`.
+                 * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
                  * @enum {string}
                  */
-                kind: "post" | "video" | "submission" | "comment";
+                kind: "post" | "video" | "submission" | "comment" | "release";
                 /**
                  * Format: date-time
                  * @description When the activity was published; null when the source does not say.
@@ -653,13 +653,13 @@ export interface operations {
                              * @description The measured subject (`metric_subjects.id`).
                              */
                             subjectId: string;
-                            /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+                            /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>` or, for a release, `github:release:<repository id>:<release id>`. */
                             platformRef: string;
                             /**
-                             * @description What the activity is. A message is a `post`.
+                             * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
                              * @enum {string}
                              */
-                            kind: "post" | "video" | "submission" | "comment";
+                            kind: "post" | "video" | "submission" | "comment" | "release";
                             /**
                              * Format: date-time
                              * @description When the activity was published; null when the source does not say.

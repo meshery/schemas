@@ -23,7 +23,7 @@ windowed read answers, is defined once in `metric_definition`.
 | `metric_subject` | `metric_subjects` | `organizationId`, `id`; unique on `organizationId`, `platform`, `kind`, `externalRef` | A page or profile whose figures are kept |
 | `metric_definition` | `metric_definitions` | `platform`, `subjectKind`, `scope`, `key` | A figure a platform can report |
 | `metric_daily` | `metric_daily` | `organizationId`, `subjectId`, `day` | A subject's figures for one day |
-| `activity` | `activities` | `organizationId`, `id`; unique on `organizationId`, `subjectId`, `platformRef` | A post, video, submission or comment with its latest figures |
+| `activity` | `activities` | `organizationId`, `id`; unique on `organizationId`, `subjectId`, `platformRef` | A post, video, submission, comment or release with its latest figures |
 | `activity_reading` | `activity_readings` | `organizationId`, `activityId`, `readingDate` | An activity's running figures as read on one day |
 | `metric_rollup` | `metric_rollups` | `organizationId`, `subjectId`, `grain`, `periodStart`, `origin`, `windowDays`, `revision` | Stored figures for a week, month, quarter, year or platform-reported window |
 
@@ -63,6 +63,26 @@ reported is absent from `values`, never zero.
 `newTotal` stays the net change. `gainedTotal` and `lostTotal` are the gross
 gains and losses where the platform reports them.
 
+The figures of a GitHub repository, a Hacker News user, a Slack channel, Bluesky post views and Instagram:
+
+| Subject | Figures (key, kind) |
+| --- | --- |
+| GitHub repository (`github`, `page`, `account`) | `stars` (stock), `starsGained` (flow), `visits` (flow), `clones` (flow), `uniqueVisitors` (window), `uniqueCloners` (window), `releaseDownloads` (stock) |
+| GitHub release (`github`, `page`, `activity`) | `downloads` (cumulative), the downloads of one release's assets |
+| Hacker News user (`hn`, `profile`, `account`) | `karma` (stock) |
+| Slack channel (`slack`, `page`, `account`) | `members` (stock) |
+| Bluesky post (`bluesky`, both subject kinds, `activity`) | `views` (cumulative), which Bluesky calls approximate |
+| Instagram account (`instagram`, both subject kinds, `account`) | `followers` (stock), `views` and `totalInteractions` (flow), `reach` and `accountsEngaged` (window) |
+| Instagram media (`instagram`, both subject kinds, `activity`) | `reach` (window), `views`, `likes`, `comments`, `shares`, `bookmarks` (Instagram's saves), `totalInteractions` (cumulative) |
+
+Each platform keeps its own figure: `stars`, `karma` and `members` never share the
+`followers` key, so a chart never mixes a level of stars with a count of
+followers. `uniqueVisitors`, `uniqueCloners`, `reach` and `accountsEngaged` are
+distinct counts for one day and never add across days; GitHub reports `visits`,
+`clones` and their unique counts for the last 14 days only. A post's `reach` is
+a window figure, like LinkedIn's: a distinct count since posting that is never
+added or differenced across readings. A `release` activity carries `downloads`.
+
 The ledger's follower history holds three 30 day window figures. Their catalog
 keys name the window:
 
@@ -83,6 +103,20 @@ them, then keep the last value named; `sourceFile` is omitted when the row did
 not come from a file export.
 They sit on the activity, not on its readings. `matched` has no place in the
 tables.
+
+## Subject references
+
+A subject's `externalRef` is the platform's stable identifier, never a name that
+can change. Two forms the tables fix:
+
+| Subject | `platform` / `kind` | `externalRef` |
+| --- | --- | --- |
+| A GitHub repository | `github` / `page` | `github:repo:<repository id>` |
+| A Slack channel | `slack` / `page` | `slack:channel:<team>:<channel>` |
+
+`<repository id>` is GitHub's numeric repository ID, `<team>` the Slack workspace
+ID and `<channel>` the channel ID. A repository's `displayName` is its
+`owner/name`, which changes without making a new subject.
 
 ## Writes
 
@@ -121,6 +155,11 @@ The organization always comes from the session.
 | X | `x:status:<id>` |
 | Hacker News | `hn:item:<id>` |
 | Slack | `slack:message:<team>:<channel>:<ts>` |
+| GitHub | `github:release:<repository id>:<release id>`, kind `release` |
+| Instagram | `instagram:media:<id>` |
+
+`<repository id>` and `<release id>` are GitHub's numeric IDs, which survive a
+rename or a transfer of the repository, and `<id>` is the media's Instagram ID.
 
 ## Reads
 
