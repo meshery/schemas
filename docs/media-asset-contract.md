@@ -86,9 +86,9 @@ Blowhorn/
   or copy) that replaces the old one in `mediaAssetIds`; the dropped asset
   is deleted at once when the caller holds Delete Content Item, and otherwise
   (an Edit-only member, or a hosted tool: no scope carries Delete) it is
-  unfiled, its copy moving back to `Blowhorn/drafts/`, and lapses `defaultRetentionDays` after it stopped being named. No
-  versions are kept. An asset is removed by a drop or by a
-  post under `rightAfter` only when no other unposted, unretracted item of the
+  unfiled, its copy moving back to `Blowhorn/drafts/`, and lapses
+  `defaultRetentionDays` after it stopped being named. No versions are kept.
+  An asset is removed by a drop or by a post under `rightAfter` only when no other unposted, unretracted item of the
   organization still names it: an `r2` asset (never filed) can be named by
   every item of an order, and none loses media another still has to post.
 
@@ -105,8 +105,9 @@ the picker flow, all under the Create Content Item key:
    Google Drive connection (`connectionId` as for a create) and answers a
    `MediaAssetPickerSession`. Optional `fileIds` make the Picker open on those
    Drive files (Google's `DocsView.setFileIds`), so a link to a private file
-   needs one click on that file; the pick is not limited to them. Its `pickerUrl` is the provider's own Picker
-   page; the desktop app opens it in the system browser. `includeSharedDrives`
+   needs one click on that file; the pick is not limited to them. Its
+   `pickerUrl` is the provider's own Picker page; the desktop app opens it in
+   the system browser. `includeSharedDrives`
    defaults to `true`, so the person can pick from shared drives as well as My
    Drive; `false` limits the Picker to My Drive.
 2. The person picks files on that page. The app reads the session with
@@ -168,8 +169,8 @@ Rules the import enforces:
 - The session carries no Google token. `pickerUrl` is a secret for its
   lifetime: never log it or put it in a content item.
 
-None of these operations (nor `copyMediaAsset`) is a hosted MCP tool. The pick happens on a
-browser page only a person can use, and the import reads a file out of that
+None of these operations (nor `copyMediaAsset`) is a hosted MCP tool. The
+pick happens on a browser page only a person can use, and the import reads a file out of that
 person's Drive on a pick an AI app cannot make, so they carry no `x-mcp`.
 
 ## Backends and credentials
@@ -385,8 +386,8 @@ change, so an approver always reviews media whose bytes are final. See
 [content-item-contract.md](content-item-contract.md).
 
 `validation/media_asset_contract_test.go` also pins the copy and settings
-operations, the named import refusals, `fileIds` and the lifecycle wording, and the Drive import
-operations (no `x-mcp`, the payload's server-derived exclusions, the session
+operations, the named import refusals, `fileIds` and the lifecycle wording,
+and the Drive import operations (no `x-mcp`, the payload's server-derived exclusions, the session
 statuses, the shared-drive default and `contentItemId`), and pins the absence of credential
 and URL fields, the payload's server-owned exclusions (including
 `createdByClient`), each operation's success schema and security, the nullable

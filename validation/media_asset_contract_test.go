@@ -450,8 +450,8 @@ func TestMediaAssetContractRules(t *testing.T) {
 	}
 }
 
-// Drive import (docs/media-asset-contract.md, "Importing a picked Drive
-// file"): a person picks files with Google Picker in a session the desktop
+// Drive import (docs/media-asset-contract.md, "Importing a Drive file"): a
+// person picks files with Google Picker in a session the desktop
 // opens in the system browser, reads the picked ids back, and imports each as
 // a ready asset with no upload. None of the three operations is a hosted tool,
 // and the Picker session carries no Google token.
