@@ -63,7 +63,7 @@ reported is absent from `values`, never zero.
 `newTotal` stays the net change. `gainedTotal` and `lostTotal` are the gross
 gains and losses where the platform reports them.
 
-The figures of a GitHub repository, a Hacker News user, a Slack channel, Bluesky post views and Instagram:
+The figures of a GitHub repository, profile and comment, a GitHub release, a Hacker News user, a Slack channel, Bluesky post views and Instagram:
 
 | Subject | Figures (key, kind) |
 | --- | --- |
