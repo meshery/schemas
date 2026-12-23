@@ -149,6 +149,7 @@ func TestSchedulePayloadExamples(t *testing.T) {
 		{"watch reading a hundred results per platform", base("watch", map[string]any{"profile": "kate", "platform": "bluesky", "args": map[string]any{"query": "kanvas", "limit": 100}}), false},
 		// GitHub analytics reads each profile's follower and following counts through its token.
 		{"analytics on github for every profile", with(base("analytics", map[string]any{"profile": "all", "platform": "github"}), "recurrence", "daily"), false},
+		{"analytics on github for one named profile", with(base("analytics", map[string]any{"profile": "kate", "platform": "github"}), "recurrence", "daily"), false},
 
 		{"disallowed action unfollow", base("unfollow", map[string]any{"profile": "alice"}), true},
 		{"disallowed action find", base("find", map[string]any{"profile": "alice"}), true},
