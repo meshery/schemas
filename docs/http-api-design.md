@@ -197,9 +197,9 @@ serves its mutations at `/api/system/events*`, with different bulk-delete
 semantics and empty delete/status success responses. Until those server contracts are
 defined separately, Meshery consumers must keep their local mutation endpoints;
 the Cloud operations must not be generated into `mesheryApi` and collide with
-them. See [#1134](https://github.com/meshery/schemas/issues/1134). The read and
-configuration operations being added in
-[#1172](https://github.com/meshery/schemas/pull/1172) are a separate migration.
+them. See [#1134](https://github.com/meshery/schemas/issues/1134). The related
+read and configuration operations are a separate migration tracked in
+[#1172](https://github.com/meshery/schemas/pull/1172).
 [Provider regression coverage](../tests/event-mutation-providers.test.js) checks
 the filtered bundles and generated RTK endpoint definitions.
 
