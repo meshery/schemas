@@ -87,9 +87,11 @@ for (const target of ["cloud", "meshery"]) {
     vm.runInNewContext(configJavaScript, { exports: configExports }, { filename: configPath });
     const config = configExports.default;
     const schemaFile = path.resolve(configDirectory, config.schemaFile);
-    const outputDirectory = path.dirname(path.resolve(configDirectory, config.outputFile));
+    const outputFile = path.resolve(configDirectory, config.outputFile);
+    const expectedOutputFile = path.resolve(root, "typescript", "rtk", `${target}.ts`);
     const expectedBaseApi = path.resolve(root, "typescript/rtk/api.ts");
     assert.ok(fs.existsSync(schemaFile), `run 'make bundle-openapi' first, missing ${schemaFile}`);
+    assert.equal(outputFile, expectedOutputFile, `unexpected RTK output file: ${outputFile}`);
     const generated = await generateEndpoints({
       ...config,
       schemaFile,
@@ -119,8 +121,7 @@ for (const target of ["cloud", "meshery"]) {
           moduleName.startsWith("./") || moduleName.startsWith("../"),
           `generated API import must be relative, got: ${moduleName}`,
         );
-        assert.equal(outputDirectory, configDirectory, `unexpected RTK output directory: ${outputDirectory}`);
-        const importedApi = path.resolve(outputDirectory, `${moduleName}.ts`);
+        const importedApi = path.resolve(path.dirname(outputFile), `${moduleName}.ts`);
         assert.equal(importedApi, expectedBaseApi, "generated API import");
         assert.ok(fs.statSync(importedApi).isFile(), `missing generated API import: ${importedApi}`);
         return { [`${target}BaseApi`]: api };
