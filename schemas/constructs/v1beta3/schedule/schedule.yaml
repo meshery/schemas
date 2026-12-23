@@ -371,7 +371,9 @@ properties:
       schedules, and a client computer takes `computer` schedules at their
       due time and `hosted` ones once they are `fallbackWaitMinutes` past due
       and unclaimed. A computer's claim on a `hosted` schedule before then
-      answers `409`. The client never sets `hosted` on an action the Blowhorn
+      answers `409`; with the organization's `hostedRuns` switch off, or no
+      live runner connection of the owner, no wait applies and a computer
+      claims it at its due time. The client never sets `hosted` on an action the Blowhorn
       routes registry does not allow to run hosted.
     default: computer
     x-oapi-codegen-extra-tags:

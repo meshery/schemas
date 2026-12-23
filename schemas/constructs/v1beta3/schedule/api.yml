@@ -252,7 +252,9 @@ paths:
         Creates a schedule and takes its claim for the caller's connection in
         one transaction, and answers with both. A computer's claim on a
         `hosted` schedule is refused with `409` and nothing is stored, as in
-        `createClaim`. It is `createSchedule`
+        `createClaim`, unless no hosted runner could take it (the
+        organization's `hostedRuns` switch is off, or the owner has no live
+        runner connection). It is `createSchedule`
         followed by `createClaim` (`resourceType` `schedule`), and either both
         happen or neither does: a refusal at any step stores no schedule and
         no claim, so a refused start leaves no schedule row behind. It is for
@@ -910,7 +912,10 @@ components:
         it is `fallbackWaitMinutes` past due, so a stopped hosted runner never
         strands it. A `computer` schedule is never taken by a hosted runner,
         so a routine nobody moves behaves as it did. The claim enforces it
-        (a claim that placement refuses answers `409`). Whether a
+        (a claim that placement refuses answers `409`). The wait applies only
+        while a hosted runner could take the schedule: with the organization's
+        `hostedRuns` switch off, or no live runner connection of the owner, a
+        computer claims a `hosted` schedule at its due time. Whether a
         platform or action may run hosted is decided by the Blowhorn routes
         registry, which the runner and the client enforce; this value carries
         no list of platforms.

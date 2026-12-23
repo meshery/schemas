@@ -123,7 +123,7 @@ will be removed in a later API version.
 runs the schedule, and `fallbackWaitMinutes` (default 5) how long past due a
 `hosted` schedule waits before a client computer may claim it. The wait is one
 way: a hosted runner never takes a `computer` schedule, and a computer's claim
-on a `hosted` schedule before the wait is refused with `409`. Both are
+on a `hosted` schedule before the wait is refused with `409`, unless the organization's `hostedRuns` switch is off or the owner has no live runner connection, when a computer claims it at its due time. Both are
 settable and kept on update when omitted. The schedule carries no list of
 platforms a hosted runner may take: the Blowhorn routes registry decides.
 See [hosted-runner-contract.md](hosted-runner-contract.md).

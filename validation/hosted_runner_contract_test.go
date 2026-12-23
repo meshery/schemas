@@ -66,6 +66,15 @@ func TestSchedulePlacementDefaultsAndValues(t *testing.T) {
 	if d := doc.Components.Schemas["SchedulePlacement"].Value.Description; !strings.Contains(d, "never taken by a hosted runner") {
 		t.Errorf("SchedulePlacement must say a computer schedule is never taken by a hosted runner: %q", d)
 	}
+	// The off switches return a hosted schedule to computers at once, so the
+	// 409 wait must say it applies only while a hosted runner could take it.
+	if d := doc.Components.Schemas["SchedulePlacement"].Value.Description; !strings.Contains(d, "hostedRuns") {
+		t.Errorf("SchedulePlacement must state the wait does not apply with the hostedRuns switch off: %q", d)
+	}
+	claim := loadRunnerContractSpec(t, "schemas/constructs/v1beta3/claim/api.yml")
+	if d := claim.Paths.Find("/api/claims").Post.Description; !strings.Contains(strings.Join(strings.Fields(d), " "), "`hostedRuns` switch off") {
+		t.Errorf("createClaim must state the hosted wait exception: %q", d)
+	}
 	// The stored schedule's schema defaults placement to computer.
 	entity := loadRunnerContractYAML(t, "schemas/constructs/v1beta3/schedule/schedule.yaml")
 	props := entity["properties"].(map[string]any)
