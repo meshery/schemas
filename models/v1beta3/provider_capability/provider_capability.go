@@ -50,7 +50,8 @@ type ClientUpgradeRequiredError struct {
 // describes the authenticated caller's roles, plan, entitlements and
 // permission keys. New fields arrive only with a new `contractVersion`
 // (1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to
-// `session`).
+// `session`; 1.3 adds `usageEndpoint`). `diagnosticsEndpoint` and
+// `supportEndpoint` are served under 1.2.
 type ProviderCapability struct {
 	// Capabilities Features the provider serves and their endpoints. Clients read paths from here instead of hard-coding them. A provider serving desktop connections lists `register-connection`, `connection-heartbeat` and `deregister-desktop-connection`; an endpoint may hold `{connectionId}` or `{installationId}` placeholders.
 	Capabilities *[]ProviderFeature `json:"capabilities,omitempty" yaml:"capabilities,omitempty"`
@@ -63,6 +64,9 @@ type ProviderCapability struct {
 	// one it was built against. A provider that predates this field omits
 	// it, which a client treats as not serving the contract.
 	ContractVersion *string `json:"contractVersion,omitempty" yaml:"contractVersion,omitempty"`
+
+	// DiagnosticsEndpoint Path that accepts anonymous failure diagnostics, for example `/api/diagnostics/failures` (`v1beta1/diagnostics`). Absent when the provider does not serve it.
+	DiagnosticsEndpoint *string `json:"diagnosticsEndpoint,omitempty" yaml:"diagnosticsEndpoint,omitempty"`
 
 	// Extensions Extension points; shape owned by the provider.
 	Extensions core.Map `json:"extensions,omitempty" yaml:"extensions,omitempty"`
@@ -98,6 +102,12 @@ type ProviderCapability struct {
 
 	// Session The authenticated caller's session as the provider sees it: who the caller is, the caller's roles, and, for the organization named by `X-Current-Orgid` when the caller is a live member of it, that organization's roles, plan, entitlements, permission keys and device usage. Present only on an authenticated request.
 	Session *ProviderSession `json:"session,omitempty" yaml:"session,omitempty"`
+
+	// SupportEndpoint Path that accepts anonymous support requests, for example `/api/support/anonymous` (`v1beta1/support`). Absent when the provider does not serve it.
+	SupportEndpoint *string `json:"supportEndpoint,omitempty" yaml:"supportEndpoint,omitempty"`
+
+	// UsageEndpoint Path that accepts anonymous link click counts, for example `/api/usage/link-clicks` (`v1beta1/usage`). Authenticated by the `X-Client-Key` pre-shared key alone. Absent when the provider does not serve it, and a client then sends no counts and keeps no queue for it. Added in contract 1.3. A path relative to the provider's base URL, never an absolute or protocol-relative URL: a client sends the `X-Client-Key` to it, so a client resolves it against the base URL it fetched the document from and sends the key nowhere else.
+	UsageEndpoint *string `json:"usageEndpoint,omitempty" yaml:"usageEndpoint,omitempty"`
 }
 
 // ProviderDeviceUsage Registered devices (live `desktop` connections) in the organization against the organization's device limit. Registrations over the limit are accepted; `overLimit` flags the organization instead.

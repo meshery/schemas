@@ -5,6 +5,7 @@ export const addTagTypes = [
   "Organization_SMTP_Configuration_OrganizationSmtp",
   "Support_Support",
   "System_API_System",
+  "Usage_Usage",
   "Badge_Badge",
   "credential_credentials",
   "Key_users",
@@ -245,6 +246,10 @@ const injectedRtkApi = api
       sendTestEmail: build.mutation<SendTestEmailApiResponse, SendTestEmailApiArg>({
         query: (queryArg) => ({ url: `/api/system/email/test`, method: "POST", body: queryArg.body }),
         invalidatesTags: ["System_API_System"],
+      }),
+      submitLinkClickCounts: build.mutation<SubmitLinkClickCountsApiResponse, SubmitLinkClickCountsApiArg>({
+        query: (queryArg) => ({ url: `/api/usage/link-clicks`, method: "POST", body: queryArg.body }),
+        invalidatesTags: ["Usage_Usage"],
       }),
       deleteBadgeById: build.mutation<DeleteBadgeByIdApiResponse, DeleteBadgeByIdApiArg>({
         query: (queryArg) => ({ url: `/api/organizations/badges/${queryArg.badgeId}`, method: "DELETE" }),
@@ -4379,6 +4384,36 @@ export type SendTestEmailApiArg = {
     to: string;
     /** Subject line for the test message. A default subject is used when omitted. */
     subject?: string;
+  };
+};
+export type SubmitLinkClickCountsApiResponse = /** status 202 Link click counts accepted */ {
+  /** How many counts were added: always the number of counts in the batch, because a batch is added whole or not at all (any answer other than 202 adds nothing). Counts are added to the stored total for their day, link, surface and install; a resent count is not deduplicated, so a client discards a batch once it is accepted. */
+  accepted: number;
+};
+export type SubmitLinkClickCountsApiArg = {
+  body: {
+    /** Random per-install id: a uuid4 minted once per install and reused, never derived from hardware, an account or a name. It lets the server count how many computers clicked a link, not who they are. It is not an account id and Cloud never joins it to one. */
+    installId: string;
+    /** The client build that produced this batch. */
+    client: {
+      /** The client that produced this batch. */
+      kind: "blowhorn-desktop";
+      /** Client version, for example the app release version. */
+      version: string;
+      /** Release channel the client build belongs to. Kept a free string rather than an enum: channel names are release-process values, and a new channel must not make older clients' batches undecodable. */
+      channel: string;
+    };
+    /** The counts in this batch. A client sends at most one count per day, link and surface. */
+    counts: {
+      /** The calendar day of the clicks, as `YYYY-MM-DD` in the client's local time zone. A date and not a time, so a count does not say when in the day anyone clicked. */
+      day: string;
+      /** Coarse id of the link: `docs:<key>` for a link the client's documentation table names, otherwise `host:<hostname>`. The pattern has no room for a path, a query string, a fragment, a port or a user name (after `host:` only letters, digits, `.` and `-`; after `docs:` only those and `_`), because those can name an account. */
+      linkId: string;
+      /** Where in the client the click came from, for example `popover-link`, `console-link` or `console-tip`. Deliberately a patterned string, not a closed enum: a client names a new surface over time, and a closed enum would make the server reject a whole batch that carries one it does not know yet. Consumers treat an unknown surface as opaque, never as an error. */
+      surface: string;
+      /** How many clicks the client counted for this day, link and surface. A day with no clicks is not sent. */
+      count: number;
+    }[];
   };
 };
 export type DeleteBadgeByIdApiResponse = unknown;
@@ -28079,6 +28114,15 @@ export type GetProviderCapabilitiesApiResponse = /** status 200 The capabilities
       overLimit: boolean;
     };
   };
+  /** Path that accepts anonymous failure diagnostics, for example `/api/diagnostics/failures` (`v1beta1/diagnostics`). Absent when the provider does not serve it.
+   */
+  diagnosticsEndpoint?: string;
+  /** Path that accepts anonymous support requests, for example `/api/support/anonymous` (`v1beta1/support`). Absent when the provider does not serve it.
+   */
+  supportEndpoint?: string;
+  /** Path that accepts anonymous link click counts, for example `/api/usage/link-clicks` (`v1beta1/usage`). Authenticated by the `X-Client-Key` pre-shared key alone. Absent when the provider does not serve it, and a client then sends no counts and keeps no queue for it. Added in contract 1.3. A path relative to the provider's base URL, never an absolute or protocol-relative URL: a client sends the `X-Client-Key` to it, so a client resolves it against the base URL it fetched the document from and sends the key nowhere else.
+   */
+  usageEndpoint?: string;
   /** Extension points; shape owned by the provider. */
   extensions?: {
     [key: string]: any;
@@ -33456,6 +33500,7 @@ export const {
   useGetSystemVersionQuery,
   useLazyGetSystemVersionQuery,
   useSendTestEmailMutation,
+  useSubmitLinkClickCountsMutation,
   useDeleteBadgeByIdMutation,
   useGetBadgeByIdQuery,
   useLazyGetBadgeByIdQuery,
