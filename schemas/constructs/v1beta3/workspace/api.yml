@@ -74,7 +74,7 @@ paths:
         "401":
           $ref: "#/components/responses/MeshkitError401"
         "403":
-          $ref: "#/components/responses/403"
+          $ref: "#/components/responses/MeshkitError403"
         "409":
           $ref: "#/components/responses/OrganizationSelectionRequired"
         "500":
@@ -135,7 +135,7 @@ paths:
         "401":
           $ref: "#/components/responses/MeshkitError401"
         "403":
-          $ref: "#/components/responses/403"
+          $ref: "#/components/responses/MeshkitError403"
         "404":
           $ref: "#/components/responses/404"
         "409":
@@ -626,6 +626,8 @@ components:
       $ref: "../../v1beta1/core/api.yml#/components/responses/400"
     403:
       $ref: "../../v1beta2/core/api.yml#/components/responses/403"
+    MeshkitError403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
     OrganizationSelectionRequired:
       $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
     404:

@@ -1078,7 +1078,11 @@ func TestOrganizationSelectorIsDeclared(t *testing.T) {
 				t.Errorf("%s must take %s", tc.operationID, ref)
 			}
 		}
-		if ref := response(tc.doc, tc.op, "403"); ref != "../../v1beta2/core/api.yml#/components/responses/403" {
+		want403 := "../../v1beta2/core/api.yml#/components/responses/403"
+		if tc.operationID == "getWorkspaces" {
+			want403 = "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
+		}
+		if ref := response(tc.doc, tc.op, "403"); ref != want403 {
 			t.Errorf("%s must declare the 403 response, got %v", tc.operationID, ref)
 		}
 		if ref := response(tc.doc, tc.op, "400"); !strings.HasSuffix(ref, "components/responses/400") {
