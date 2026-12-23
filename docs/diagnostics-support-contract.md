@@ -90,6 +90,30 @@ header of whole seconds (at least 1), which is declared on the response.
   client's `installationId`, an account id or a hardware id, and it is
   omitted entirely when the person has opted out of failure reports.
 
+### Surfaces, context and repeats
+
+- `failure.surface` is `tray`, `popover`, `console`, `service`,
+  `extension` (the Chrome extension) or `cli` (a terminal command). The
+  addition is backward compatible for the schema, but Cloud must accept the
+  two new surfaces before any app sends them: until then Cloud answers 400.
+- `failure.context` is optional and closed (`additionalProperties: false`).
+  It says where the failure happened, with every field optional and none
+  free text: `command` and `platform` (short lowercase names matching
+  `^[a-z][a-z0-9-]*$`, at most 32 characters), `driver` (`extension` or
+  `cdp`), `route` (`api` or `browser`), `exitCode` (0 to 255),
+  `extensionVersion` (dotted numbers, for example `1.4.2`) and
+  `browserMajor` (1 to 999). `command` never carries arguments and
+  `platform` never an account. A report without it stays valid, so an older
+  app's report still validates.
+- Repeats: the first occurrence is sent at once; later occurrences in the
+  same day are one total. A second `POST` with the same `diagnosticId` is an
+  update, not a conflict: the stored report takes the new `count` and
+  `occurredAt`, keeps everything else, and the server answers 200 with
+  `{diagnosticId}`. Cloud answers 500 to that today; the fix lands in
+  Cloud, with the new surfaces, before any app sends a repeat.
+- The 16 KB body cap, the closed objects and every earlier field are
+  unchanged.
+
 ## Authentication on POST /api/diagnostics/failures
 
 `security` lists two alternatives: the `X-Client-Key` pre-shared key
@@ -109,7 +133,7 @@ Both operations declare exactly what Cloud's handlers send
 
 | Code | `submitFailureDiagnostic` | `submitAnonymousSupportRequest` |
 | --- | --- | --- |
-| Success | `201 {diagnosticId}` - the client's id, or one the server generated | `200 {status: "received", diagnosticId?}` |
+| Success | `201 {diagnosticId}` - the client's id, or one the server generated; `200 {diagnosticId}` - a repeat of an id already stored, its `count` and `occurredAt` updated | `200 {status: "received", diagnosticId?}` |
 | 400 | MeshKit error: invalid or unknown field, wrong client kind | MeshKit error |
 | 401 | `{message}`: no session and no valid client key - rotate the key, this is not an expired session | same |
 | 413 | MeshKit error: body over 16 KB - do not retry the same body | same |

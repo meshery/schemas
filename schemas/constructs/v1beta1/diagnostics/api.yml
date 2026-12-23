@@ -32,7 +32,12 @@ paths:
         token instead; then the organization is attached, and only then.
         The server enforces a body cap, strict decoding (unknown fields
         are rejected), rate limits, server-side re-redaction, and a
-        90-day retention on stored rows. Served by Layer5 Cloud
+        90-day retention on stored rows.
+        A second POST with the same diagnosticId is an update, not a
+        conflict: the stored report keeps its first values, takes the new
+        count and occurredAt, and the server answers 200 with the same
+        body as the 201. A client sends the first occurrence at once and
+        later one daily total this way. Served by Layer5 Cloud
         (meshery-cloud #6330); see the downstream desktop diagnostics issue #771.
       operationId: submitFailureDiagnostic
       security:
@@ -45,6 +50,22 @@ paths:
             schema:
               $ref: "#/components/schemas/FailureDiagnostic"
       responses:
+        "200":
+          description: >-
+            A report with this diagnosticId already existed; its count and
+            occurredAt were updated and nothing else changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - diagnosticId
+                properties:
+                  diagnosticId:
+                    type: string
+                    format: uuid
+                    description: "The stored diagnostic's id, the one the client sent."
         "201":
           description: Failure diagnostic stored
           content:
@@ -264,8 +285,13 @@ components:
             surface:
               type: string
               title: Surface
-              enum: ["tray", "popover", "console", "service"]
-              description: "Where the failure first became visible to the person."
+              enum: ["tray", "popover", "console", "service", "extension", "cli"]
+              description: >-
+                Where the failure first became visible to the person.
+                `extension` is the Chrome extension and `cli` is a
+                terminal command. Cloud must accept a surface before any
+                app sends it; an older Cloud answers 400 to one it does
+                not know.
             cause:
               type: string
               title: Cause
@@ -311,6 +337,62 @@ components:
               description: >-
                 How many scheduled ticks the failure skipped, when the
                 failure interrupted scheduled work.
+            context:
+              type: object
+              title: Failure Context
+              additionalProperties: false
+              description: >-
+                Optional, closed description of where the failure
+                happened. Every field is optional and none is free text:
+                each is an enum, a pattern or a range, so nothing a person
+                typed can ride in it. A client sends only the fields that
+                apply to the failure.
+              properties:
+                command:
+                  type: string
+                  title: Command
+                  pattern: "^[a-z][a-z0-9-]*$"
+                  maxLength: 32
+                  description: >-
+                    Short lowercase name of the command or operation that
+                    failed, for example `publish` or `diagnostics`. Never
+                    its arguments.
+                platform:
+                  type: string
+                  title: Platform
+                  pattern: "^[a-z][a-z0-9-]*$"
+                  maxLength: 32
+                  description: >-
+                    Short lowercase name of the social platform the failure
+                    concerned, for example `linkedin`. Never an account.
+                driver:
+                  type: string
+                  title: Driver
+                  enum: ["extension", "cdp"]
+                  description: "How the browser was driven: the Chrome extension or the DevTools protocol."
+                route:
+                  type: string
+                  title: Route
+                  enum: ["api", "browser"]
+                  description: "Whether the work went through a platform API or through the browser."
+                exitCode:
+                  type: integer
+                  title: Exit Code
+                  minimum: 0
+                  maximum: 255
+                  description: "Exit code of the command, when the failure ended one."
+                extensionVersion:
+                  type: string
+                  title: Extension Version
+                  pattern: "^[0-9]+(\\.[0-9]+){1,3}$"
+                  maxLength: 32
+                  description: "Chrome extension version, dotted numbers only, for example 1.4.2."
+                browserMajor:
+                  type: integer
+                  title: Browser Major Version
+                  minimum: 1
+                  maximum: 999
+                  description: "Chrome major version, for example 131."
         compat:
           type: object
           title: Compatibility
