@@ -169,6 +169,9 @@ func TestTakeRunnerRunsIsInternalIdempotentAndBoundsTheToken(t *testing.T) {
 	if !strings.Contains(take.Description, "same runs") || !strings.Contains(take.Description, "never a second run") {
 		t.Error("takeRunnerRuns must state that repeating while the lease holds returns the same run")
 	}
+	if !strings.Contains(strings.Join(strings.Fields(take.Description), " "), "never extends the lease") {
+		t.Error("takeRunnerRuns must state that taking again never extends the lease")
+	}
 
 	lease := doc.Components.Schemas["RunnerTakePayload"].Value.Properties["leaseSeconds"].Value
 	if lease.Max == nil || *lease.Max != 1800 {
@@ -186,6 +189,9 @@ func TestTakeRunnerRunsIsInternalIdempotentAndBoundsTheToken(t *testing.T) {
 	life := claims.Properties["lifetimeSeconds"].Value
 	if life.Max == nil || *life.Max != 1800 {
 		t.Errorf("lifetimeSeconds max = %v, want 1800", life.Max)
+	}
+	if !strings.Contains(claims.Description, "`expiresAt` is the one") {
+		t.Error("RunnerRunTokenClaims must say expiresAt decides when it and lifetimeSeconds could differ")
 	}
 	good := map[string]any{
 		"memberId": "11111111-1111-1111-1111-111111111111", "organizationId": "22222222-2222-2222-2222-222222222222",

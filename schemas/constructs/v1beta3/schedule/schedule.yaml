@@ -386,6 +386,7 @@ properties:
       Minutes past due after which a client computer may claim a `hosted`
       schedule while it is unclaimed. No effect on a `computer` schedule.
       Default 5.
+    default: 5
     x-oapi-codegen-extra-tags:
       db: fallback_wait_minutes
       json: "fallbackWaitMinutes,omitempty"
