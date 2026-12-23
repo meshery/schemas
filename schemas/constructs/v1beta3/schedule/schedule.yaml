@@ -366,11 +366,13 @@ properties:
   placement:
     $ref: ./api.yml#/components/schemas/SchedulePlacement
     description: >
-      Which kind of runner runs the schedule first: `computer` (the
-      default) or `hosted`. The claim enforces it: the preferred kind takes
-      the schedule at its due time, and the other kind may take it once it
-      is `fallbackWaitMinutes` past due and unclaimed. A hosted runner takes
-      only schedules the Blowhorn routes registry allows to run hosted.
+      Which kind of runner runs the schedule: `computer` (the default) or
+      `hosted`. The claim enforces it: a hosted runner takes only `hosted`
+      schedules, and a client computer takes `computer` schedules at their
+      due time and `hosted` ones once they are `fallbackWaitMinutes` past due
+      and unclaimed. A computer's claim on a `hosted` schedule before then
+      answers `409`. The client never sets `hosted` on an action the Blowhorn
+      routes registry does not allow to run hosted.
     default: computer
     x-oapi-codegen-extra-tags:
       db: placement
@@ -379,8 +381,9 @@ properties:
   fallbackWaitMinutes:
     $ref: ./api.yml#/components/schemas/ScheduleFallbackWaitMinutes
     description: >
-      Minutes past due after which the other kind of runner than `placement`
-      names may claim the schedule while it is unclaimed. Default 5.
+      Minutes past due after which a client computer may claim a `hosted`
+      schedule while it is unclaimed. No effect on a `computer` schedule.
+      Default 5.
     x-oapi-codegen-extra-tags:
       db: fallback_wait_minutes
       json: "fallbackWaitMinutes,omitempty"

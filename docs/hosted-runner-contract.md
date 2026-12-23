@@ -15,15 +15,20 @@ server and read by the runner and the client.
 | `hosted` | A hosted runner runs the schedule first. |
 
 `Schedule.fallbackWaitMinutes` (default `5`, 0 to 1440) is how long past its due
-time an unclaimed schedule waits before the other kind of runner may claim it.
-The claim enforces both: the preferred kind takes the schedule at its due time,
-the other kind only after the wait. A stopped runner of one kind never strands
-the schedule.
+time an unclaimed `hosted` schedule waits before a client computer may claim it.
+The wait is one way: a hosted runner takes only `hosted` schedules, so a routine
+nobody moves behaves as it did, and a stopped hosted runner never strands a
+moved one. The claim enforces it: a computer's claim on a `hosted` schedule
+before the wait answers `409` (`createClaim`, `createScheduleClaim`), and a
+hosted runner's claim is taken only inside `takeRunnerRuns`, with no member
+session; `createClaim` never takes one for a `runner` connection.
 
 The contract carries **no list of platforms** a hosted runner may take. The
 Blowhorn routes registry is the one source of which actions and platforms may
-run hosted, and the runner and the client enforce it. A `hosted` placement on
-an action the registry does not allow runs on a computer.
+run hosted, and the runner and the client enforce it. The server holds no copy
+of it: the client never sets `hosted` on an action the registry does not allow,
+and the runner releases a taken run its registry refuses, so a computer covers
+it.
 
 ## The runner connection
 
@@ -34,7 +39,7 @@ organization. Only two operations touch it:
 | Operation | Effect | Repeat |
 | --- | --- | --- |
 | `createRunnerConnection` (`POST /api/runner-connections`) | The member consents; no body, the server assigns every field | `201` first, then `200` with the same connection |
-| `deleteRunnerConnection` (`DELETE /api/runner-connections/{connectionId}`) | The member withdraws consent; the claim is released and schedules run on a computer | `204` every time, including for an unknown ID or another member's connection |
+| `deleteRunnerConnection` (`DELETE /api/runner-connections/{connectionId}`) | The member withdraws consent; the claim is released and schedules run on a computer | `204` every time, including for an unknown ID or another member's connection, so nothing is disclosed |
 
 `registerConnection`, `updateConnection` and `deleteConnection` refuse the kind
 with `409`, so generic registration never makes or removes one.
@@ -47,14 +52,14 @@ organization turned hosted runs off.
 `takeRunnerRuns` (`POST /api/runner-runs/take`, `x-internal: ["cloud"]`) is
 called by the runner over an internal port the ingress does not route,
 authenticated by the deployment secret (`runnerSecret`), with no member session.
-It takes up to `limit` due schedules and returns, for each, the schedule, the
+It takes up to `limit` due `hosted` schedules and returns, for each, the schedule, the
 claim, the lease end, a run token and the token's claims.
 
-A schedule is taken only when its placement or fallback allows it, its owner has
-a live runner connection, the organization has not turned hosted runs off, the
-plan grants the feature for the action, the caps hold, it is enabled, not paused
-or stopped, and the routes registry allows the action and platform hosted.
-Otherwise it is left for a computer.
+A schedule is taken only when its placement is `hosted`, it is due and
+unclaimed, its owner has a live runner connection, the organization has not
+turned hosted runs off, the plan grants the feature for the action, the caps
+hold, and it is enabled, not paused or stopped. Otherwise it is left for a
+computer.
 
 **Taking is safe to repeat.** While a lease taken by `holder` holds, taking
 again with the same `holder` returns the same runs with the same claim and the
@@ -94,13 +99,12 @@ Four `FeatureName` values, read the way
 | `HostedReadings` | Capability | A hosted runner may collect analytics readings. Independent of `HostedSending`. |
 
 Where a plan grants each is plan data seeded in Layer5 Cloud, never schema.
-The seed for the account-run plan answer `team_agency` grants `HostedSending`
-and `HostedReadings` to Team and Agency only, never Solo or Free (Enterprise
-controls are an add-on on Team and Agency), each with `HostedSendsPerDay` and
-`HostedRunsAtOnce` unset. Moving either capability to another plan is a change
-to that data alone. An unlisted `HostedSendsPerDay` on a plan that grants
-`HostedSending` means no daily amount is set and no daily limit applies; this
-is the one cap whose absence is not zero.
+The seeded plan data grants `HostedSending` and `HostedReadings` to Team and
+Agency only, never Solo or Free (Enterprise controls are an add-on on Team and
+Agency), with `HostedSendsPerDay` and `HostedRunsAtOnce` carrying the
+`999999999999` sentinel until amounts are decided. Moving either capability to
+another plan is a change to that data alone. An unlisted cap reads as `0`, as
+for every cap.
 
 ## Consumers
 

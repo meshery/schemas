@@ -103,8 +103,8 @@ paths:
         idempotent: it answers `204` and changes nothing when the connection
         is already deleted, and for an ID that is unknown or is not the
         caller's own runner connection, so a response never discloses
-        another member's connection. A connection of another kind answers
-        `409`; `deleteConnection` in turn refuses a runner connection.
+        another member's connection. `deleteConnection` in turn refuses a
+        runner connection with `409`.
       parameters:
         - $ref: "#/components/parameters/connectionId"
         - $ref: "#/components/parameters/currentOrgId"
@@ -115,8 +115,6 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/MeshkitError401"
-        "409":
-          $ref: "#/components/responses/MeshkitError409"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -137,18 +135,23 @@ paths:
         (`runnerSecret`) and no member session. It takes up to `limit` due,
         unclaimed schedules and, for each, takes the claim for the owning
         member's runner connection and mints a run token. A schedule is
-        taken only when all of these hold: its `placement` is `hosted`, or
-        its `placement` is `computer` and it is `fallbackWaitMinutes` past
-        due and unclaimed; the owner holds a live runner connection in the
+        taken only when all of these hold: its `placement` is `hosted` (a
+        `computer` schedule is never taken, so a routine nobody moves behaves
+        as it did); it is due and unclaimed; the owner holds a live runner connection in the
         schedule's organization; the organization's `preferences.hostedRuns`
         is not off; the plan grants `HostedSending` (for an action that
         sends) or `HostedReadings` (for the analytics action); the
         organization is under `HostedSendsPerDay` (sends only; readings are
         never counted against it) and `HostedRunsAtOnce`; the schedule is
-        enabled, not paused and not stopped by the organization; and the
-        Blowhorn routes registry allows the action and platform to run
-        hosted. A schedule that fails any of these is left for a client
-        computer. Taking is safe to repeat. The lease lasts `leaseSeconds`
+        enabled, not paused and not stopped by the organization. A schedule
+        that fails any of these is left for a client computer, which covers a
+        `hosted` schedule once it is `fallbackWaitMinutes` past due. The
+        server holds no copy of the Blowhorn routes registry: the client
+        never sets `hosted` on an action the registry does not allow, and the
+        runner releases a taken run its registry refuses, so a client
+        computer covers it. The claim is taken inside this operation with no
+        member session, for the owner's runner connection; `createClaim`
+        never takes a claim for a runner connection. Taking is safe to repeat. The lease lasts `leaseSeconds`
         (at most 1800). While a lease taken by `holder` holds, taking again
         with the same `holder` returns the same runs with the same claim and
         the same token scope (`claims`), never a second run or a second
