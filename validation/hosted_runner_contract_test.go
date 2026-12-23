@@ -133,8 +133,11 @@ func TestRunnerConnectionKindIsReserved(t *testing.T) {
 		t.Error("createRunnerConnection must answer 201 first and 200 on a repeat so creating twice returns the one connection")
 	}
 	del := runner.Paths.Find("/api/runner-connections/{connectionId}").Delete
-	if del.Responses.Value("204") == nil || del.Responses.Value("404") != nil {
-		t.Error("deleteRunnerConnection must answer 204 with no 404 so deleting twice changes nothing")
+	if del.Responses.Value("204") == nil || !strings.Contains(del.Description, "deleting twice is safe") {
+		t.Error("deleteRunnerConnection must answer 204 for the caller's own deleted connection so deleting twice changes nothing")
+	}
+	if del.Responses.Value("404") == nil {
+		t.Error("deleteRunnerConnection must declare 404 for an unknown or foreign ID (Rule 23), the same answer for both")
 	}
 	if del.Responses.Value("409") != nil {
 		t.Error("deleteRunnerConnection must not answer 409: it would reveal another member's connection")

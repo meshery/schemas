@@ -42,7 +42,7 @@ organization. Only two operations touch it:
 | Operation | Effect | Repeat |
 | --- | --- | --- |
 | `createRunnerConnection` (`POST /api/runner-connections`) | The member consents; no body, the server assigns every field | `201` first, then `200` with the same connection |
-| `deleteRunnerConnection` (`DELETE /api/runner-connections/{connectionId}`) | The member withdraws consent; the claim is released and schedules run on a computer | `204` every time, including for an unknown ID or another member's connection, so nothing is disclosed |
+| `deleteRunnerConnection` (`DELETE /api/runner-connections/{connectionId}`) | The member withdraws consent; the claim is released and schedules run on a computer | `204` every time for the caller's own connection, deleted or not; `404` for an unknown ID or another member's, the same for both |
 
 `registerConnection`, `updateConnection` and `deleteConnection` refuse the kind
 with `409`, so generic registration never makes or removes one.
