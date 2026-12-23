@@ -43,6 +43,12 @@ one count per day, link and surface. A day with no clicks is not sent.
 - `day` must fall from 35 days before today up to tomorrow (UTC). Cloud
   rejects a batch carrying a day outside that window with a 400, whole. A
   computer offline for more than 35 days loses the counts older than that.
+- Because rejection is whole-batch, one bad count costs every fresh count in
+  its batch. Before sending, a client merges counts that share a day, link
+  and surface, and drops any count older than 34 days or later than today,
+  which leaves a day of margin for `day` being the client's local date while
+  the window is UTC. A client that gets a 400 discards that batch and does
+  not resend it, since the same body is refused again.
 
 ## What a batch says
 
