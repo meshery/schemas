@@ -1,7 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
 const ts = require("typescript");
@@ -66,55 +65,85 @@ for (const target of ["cloud", "meshery"]) {
         .map((operation) => operation.operationId),
     );
     assert.deepEqual(exposed.sort(), target === "cloud" ? [...names].sort() : []);
+    for (const [name, route, method] of mutations) {
+      const operation = spec.paths[route]?.[method];
+      if (target === "cloud") {
+        assert.equal(operation?.operationId, name);
+      } else {
+        assert.equal(operation, undefined, `${method.toUpperCase()} ${route}`);
+      }
+    }
+    assert.equal(spec.paths["/api/events/mark-all-read"]?.post?.operationId, "markAllEventsRead");
   });
 
   test(`generated ${target} client exposes event mutations only for the right provider`, async () => {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "event-providers-"));
-    try {
-      const schemaFile = path.join(directory, "events.json");
-      fs.writeFileSync(schemaFile, JSON.stringify(await eventBundle(target)));
-      const generated = await generateEndpoints({
-        schemaFile,
-        apiFile: path.join(root, "typescript/rtk/api.ts").replaceAll(path.sep, "/"),
-        apiImport: `${target}BaseApi`,
-        hooks: false,
-      });
-      let definitions;
-      const api = {
-        enhanceEndpoints: () => api,
-        injectEndpoints: ({ endpoints }) => {
-          definitions = endpoints({ query: (definition) => definition, mutation: (definition) => definition });
-          return api;
-        },
-      };
-      const javascript = ts.transpileModule(generated, {
-        compilerOptions: { module: ts.ModuleKind.CommonJS },
-      }).outputText;
-      // Capture the generated endpoint definitions at the RTK boundary;
-      // execute their query builders without network requests or credentials.
-      vm.runInNewContext(javascript, {
-        exports: {},
-        require: (moduleName) => {
-          assert.ok(moduleName.endsWith("/api"), `unexpected generated import: ${moduleName}`);
-          return { cloudBaseApi: api, mesheryBaseApi: api };
-        },
-      });
-      for (const [name] of mutations) {
-        assert.equal(typeof definitions[name], target === "cloud" ? "object" : "undefined", name);
-      }
-      assert.equal(typeof definitions.markAllEventsRead, "object", "markAllEventsRead");
-      assert.deepEqual(JSON.parse(JSON.stringify(definitions.markAllEventsRead.query())), {
-        url: "/api/events/mark-all-read",
-        method: "POST",
-      });
-      if (target === "cloud") {
-        assert.deepEqual(JSON.parse(JSON.stringify(definitions.deleteEvent.query({ eventId: "fixture-id" }))), {
-          url: "/api/events/fixture-id",
-          method: "DELETE",
+    const configPath = path.join(root, "typescript", "rtk", `${target}-rtk-config.ts`);
+    const configDirectory = path.dirname(configPath);
+    const configExports = {};
+    const configJavaScript = ts.transpileModule(fs.readFileSync(configPath, "utf8"), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS },
+      fileName: configPath,
+    }).outputText;
+    vm.runInNewContext(configJavaScript, { exports: configExports }, { filename: configPath });
+    const config = configExports.default;
+    const schemaFile = path.resolve(configDirectory, config.schemaFile);
+    const outputDirectory = path.dirname(path.resolve(configDirectory, config.outputFile));
+    const expectedBaseApi = path.resolve(root, "typescript/rtk/api.ts");
+    assert.ok(fs.existsSync(schemaFile), `run 'make bundle-openapi' first, missing ${schemaFile}`);
+    const generated = await generateEndpoints({
+      ...config,
+      schemaFile,
+      outputFile: undefined,
+    });
+    let definitions;
+    const api = {
+      enhanceEndpoints: () => api,
+      injectEndpoints: ({ endpoints }) => {
+        definitions = endpoints({
+          query: (definition) => ({ kind: "query", definition }),
+          mutation: (definition) => ({ kind: "mutation", definition }),
         });
+        return api;
+      },
+    };
+    const javascript = ts.transpileModule(generated, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS },
+    }).outputText;
+    // Capture the generated endpoint definitions at the RTK boundary;
+    // execute their query builders without network requests or credentials.
+    const generatedExports = {};
+    vm.runInNewContext(javascript, {
+      exports: generatedExports,
+      require: (moduleName) => {
+        assert.ok(
+          moduleName.startsWith("./") || moduleName.startsWith("../"),
+          `generated API import must be relative, got: ${moduleName}`,
+        );
+        assert.equal(outputDirectory, configDirectory, `unexpected RTK output directory: ${outputDirectory}`);
+        const importedApi = path.resolve(outputDirectory, `${moduleName}.ts`);
+        assert.equal(importedApi, expectedBaseApi, "generated API import");
+        assert.ok(fs.statSync(importedApi).isFile(), `missing generated API import: ${importedApi}`);
+        return { [`${target}BaseApi`]: api };
+      },
+    });
+    assert.equal(generatedExports[`${target}Api`], api);
+    for (const [name] of mutations) {
+      if (target === "cloud") {
+        assert.equal(definitions[name]?.kind, "mutation", name);
+      } else {
+        assert.equal(definitions[name], undefined, name);
       }
-    } finally {
-      fs.rmSync(directory, { recursive: true, force: true });
+    }
+    assert.equal(definitions.markAllEventsRead?.kind, "mutation", "markAllEventsRead");
+    assert.deepEqual(JSON.parse(JSON.stringify(definitions.markAllEventsRead.definition.query())), {
+      url: "/api/events/mark-all-read",
+      method: "POST",
+    });
+    if (target === "cloud") {
+      assert.deepEqual(JSON.parse(JSON.stringify(definitions.deleteEvent.definition.query({ eventId: "fixture-id" }))), {
+        url: "/api/events/fixture-id",
+        method: "DELETE",
+      });
     }
   });
 }
