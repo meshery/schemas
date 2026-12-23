@@ -19,7 +19,10 @@ time an unclaimed `hosted` schedule waits before a client computer may claim it.
 The wait is one way: a hosted runner takes only `hosted` schedules, so a routine
 nobody moves behaves as it did, and a stopped hosted runner never strands a
 moved one. The claim enforces it: a computer's claim on a `hosted` schedule
-before the wait answers `409` (`createClaim`, `createScheduleClaim`), and a
+before the wait answers `409` (`createClaim`, `createScheduleClaim`), except
+that the wait applies only while a hosted runner could take the schedule: with
+the organization's `hostedRuns` switch off, or no live runner connection of the
+owner, a computer claims it at its due time. A
 hosted runner's claim is taken only inside `takeRunnerRuns`, with no member
 session; `createClaim` never takes one for a `runner` connection.
 
