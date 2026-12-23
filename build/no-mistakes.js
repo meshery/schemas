@@ -95,21 +95,39 @@ function ensureDaemon({ cwd, env }) {
 }
 
 /**
- * Reads the URLs the shared config gives the "no-mistakes" remote, as written.
+ * Reads every value git has for one key of the "no-mistakes" remote, as
+ * written, from the repository config and from the caller's environment.
  *
- * @returns {string[]} empty when the remote has no URL.
+ * @param {"url" | "pushurl"} key
+ * @returns {string[]} empty when the key is unset.
  * @throws {Error} when git cannot read the config.
  */
-function readSharedUrls({ cwd, env }) {
-  const result = spawnSync("git", ["config", "--get-all", `remote.${REMOTE}.url`], { cwd, env, encoding: "utf-8" });
+function readRemoteValues(key, { cwd, env }) {
+  const name = `remote.${REMOTE}.${key}`;
+  const result = spawnSync("git", ["config", "--get-all", name], { cwd, env, encoding: "utf-8" });
   if (result.error) {
     throw new Error(`could not run git: ${result.error.message}`);
   }
   // git config exits 1 when the key is unset.
   if (result.status !== 0 && result.status !== 1) {
-    throw new Error(`git config --get-all remote.${REMOTE}.url failed (exit ${result.status}): ${result.stderr.trim()}`);
+    throw new Error(`git config --get-all ${name} failed (exit ${result.status}): ${result.stderr.trim()}`);
   }
-  return result.stdout.split("\n").filter((url) => url !== "");
+  return result.stdout.split("\n").filter((value) => value !== "");
+}
+
+/**
+ * Refuses a remote that already has a push URL other than gate. Push URLs
+ * add up: git pushes to every one of them, so the pin cannot displace it.
+ *
+ * @throws {Error} naming the push URLs in the way.
+ */
+function refuseOtherPushUrls(gate, context) {
+  const others = readRemoteValues("pushurl", context).filter((url) => url !== gate);
+  if (others.length > 0) {
+    throw new Error(
+      `remote.${REMOTE}.pushurl is already set to ${others.join(", ")}; git would push there as well as to ${gate}. Unset it and run again.`,
+    );
+  }
 }
 
 /**
@@ -150,8 +168,9 @@ function main(args) {
     // Before init there is no gate to pin to, and no-mistakes itself refuses
     // every command that would push.
     if (!own.uninitialized) {
+      refuseOtherPushUrls(own.gate, { cwd, env });
       ensureDaemon({ cwd, env });
-      childEnv = pinnedEnv(env, own.gate, readSharedUrls({ cwd, env }));
+      childEnv = pinnedEnv(env, own.gate, readRemoteValues("url", { cwd, env }));
     }
   } catch (err) {
     process.stderr.write(

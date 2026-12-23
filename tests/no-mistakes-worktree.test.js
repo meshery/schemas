@@ -59,8 +59,22 @@ function statusNaming(worktree, gate) {
   ].join("\n");
 }
 
+// git and the wrapper must find each repository from its directory. Under a
+// git hook the caller's GIT_DIR and its companions would point every command
+// here at the caller's repository instead, and the fixture would commit there.
+// The fixture also starts from a caller that passes no git config of its own.
+const fixtureEnv = { ...process.env };
+for (const name of Object.keys(fixtureEnv)) {
+  if (
+    /^GIT_(DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|NAMESPACE|PREFIX)$/.test(name) ||
+    /^GIT_CONFIG_(COUNT$|KEY_|VALUE_)/.test(name)
+  ) {
+    delete fixtureEnv[name];
+  }
+}
+
 function git(cwd, ...args) {
-  return execFileSync("git", args, { cwd, encoding: "utf-8" }).trim();
+  return execFileSync("git", args, { cwd, encoding: "utf-8", env: fixtureEnv }).trim();
 }
 
 // One bare repository with two linked worktrees, a gate per worktree, and the
@@ -90,11 +104,7 @@ function withSharedWorktrees(fn) {
     const daemonEnvFile = path.join(root, "daemon-env.txt");
 
     // The two answers of `no-mistakes daemon status` v1.106.1.
-    const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, STATUS_FILE: statusFile, DAEMON_FILE: daemonFile, DAEMON_ENV_FILE: daemonEnvFile };
-    // The fixture starts from a caller that passes no git config of its own.
-    for (const name of Object.keys(env)) {
-      if (/^GIT_CONFIG_(COUNT$|KEY_|VALUE_)/.test(name)) delete env[name];
-    }
+    const env = { ...fixtureEnv, PATH: `${bin}${path.delimiter}${fixtureEnv.PATH}`, STATUS_FILE: statusFile, DAEMON_FILE: daemonFile, DAEMON_ENV_FILE: daemonEnvFile };
     const run = (statusText, daemonText = "  ● daemon running (pid 1998061)\n") => {
       fs.writeFileSync(statusFile, statusText);
       fs.writeFileSync(daemonFile, daemonText);
@@ -133,6 +143,19 @@ test("a run reaches its own worktree's gate when the other worktree's gate alrea
 
     assert.equal(result.status, 0, result.stderr);
     assert.equal(branchesIn(own.gate), `refs/heads/${BRANCH}`);
+  });
+});
+
+test("a run is refused, and nothing is pushed, when the remote already has a push URL naming another gate", { skip }, () => {
+  withSharedWorktrees(({ own, other, run, branchesIn }) => {
+    git(own.worktree, "config", "remote.no-mistakes.pushurl", other.gate);
+
+    const result = run(statusNaming(own.worktree, own.gate));
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /pushurl is already set/);
+    assert.equal(branchesIn(own.gate), "");
+    assert.equal(branchesIn(other.gate), "");
   });
 });
 
