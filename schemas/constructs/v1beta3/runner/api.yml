@@ -148,7 +148,10 @@ paths:
         never counted against it) and `HostedRunsAtOnce`; the schedule is
         enabled, not paused and not stopped by the organization. A schedule
         that fails any of these is left for a client computer, which covers a
-        `hosted` schedule once it is `fallbackWaitMinutes` past due. The
+        `hosted` schedule once it is `fallbackWaitMinutes` past due, or at its
+        due time when the organization's `hostedRuns` switch is off or the
+        owner has no live runner connection, since no hosted runner could take
+        it then. The
         server holds no copy of the Blowhorn routes registry: the client
         never sets `hosted` on an action the registry does not allow, and the
         runner releases a taken run its registry refuses, so a client
