@@ -10,10 +10,10 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
-// MetricDaily A subject's account figures for one day. Stored in `metric_daily`, keyed by (`organizationId`,
-// `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure: the keys it carries
-// are set and the others are kept. A write whose `readAt` is older than the row's only adds keys the row
-// lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.
+// MetricDaily A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by
+// (`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure
+// and by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older
+// than the row's only adds keys the row lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.
 type MetricDaily struct {
 	// OrganizationId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	OrganizationID core.Uuid `db:"organization_id" json:"organizationId" yaml:"organizationId"`

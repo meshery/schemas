@@ -26,11 +26,12 @@ export interface paths {
         put?: never;
         /**
          * Write daily figures
-         * @description Upserts each row by (`subjectId`, `day`), merging by figure: a key the row
-         *     carries is set, others are kept, and a row with an older `readAt` than the
-         *     stored one only adds keys the stored row lacks. A key the catalog does not
-         *     list for the subject's platform and kind, at scope `account`, answers 400; a
-         *     subject that is not the organization's answers 404. All rows are written or
+         * @description Upserts each row by (`subjectId`, `day`), merging by figure and by top list:
+         *     a key the row carries is set, others are kept, and a row with an older `readAt`
+         *     than the stored one only adds keys the stored row lacks. A key the catalog does
+         *     not list for the subject's platform and kind, at scope `account`, answers 400,
+         *     as does a `topLists` key that is not a `topList` figure or a `values` key that
+         *     is not a `number` figure; a subject that is not the organization's answers 404. All rows are written or
          *     none; a row named twice in one batch answers 400. Authorization: a live
          *     member of the session organization, the rule of the ledger writes these
          *     replace.
@@ -48,10 +49,10 @@ export interface components {
     schemas: {
         /**
          * Metric Daily Schema
-         * @description A subject's account figures for one day. Stored in `metric_daily`, keyed by (`organizationId`,
-         *     `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure: the keys it carries
-         *     are set and the others are kept. A write whose `readAt` is older than the row's only adds keys the row
-         *     lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.
+         * @description A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by
+         *     (`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure
+         *     and by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older
+         *     than the row's only adds keys the row lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.
          */
         MetricDaily: {
             /**
