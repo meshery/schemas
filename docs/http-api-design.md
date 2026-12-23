@@ -665,8 +665,8 @@ A file the person picked in Google Drive becomes a `ready` asset with no
 upload: `createMediaAssetPickerSession` and `getMediaAssetPickerSession`
 (`POST` and `GET .../picker-sessions`) run the Picker, and `importMediaAsset`
 (`POST /api/media-assets/import`) copies the picked file, or a file the
-connection can already read, into the provider's own folder for the content
-item (`Blowhorn/drafts/` until an item names it). `copyMediaAsset`
+connection can already read, into the person's My Drive: `Blowhorn/activity/<item>/media/`
+for the content item, or `Blowhorn/drafts/` with no item. `copyMediaAsset`
 (`POST .../{mediaAssetId}/copy`) copies it again for another activity, and
 `getMediaAssetSettings` and `updateMediaAssetSettings` (`/api/media-assets/settings`)
 say when copies are removed after posting. None of these is a hosted tool.
