@@ -323,7 +323,7 @@ components:
           maxLength: 64
           nullable: true
           description: >-
-            The post's type as the platform or export gives it (for example `Organic`); null when none is named.
+            The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value.
           x-oapi-codegen-extra-tags:
             db: post_type
             json: "postType,omitempty"
@@ -332,7 +332,7 @@ components:
           maxLength: 255
           nullable: true
           description: >-
-            Who posted the activity, as the platform or export names them; null when none is named.
+            Who posted the activity, as the platform or export names them; omitted or null keeps the stored value.
           x-oapi-codegen-extra-tags:
             db: posted_by
             json: "postedBy,omitempty"
@@ -341,7 +341,7 @@ components:
           maxLength: 255
           nullable: true
           description: >-
-            The audience the activity was shown to, as named by the platform or export; null when none is named.
+            The audience the activity was shown to, as named by the platform or export; omitted or null keeps the stored value.
           x-oapi-codegen-extra-tags:
             db: audience
             json: "audience,omitempty"
@@ -350,7 +350,7 @@ components:
           maxLength: 64
           nullable: true
           description: >-
-            The content type of the activity as named by the platform or export; null when none is named.
+            The content type of the activity as named by the platform or export; omitted or null keeps the stored value.
           x-oapi-codegen-extra-tags:
             db: content_type
             json: "contentType,omitempty"
@@ -359,7 +359,7 @@ components:
           nullable: true
           minimum: 0
           description: >-
-            The content row the activity matched, when it matched; null for an unmatched activity.
+            The content row the activity matched; omitted or null keeps the stored value.
           x-oapi-codegen-extra-tags:
             db: content_row
             json: "contentRow,omitempty"
@@ -368,7 +368,7 @@ components:
           maxLength: 255
           nullable: true
           description: >-
-            The profile whose promotion link matched, for a matched activity shared by several profiles; null when no single profile matched.
+            The profile whose promotion link matched, for an activity shared by several profiles; omitted or null keeps the stored value.
           x-oapi-codegen-extra-tags:
             db: content_profile
             json: "contentProfile,omitempty"
