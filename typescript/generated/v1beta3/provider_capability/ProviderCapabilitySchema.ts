@@ -100,7 +100,7 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                 "schema": {
                   "$schema": "http://json-schema.org/draft-07/schema#",
                   "title": "Provider Capability Schema",
-                  "description": "The remote provider's capabilities document. Existing fields describe the\nprovider and its extensions; `contractVersion` and `membership` let a\nnative client gate on the provider's contract and on its organization\nmembership after authenticating; `compatibility` tells a client that\nnamed itself whether its version is still accepted, and `session`\ndescribes the authenticated caller's roles, plan, entitlements and\npermission keys. New fields arrive only with a new `contractVersion`\n(1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to\n`session`).\n",
+                  "description": "The remote provider's capabilities document. Existing fields describe the\nprovider and its extensions; `contractVersion` and `membership` let a\nnative client gate on the provider's contract and on its organization\nmembership after authenticating; `compatibility` tells a client that\nnamed itself whether its version is still accepted, and `session`\ndescribes the authenticated caller's roles, plan, entitlements and\npermission keys. New fields arrive only with a new `contractVersion`\n(1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to\n`session`; 1.3 adds `usageEndpoint`). `diagnosticsEndpoint` and\n`supportEndpoint` are served under 1.2.\n",
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
@@ -704,6 +704,24 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                         }
                       }
                     },
+                    "diagnosticsEndpoint": {
+                      "type": "string",
+                      "description": "Path that accepts anonymous failure diagnostics, for example `/api/diagnostics/failures` (`v1beta1/diagnostics`). Absent when the provider does not serve it.\n",
+                      "maxLength": 1024,
+                      "pattern": "^/([^/\\\\\\s][^\\\\\\s]*)?$"
+                    },
+                    "supportEndpoint": {
+                      "type": "string",
+                      "description": "Path that accepts anonymous support requests, for example `/api/support/anonymous` (`v1beta1/support`). Absent when the provider does not serve it.\n",
+                      "maxLength": 1024,
+                      "pattern": "^/([^/\\\\\\s][^\\\\\\s]*)?$"
+                    },
+                    "usageEndpoint": {
+                      "type": "string",
+                      "description": "Path that accepts anonymous link click counts, for example `/api/usage/link-clicks` (`v1beta1/usage`). Authenticated by the `X-Client-Key` pre-shared key alone. Absent when the provider does not serve it, and a client then sends no counts and keeps no queue for it. Added in contract 1.3. A path relative to the provider's base URL, never an absolute or protocol-relative URL: a client sends the `X-Client-Key` to it, so a client resolves it against the base URL it fetched the document from and sends the key nowhere else.\n",
+                      "maxLength": 1024,
+                      "pattern": "^/([^/\\\\\\s][^\\\\\\s]*)?$"
+                    },
                     "extensions": {
                       "type": "object",
                       "description": "Extension points; shape owned by the provider.",
@@ -1157,7 +1175,7 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
       "ProviderCapability": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "title": "Provider Capability Schema",
-        "description": "The remote provider's capabilities document. Existing fields describe the\nprovider and its extensions; `contractVersion` and `membership` let a\nnative client gate on the provider's contract and on its organization\nmembership after authenticating; `compatibility` tells a client that\nnamed itself whether its version is still accepted, and `session`\ndescribes the authenticated caller's roles, plan, entitlements and\npermission keys. New fields arrive only with a new `contractVersion`\n(1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to\n`session`).\n",
+        "description": "The remote provider's capabilities document. Existing fields describe the\nprovider and its extensions; `contractVersion` and `membership` let a\nnative client gate on the provider's contract and on its organization\nmembership after authenticating; `compatibility` tells a client that\nnamed itself whether its version is still accepted, and `session`\ndescribes the authenticated caller's roles, plan, entitlements and\npermission keys. New fields arrive only with a new `contractVersion`\n(1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to\n`session`; 1.3 adds `usageEndpoint`). `diagnosticsEndpoint` and\n`supportEndpoint` are served under 1.2.\n",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -1760,6 +1778,24 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                 }
               }
             }
+          },
+          "diagnosticsEndpoint": {
+            "type": "string",
+            "description": "Path that accepts anonymous failure diagnostics, for example `/api/diagnostics/failures` (`v1beta1/diagnostics`). Absent when the provider does not serve it.\n",
+            "maxLength": 1024,
+            "pattern": "^/([^/\\\\\\s][^\\\\\\s]*)?$"
+          },
+          "supportEndpoint": {
+            "type": "string",
+            "description": "Path that accepts anonymous support requests, for example `/api/support/anonymous` (`v1beta1/support`). Absent when the provider does not serve it.\n",
+            "maxLength": 1024,
+            "pattern": "^/([^/\\\\\\s][^\\\\\\s]*)?$"
+          },
+          "usageEndpoint": {
+            "type": "string",
+            "description": "Path that accepts anonymous link click counts, for example `/api/usage/link-clicks` (`v1beta1/usage`). Authenticated by the `X-Client-Key` pre-shared key alone. Absent when the provider does not serve it, and a client then sends no counts and keeps no queue for it. Added in contract 1.3. A path relative to the provider's base URL, never an absolute or protocol-relative URL: a client sends the `X-Client-Key` to it, so a client resolves it against the base URL it fetched the document from and sends the key nowhere else.\n",
+            "maxLength": 1024,
+            "pattern": "^/([^/\\\\\\s][^\\\\\\s]*)?$"
           },
           "extensions": {
             "type": "object",

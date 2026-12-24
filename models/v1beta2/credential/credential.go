@@ -9,6 +9,11 @@ import (
 	"github.com/meshery/schemas/models/core"
 )
 
+// Defines values for ManagedCredentialType.
+const (
+	ManagedCredentialTypeGDriveOAuth ManagedCredentialType = "gdrive-oauth"
+)
+
 // Credential Meshery Credentials store sensitive information such as API keys, tokens, and passwords used by connections to external systems.
 type Credential struct {
 	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
@@ -23,10 +28,10 @@ type Credential struct {
 	// OrgOwner A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	OrgOwner *core.Uuid `db:"org_owner" json:"orgOwner,omitempty" yaml:"orgOwner,omitempty"`
 
-	// Type Credential type (e.g. token, basic, AWS).
+	// Type Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential.
 	Type string `db:"type" json:"type" yaml:"type"`
 
-	// Secret Key-value pairs containing the sensitive credential data.
+	// Secret Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.
 	Secret core.Map `db:"secret" json:"secret,omitempty" yaml:"secret,omitempty"`
 
 	// CreatedAt Timestamp when the credential was created.
@@ -81,6 +86,9 @@ type CredentialPayload struct {
 	ExpectedFingerprint *string `json:"expectedFingerprint,omitempty" yaml:"expectedFingerprint,omitempty"`
 }
 
+// ManagedCredentialType The credential types Meshery Cloud reserves for credentials it writes itself through a connection kind's sign-in flow. A credential of one of these types is a managed credential: `saveUserCredential`, `updateUserCredential` and `deleteUserCredential` refuse it with a 409. Planned and not yet served (layer5io/meshery-cloud#6856): `transferCredentialOwnership` refuses it with a 409 and `getUserCredentials` returns it without its `secret`. `gdrive-oauth` holds the Google Drive tokens of a `gdrive` connection. A connection kind whose sign-in flow stores a credential adds its type here.
+type ManagedCredentialType string
+
 // CredentialId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 type CredentialId = core.Uuid
 
@@ -104,6 +112,12 @@ type Pagesize = int
 
 // Search defines model for search.
 type Search = string
+
+// CredentialUpdateConflict A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CredentialUpdateConflict = core.MeshkitError
+
+// ManagedCredentialConflict A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type ManagedCredentialConflict = core.MeshkitError
 
 // CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError401 = core.MeshkitError

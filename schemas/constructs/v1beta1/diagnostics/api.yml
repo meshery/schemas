@@ -32,8 +32,25 @@ paths:
         token instead; then the organization is attached, and only then.
         The server enforces a body cap, strict decoding (unknown fields
         are rejected), rate limits, server-side re-redaction, and a
-        90-day retention on stored rows. Served by Layer5 Cloud
-        (meshery-cloud #6330); see the downstream desktop diagnostics issue #771.
+        90-day retention on stored rows.
+        A second POST with the same diagnosticId is an update, not a
+        conflict: the stored report keeps everything from its first
+        send, takes the larger count and the later occurredAt (a delayed
+        retry of an earlier send never moves either backwards), and the
+        server answers 200 with the same body as the 201. A client sends
+        the first occurrence at once and later occurrences as one daily
+        total this way. A repeat is applied only when it matches the
+        stored report's client.kind and, when the stored report carries
+        one, its installId and, when the stored report was sent signed in
+        and so carries an organization, the caller's organization (a repeat
+        with none is refused);
+        otherwise the server answers 409 and changes nothing, so a
+        reused id cannot move another report's count or occurredAt. A
+        report sent with the client key alone carries no organization,
+        so the organization is not compared for it. A 409 is final: the client drops that send and does
+        not retry it. Served by Layer5 Cloud (meshery-cloud #6330),
+        which must implement the repeat merge before any app sends a
+        repeat; see the downstream desktop diagnostics issue #771.
       operationId: submitFailureDiagnostic
       security:
         - clientKey: []
@@ -45,6 +62,23 @@ paths:
             schema:
               $ref: "#/components/schemas/FailureDiagnostic"
       responses:
+        "200":
+          description: >-
+            A report with this diagnosticId already existed; it kept the
+            larger count and the later occurredAt, and nothing else
+            changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - diagnosticId
+                properties:
+                  diagnosticId:
+                    type: string
+                    format: uuid
+                    description: "The stored diagnostic's id, the one the client sent."
         "201":
           description: Failure diagnostic stored
           content:
@@ -67,6 +101,8 @@ paths:
           $ref: "#/components/responses/MeshkitError400"
         "401":
           $ref: "#/components/responses/ClientKeyUnauthorized"
+        "409":
+          $ref: "#/components/responses/MeshkitError409"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "429":
@@ -84,6 +120,8 @@ components:
   responses:
     MeshkitError400:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError400"
+    MeshkitError409:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError409"
     MeshkitError500:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError500"
     ClientKeyUnauthorized:
@@ -264,8 +302,22 @@ components:
             surface:
               type: string
               title: Surface
-              enum: ["tray", "popover", "console", "service"]
-              description: "Where the failure first became visible to the person."
+              enum: ["tray", "popover", "console", "service", "extension", "cli"]
+              # The first four keep the Go names published before extension and
+              # cli existed, so a consumer's constants do not change under it.
+              x-enum-varnames:
+                - Tray
+                - Popover
+                - Console
+                - Service
+                - FailureDiagnosticFailureSurfaceExtension
+                - FailureDiagnosticFailureSurfaceCli
+              description: >-
+                Where the failure first became visible to the person.
+                `extension` is the Chrome extension and `cli` is a
+                terminal command. Cloud must accept a surface before any
+                app sends it; an older Cloud answers 400 to one it does
+                not know.
             cause:
               type: string
               title: Cause
@@ -311,6 +363,76 @@ components:
               description: >-
                 How many scheduled ticks the failure skipped, when the
                 failure interrupted scheduled work.
+            context:
+              type: object
+              title: Failure Context
+              additionalProperties: false
+              description: >-
+                Optional, closed description of where the failure
+                happened. Every field is optional and none is free text:
+                each is an enum, a pattern or a range. The patterns check
+                spelling and length, not where a value came from, so a
+                client must build command and platform from its own fixed
+                lists and never from user input. A client sends only the fields that
+                apply to the failure. It is advisory: the server stores it
+                as sent and does not check it against the surface, so a
+                pair that does not fit (for example surface cli with an
+                extensionVersion) is kept, and counted for the product
+                management report instead of rejected.
+              properties:
+                command:
+                  type: string
+                  title: Command
+                  pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+                  maxLength: 32
+                  description: >-
+                    Short lowercase name of the command or operation that
+                    failed, for example `publish` or `diagnostics`. A client takes
+                    it from its own list of commands, never from its
+                    arguments.
+                platform:
+                  type: string
+                  title: Platform
+                  pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+                  maxLength: 32
+                  description: >-
+                    Short lowercase name of the social platform the failure
+                    concerned, for example `linkedin`. A client takes it from its own
+                    list of platforms, never from an account.
+                driver:
+                  type: string
+                  title: Driver
+                  enum: ["extension", "cdp"]
+                  x-enum-varnames:
+                    - FailureDiagnosticFailureContextDriverExtension
+                    - FailureDiagnosticFailureContextDriverCdp
+                  description: "How the browser was driven: the Chrome extension or the DevTools protocol."
+                route:
+                  type: string
+                  title: Route
+                  enum: ["api", "browser"]
+                  x-enum-varnames:
+                    - FailureDiagnosticFailureContextRouteApi
+                    - FailureDiagnosticFailureContextRouteBrowser
+                  description: "Whether the work went through a platform API or through the browser."
+                exitCode:
+                  type: integer
+                  title: Exit Code
+                  minimum: 0
+                  maximum: 255
+                  description: "Exit code of the command, when the failure ended one."
+                extensionVersion:
+                  type: string
+                  title: Extension Version
+                  pattern: "^[0-9]+(\\.[0-9]+){1,3}$"
+                  maxLength: 32
+                  description: "Chrome extension version, dotted numbers only, for example 1.4.2."
+                browserMajor:
+                  type: integer
+                  title: Browser Major Version
+                  minimum: 1
+                  maximum: 999
+                  description: "Chrome major version, for example 131."
         compat:
           type: object
           title: Compatibility

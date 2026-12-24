@@ -527,6 +527,13 @@
     "extension": true
   },
   {
+    "construct": "usage",
+    "version": "v1beta1",
+    "href": "/schemas/constructs/v1beta1/usage/api.yml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "user",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/user/api.yml",

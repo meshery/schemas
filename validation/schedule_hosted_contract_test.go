@@ -147,6 +147,9 @@ func TestSchedulePayloadExamples(t *testing.T) {
 		// limit runs 1 to 100 on a watch: Blowhorn's watch reads 1-100 results per platform.
 		{"watch reading one result per platform", base("watch", map[string]any{"profile": "kate", "platform": "github", "args": map[string]any{"query": "kanvas", "limit": 1}}), false},
 		{"watch reading a hundred results per platform", base("watch", map[string]any{"profile": "kate", "platform": "bluesky", "args": map[string]any{"query": "kanvas", "limit": 100}}), false},
+		// GitHub analytics reads each profile's follower and following counts through its token.
+		{"analytics on github for every profile", with(base("analytics", map[string]any{"profile": "all", "platform": "github"}), "recurrence", "daily"), false},
+		{"analytics on github for one named profile", with(base("analytics", map[string]any{"profile": "kate", "platform": "github"}), "recurrence", "daily"), false},
 
 		{"disallowed action unfollow", base("unfollow", map[string]any{"profile": "alice"}), true},
 		{"disallowed action find", base("find", map[string]any{"profile": "alice"}), true},
@@ -177,6 +180,7 @@ func TestSchedulePayloadExamples(t *testing.T) {
 		{"watch without args", base("watch", map[string]any{"profile": "kate", "platform": "github"}), true},
 		{"watch without its query", base("watch", map[string]any{"profile": "kate", "platform": "reddit", "args": map[string]any{"subreddit": "kubernetes", "redditConsent": true}}), true},
 		{"watch with an empty query", base("watch", map[string]any{"profile": "kate", "args": map[string]any{"query": ""}}), true},
+		{"analytics does not run on reddit", base("analytics", map[string]any{"profile": "alice", "platform": "reddit"}), true},
 		{"watch does not run on linkedin", base("watch", map[string]any{"profile": "kate", "platform": "linkedin", "args": map[string]any{"query": "kanvas"}}), true},
 		{"watch does not run on x", base("watch", map[string]any{"profile": "kate", "platform": "x", "args": map[string]any{"query": "kanvas"}}), true},
 		{"watch takes no target", base("watch", map[string]any{"profile": "kate", "args": map[string]any{"query": "kanvas", "target": "#general"}}), true},
