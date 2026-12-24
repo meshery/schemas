@@ -54,9 +54,9 @@ func (e *KeysRefusedError) Error() string {
 	for i, r := range e.Refused {
 		switch r.Reason {
 		case KeyNotANumber:
-			parts[i] = fmt.Sprintf("%s.%s is a top list and belongs in %s", r.Document, r.Key, DocumentTopLists)
+			parts[i] = fmt.Sprintf("%s.%s is a top list, not a number", r.Document, r.Key)
 		case KeyNotATopList:
-			parts[i] = fmt.Sprintf("%s.%s is a number and belongs in %s", r.Document, r.Key, DocumentValues)
+			parts[i] = fmt.Sprintf("%s.%s is a number, not a top list", r.Document, r.Key)
 		default:
 			parts[i] = fmt.Sprintf("%s.%s is not a catalog key", r.Document, r.Key)
 		}

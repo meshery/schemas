@@ -23,7 +23,7 @@ import (
 // The write path of the figures the catalog gained for a GitHub repository,
 // profile, release and comment, a Hacker News user, a Slack channel, Bluesky
 // post views and Instagram (meshery/schemas#1589;
-// docs/analytics-history-contract.md, "Writing the figures"): the worked
+// docs/analytics-history-contract.md, "Which write carries each figure"): the worked
 // writes in write_examples.json are valid rows of the typed writes, carry
 // every such key, and pass the catalog-key check the writes answer 400 from.
 

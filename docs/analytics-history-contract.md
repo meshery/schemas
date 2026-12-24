@@ -180,6 +180,24 @@ The organization always comes from the session.
   until `closedAt` is set; after that a write that changes it answers 409 and the
   change is a new `revision`. A `reported` rollup is the platform's own figure.
 
+`platformRef` is the post's identifier on its platform:
+
+| Platform | Form |
+| --- | --- |
+| LinkedIn | `urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>` |
+| YouTube | `youtube:video:<id>` |
+| Bluesky | `at://<did>/app.bsky.feed.post/<rkey>` |
+| X | `x:status:<id>` |
+| Hacker News | `hn:item:<id>` |
+| Slack | `slack:message:<team>:<channel>:<ts>` |
+| GitHub | `github:release:<repository id>:<release id>`, kind `release` |
+| Instagram | `instagram:media:<id>` |
+| GitHub comment | `github:comment:<repository id>:<comment id>`, kind `comment` |
+
+`<repository id>`, `<release id>` and `<comment id>` are GitHub's numeric IDs, which survive a
+rename or a transfer of the repository, and `<id>` is the media's Instagram ID. A
+`<comment id>` is the ID of the comment on an issue or pull request that Blowhorn posted.
+
 ### The catalog-key check
 
 Each typed write that carries figures checks every key of every row before it
@@ -244,24 +262,6 @@ its daily rows, and its activities with their readings. `subjectId` and
 Together the examples carry every key of the figure table in
 [The figure catalog](#the-figure-catalog). A server's tests replay them to
 prove that its writes accept each key, and change one key to prove the 400.
-
-`platformRef` is the post's identifier on its platform:
-
-| Platform | Form |
-| --- | --- |
-| LinkedIn | `urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>` |
-| YouTube | `youtube:video:<id>` |
-| Bluesky | `at://<did>/app.bsky.feed.post/<rkey>` |
-| X | `x:status:<id>` |
-| Hacker News | `hn:item:<id>` |
-| Slack | `slack:message:<team>:<channel>:<ts>` |
-| GitHub | `github:release:<repository id>:<release id>`, kind `release` |
-| Instagram | `instagram:media:<id>` |
-| GitHub comment | `github:comment:<repository id>:<comment id>`, kind `comment` |
-
-`<repository id>`, `<release id>` and `<comment id>` are GitHub's numeric IDs, which survive a
-rename or a transfer of the repository, and `<id>` is the media's Instagram ID. A
-`<comment id>` is the ID of the comment on an issue or pull request that Blowhorn posted.
 
 ## Reads
 

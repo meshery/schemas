@@ -99,9 +99,9 @@ func TestKeysRefusedErrorNamesEachKey(t *testing.T) {
 		{DocumentTopLists, "stars", KeyNotATopList},
 	}}
 	const want = "figure keys refused for a github page at scope account: " +
-		"values.referrers is a top list and belongs in topLists; " +
+		"values.referrers is a top list, not a number; " +
 		"values.starz is not a catalog key; " +
-		"topLists.stars is a number and belongs in values"
+		"topLists.stars is a number, not a top list"
 	if got := err.Error(); got != want {
 		t.Errorf("message = %q, want %q", got, want)
 	}
