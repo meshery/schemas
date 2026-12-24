@@ -237,12 +237,13 @@ readings:
 | A Bluesky post's `views` | `bluesky` / `page` or `profile` | `upsertActivities` with `kind` `post`, then a reading |
 
 `schemas/constructs/v1beta3/metric_definition/write_examples.json`, embedded in
-the Go module and read with `metric_definition.WriteExamples()`, holds one
-worked write for each line above: the subject row, the daily rows, and the
-activities with their readings. `subjectId` and `activityId` there stand for
-the ids the subject and activity writes answer. Together the examples carry
-every key of the figure table in [The figure catalog](#the-figure-catalog). A server's tests replay them to prove
-that its writes accept each key, and change one key to prove the 400.
+the Go module and read with `metric_definition.WriteExamples()`, holds
+worked writes that cover every line above, one per subject: the subject row,
+its daily rows, and its activities with their readings. `subjectId` and
+`activityId` there stand for the ids the subject and activity writes answer.
+Together the examples carry every key of the figure table in
+[The figure catalog](#the-figure-catalog). A server's tests replay them to
+prove that its writes accept each key, and change one key to prove the 400.
 
 `platformRef` is the post's identifier on its platform:
 
