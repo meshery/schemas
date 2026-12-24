@@ -727,6 +727,13 @@ components:
           type: string
           description: Description of the invitation. Optional; omitting it stores an empty description.
           maxLength: 5000
+        message:
+          type: string
+          description: "Message from the inviter to the people invited, as plain text; clients never interpret markup in it. Optional: omitted or empty means there is none. It is separate from description, which is an internal note for the organization and is not addressed to the people invited."
+          maxLength: 1000
+          x-oapi-codegen-extra-tags:
+            db: message
+            json: "message,omitempty"
         emails:
           type: array
           x-go-type: pq.StringArray
