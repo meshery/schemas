@@ -15,12 +15,26 @@ const (
 	BlowhornDesktop FailureDiagnosticClientKind = "blowhorn-desktop"
 )
 
+// Defines values for FailureDiagnosticFailureContextDriver.
+const (
+	FailureDiagnosticFailureContextDriverCdp       FailureDiagnosticFailureContextDriver = "cdp"
+	FailureDiagnosticFailureContextDriverExtension FailureDiagnosticFailureContextDriver = "extension"
+)
+
+// Defines values for FailureDiagnosticFailureContextRoute.
+const (
+	FailureDiagnosticFailureContextRouteApi     FailureDiagnosticFailureContextRoute = "api"
+	FailureDiagnosticFailureContextRouteBrowser FailureDiagnosticFailureContextRoute = "browser"
+)
+
 // Defines values for FailureDiagnosticFailureSurface.
 const (
-	Console FailureDiagnosticFailureSurface = "console"
-	Popover FailureDiagnosticFailureSurface = "popover"
-	Service FailureDiagnosticFailureSurface = "service"
-	Tray    FailureDiagnosticFailureSurface = "tray"
+	Console                                  FailureDiagnosticFailureSurface = "console"
+	FailureDiagnosticFailureSurfaceCli       FailureDiagnosticFailureSurface = "cli"
+	FailureDiagnosticFailureSurfaceExtension FailureDiagnosticFailureSurface = "extension"
+	Popover                                  FailureDiagnosticFailureSurface = "popover"
+	Service                                  FailureDiagnosticFailureSurface = "service"
+	Tray                                     FailureDiagnosticFailureSurface = "tray"
 )
 
 // FailureDiagnostic A single anonymous, redacted report of a client-side failure. The same failure is deduplicated per install per day: one report carries the first time it was seen and how many times it has occurred since. Nothing in this report identifies a person: no config files, logs, account names, post text, or tokens, and the failure message keeps only the redacted cause sentence. Every object in this schema is closed (additionalProperties: false), so a client sending an unknown field gets a 400 rather than a silently widened report.
@@ -58,10 +72,34 @@ type FailureDiagnostic struct {
 		// Code Machine-readable code for the failure, when the failure carries one beyond its cause (for example an exit or provider code). Kept a string so numeric and symbolic codes both fit; empty when the failure carries no code.
 		Code string `json:"code" yaml:"code"`
 
+		// Context Optional, closed description of where the failure happened. Every field is optional and none is free text: each is an enum, a pattern or a range. The patterns check spelling and length, not where a value came from, so a client must build command and platform from its own fixed lists and never from user input. A client sends only the fields that apply to the failure. It is advisory: the server stores it as sent and does not check it against the surface, so a pair that does not fit (for example surface cli with an extensionVersion) is kept, and counted for the product management report instead of rejected.
+		Context *struct {
+			// BrowserMajor Chrome major version, for example 131.
+			BrowserMajor *int `json:"browserMajor,omitempty" yaml:"browserMajor,omitempty"`
+
+			// Command Short lowercase name of the command or operation that failed, for example `publish` or `diagnostics`. A client takes it from its own list of commands, never from its arguments.
+			Command *string `json:"command,omitempty" yaml:"command,omitempty"`
+
+			// Driver How the browser was driven: the Chrome extension or the DevTools protocol.
+			Driver *FailureDiagnosticFailureContextDriver `json:"driver,omitempty" yaml:"driver,omitempty"`
+
+			// ExitCode Exit code of the command, when the failure ended one.
+			ExitCode *int `json:"exitCode,omitempty" yaml:"exitCode,omitempty"`
+
+			// ExtensionVersion Chrome extension version, dotted numbers only, for example 1.4.2.
+			ExtensionVersion *string `json:"extensionVersion,omitempty" yaml:"extensionVersion,omitempty"`
+
+			// Platform Short lowercase name of the social platform the failure concerned, for example `linkedin`. A client takes it from its own list of platforms, never from an account.
+			Platform *string `json:"platform,omitempty" yaml:"platform,omitempty"`
+
+			// Route Whether the work went through a platform API or through the browser.
+			Route *FailureDiagnosticFailureContextRoute `json:"route,omitempty" yaml:"route,omitempty"`
+		} `json:"context,omitempty" yaml:"context,omitempty"`
+
 		// Message Redacted human-readable sentence for the failure: only the cause sentence survives, with paths, usernames, emails, profile names, post text, and tokens removed.
 		Message string `json:"message" yaml:"message"`
 
-		// Surface Where the failure first became visible to the person.
+		// Surface Where the failure first became visible to the person. `extension` is the Chrome extension and `cli` is a terminal command. Cloud must accept a surface before any app sends it; an older Cloud answers 400 to one it does not know.
 		Surface FailureDiagnosticFailureSurface `json:"surface" yaml:"surface"`
 
 		// TicksSkipped How many scheduled ticks the failure skipped, when the failure interrupted scheduled work.
@@ -91,7 +129,13 @@ type FailureDiagnostic struct {
 // FailureDiagnosticClientKind The client that produced this report.
 type FailureDiagnosticClientKind string
 
-// FailureDiagnosticFailureSurface Where the failure first became visible to the person.
+// FailureDiagnosticFailureContextDriver How the browser was driven: the Chrome extension or the DevTools protocol.
+type FailureDiagnosticFailureContextDriver string
+
+// FailureDiagnosticFailureContextRoute Whether the work went through a platform API or through the browser.
+type FailureDiagnosticFailureContextRoute string
+
+// FailureDiagnosticFailureSurface Where the failure first became visible to the person. `extension` is the Chrome extension and `cli` is a terminal command. Cloud must accept a surface before any app sends it; an older Cloud answers 400 to one it does not know.
 type FailureDiagnosticFailureSurface string
 
 // ClientKeyUnauthorized defines model for ClientKeyUnauthorized.
@@ -102,6 +146,9 @@ type ClientKeyUnauthorized struct {
 
 // CoreMeshkitError400 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError400 = core.MeshkitError
+
+// CoreMeshkitError409 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError409 = core.MeshkitError
 
 // CoreMeshkitError500 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError500 = core.MeshkitError

@@ -76,6 +76,11 @@ export interface components {
             platformName: string;
             /** @description What the figure counts. */
             description: string;
+            /**
+             * @description What a figure's value is. Omitted means `number`, a figure kept in `values`; `topList` is a ranked list of a window, kept in `topLists`.
+             * @enum {string}
+             */
+            shape?: "number" | "topList";
         };
         /** @description One cursor page of catalog rows. */
         MetricDefinitionPage: {
@@ -113,6 +118,11 @@ export interface components {
                 platformName: string;
                 /** @description What the figure counts. */
                 description: string;
+                /**
+                 * @description What a figure's value is. Omitted means `number`, a figure kept in `values`; `topList` is a ranked list of a window, kept in `topLists`.
+                 * @enum {string}
+                 */
+                shape?: "number" | "topList";
             }[];
             /** @description Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
             nextCursor: string | null;
@@ -122,6 +132,54 @@ export interface components {
          * @enum {string}
          */
         MetricSubjectKind: "page" | "profile";
+        /**
+         * @description What a figure's value is: a `number` kept in a row's `values`, or a `topList` kept in its `topLists`.
+         * @enum {string}
+         */
+        MetricShape: "number" | "topList";
+        /** @description A platform's ranked list for a window, such as the sites that sent the most visitors. It is a window figure: it never adds across days or readings, and a write that carries a key replaces the whole list, subject to the row's `readAt` rule. See docs/analytics-history-contract.md. */
+        MetricTopList: {
+            /**
+             * Format: date
+             * @description The first day the list covers.
+             */
+            windowStart: string;
+            /**
+             * Format: date
+             * @description The last day the list covers.
+             */
+            windowEnd: string;
+            /** @description The ranked entries, the largest `count` first; at most 10. */
+            entries: {
+                /** @description What is ranked, as the platform names it, such as a site or a path. */
+                name: string;
+                /**
+                 * Format: double
+                 * @description The entry's total over the window.
+                 */
+                count: number;
+                /**
+                 * Format: double
+                 * @description The entry's distinct count over the window, omitted when the platform reports none.
+                 */
+                uniqueCount?: number;
+            }[];
+        };
+        /** @description One ranked entry of a top list. */
+        MetricTopListEntry: {
+            /** @description What is ranked, as the platform names it, such as a site or a path. */
+            name: string;
+            /**
+             * Format: double
+             * @description The entry's total over the window.
+             */
+            count: number;
+            /**
+             * Format: double
+             * @description The entry's distinct count over the window, omitted when the platform reports none.
+             */
+            uniqueCount?: number;
+        };
         /**
          * @description How figures were obtained: an export file, the platform's API, or the platform's page in a browser.
          * @enum {string}
@@ -394,6 +452,11 @@ export interface operations {
                             platformName: string;
                             /** @description What the figure counts. */
                             description: string;
+                            /**
+                             * @description What a figure's value is. Omitted means `number`, a figure kept in `values`; `topList` is a ranked list of a window, kept in `topLists`.
+                             * @enum {string}
+                             */
+                            shape?: "number" | "topList";
                         }[];
                         /** @description Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
                         nextCursor: string | null;

@@ -22,7 +22,7 @@ windowed read answers, is defined once in `metric_definition`.
 | --- | --- | --- | --- |
 | `metric_subject` | `metric_subjects` | `organizationId`, `id`; unique on `organizationId`, `platform`, `kind`, `externalRef` | A page or profile whose figures are kept |
 | `metric_definition` | `metric_definitions` | `platform`, `subjectKind`, `scope`, `key` | A figure a platform can report |
-| `metric_daily` | `metric_daily` | `organizationId`, `subjectId`, `day` | A subject's figures for one day |
+| `metric_daily` | `metric_daily` | `organizationId`, `subjectId`, `day` | A subject's figures and ranked top lists for one day |
 | `activity` | `activities` | `organizationId`, `id`; unique on `organizationId`, `subjectId`, `platformRef` | A post, video, submission, comment or release with its latest figures |
 | `activity_reading` | `activity_readings` | `organizationId`, `activityId`, `readingDate` | An activity's running figures as read on one day |
 | `metric_rollup` | `metric_rollups` | `organizationId`, `subjectId`, `grain`, `periodStart`, `origin`, `windowDays`, `revision` | Stored figures for a week, month, quarter, year or platform-reported window |
@@ -35,8 +35,8 @@ A server that creates the tables must hold to these:
 - `metric_daily` is partitioned by month on `day`, and `activity_readings` by
   month on `readingDate`. OpenAPI cannot express partitioning, so nothing
   generates it.
-- `values` (and `latestValues`) is one JSON document per row, keyed by catalog
-  key. `values` is a reserved word in SQL, so quote the column.
+- `values`, `latestValues` and `topLists` are each one JSON document per row,
+  keyed by catalog key. `values` is a reserved word in SQL, so quote the column.
 
 ## The figure catalog
 
@@ -63,11 +63,15 @@ reported is absent from `values`, never zero.
 `newTotal` stays the net change. `gainedTotal` and `lostTotal` are the gross
 gains and losses where the platform reports them.
 
-The figures of a GitHub repository, a Hacker News user, a Slack channel, Bluesky post views and Instagram:
+The figures of a GitHub repository, profile and comment, a GitHub release, a Hacker News user, a Slack channel, Bluesky post views and Instagram:
 
 | Subject | Figures (key, kind) |
 | --- | --- |
 | GitHub repository (`github`, `page`, `account`) | `stars` (stock), `starsGained` (flow), `visits` (flow), `clones` (flow), `uniqueVisitors` (window), `uniqueCloners` (window), `releaseDownloads` (stock) |
+| GitHub repository, counts (`github`, `page`, `account`) | `forks` (stock), `forksGained` (flow), `watchers` (stock; GitHub's `subscribers_count`, never `watchers_count`, which repeats the stars), `openIssues` (stock), `openPullRequests` (stock), `issuesOpened`, `issuesClosed`, `pullRequestsOpened`, `pullRequestsMerged` (flow), `commits` (flow), `contributors` (stock), `communityHealth` (stock, unit `ratio`) |
+| GitHub repository, top lists (`github`, `page`, `account`) | `referrers` and `popularPaths` (window, shape `topList`) |
+| GitHub profile (`github`, `profile`, `account`) | `publicRepos` (stock), `contributions`, `commitContributions`, `pullRequestContributions`, `reviewContributions`, `issueContributions` (flow), `sponsors` (stock) |
+| GitHub comment (`github`, both subject kinds, `activity`) | `reactions` (cumulative), the reactions on a comment Blowhorn posted |
 | GitHub release (`github`, `page`, `activity`) | `downloads` (cumulative), the downloads of one release's assets |
 | Hacker News user (`hn`, `profile`, `account`) | `karma` (stock) |
 | Slack channel (`slack`, `page`, `account`) | `members` (stock) |
@@ -82,6 +86,35 @@ distinct counts for one day and never add across days; GitHub reports `visits`,
 `clones` and their unique counts for the last 14 days only. A post's `reach` is
 a window figure, like LinkedIn's: a distinct count since posting that is never
 added or differenced across readings. A `release` activity carries `downloads`.
+
+`forksGained` counts forks from the forks that still exist, as `starsGained` counts
+stars, so a deleted fork is never subtracted. `communityHealth` is GitHub's
+health percentage as a fraction, 0.85 for 85%. Each GitHub figure keeps GitHub's
+own word in `platformName`: `Forks`, `Watchers`, `Open issues`, `Referring
+sites`, `Popular content`. `contributions` is the total of GitHub's
+contribution graph for the day. The four kinds of contribution are four of its
+parts and need not add up to it: the graph also counts repository creation and
+private contributions, so a chart never stacks them as the total.
+
+### Top lists
+
+A figure whose catalog `shape` is `topList` is a ranked list of a window, not a
+number, so it is kept in a row's `topLists` document (on `metric_daily`
+and its payload) and never in `values`. Like `values`, the Go type of `topLists`
+is `core.Map`, so it stores as one JSON column; the TypeScript types carry the
+shape. A row without `shape` is a `number`.
+A `MetricTopList` carries `windowStart` and `windowEnd` (days), and `entries`,
+at most 10, largest `count` first; an entry is `name`, `count` and, when the
+platform reports one, `uniqueCount`. A top list is a window figure: it never
+adds across days, `listMetricTotals` leaves it out like every window figure,
+and a key a write carries replaces the whole list, with no merge of entries,
+under the same `readAt` rule as `values`: a row whose `readAt` is older than the
+stored one adds only the lists the stored row lacks. Rollups and totals carry no
+top lists. A write is validated against the catalog: a `topLists` key must be a
+`topList` row and a `values` key a `number` row. The first two are the
+repository's `referrers` (referring sites, `name` the site) and `popularPaths`
+(`name` the path), from GitHub's 14 day traffic report, with `uniqueCount` the
+unique visitors.
 
 The ledger's follower history holds three 30 day window figures. Their catalog
 keys name the window:
@@ -129,7 +162,8 @@ The organization always comes from the session.
 - **Daily figures and readings** merge by figure: a key the row carries is set
   and the others are kept, so an export and a page read of one day complete each
   other. A row whose `readAt` is older than the stored one only adds keys the
-  stored row lacks. `source`, `collector`, `readAt` and `runId` describe the
+  stored row lacks. A daily row's `topLists` merge by key the same way, a carried
+  key replacing its whole list. `source`, `collector`, `readAt` and `runId` describe the
   latest `readAt` written, not each figure, so rows cannot be deleted or
   filtered reliably by source.
 - **Activities** upsert by (`subjectId`, `platformRef`). The server maintains
@@ -157,9 +191,11 @@ The organization always comes from the session.
 | Slack | `slack:message:<team>:<channel>:<ts>` |
 | GitHub | `github:release:<repository id>:<release id>`, kind `release` |
 | Instagram | `instagram:media:<id>` |
+| GitHub comment | `github:comment:<repository id>:<comment id>`, kind `comment` |
 
-`<repository id>` and `<release id>` are GitHub's numeric IDs, which survive a
-rename or a transfer of the repository, and `<id>` is the media's Instagram ID.
+`<repository id>`, `<release id>` and `<comment id>` are GitHub's numeric IDs, which survive a
+rename or a transfer of the repository, and `<id>` is the media's Instagram ID. A
+`<comment id>` is the ID of the comment on an issue or pull request that Blowhorn posted.
 
 ## Reads
 

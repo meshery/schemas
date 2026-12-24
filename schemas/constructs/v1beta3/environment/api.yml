@@ -126,7 +126,7 @@ components:
         `id`, `owner`, `createdAt`, `updatedAt` and `deletedAt` because the
         server assigns them. `purpose` is present but limited to the
         non-privileged values, because permission to create an environment
-        must not confer the ability to designate it administrative. Limiting
+        must not confer the ability to give it a privileged purpose. Limiting
         it here is a codegen guarantee rather than access control: the registrant connection inlines the full environment
         entity, so `purpose` still reaches the `registerRegistryComponent` and
         `registerRegistryRelationship` request types, and every consumer must
@@ -324,7 +324,7 @@ paths:
         - name: purpose
           in: query
           required: false
-          description: Return only environments with this purpose; absent returns every purpose the caller may see. The filter only narrows the environments the caller can already list and grants no visibility - a caller who cannot see administrative environments receives an empty page for purpose=administrative.
+          description: Return only environments with this purpose; absent returns every purpose the caller may see. The filter only narrows the environments the caller can already list and grants no visibility - a caller who cannot see environments with a privileged purpose receives an empty page for purpose=administrative or purpose=model-provider.
           schema:
             $ref: "./environment.yaml#/properties/purpose"
       responses:
