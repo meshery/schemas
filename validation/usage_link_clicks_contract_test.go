@@ -203,3 +203,66 @@ func TestWorstCaseLinkClickBatchFitsTheBodyCap(t *testing.T) {
 		t.Errorf("worst-case batch is %d bytes, want under the %d byte cap", len(raw), bodyCap)
 	}
 }
+
+// Source: the totals read BLOW-1442 needs. The overall computers figure is
+// COUNT(DISTINCT install_id), so the schema must not let it be read as a
+// sum, and the route is bearer-only with a 404 for non-administrators.
+func TestGetLinkClickTotalsOperation(t *testing.T) {
+	doc := loadYAMLMap(t, usageSpecPath)
+	op := operation(t, doc, "/api/usage/link-clicks/totals", "get")
+	if op["operationId"] != "getLinkClickTotals" {
+		t.Errorf("operationId = %v, want getLinkClickTotals", op["operationId"])
+	}
+	security, ok := op["security"].([]any)
+	if !ok || len(security) != 1 {
+		t.Fatalf("security = %v, want exactly the jwt alternative", op["security"])
+	}
+	var schemes []string
+	for scheme := range security[0].(map[string]any) {
+		schemes = append(schemes, scheme)
+	}
+	assertStringSliceEqual(t, "security schemes", schemes, "jwt")
+	assertResponseCodes(t, "link click totals operation", op, "200", "400", "401", "404", "500")
+	totals := responseSchema(t, doc, op, "200")
+	if totals["$ref"] != "#/components/schemas/LinkClickTotals" {
+		t.Errorf("200 body schema = %v, want a reference to LinkClickTotals", totals["$ref"])
+	}
+}
+
+func TestLinkClickTotalsValidation(t *testing.T) {
+	spec := loadSpec(t, usageSpecPath)
+	totals := schemaOf(t, spec, "LinkClickTotals")
+	valid := func() map[string]any {
+		return map[string]any{
+			"from": "2026-12-01", "to": "2026-12-23", "clicks": 9, "computers": 2,
+			"links": []any{
+				map[string]any{"linkId": "docs:getting-started", "clicks": 6, "computers": 2},
+				map[string]any{"linkId": "host:github.com", "clicks": 3, "computers": 2},
+			},
+		}
+	}
+	with := func(mutate func(m map[string]any)) map[string]any {
+		m := valid()
+		mutate(m)
+		return m
+	}
+	checkCases(t, totals, nil, []struct {
+		name    string
+		body    map[string]any
+		wantErr bool
+	}{
+		{"overall computers below the per-link sum", valid(), false},
+		{"no links in the range", with(func(m map[string]any) { m["links"] = []any{}; m["clicks"] = 0; m["computers"] = 0 }), false},
+		{"missing computers", with(func(m map[string]any) { delete(m, "computers") }), true},
+		{"missing from", with(func(m map[string]any) { delete(m, "from") }), true},
+		{"from with a time", with(func(m map[string]any) { m["from"] = "2026-12-01T00:00:00Z" }), true},
+		{"negative clicks", with(func(m map[string]any) { m["clicks"] = -1 }), true},
+		{"an install id leaked", with(func(m map[string]any) { m["installId"] = sampleUUID }), true},
+		{"link with a path", with(func(m map[string]any) {
+			m["links"] = []any{map[string]any{"linkId": "host:github.com/some-account", "clicks": 1, "computers": 1}}
+		}), true},
+		{"link missing computers", with(func(m map[string]any) {
+			m["links"] = []any{map[string]any{"linkId": "docs:x", "clicks": 1}}
+		}), true},
+	})
+}

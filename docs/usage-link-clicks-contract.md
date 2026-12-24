@@ -10,7 +10,9 @@ reuses its client-key authentication.
 ## Constructs
 
 - `schemas/constructs/v1beta1/usage/api.yml` - `LinkClickBatchPayload`,
-  `LinkClickCount`, `POST /api/usage/link-clicks` (`submitLinkClickCounts`).
+  `LinkClickCount`, `POST /api/usage/link-clicks` (`submitLinkClickCounts`),
+  and the totals read `GET /api/usage/link-clicks/totals`
+  (`getLinkClickTotals`) with `LinkClickTotals` and `LinkClickLinkTotal`.
 - `schemas/constructs/v1beta3/provider_capability/provider_capability.yaml` -
   `usageEndpoint` on the capabilities document.
 
@@ -115,8 +117,37 @@ new fields arrive with a new `contractVersion`: a provider that advertises
 `diagnosticsEndpoint` and `supportEndpoint` are served under contract 1.2
 and are declared beside `usageEndpoint`, because the document is closed.
 
+## Reading totals: GET /api/usage/link-clicks/totals
+
+`getLinkClickTotals` lets maintainers read what the counts add up to.
+
+- Security is the bearer token (`jwt`) alone. Only a provider administrator
+  may read it; every other caller, signed in or not, gets a 404 identical to
+  an unknown route, so the route's existence is not disclosed. A request with
+  no valid token is a 401.
+- Optional query `from` and `to` are UTC days (`YYYY-MM-DD`, inclusive). An
+  absent `from` starts at the earliest stored day, an absent `to` ends at
+  today (UTC). A malformed day, or `from` later than `to`, is a 400.
+- The 200 body is `LinkClickTotals`: `{from, to, clicks, computers, links}`.
+  `from` and `to` echo the range the server resolved. `links` holds one
+  `{linkId, clicks, computers}` per link with a click in the range.
+- Overall `computers` is `COUNT(DISTINCT install_id)` over the whole range and
+  every link. It is not the sum of the per-link `computers`: an install that
+  opened two links is one computer overall and one in each link. A consumer
+  never adds the per-link figures to get it.
+- The read returns no install id, organization or account, and the schema is
+  closed so none can be added silently.
+
+| Code | Meaning |
+| --- | --- |
+| 200 | `LinkClickTotals` |
+| 400 | MeshKit error: a malformed day, or `from` later than `to` |
+| 401 | No valid bearer token |
+| 404 | Not found, including a caller who is not a provider administrator |
+| 500 | MeshKit error |
+
 ## Serving status
 
-The schema is declared first. Cloud serves the route in a later step, and
+The schema is declared first. Cloud serves both routes in a later step, and
 the desktop client sends counts after that; both build against this
 contract.

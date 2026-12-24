@@ -81,7 +81,70 @@ paths:
         "500":
           $ref: "#/components/responses/MeshkitError500"
 
+  /api/usage/link-clicks/totals:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - Usage
+      summary: Read link click totals
+      description: >-
+        Returns the stored link click counts summed over a range of UTC
+        days: the overall number of clicks and of distinct computers
+        (install ids), and the same two figures for each link. Provider
+        administrators only: a caller who is not a provider administrator
+        gets a 404 exactly like an unknown route, so the route's
+        existence is not disclosed. The overall `computers` figure counts
+        each install once across the whole range and every link
+        (COUNT(DISTINCT install_id)); it is not the sum of the per-link
+        figures, because one computer that opened two links is in both.
+        The read never returns an install id, an organization or an
+        account. See docs/usage-link-clicks-contract.md.
+      operationId: getLinkClickTotals
+      security:
+        - jwt: []
+      parameters:
+        - $ref: "#/components/parameters/linkClickTotalsFrom"
+        - $ref: "#/components/parameters/linkClickTotalsTo"
+      responses:
+        "200":
+          description: Link click totals for the range
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinkClickTotals"
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "401":
+          $ref: "#/components/responses/BearerUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+
 components:
+  parameters:
+    linkClickTotalsFrom:
+      name: from
+      in: query
+      required: false
+      description: >-
+        First UTC day of the range, `YYYY-MM-DD`, inclusive. When absent
+        the range starts at the earliest stored day. A `from` later than
+        `to` is a 400.
+      schema:
+        type: string
+        format: date
+    linkClickTotalsTo:
+      name: to
+      in: query
+      required: false
+      description: >-
+        Last UTC day of the range, `YYYY-MM-DD`, inclusive. When absent
+        the range ends at today (UTC).
+      schema:
+        type: string
+        format: date
+
   responses:
     MeshkitError400:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError400"
@@ -103,6 +166,21 @@ components:
               message:
                 type: string
                 description: The refusal, for example "Client key required for operation is invalid or missing".
+    BearerUnauthorized:
+      description: No valid bearer token.
+      content:
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+    NotFound:
+      description: >-
+        Not found. The answer for an unknown route and for a caller who is
+        not a provider administrator alike, so the route's existence is not
+        disclosed.
+      content:
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
     PayloadTooLarge:
       description: The request body exceeds the 16 KB cap. Do not retry the same body.
       content:
@@ -132,6 +210,10 @@ components:
         `<key id>.<secret>`. At least two keys are valid at any time so
         rotation never breaks old builds. The key ships in the app, so it
         is a speed bump plus a revocation handle, not a strong secret.
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
 
   schemas:
     LinkClickBatchPayload:
@@ -253,3 +335,75 @@ components:
           description: >-
             How many clicks the client counted for this day, link and
             surface. A day with no clicks is not sent.
+
+    LinkClickTotals:
+      type: object
+      description: >-
+        Link click counts summed over a range of UTC days. A response, not
+        a request body: nothing in it is client-settable, and it carries no
+        install id, organization or account.
+      additionalProperties: false
+      required:
+        - from
+        - to
+        - clicks
+        - computers
+        - links
+      properties:
+        from:
+          type: string
+          title: From
+          format: date
+          description: The first UTC day the totals cover, inclusive, as resolved by the server.
+        to:
+          type: string
+          title: To
+          format: date
+          description: The last UTC day the totals cover, inclusive, as resolved by the server.
+        clicks:
+          type: integer
+          title: Clicks
+          minimum: 0
+          description: Total clicks over the range, across every link and surface.
+        computers:
+          type: integer
+          title: Computers
+          minimum: 0
+          description: >-
+            Distinct installs that clicked anything in the range, that is
+            COUNT(DISTINCT install_id) over all links. Not the sum of the
+            per-link `computers` figures, which would count an install once
+            per link it opened.
+        links:
+          type: array
+          title: Links
+          description: One entry per link with at least one click in the range.
+          items:
+            $ref: "#/components/schemas/LinkClickLinkTotal"
+
+    LinkClickLinkTotal:
+      type: object
+      description: Link click totals for one link over the range.
+      additionalProperties: false
+      required:
+        - linkId
+        - clicks
+        - computers
+      properties:
+        linkId:
+          type: string
+          title: Link ID
+          x-id-format: external
+          pattern: '^(docs:[A-Za-z0-9][A-Za-z0-9._-]*|host:[A-Za-z0-9][A-Za-z0-9.-]*)$'
+          maxLength: 200
+          description: Coarse id of the link, as in LinkClickCount.linkId.
+        clicks:
+          type: integer
+          title: Clicks
+          minimum: 0
+          description: Clicks on this link over the range, across surfaces.
+        computers:
+          type: integer
+          title: Computers
+          minimum: 0
+          description: Distinct installs that clicked this link in the range.
