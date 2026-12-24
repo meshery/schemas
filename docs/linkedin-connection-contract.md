@@ -13,7 +13,7 @@ reads, replaces or deletes it.
 | `subType` | `oauth`, the only thing that tells it from a browser-session `linkedin` connection |
 | `credentialId` | the credential holding a `LinkedInCredential` |
 | `metadata` | `LinkedInConnectionMetadata`: `userId`, `memberName`, `expiresAt`, `scopes` |
-| `status` | `connected` while the token is stored, `disconnected` after `disconnectLinkedIn`; `updateConnection` carries it forward, so only the callback and disconnect change it, and `recordConnectionHeartbeat` leaves it unchanged |
+| `status` | `connected` while the token is stored, `disconnected` after `disconnectLinkedIn`; `updateConnection` carries it forward, so only the callback and disconnect change it, and `recordConnectionHeartbeat` leaves it unchanged: it is not set back to `connected`, silence does not make it read `disconnected`, and a `426` does not set `maintenance` |
 
 A consumer that reads destinations by platform kind gets both connections for one
 LinkedIn account and must pick by `subType`. The browser-session connection

@@ -944,15 +944,17 @@ paths:
         Servers must report a connection whose `metadata.lastSeenAt` is older
         than 3 minutes as `disconnected` until its next heartbeat. The request
         has no body, so a heartbeat cannot change anything else about the
-        connection. A connection of kind `linkedin` and sub-type `oauth` is
-        the exception: its `status` is written only by `handleLinkedInCallback`
-        and `disconnectLinkedIn`, so a heartbeat leaves it unchanged. When the
-        connection's `metadata.clientName` and
+        connection. When the connection's `metadata.clientName` and
         `metadata.appVersion`, as stored by the latest registration (which
         every connect makes before its first heartbeat), fall below the
         server's minimum version for that client, servers must answer `426` with a
         `ClientUpgradeRequiredError` body and set the connection to
-        `maintenance` instead of recording the heartbeat.
+        `maintenance` instead of recording the heartbeat. A connection of kind
+        `linkedin` and sub-type `oauth` is the exception to all three status
+        rules: its `status` is written only by `handleLinkedInCallback` and
+        `disconnectLinkedIn`, so a heartbeat does not set it back to
+        `connected`, silence does not make it read `disconnected`, and a `426`
+        is still answered without setting `maintenance`.
       parameters:
         - $ref: "#/components/parameters/connectionId"
       responses:

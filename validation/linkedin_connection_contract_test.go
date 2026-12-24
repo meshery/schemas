@@ -333,8 +333,9 @@ func TestLinkedInHeartbeatLeavesStatusUnchanged(t *testing.T) {
 	desc, _ := mustValue(hb, "description").(string)
 	desc = strings.Join(strings.Fields(desc), " ")
 	for _, sentence := range []string{
-		"A connection of kind `linkedin` and sub-type `oauth` is the exception",
-		"its `status` is written only by `handleLinkedInCallback` and `disconnectLinkedIn`, so a heartbeat leaves it unchanged",
+		"A connection of kind `linkedin` and sub-type `oauth` is the exception to all three status rules",
+		"its `status` is written only by `handleLinkedInCallback` and `disconnectLinkedIn`",
+		"a heartbeat does not set it back to `connected`, silence does not make it read `disconnected`, and a `426` is still answered without setting `maintenance`",
 	} {
 		if !strings.Contains(desc, sentence) {
 			t.Errorf("recordConnectionHeartbeat description lacks %q", sentence)
