@@ -12219,7 +12219,7 @@ export type ListActivitiesApiResponse = /** status 200 A page of activities */ {
     organizationId: string;
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     subjectId: string;
-    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>` or, for a release, `github:release:<repository id>:<release id>`. */
+    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
     platformRef: string;
     /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
     kind: "post" | "video" | "submission" | "comment" | "release";
@@ -12320,7 +12320,7 @@ export type UpsertActivitiesApiResponse = /** status 200 The stored activities *
     organizationId: string;
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     subjectId: string;
-    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>` or, for a release, `github:release:<repository id>:<release id>`. */
+    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
     platformRef: string;
     /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
     kind: "post" | "video" | "submission" | "comment" | "release";
@@ -12366,7 +12366,7 @@ export type UpsertActivitiesApiArg = {
     activities: {
       /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
       subjectId: string;
-      /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>` or, for a release, `github:release:<repository id>:<release id>`. */
+      /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
       platformRef: string;
       /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
       kind: "post" | "video" | "submission" | "comment" | "release";
@@ -12951,6 +12951,24 @@ export type ListAnalyticsTakeOutApiResponse = /** status 200 A page of one table
     createdAt: string;
     /** Timestamp of the last write to the row. */
     updatedAt: string;
+    /** The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent. */
+    topLists?: {
+      [key: string]: {
+        /** The first day the list covers. */
+        windowStart: string;
+        /** The last day the list covers. */
+        windowEnd: string;
+        /** The ranked entries, the largest `count` first; at most 10. */
+        entries: {
+          /** What is ranked, as the platform names it, such as a site or a path. */
+          name: string;
+          /** The entry's total over the window. */
+          count: number;
+          /** The entry's distinct count over the window, omitted when the platform reports none. */
+          uniqueCount?: number;
+        }[];
+      };
+    };
   }[];
   /** The rows when `table` is `activities`. */
   activities?: {
@@ -12960,7 +12978,7 @@ export type ListAnalyticsTakeOutApiResponse = /** status 200 A page of one table
     organizationId: string;
     /** The measured subject (`metric_subjects.id`). */
     subjectId: string;
-    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>` or, for a release, `github:release:<repository id>:<release id>`. */
+    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
     platformRef: string;
     /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
     kind: "post" | "video" | "submission" | "comment" | "release";
@@ -26214,6 +26232,24 @@ export type ListMetricDailyApiResponse = /** status 200 A page of daily rows */ 
     createdAt: string;
     /** Timestamp of the last write to the row. */
     updatedAt: string;
+    /** The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent. */
+    topLists?: {
+      [key: string]: {
+        /** The first day the list covers. */
+        windowStart: string;
+        /** The last day the list covers. */
+        windowEnd: string;
+        /** The ranked entries, the largest `count` first; at most 10. */
+        entries: {
+          /** What is ranked, as the platform names it, such as a site or a path. */
+          name: string;
+          /** The entry's total over the window. */
+          count: number;
+          /** The entry's distinct count over the window, omitted when the platform reports none. */
+          uniqueCount?: number;
+        }[];
+      };
+    };
   }[];
   /** What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
   historyWindow: {
@@ -26287,6 +26323,24 @@ export type UpsertMetricDailyApiResponse = /** status 200 The stored rows */ {
     createdAt: string;
     /** Timestamp of the last write to the row. */
     updatedAt: string;
+    /** The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent. */
+    topLists?: {
+      [key: string]: {
+        /** The first day the list covers. */
+        windowStart: string;
+        /** The last day the list covers. */
+        windowEnd: string;
+        /** The ranked entries, the largest `count` first; at most 10. */
+        entries: {
+          /** What is ranked, as the platform names it, such as a site or a path. */
+          name: string;
+          /** The entry's total over the window. */
+          count: number;
+          /** The entry's distinct count over the window, omitted when the platform reports none. */
+          uniqueCount?: number;
+        }[];
+      };
+    };
   }[];
 };
 export type UpsertMetricDailyApiArg = {
@@ -26302,6 +26356,24 @@ export type UpsertMetricDailyApiArg = {
       /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
       values: {
         [key: string]: number;
+      };
+      /** The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent. */
+      topLists?: {
+        [key: string]: {
+          /** The first day the list covers. */
+          windowStart: string;
+          /** The last day the list covers. */
+          windowEnd: string;
+          /** The ranked entries, the largest `count` first; at most 10. */
+          entries: {
+            /** What is ranked, as the platform names it, such as a site or a path. */
+            name: string;
+            /** The entry's total over the window. */
+            count: number;
+            /** The entry's distinct count over the window, omitted when the platform reports none. */
+            uniqueCount?: number;
+          }[];
+        };
       };
       /** How the figures were obtained. */
       source: "export" | "api" | "page";
@@ -26348,6 +26420,8 @@ export type ListMetricDefinitionsApiResponse = /** status 200 A page of catalog 
     platformName: string;
     /** What the figure counts. */
     description: string;
+    /** What a figure's value is. Omitted means `number`, a figure kept in `values`; `topList` is a ranked list of a window, kept in `topLists`. */
+    shape?: "number" | "topList";
   }[];
   /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
   nextCursor: string | null;

@@ -94,3 +94,12 @@ properties:
     x-oapi-codegen-extra-tags:
       db: description
     x-order: 8
+  shape:
+    $ref: ./api.yml#/components/schemas/MetricShape
+    description: >-
+      What a figure's value is. Omitted means `number`, a figure kept in
+      `values`; `topList` is a ranked list of a window, kept in `topLists`.
+    x-oapi-codegen-extra-tags:
+      db: shape
+      json: "shape,omitempty"
+    x-order: 9

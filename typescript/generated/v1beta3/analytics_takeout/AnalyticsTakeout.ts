@@ -145,6 +145,36 @@ export interface components {
                  * @description Timestamp of the last write to the row.
                  */
                 updatedAt: string;
+                /** @description The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent. */
+                topLists?: {
+                    [key: string]: {
+                        /**
+                         * Format: date
+                         * @description The first day the list covers.
+                         */
+                        windowStart: string;
+                        /**
+                         * Format: date
+                         * @description The last day the list covers.
+                         */
+                        windowEnd: string;
+                        /** @description The ranked entries, the largest `count` first; at most 10. */
+                        entries: {
+                            /** @description What is ranked, as the platform names it, such as a site or a path. */
+                            name: string;
+                            /**
+                             * Format: double
+                             * @description The entry's total over the window.
+                             */
+                            count: number;
+                            /**
+                             * Format: double
+                             * @description The entry's distinct count over the window, omitted when the platform reports none.
+                             */
+                            uniqueCount?: number;
+                        }[];
+                    };
+                };
             }[];
             /** @description The rows when `table` is `activities`. */
             activities?: {
@@ -163,7 +193,7 @@ export interface components {
                  * @description The measured subject (`metric_subjects.id`).
                  */
                 subjectId: string;
-                /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>` or, for a release, `github:release:<repository id>:<release id>`. */
+                /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
                 platformRef: string;
                 /**
                  * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
@@ -635,6 +665,36 @@ export interface operations {
                              * @description Timestamp of the last write to the row.
                              */
                             updatedAt: string;
+                            /** @description The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent. */
+                            topLists?: {
+                                [key: string]: {
+                                    /**
+                                     * Format: date
+                                     * @description The first day the list covers.
+                                     */
+                                    windowStart: string;
+                                    /**
+                                     * Format: date
+                                     * @description The last day the list covers.
+                                     */
+                                    windowEnd: string;
+                                    /** @description The ranked entries, the largest `count` first; at most 10. */
+                                    entries: {
+                                        /** @description What is ranked, as the platform names it, such as a site or a path. */
+                                        name: string;
+                                        /**
+                                         * Format: double
+                                         * @description The entry's total over the window.
+                                         */
+                                        count: number;
+                                        /**
+                                         * Format: double
+                                         * @description The entry's distinct count over the window, omitted when the platform reports none.
+                                         */
+                                        uniqueCount?: number;
+                                    }[];
+                                };
+                            };
                         }[];
                         /** @description The rows when `table` is `activities`. */
                         activities?: {
@@ -653,7 +713,7 @@ export interface operations {
                              * @description The measured subject (`metric_subjects.id`).
                              */
                             subjectId: string;
-                            /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>` or, for a release, `github:release:<repository id>:<release id>`. */
+                            /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
                             platformRef: string;
                             /**
                              * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
