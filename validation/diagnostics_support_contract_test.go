@@ -1,10 +1,13 @@
 package validation
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/getkin/kin-openapi/openapi3"
 )
 
 // This test pins the Blowhorn issue #771 schema step: the v1beta1/support
@@ -320,11 +323,11 @@ func TestFailureDiagnosticExactFieldList(t *testing.T) {
 
 	failureProps := nestedProps(t, props, "failure")
 	assertKeysEqual(t, "FailureDiagnostic.failure", failureProps,
-		"surface", "cause", "code", "message", "ticksSkipped")
+		"surface", "cause", "code", "message", "ticksSkipped", "context")
 	assertAdditionalPropertiesFalse(t, "FailureDiagnostic.failure", prop(t, props, "failure"))
 	surfaceEnum := stringList(t, "surfaceEnum", prop(t, failureProps, "surface")["enum"])
 	assertStringSliceEqual(t, "FailureDiagnostic.failure.surface enum", surfaceEnum,
-		"tray", "popover", "console", "service")
+		"tray", "popover", "console", "service", "extension", "cli")
 	// cause is a patterned string, NOT a closed enum: a closed enum would
 	// make the server reject reports carrying a cause it does not know yet.
 	cause := prop(t, failureProps, "cause")
@@ -355,6 +358,133 @@ func TestFailureDiagnosticExactFieldList(t *testing.T) {
 	created := responseSchema(t, doc, op, "201")
 	assertKeysEqual(t, "diagnostics 201 body", specMap(t, created, "properties"), "diagnosticId")
 	assertStringSliceEqual(t, "diagnostics 201 required", stringList(t, "required", created["required"]), "diagnosticId")
-	assertResponseCodes(t, "diagnostics operation", op, "201", "400", "401", "413", "429", "500", "503")
+	assertResponseCodes(t, "diagnostics operation", op, "200", "201", "400", "401", "409", "413", "429", "500", "503")
 	assertRetryAfterOn429(t, doc, "diagnostics operation", op)
+}
+
+// failureBodyErr validates a report body against FailureDiagnostic.
+func failureBodyErr(t *testing.T, doc *openapi3.T, mutate func(map[string]any)) error {
+	t.Helper()
+	body := map[string]any{
+		"diagnosticId": "6f1d3a52-0a5e-4a53-9b0e-1c7d2f4a8e10",
+		"occurredAt":   "2026-12-22T10:00:00Z",
+		"firstSeenAt":  "2026-12-22T09:00:00Z",
+		"count":        3,
+		"client":       map[string]any{"kind": "blowhorn-desktop", "version": "1.3.0", "buildSha": "abc1234", "channel": "stable"},
+		"os":           map[string]any{"name": "macOS", "version": "15.1", "arch": "arm64"},
+		"failure": map[string]any{
+			"surface": "service", "cause": "unavailable", "code": "", "message": "The store is unavailable.", "ticksSkipped": 0,
+		},
+		"compat": map[string]any{"requiresSchema": "v1beta1", "contractVersion": "1"},
+	}
+	if mutate != nil {
+		mutate(body)
+	}
+	raw, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v any
+	if err := json.Unmarshal(raw, &v); err != nil {
+		t.Fatal(err)
+	}
+	return schemaOf(t, doc, "FailureDiagnostic").VisitJSON(v, openapi3.MultiErrors())
+}
+
+// TestFailureDiagnosticSurfacesAndContext pins the additive change asked
+// for by the failure-reports plan: extension and cli surfaces, an optional
+// closed failure.context, and no break for an older app's report.
+func TestFailureDiagnosticSurfacesAndContext(t *testing.T) {
+	doc := loadSpec(t, diagnosticsSpecPath)
+	failure := func(b map[string]any) map[string]any { return b["failure"].(map[string]any) }
+	withContext := func(ctx map[string]any) func(map[string]any) {
+		return func(b map[string]any) { failure(b)["context"] = ctx }
+	}
+	cases := []struct {
+		name    string
+		mutate  func(map[string]any)
+		wantErr bool
+	}{
+		{"older app report without context", nil, false},
+		{"extension surface", func(b map[string]any) { failure(b)["surface"] = "extension" }, false},
+		{"cli surface", func(b map[string]any) { failure(b)["surface"] = "cli" }, false},
+		{"unknown surface", func(b map[string]any) { failure(b)["surface"] = "mobile" }, true},
+		{"full context", withContext(map[string]any{
+			"command": "publish", "platform": "linkedin", "driver": "extension", "route": "browser",
+			"exitCode": 2, "extensionVersion": "1.4.2", "browserMajor": 131}), false},
+		{"empty context", withContext(map[string]any{}), false},
+		{"unknown context key", withContext(map[string]any{"url": "https://example.com"}), true},
+		{"uppercase command", withContext(map[string]any{"command": "Publish"}), true},
+		{"command ending in a hyphen", withContext(map[string]any{"command": "publish-"}), true},
+		{"platform with a doubled hyphen", withContext(map[string]any{"platform": "a--b"}), true},
+		{"hyphenated platform", withContext(map[string]any{"platform": "x-twitter"}), false},
+		{"command with a space", withContext(map[string]any{"command": "publish now"}), true},
+		{"driver outside the enum", withContext(map[string]any{"driver": "selenium"}), true},
+		{"route outside the enum", withContext(map[string]any{"route": "ftp"}), true},
+		{"exit code above 255", withContext(map[string]any{"exitCode": 256}), true},
+		{"negative exit code", withContext(map[string]any{"exitCode": -1}), true},
+		{"extension version is not dotted numbers", withContext(map[string]any{"extensionVersion": "1.4.2 beta"}), true},
+		{"browser major zero", withContext(map[string]any{"browserMajor": 0}), true},
+		{"unknown top-level field", func(b map[string]any) { b["extra"] = true }, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := failureBodyErr(t, doc, tc.mutate)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("wantErr=%v, got %v", tc.wantErr, err)
+			}
+		})
+	}
+}
+
+// TestFailureDiagnosticRepeatUpdate pins the second-POST contract: the
+// operation declares a closed 200 receipt beside the 201.
+func TestFailureDiagnosticRepeatUpdate(t *testing.T) {
+	doc := loadYAMLMap(t, diagnosticsSpecPath)
+	op := operation(t, doc, "/api/diagnostics/failures", "post")
+	ok := specMap(t, specMap(t, specMap(t, specMap(t, op, "responses"), "200"), "content"), "application/json")
+	body := specMap(t, ok, "schema")
+	assertKeysEqual(t, "diagnostics 200 body", specMap(t, body, "properties"), "diagnosticId")
+	assertStringSliceEqual(t, "diagnostics 200 required", stringList(t, "required", body["required"]), "diagnosticId")
+	assertAdditionalPropertiesFalse(t, "diagnostics 200 body", body)
+}
+
+// TestFailureDiagnosticEnumVarnames pins which Go constant name binds to
+// which wire value: the four surfaces published earlier keep theirs, and
+// every new value is prefixed so no bare package constant leaks.
+func TestFailureDiagnosticEnumVarnames(t *testing.T) {
+	doc := loadYAMLMap(t, diagnosticsSpecPath)
+	props, _ := schemaProps(t, doc, "FailureDiagnostic")
+	failureProps := nestedProps(t, props, "failure")
+	ctx := nestedProps(t, failureProps, "context")
+	bound := func(p map[string]any) map[string]string {
+		values := stringList(t, "enum", p["enum"])
+		names := stringList(t, "x-enum-varnames", p["x-enum-varnames"])
+		if len(values) != len(names) {
+			t.Fatalf("enum has %d values and %d varnames", len(values), len(names))
+		}
+		out := map[string]string{}
+		for i, v := range values {
+			out[v] = names[i]
+		}
+		return out
+	}
+	check := func(what string, got, want map[string]string) {
+		t.Helper()
+		if len(got) != len(want) {
+			t.Errorf("%s = %v, want %v", what, got, want)
+		}
+		for v, name := range want {
+			if got[v] != name {
+				t.Errorf("%s: value %q binds to %q, want %q", what, v, got[v], name)
+			}
+		}
+	}
+	check("surface", bound(prop(t, failureProps, "surface")), map[string]string{
+		"tray": "Tray", "popover": "Popover", "console": "Console", "service": "Service",
+		"extension": "FailureDiagnosticFailureSurfaceExtension", "cli": "FailureDiagnosticFailureSurfaceCli"})
+	check("driver", bound(prop(t, ctx, "driver")), map[string]string{
+		"extension": "FailureDiagnosticFailureContextDriverExtension", "cdp": "FailureDiagnosticFailureContextDriverCdp"})
+	check("route", bound(prop(t, ctx, "route")), map[string]string{
+		"api": "FailureDiagnosticFailureContextRouteApi", "browser": "FailureDiagnosticFailureContextRouteBrowser"})
 }
