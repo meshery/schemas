@@ -187,7 +187,7 @@ as old as `verifiedAt`.
 | `ok` | At least 10% of each reported limit remains |
 | `low` | Less than 10% of the request limit or of the token limit remains, and no reported limit is used up |
 | `exhausted` | Any reported limit has nothing left, even when another has capacity |
-| `unknown` | The provider does not report it |
+| `unknown` | Not verified yet, or the provider does not report it |
 
 `quota.source` says where it was read: `provider_headers`, `provider_error` or
 `not_exposed`. A figure the provider does not report is omitted, never `0`. An

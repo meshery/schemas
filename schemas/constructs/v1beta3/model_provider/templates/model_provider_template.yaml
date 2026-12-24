@@ -8,9 +8,6 @@ baseUrl: "https://models.example.com/v1"
 authMethod: "api_key"
 status: "registered"
 credentialState: "unknown"
-quota:
-  state: "unknown"
-  source: "not_exposed"
 warnings: []
 createdAt: "0001-01-01T00:00:00Z"
 updatedAt: "0001-01-01T00:00:00Z"

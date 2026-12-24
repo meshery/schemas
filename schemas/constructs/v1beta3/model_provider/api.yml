@@ -657,8 +657,9 @@ components:
         How much capacity is left. `exhausted` means any reported limit has
         nothing left, even when another has capacity. Otherwise `low` means
         less than 10% of the request limit or of the token limit remains.
-        `unknown` means the provider does not report it, and must never be
-        shown or treated as healthy.
+        `unknown` means the connection has not been verified yet or the
+        provider does not report it, and must never be shown or treated as
+        healthy.
       enum:
         - ok
         - low
