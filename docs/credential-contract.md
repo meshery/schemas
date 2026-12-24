@@ -1,4 +1,10 @@
-# Credential conditional write
+# Credential contract
+
+Two rules of `v1beta2/credential`: the conditional write, and what the
+generic credential operations do with a
+[managed credential](#managed-credentials).
+
+## The conditional write
 
 `updateUserCredential` (`PUT /api/integrations/credentials`, v1beta2) can be
 made conditional on the stored credential's fingerprint. It exists for
@@ -8,7 +14,7 @@ The guarantee is that a stale or late write never replaces the credential
 the winner stored. It does not stop a second computer from trying to
 exchange the old token.
 
-## The fields
+### The fields
 
 | Field | Where | Meaning |
 | --- | --- | --- |
@@ -16,11 +22,11 @@ exchange the old token.
 | `CredentialPayload.expectedFingerprint` | `PUT` body | The `fingerprint` the caller last read. When sent, the update applies only while the stored fingerprint still matches. Omitted: the update is unconditional, as before. Ignored on create. |
 
 `fingerprint` is never accepted in a payload. A stale `expectedFingerprint`
-answers `409` (`FingerprintConflict`) and changes nothing. A retry of an update
+answers `409` (`CredentialUpdateConflict`, with a `text/plain` body) and changes nothing. A retry of an update
 that succeeded also answers `409`, because the fingerprint changed, so a
 write never applies twice.
 
-## The refresh-token flow
+### The refresh-token flow
 
 1. Read the credential with `getCredentialById`, keeping `fingerprint`.
 2. Spend the refresh token with the provider.
@@ -34,6 +40,43 @@ the race at step 2 sees the provider refuse the old token. The conditional
 write guarantees the other half: a late or stale write cannot replace the
 credential the winner stored. Re-reading the credential immediately before
 step 2 only narrows the window for a wasted exchange; it does not remove it.
+
+## Managed credentials
+
+A managed credential is one Meshery Cloud writes itself when a person signs in
+to a provider through a connection kind's own flow. Its `type` is a value of
+`ManagedCredentialType`. Today that is `gdrive-oauth`, the Google Drive tokens
+of a `gdrive` connection. A connection kind whose sign-in flow stores a
+credential adds its type to that enum in the change that declares the flow.
+
+The connection's operations keep the connection, its account details and its
+`credentialId` in step with the provider. The generic credential operations
+could change the credential behind them, so they leave a managed credential
+alone:
+
+| Operation | What it does with a managed credential | Served by Cloud |
+| --- | --- | --- |
+| `saveUserCredential` | `409` (`ManagedCredentialConflict`) when the submitted `type` is managed; nothing is stored. | Yes |
+| `updateUserCredential` | `409` (`CredentialUpdateConflict`, MeshKit error body) when the stored or the submitted `type` is managed, with or without `expectedFingerprint`; nothing changes, so the secret cannot be replaced in place and no credential can be turned into a managed one. | Yes |
+| `deleteUserCredential` | `409` (`ManagedCredentialConflict`); the credential stays. Disconnecting the connection removes it, ends the grant at the provider and settles the connection's status. | Yes |
+| `getUserCredentials` | Lists the credential without its `secret`. | Not yet |
+| `transferCredentialOwnership` | `409` (`ManagedCredentialConflict`); the owner stays the owner of the connection. | Not yet: Cloud does not serve this operation |
+
+Two more rules hold for the secret:
+
+- `Credential.secret` of a managed credential is in no answer but
+  `getCredentialById`, and there only where the contract of its connection kind
+  says so.
+- The `200` of `transferCredentialOwnership` carries no `secret` for any
+  credential, managed or not, so the right to transfer a credential never reads
+  it.
+
+A credential that is not managed is unchanged by all of this: it is saved,
+updated, listed with its secret and deleted as before, whether or not a
+connection references it.
+
+The rows marked "Not yet" are the contract Cloud must implement; until it does,
+the list returns a managed credential as it stores it.
 
 ## Consumers
 
@@ -49,3 +92,10 @@ None of the consumers lives in this repository.
   provider honor or refuse the field, and add the `fingerprint` column to each
   store when it takes the schemas version that carries this change. Until it
   does, a write through Meshery server is silently unconditional.
+  It holds no managed credential of its own and relays Cloud's `409` for one
+  instead of mapping it to a `500`.
+- **Cloud server** refuses a managed credential on save, update and delete
+  with a MeshKit `409`, and owes the list omission and the transfer rules
+  above.
+- **Clients** read `ManagedCredentialType` to hide edit, delete and transfer
+  for a managed credential and send the person to the connection instead.
