@@ -19,6 +19,7 @@ func TestIsAdministrativeFailsClosed(t *testing.T) {
 	}{
 		{"administrative", EnvironmentPurposeAdministrative, true},
 		{"user", EnvironmentPurposeUser, false},
+		{"model-provider (privileged, not administrative)", EnvironmentPurposeModelProvider, false},
 		{"absent (pre-migration row)", "", false},
 		{"unrecognised future value", EnvironmentPurpose("billing"), false},
 		{"casing variant", EnvironmentPurpose("Administrative"), false},
@@ -28,6 +29,36 @@ func TestIsAdministrativeFailsClosed(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := (Environment{Purpose: tc.purpose}).IsAdministrative(); got != tc.want {
 				t.Fatalf("IsAdministrative() with purpose %q = %v, want %v", tc.purpose, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestIsPrivilegedFailsClosed pins the values that count as server-owned, on
+// both the purpose and the environment. An unrecognised value answers false for
+// the reason TestIsAdministrativeFailsClosed gives.
+func TestIsPrivilegedFailsClosed(t *testing.T) {
+	cases := []struct {
+		name    string
+		purpose EnvironmentPurpose
+		want    bool
+	}{
+		{"administrative", EnvironmentPurposeAdministrative, true},
+		{"model-provider", EnvironmentPurposeModelProvider, true},
+		{"user", EnvironmentPurposeUser, false},
+		{"absent (pre-migration row)", "", false},
+		{"unrecognised future value", EnvironmentPurpose("billing"), false},
+		{"casing variant", EnvironmentPurpose("Model-Provider"), false},
+		{"underscore variant", EnvironmentPurpose("model_provider"), false},
+		{"whitespace padded", EnvironmentPurpose(" model-provider"), false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.purpose.IsPrivileged(); got != tc.want {
+				t.Errorf("EnvironmentPurpose(%q).IsPrivileged() = %v, want %v", tc.purpose, got, tc.want)
+			}
+			if got := (Environment{Purpose: tc.purpose}).IsPrivileged(); got != tc.want {
+				t.Errorf("IsPrivileged() with purpose %q = %v, want %v", tc.purpose, got, tc.want)
 			}
 		})
 	}
@@ -54,10 +85,15 @@ func TestEffectivePurposeResolvesAbsentToUser(t *testing.T) {
 // This is a codegen guarantee, not access control. Every consumer must also
 // refuse to set a privileged Purpose from request input on its own side.
 func TestEnvironmentPayloadCannotCarryPrivilegedPurpose(t *testing.T) {
-	var payload EnvironmentPayload
-	body := []byte(`{"name":"attacker","organizationId":"00000000-0000-0000-0000-000000000000","purpose":"administrative"}`)
-	if err := json.Unmarshal(body, &payload); err == nil {
-		t.Fatalf("decoding a privileged purpose must fail, got purpose %v", payload.Purpose)
+	for _, privileged := range []EnvironmentPurpose{EnvironmentPurposeAdministrative, EnvironmentPurposeModelProvider} {
+		var payload EnvironmentPayload
+		body := []byte(`{"name":"attacker","organizationId":"00000000-0000-0000-0000-000000000000","purpose":"` + string(privileged) + `"}`)
+		if err := json.Unmarshal(body, &payload); err == nil {
+			t.Fatalf("decoding privileged purpose %q must fail, got purpose %v", privileged, payload.Purpose)
+		}
+		if EnvironmentPayloadPurpose(privileged).IsClientSettable() {
+			t.Errorf("privileged purpose %q must not be client-settable", privileged)
+		}
 	}
 	for _, value := range []string{"user"} {
 		var ok EnvironmentPayload
@@ -110,7 +146,7 @@ func TestPurposeIsOmittedWhenAbsent(t *testing.T) {
 // literals the schema enum declares. Every other test in this file compares
 // symbolically, so all of them survive an inversion of `x-enum-varnames` in
 // schemas/constructs/v1beta3/environment/environment.yaml: that list is
-// positional, and swapping its two entries makes oapi-codegen emit
+// positional, and swapping its first two entries makes oapi-codegen emit
 // EnvironmentPurposeAdministrative = "user". IsAdministrative() would then answer
 // true for every ordinary environment while this file stayed green, because a
 // symbolic comparison is satisfied by whatever the constant happens to hold.
@@ -125,5 +161,9 @@ func TestPurposeConstantsCarryTheirWireValues(t *testing.T) {
 	if EnvironmentPurposeUser != "user" {
 		t.Errorf("EnvironmentPurposeUser = %q, want %q",
 			string(EnvironmentPurposeUser), "user")
+	}
+	if EnvironmentPurposeModelProvider != "model-provider" {
+		t.Errorf("EnvironmentPurposeModelProvider = %q, want %q",
+			string(EnvironmentPurposeModelProvider), "model-provider")
 	}
 }

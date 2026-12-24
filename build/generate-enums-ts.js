@@ -21,6 +21,9 @@
  *   4. Writes typescript/constants/index.ts re-exporting all of them, which
  *      typescript/index.ts re-exports in turn (`export * from "./constants"`)
  *
+ *   An enum that also declares `x-enumTitles` gets a second constant,
+ *   `<TypeName>Titles`, that maps each value to its name in human terms.
+ *
  *   Keys are camelCased from the enum value ("not found" -> notFound), matching
  *   the repo's camelCase wire convention; values are the literals verbatim.
  *
@@ -53,6 +56,9 @@ const OPT_IN_EXTENSION = "x-ts-const";
 // but these are exported from the @meshery/schemas root, so a schema name that
 // reads fine in Go can be too generic in TypeScript.
 const TYPE_NAME_EXTENSION = "x-ts-type";
+// Optional. A name in human terms for each enum value. When an opted-in enum has
+// it, the titles are emitted too, as `<TypeName>Titles`.
+const TITLES_EXTENSION = "x-enumTitles";
 
 const HEADER =
   `/**\n` +
@@ -96,10 +102,37 @@ function quoteKeyIfNeeded(key) {
 }
 
 /**
+ * Read an enum's titles, requiring exactly one non-empty title per value.
+ * @param {Object} schema - String enum schema
+ * @param {string} where - Schema location, used in error messages
+ * @returns {Object<string, string>|undefined} Titles by enum value
+ */
+function readTitles(schema, where) {
+  const titles = schema[TITLES_EXTENSION];
+  if (titles === undefined) return undefined;
+  if (titles === null || typeof titles !== "object" || Array.isArray(titles)) {
+    throw new Error(`${where}: ${TITLES_EXTENSION} is not a map of enum value to title`);
+  }
+
+  const values = schema.enum.map(String);
+  for (const value of values) {
+    if (!Object.hasOwn(titles, value) || typeof titles[value] !== "string" || !titles[value].trim()) {
+      throw new Error(`${where}: ${TITLES_EXTENSION} has no title for ${JSON.stringify(value)}`);
+    }
+  }
+  for (const key of Object.keys(titles)) {
+    if (!values.includes(key)) {
+      throw new Error(`${where}: ${TITLES_EXTENSION} names ${JSON.stringify(key)}, which is not an enum value`);
+    }
+  }
+  return titles;
+}
+
+/**
  * Collect opted-in string enums from a parsed OpenAPI spec.
  * @param {Object} spec - Parsed OpenAPI document
  * @param {string} label - "<version>/<construct>", used in error messages
- * @returns {Array<{constName: string, typeName: string, schemaName: string, description: string|undefined, values: string[]}>}
+ * @returns {Array<{constName: string, typeName: string, schemaName: string, description: string|undefined, values: string[], titles: Object<string, string>|undefined}>}
  */
 function collectEnumsFromSpec(spec, label) {
   const schemas = (spec && spec.components && spec.components.schemas) || {};
@@ -123,6 +156,7 @@ function collectEnumsFromSpec(spec, label) {
       schemaName,
       description: schema.description,
       values: schema.enum.map(String),
+      titles: readTitles(schema, `${label}: ${schemaName}`),
     });
   }
 
@@ -176,11 +210,21 @@ function renderConstructFile(label, enums) {
       ? `/**\n * ${e.description.replace(/\n/g, "\n * ")}\n *\n * Source: ${source}\n */\n`
       : `/** Source: ${source} */\n`;
 
+    const titles = e.titles
+      ? `\n/** Name to show a person for each ${e.typeName}. Source: ${source} ${TITLES_EXTENSION} */\n` +
+        `export const ${e.typeName}Titles: Readonly<Record<${e.typeName}, string>> = {\n` +
+        e.values
+          .map((value) => `  ${quoteKeyIfNeeded(value)}: ${JSON.stringify(e.titles[value])},\n`)
+          .join("") +
+        `};\n`
+      : "";
+
     return (
       doc +
       `export const ${e.constName} = {\n${entries.join("\n")}\n} as const;\n\n` +
       `export type ${e.typeName} =\n` +
-      `  (typeof ${e.constName})[keyof typeof ${e.constName}];\n`
+      `  (typeof ${e.constName})[keyof typeof ${e.constName}];\n` +
+      titles
     );
   });
 

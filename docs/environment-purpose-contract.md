@@ -8,6 +8,7 @@ organization-level configuration key on.
 | --- | --- |
 | `user` | An ordinary environment. People create these to logically group Connections and their Credentials. This is what an environment is unless something says otherwise. |
 | `administrative` | An environment the platform itself provisions to hold organization-level configuration. Resolvers of that configuration trust it. |
+| `model-provider` | The environment the platform provisions to hold an organization's bring-your-own model-provider connections. Privileged, and separate from `administrative`: see [Privileged is wider than administrative](#privileged-is-wider-than-administrative). |
 | absent | Identical to `user`. Every environment written before the column existed is in this state. |
 
 An omitted purpose means `user` on create, and the server normalises it to `user` on write, as `EnvironmentPayload` specifies.
@@ -44,7 +45,8 @@ about the environment rather than something inferred from how it was spelled.
 
 ## The requirement that makes this worth doing
 
-**Whoever can create an environment must not be able to make it administrative.**
+**Whoever can create an environment must not be able to give it a privileged
+purpose** - `administrative` or `model-provider`.
 If that does not hold, the original escalation ships again under a new spelling.
 
 Two independent things enforce it, and they are not substitutes for each other.
@@ -120,6 +122,30 @@ which grants authority by accident.
 Go consumers call `models/v1beta3/environment.Environment.IsAdministrative()`.
 TypeScript consumers compare against the literal `"administrative"`.
 
+### Privileged is wider than administrative
+
+`administrative` was once the only privileged purpose, so one predicate answered
+two questions. With `model-provider` they are separate:
+
+| Question | Go | True for |
+| --- | --- | --- |
+| Does this environment hold administrative configuration? | `Environment.IsAdministrative()` | `administrative` only |
+| Is this environment server-owned, so that a generic write must refuse to set, change or delete it? | `Environment.IsPrivileged()`, `EnvironmentPurpose.IsPrivileged()` | `administrative`, `model-provider` |
+
+`IsAdministrative()` keeps its exact meaning. A `model-provider` environment
+answers false, so a resolver of identity providers or the mail relay never
+selects one, and removing an organization's model providers cannot take its
+sign-in or mail configuration with it.
+
+A guard on generic environment writes that tests `IsAdministrative()`, or lists
+only `administrative`, leaves `model-provider` environments unprotected. Move it
+to `IsPrivileged()`. A resolver does the reverse: it selects on the one purpose
+it needs, never on `IsPrivileged()`.
+
+`TestEveryEnvironmentPurposeIsClientSettableOrPrivileged` in
+`validation/environment_purpose_test.go` fails when an enum value is neither
+client-settable nor privileged, or is both.
+
 This generalises beyond Go, and beyond reads. **Every predicate that selects
 privileged environments names the privileged values explicitly.** It holds for
 resolver queries, for the database index predicate under
@@ -129,7 +155,8 @@ resolver queries, for the database index predicate under
 ## Uniqueness
 
 **At most one live environment per organization may carry any single privileged
-purpose** - `administrative`, and each privileged value the enum later gains.
+purpose** - `administrative`, `model-provider`, and each privileged value the
+enum later gains. An organization may have one of each.
 
 The rule is stated over the privileged values rather than as "not `user`", for
 the reason given under [Reading the value](#reading-the-value): `''` is a real
@@ -140,9 +167,12 @@ stored value that means ordinary, and a negative predicate sweeps it in.
   description, and enforced nowhere in this repo.
 - **Database** is where it is enforced: a partial unique index over
   (`organization_id`, `purpose`) restricted to live rows carrying a privileged
-  purpose - `WHERE deleted_at IS NULL AND purpose IN ('administrative')`,
+  purpose - `WHERE deleted_at IS NULL AND purpose IN ('administrative', 'model-provider')`,
   widened further as additional privileged values are added.
-  Each consumer adds it in its own migration. `WHERE purpose <> 'user'` is the predicate to avoid: it
+  Each consumer adds it in its own migration. A consumer that already has the
+  index with `administrative` alone must widen it before it provisions a
+  `model-provider` environment: until then nothing in the database stops a
+  second live one. `WHERE purpose <> 'user'` is the predicate to avoid: it
   indexes ordinary rows stored as `''`, so the second ordinary environment an
   organization creates collides with the first and fails to insert.
 - **Writers** must normalise. A consumer persisting an environment whose purpose
@@ -174,6 +204,10 @@ a fall back to name matching.
 `x-enum-varnames` is positional, so a new value is appended and the existing
 order is not disturbed.
 
+A new privileged value is added to `EnvironmentPurpose.IsPrivileged()` in the
+same change, and each consumer widens its index predicate before it writes the
+value.
+
 ## Migration
 
 Environments that are administrative by naming convention today are migrated by
@@ -196,7 +230,7 @@ each consumer, **never through the API**:
 2. Set `purpose = 'administrative'` on the rows that the previous name-based
    convention selected, scoped per organization.
 3. Add the partial unique index over the privileged values -
-   `... WHERE deleted_at IS NULL AND purpose IN ('administrative')`, not `WHERE purpose <> 'user'`. If step 2 produced a
+   `... WHERE deleted_at IS NULL AND purpose IN ('administrative', 'model-provider')`, not `WHERE purpose <> 'user'`. If step 2 produced a
    duplicate for any organization, the index creation fails - resolve that
    data before the migration lands rather than dropping the index.
 4. Repoint the resolver at `purpose` and delete the name-based lookup. Until the
@@ -348,7 +382,11 @@ repository is public and the consumer change has not landed yet.
    `DEFAULT` fire on insert, so normalise an absent purpose to `user` on write
    with `EffectivePurpose()`; otherwise ordinary environments store `''` and
    land inside any `<> 'user'` index.
-5. **Gate provisioning on organization administration**, not on the privilege to
+5. **Treat `model-provider` as privileged before provisioning one.** Widen the
+   index predicate, and move each guard that names `administrative` as the only
+   privileged value to `IsPrivileged()`. Resolvers of administrative
+   configuration keep selecting on `administrative`.
+6. **Gate provisioning on organization administration**, not on the privilege to
    create an environment. Creating an environment and designating one
    administrative are different capabilities and must be authorised separately -
    this is the requirement the whole property exists to satisfy.

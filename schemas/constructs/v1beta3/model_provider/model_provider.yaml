@@ -1,0 +1,132 @@
+title: Model Provider Connection Schema
+description: |
+  An organization's connection to an AI model provider it brings itself, as the
+  server returns it. It is stored on the organization's `model-provider`
+  environment. The credential is never returned: this schema has no property
+  for it, not even a masked one.
+type: object
+additionalProperties: false
+required:
+  - id
+  - organizationId
+  - environmentId
+  - name
+  - kind
+  - defaultModel
+  - authMethod
+  - status
+  - credentialState
+  - createdAt
+  - updatedAt
+properties:
+  id:
+    x-go-name: ID
+    description: ID of the connection. Every other operation addresses the connection by it.
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    x-order: 1
+  organizationId:
+    x-go-name: OrganizationID
+    description: ID of the organization that owns the connection.
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    x-order: 2
+  environmentId:
+    x-go-name: EnvironmentID
+    description: ID of the organization's model-provider environment.
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    x-order: 3
+  name:
+    type: string
+    description: >-
+      Name of the connection, unique among the organization's live connections
+      when compared without case and without surrounding whitespace.
+    minLength: 1
+    maxLength: 255
+    x-order: 4
+  kind:
+    description: Which model provider the connection calls. Fixed when the connection is created.
+    $ref: ./api.yml#/components/schemas/ModelProviderKind
+    x-order: 5
+  defaultModel:
+    type: string
+    description: >-
+      Model used when a generate call names none. Free-form: it is the
+      provider's own model name and is not checked against a list.
+    minLength: 1
+    maxLength: 255
+    x-order: 6
+  baseUrl:
+    type: string
+    format: uri
+    description: Base URL of the endpoint. Present only when `kind` is `openai-compatible`.
+    maxLength: 2048
+    pattern: '^https://[^/\s@?#]+(/[^\s?#]*)?$'
+    x-go-name: BaseURL
+    x-order: 7
+  authMethod:
+    description: Which kind of credential the connection holds.
+    $ref: ./api.yml#/components/schemas/ModelProviderAuthMethod
+    x-order: 8
+  status:
+    description: Result of the last verification.
+    $ref: ./api.yml#/components/schemas/ModelProviderConnectionStatus
+    x-order: 9
+  verifiedAt:
+    type: string
+    format: date-time
+    description: Time of the last verification, whatever its result. Omitted while `status` is `registered`.
+    x-order: 10
+  lastFailure:
+    description: Why the last verification failed. Present exactly when `status` is `disconnected`.
+    $ref: ./api.yml#/components/schemas/ModelProviderFailure
+    x-order: 11
+  credentialState:
+    description: State of the credential at the last verification. `unknown` while `status` is `registered`.
+    $ref: ./api.yml#/components/schemas/ModelProviderCredentialState
+    x-order: 12
+  credentialExpiresAt:
+    type: string
+    format: date-time
+    description: >-
+      Time the credential expires. Omitted when the provider does not report
+      one, which does not mean that the credential never expires.
+    x-order: 13
+  quota:
+    description: Capacity left at the last verification. Omitted means the same as a `state` of `unknown`.
+    $ref: ./api.yml#/components/schemas/ModelProviderQuota
+    x-order: 14
+  warnings:
+    type: array
+    description: Warnings raised by the last verification. Omitted or empty when there are none.
+    maxItems: 20
+    items:
+      $ref: ./api.yml#/components/schemas/ModelProviderWarning
+    x-order: 15
+  createdByUserId:
+    x-go-name: CreatedByUserID
+    description: >-
+      ID of the user who created the connection. For audit only: the
+      organization owns the connection and keeps it when that user leaves.
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    x-order: 16
+  createdAt:
+    type: string
+    format: date-time
+    description: Time the connection was created.
+    x-order: 17
+  updatedAt:
+    type: string
+    format: date-time
+    description: Time the connection was last updated.
+    x-order: 18
+  deletedAt:
+    type: string
+    format: date-time
+    description: Time the connection was deleted. A deleted connection is never returned by the API.
+    nullable: true
+    x-go-type: core.NullTime
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    x-oapi-codegen-extra-tags:
+      json: "deletedAt,omitempty"
+    x-order: 19
