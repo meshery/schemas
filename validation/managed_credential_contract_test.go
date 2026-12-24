@@ -93,7 +93,7 @@ func TestManagedCredentialSecretIsNotListed(t *testing.T) {
 	got := flatDescription(list)
 	for _, want := range []string{
 		"The item of a managed credential (one whose `type` is a `ManagedCredentialType`) carries no `secret`: the list never returns it.",
-		"Meshery Cloud does not serve that omission yet; it is the contract Cloud must implement.",
+		"Meshery Cloud does not serve that omission yet (layer5io/meshery-cloud#6856): today the list returns the stored secret of every credential.",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("getUserCredentials must state %q; description is %q", want, got)
@@ -102,6 +102,18 @@ func TestManagedCredentialSecretIsNotListed(t *testing.T) {
 
 	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), credentialSpec))
 	credential := mustLookup(t, doc, "components", "schemas", "Credential")
+	// These two descriptions reach the generated Go and TypeScript, where no
+	// operation text stands beside them to say what is not served.
+	secret := flatDescription(mustLookup(t, credential, "properties", "secret"))
+	wantSecret := "Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential."
+	if !strings.Contains(secret, wantSecret) {
+		t.Errorf("Credential.secret must state %q; description is %q", wantSecret, secret)
+	}
+	managed := flatDescription(mustLookup(t, doc, "components", "schemas", "ManagedCredentialType"))
+	wantManaged := "Planned and not yet served (layer5io/meshery-cloud#6856): `transferCredentialOwnership` refuses it with a 409 and `getUserCredentials` returns it without its `secret`."
+	if !strings.Contains(managed, wantManaged) {
+		t.Errorf("ManagedCredentialType must state %q; description is %q", wantManaged, managed)
+	}
 	required, _ := mustValue(credential, "required").([]any)
 	for _, r := range required {
 		if r == "secret" {
@@ -120,7 +132,7 @@ func TestManagedCredentialIsRefusedOnTransfer(t *testing.T) {
 	got := flatDescription(transfer)
 	for _, want := range []string{
 		"The 200 answer carries no `secret` for any credential",
-		"Meshery Cloud does not serve this operation yet; it is the contract Cloud must implement.",
+		"Meshery Cloud does not serve this operation yet (layer5io/meshery-cloud#6856).",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("transferCredentialOwnership must state %q; description is %q", want, got)

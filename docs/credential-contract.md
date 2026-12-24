@@ -21,7 +21,10 @@ exchange the old token.
 | `Credential.fingerprint` | every read | Opaque version marker of the credential's `type` and `secret`, computed by the server. Every write that changes either changes it. Compare for equality only. |
 | `CredentialPayload.expectedFingerprint` | `PUT` body | The `fingerprint` the caller last read. When sent, the update applies only while the stored fingerprint still matches. Omitted: the update is unconditional, as before. Ignored on create. |
 
-`fingerprint` is never accepted in a payload. A stale `expectedFingerprint`
+`fingerprint` is never accepted in a payload. A stored secret that cannot be
+read and an update that sends no secret also answer `409` with a `text/plain`
+body, whatever the fingerprint: there is nothing to keep, so the caller sends a
+new secret or deletes the credential. The body's text tells the two apart. A stale `expectedFingerprint`
 answers `409` (`CredentialUpdateConflict`, with a `text/plain` body) and changes nothing. A retry of an update
 that succeeded also answers `409`, because the fingerprint changed, so a
 write never applies twice.
@@ -59,24 +62,22 @@ alone:
 | `saveUserCredential` | `409` (`ManagedCredentialConflict`) when the submitted `type` is managed; nothing is stored. | Yes |
 | `updateUserCredential` | `409` (`CredentialUpdateConflict`, MeshKit error body) when the stored or the submitted `type` is managed, with or without `expectedFingerprint`; nothing changes, so the secret cannot be replaced in place and no credential can be turned into a managed one. | Yes |
 | `deleteUserCredential` | `409` (`ManagedCredentialConflict`); the credential stays. Disconnecting the connection removes it, ends the grant at the provider and settles the connection's status. | Yes |
-| `getUserCredentials` | Lists the credential without its `secret`. | Not yet |
-| `transferCredentialOwnership` | `409` (`ManagedCredentialConflict`); the owner stays the owner of the connection. | Not yet: Cloud does not serve this operation |
+| `getUserCredentials` | Lists the credential without its `secret`. | Not yet (layer5io/meshery-cloud#6856) |
+| `transferCredentialOwnership` | `409` (`ManagedCredentialConflict`); the owner stays the owner of the connection. | Not yet: Cloud does not serve this operation (layer5io/meshery-cloud#6856) |
 
-Two more rules hold for the secret:
+One more rule is planned with the transfer: its `200` carries no `secret` for
+any credential, managed or not, so the right to transfer a credential never
+reads it.
 
-- `Credential.secret` of a managed credential is in no answer but
-  `getCredentialById`, and there only where the contract of its connection kind
-  says so.
-- The `200` of `transferCredentialOwnership` carries no `secret` for any
-  credential, managed or not, so the right to transfer a credential never reads
-  it.
+`getCredentialById` is unchanged: it returns the secret to a caller who may
+read the credential, managed or not.
 
 A credential that is not managed is unchanged by all of this: it is saved,
 updated, listed with its secret and deleted as before, whether or not a
 connection references it.
 
 The rows marked "Not yet" are the contract Cloud must implement; until it does,
-the list returns a managed credential as it stores it.
+the list returns the stored secret of every credential.
 
 ## Consumers
 
@@ -92,10 +93,12 @@ None of the consumers lives in this repository.
   provider honor or refuse the field, and add the `fingerprint` column to each
   store when it takes the schemas version that carries this change. Until it
   does, a write through Meshery server is silently unconditional.
-  It holds no managed credential of its own and relays Cloud's `409` for one
-  instead of mapping it to a `500`.
+  It holds no managed credential of its own and must relay Cloud's `409` for
+  one. It does not yet: its save, update and delete handlers answer `500` for
+  any refusal from the provider other than a `404`, so a managed refusal
+  through Meshery server reads as a `500` until it does.
 - **Cloud server** refuses a managed credential on save, update and delete
   with a MeshKit `409`, and owes the list omission and the transfer rules
-  above.
+  above (layer5io/meshery-cloud#6856).
 - **Clients** read `ManagedCredentialType` to hide edit, delete and transfer
   for a managed credential and send the person to the connection instead.
