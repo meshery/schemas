@@ -336,6 +336,13 @@
     "extension": true
   },
   {
+    "construct": "model_provider",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/model_provider/model_provider.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "oauth_consent",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/oauth_consent/oauth_consent.yaml",
