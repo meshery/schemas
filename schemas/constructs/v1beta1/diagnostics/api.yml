@@ -42,7 +42,8 @@ paths:
         total this way. A repeat is applied only when it matches the
         stored report's client.kind and, when the stored report carries
         one, its installId and, when the stored report was sent signed in
-        and so carries an organization, the caller's organization;
+        and so carries an organization, the caller's organization (a repeat
+        with none is refused);
         otherwise the server answers 409 and changes nothing, so a
         reused id cannot move another report's count or occurredAt. A
         report sent with the client key alone carries no organization,
