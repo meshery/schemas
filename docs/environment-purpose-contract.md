@@ -108,8 +108,11 @@ Every consumer that persists environments must therefore, on its own side:
 3. On update, preserve the stored `Purpose` rather than rewriting it from the
    decoded payload - an ORM that saves the decoded struct whole will otherwise
    clear it.
-4. Gate the provisioning path on the privilege that actually corresponds to
-   administering an organization, not on the privilege to create an environment.
+4. Gate each provisioning path on the privilege that matches the purpose, never
+   on the privilege to create an environment: administering the organization for
+   `administrative`, and the Configure Model Connections key for
+   `model-provider` (see [Permission
+   keys](model-provider-connection-contract.md#permission-keys)).
 
 ## Reading the value
 
@@ -386,7 +389,9 @@ repository is public and the consumer change has not landed yet.
    index predicate, and move each guard that names `administrative` as the only
    privileged value to `IsPrivileged()`. Resolvers of administrative
    configuration keep selecting on `administrative`.
-6. **Gate provisioning on organization administration**, not on the privilege to
-   create an environment. Creating an environment and designating one
-   administrative are different capabilities and must be authorised separately -
-   this is the requirement the whole property exists to satisfy.
+6. **Gate provisioning on the privilege that matches the purpose**, never on the
+   privilege to create an environment: organization administration for
+   `administrative`, and the Configure Model Connections key, which Workspace
+   Admins also hold, for `model-provider`. Creating an environment and giving
+   one a privileged purpose are different capabilities and must be authorised
+   separately - this is the requirement the whole property exists to satisfy.

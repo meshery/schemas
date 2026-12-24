@@ -635,8 +635,8 @@ components:
       type: string
       description: >-
         What is known about the credential's lifetime. `unknown` means the
-        provider gave no way to tell, and must never be shown or treated as
-        valid.
+        connection has not been verified yet or the provider gave no way to
+        tell, and must never be shown or treated as valid.
       enum:
         - valid
         - expiring
@@ -916,7 +916,7 @@ components:
           x-order: 6
         warnings:
           type: array
-          description: What will soon stop the connection from working. Empty when nothing is known.
+          description: What stops the connection from working, now or soon. Empty when nothing is known.
           maxItems: 20
           items:
             $ref: "#/components/schemas/ModelProviderWarning"
@@ -1123,7 +1123,7 @@ components:
           x-order: 4
         warnings:
           type: array
-          description: What will soon stop the connection from working. Empty when nothing is known.
+          description: What stops the connection from working, now or soon. Empty when nothing is known.
           maxItems: 20
           items:
             $ref: "#/components/schemas/ModelProviderWarning"
