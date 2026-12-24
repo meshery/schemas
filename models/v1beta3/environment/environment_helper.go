@@ -20,10 +20,40 @@ import (
 // accident. Testing for the administrative value explicitly means "", "user",
 // and anything unrecognised all answer false and fail closed.
 //
+// It means exactly the administrative purpose, not "privileged": a
+// model-provider environment answers false, so a resolver of administrative
+// configuration never selects one. Use IsPrivileged to ask whether an
+// environment is server-owned whatever it holds.
+//
 // Call this rather than comparing Purpose inline, so there is one place the
 // fail-closed reading is enforced.
 func (e Environment) IsAdministrative() bool {
 	return e.Purpose == EnvironmentPurposeAdministrative
+}
+
+// IsPrivileged reports whether the environment carries a server-owned purpose:
+// one that only server-side provisioning or a data migration may assign, and
+// that generic environment writes must refuse to set, change or delete.
+//
+// It answers who may write the environment, not what the environment holds. A
+// resolver selects on the one purpose it needs and must not accept any
+// privileged environment in its place.
+func (e Environment) IsPrivileged() bool {
+	return e.Purpose.IsPrivileged()
+}
+
+// IsPrivileged reports whether the purpose is server-owned. Each privileged
+// value is named, for the fail-closed reason given on IsAdministrative: "",
+// "user" and any unrecognised value answer false. A privileged value added to
+// the enum must be added here; validation/environment_purpose_test.go fails
+// until it is.
+func (p EnvironmentPurpose) IsPrivileged() bool {
+	switch p {
+	case EnvironmentPurposeAdministrative, EnvironmentPurposeModelProvider:
+		return true
+	default:
+		return false
+	}
 }
 
 // EffectivePurpose returns the environment's purpose with the absent value
@@ -32,8 +62,9 @@ func (e Environment) IsAdministrative() bool {
 // both mean an ordinary user environment.
 //
 // Use this when a purpose value has to be displayed, logged, or persisted.
-// Use IsAdministrative for authorisation and resolution decisions - it stays
-// correct if the enum later grows a value this function has never seen.
+// Use IsAdministrative or IsPrivileged for authorisation and resolution
+// decisions - each names the values it accepts, so neither grants authority to
+// a value it has never seen.
 func (e Environment) EffectivePurpose() EnvironmentPurpose {
 	if e.Purpose == "" {
 		return EnvironmentPurposeUser
