@@ -187,6 +187,11 @@ func TestLinkedInCredentialShape(t *testing.T) {
 		t.Errorf("expiresAt format = %v, want date-time", got)
 	}
 
+	// The metadata expiry is the shared sign-in expiry, stated once.
+	if ref := mustLookup(t, schemas, "LinkedInConnectionMetadata", "properties", "expiresAt", "$ref"); ref != "#/components/schemas/SignInExpiresAt" {
+		t.Errorf("LinkedInConnectionMetadata.expiresAt.$ref = %v, want the shared SignInExpiresAt", ref)
+	}
+
 	// The readable projection must never carry the token.
 	metadata := mustLookup(t, schemas, "LinkedInConnectionMetadata", "properties")
 	wantMeta := []string{"expiresAt", "memberName", "scopes", "userId"}
@@ -317,5 +322,22 @@ func TestLinkedInConnectAddressSentences(t *testing.T) {
 	callback, _ := mustLookup(t, doc, "paths", "/api/integrations/linkedin/callback", "get", "description").(string)
 	if !strings.Contains(callback, "An attempt started from a connect address") {
 		t.Error("handleLinkedInCallback must describe the connect-address exception")
+	}
+}
+
+// A heartbeat must not set a disconnected LinkedIn sign-in connection back to
+// connected: only sign-in and disconnect change its status.
+func TestLinkedInHeartbeatLeavesStatusUnchanged(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	hb := mustLookup(t, doc, "paths", "/api/integrations/connections/{connectionId}/heartbeat", "post")
+	desc, _ := mustValue(hb, "description").(string)
+	desc = strings.Join(strings.Fields(desc), " ")
+	for _, sentence := range []string{
+		"A connection of kind `linkedin` and sub-type `oauth` is the exception",
+		"its `status` is written only by `handleLinkedInCallback` and `disconnectLinkedIn`, so a heartbeat leaves it unchanged",
+	} {
+		if !strings.Contains(desc, sentence) {
+			t.Errorf("recordConnectionHeartbeat description lacks %q", sentence)
+		}
 	}
 }

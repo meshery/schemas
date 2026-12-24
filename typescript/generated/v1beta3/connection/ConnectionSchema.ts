@@ -27401,9 +27401,9 @@ const ConnectionSchema: Record<string, unknown> = {
             "description": "The member's name as LinkedIn gave it."
           },
           "expiresAt": {
+            "description": "When the stored access token stops working.",
             "type": "string",
-            "format": "date-time",
-            "description": "When the stored access token stops working."
+            "format": "date-time"
           },
           "scopes": {
             "type": "array",

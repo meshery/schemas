@@ -3640,8 +3640,7 @@ components:
           maxLength: 255
           description: The member's name as LinkedIn gave it.
         expiresAt:
-          type: string
-          format: date-time
+          $ref: "#/components/schemas/SignInExpiresAt"
           description: When the stored access token stops working.
         scopes:
           type: array

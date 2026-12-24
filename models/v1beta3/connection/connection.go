@@ -821,8 +821,8 @@ type LinkedInCallbackLandingLinkedinConnected string
 
 // LinkedInConnectionMetadata The known keys of `metadata` on a `linkedin` connection of sub-type `oauth`, as Meshery Cloud writes them: the part of the credential a client may read without the token, so it can name the account and warn before the token lapses. `userId`, `memberName`, `expiresAt` and `scopes` are server-written: `userId` is the URN of the credential's `memberId`, the others equal the credential's; a connection edit can neither set nor erase them (see `updateConnection`). `disconnectLinkedIn` removes `expiresAt` and `scopes`. Never carries the access token.
 type LinkedInConnectionMetadata struct {
-	// ExpiresAt When the stored access token stops working.
-	ExpiresAt *time.Time `json:"expiresAt,omitempty" yaml:"expiresAt,omitempty"`
+	// ExpiresAt When the sign-in a connection holds ends, as the client that recorded it last read it. For an OAuth sign-in it is the access token's expiry; for a browser session it is the earliest expiry among the login cookies in the Chrome profile that holds the session. A property of this type is absent when the expiry is unknown. A time in the past means the sign-in has ended and the account is signed out; a reader that needs the current state reads the sign-in again.
+	ExpiresAt *SignInExpiresAt `json:"expiresAt,omitempty" yaml:"expiresAt,omitempty"`
 
 	// MemberName The member's name as LinkedIn gave it.
 	MemberName *string `json:"memberName,omitempty" yaml:"memberName,omitempty"`
