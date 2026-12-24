@@ -54,7 +54,7 @@ properties:
     maxLength: 5000
   message:
     type: string
-    description: "Message from the inviter to the people invited, as plain text; clients never interpret markup in it. Optional: omitted or empty means there is none. It is separate from description, which is an internal note for the organization and is not addressed to the people invited."
+    description: "A note from the inviter to the people invited, in plain text. Leave it empty for none. Unlike description, which is an internal note, it is written for the people invited."
     maxLength: 1000
     x-oapi-codegen-extra-tags:
       db: message
