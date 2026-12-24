@@ -90,6 +90,55 @@ header of whole seconds (at least 1), which is declared on the response.
   client's `installationId`, an account id or a hardware id, and it is
   omitted entirely when the person has opted out of failure reports.
 
+### Surfaces, context and repeats
+
+- `failure.surface` is `tray`, `popover`, `console`, `service`,
+  `extension` (the Chrome extension) or `cli` (a terminal command). The
+  addition is backward compatible for the schema, but Cloud must accept the
+  two new surfaces before any app sends them: until then Cloud answers 400.
+- `failure.context` is optional and closed (`additionalProperties: false`).
+  It says where the failure happened, with every field optional and none
+  free text: `command` and `platform` (short lowercase names matching
+  `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`, at most 32 characters), `driver` (`extension` or
+  `cdp`), `route` (`api` or `browser`), `exitCode` (0 to 255),
+  `extensionVersion` (dotted numbers, for example `1.4.2`) and
+  `browserMajor` (1 to 999). `command` and `platform` are checked for spelling and length only, so a
+  client takes them from its own fixed lists, never from arguments or an
+  account. A report without it stays valid, so an older
+  app's report still validates.
+- Repeats: the first occurrence is sent at once; later occurrences in the
+  same day are one total. A second `POST` with the same `diagnosticId` is an
+  update, not a conflict: the stored report keeps the larger `count` and
+  the later `occurredAt` (a delayed retry of an earlier send never moves
+  either backwards), keeps everything else, and the server answers 200 with
+  `{diagnosticId}`. A repeat is applied only when it matches the stored
+  report's `client.kind`, its `installId` when the stored report carries
+  one, and the caller's organization when the stored report was sent
+  signed in and so carries one (a repeat sent with the client key alone
+  has none and is refused; a report first sent with the client key alone
+  has none, so none is compared); otherwise the server answers 409 and changes nothing, so a
+  reused id cannot inflate another report's `count` or move its
+  `occurredAt`. A 409 is final: the client drops that send and never
+  retries it from its queue, as it does a 413. Cloud must implement this, and accept the new surfaces,
+  before any app sends a repeat; it answers 500 to a repeat until then.
+- Context is advisory. The server stores `failure.context` as sent and
+  never rejects a report because its context does not fit its surface (for
+  example `cli` with an `extensionVersion`): a dropped failure report costs
+  more than a stray field. Clients keep pairs honest by building context
+  from one allowed-field list per surface. This section owns that list, for
+  Cloud and every client: `command`, `platform` and `route` fit every
+  surface; `driver` and `browserMajor` fit `extension` and `cli`;
+  `extensionVersion` fits only `extension`; `exitCode` fits only `cli`.
+  Cloud counts a report once, when it is first stored and never again on a
+  repeat, under the UTC day it was stored, by surface and by each context
+  field that does not fit, never by report content. It includes that count
+  in the product management report that carries the link click
+  counts ([`usage-link-clicks-contract.md`](usage-link-clicks-contract.md)),
+  so maintainers see exceptions as they arise. That count is a Cloud-side
+  figure; it adds no field to the wire.
+- The 16 KB body cap, the closed objects and every earlier field are
+  unchanged.
+
 ## Authentication on POST /api/diagnostics/failures
 
 `security` lists two alternatives: the `X-Client-Key` pre-shared key
@@ -104,14 +153,17 @@ not enforceable from this repo.
 
 ## Responses
 
-Both operations declare exactly what Cloud's handlers send
+Both operations declare what Cloud's handlers send
 (`server/handlers/diagnostics.go`); the contract test pins each code set.
+The exceptions are the repeat's `200` and `409` on `submitFailureDiagnostic`,
+which Cloud does not serve yet (see [Serving status](#serving-status)).
 
 | Code | `submitFailureDiagnostic` | `submitAnonymousSupportRequest` |
 | --- | --- | --- |
-| Success | `201 {diagnosticId}` - the client's id, or one the server generated | `200 {status: "received", diagnosticId?}` |
+| Success | `201 {diagnosticId}` - the client's id, or one the server generated; `200 {diagnosticId}` - a repeat of an id already stored, merged to the larger `count` and later `occurredAt` | `200 {status: "received", diagnosticId?}` |
 | 400 | MeshKit error: invalid or unknown field, wrong client kind | MeshKit error |
 | 401 | `{message}`: no session and no valid client key - rotate the key, this is not an expired session | same |
+| 409 | MeshKit error: a repeat whose `client.kind` does not match the stored report, or whose `installId` differs from or omits the one the stored report carries, or whose organization differs from or is absent from the one a signed-in stored report carries; nothing changed, and the client drops that send | - |
 | 413 | MeshKit error: body over 16 KB - do not retry the same body | same |
 | 429 | MeshKit error plus `Retry-After` (whole seconds, at least 1) | same |
 | 500 | MeshKit error | MeshKit error |
@@ -127,6 +179,10 @@ The schema was declared first, then Cloud implemented it:
 layer5io/meshery-cloud#6330 serves both operations
 (`server/handlers/diagnostics.go`). Where this contract and the handler
 disagree, the handler's wire wins, and the schema is corrected to match.
+The repeat merge (200), the 409 for a repeat that does not match, the
+`extension` and `cli` surfaces and the count of context that does not fit
+its surface are declared here but are not yet served; they are Cloud obligations under
+[Surfaces, context and repeats](#surfaces-context-and-repeats).
 
 ## Support cases
 

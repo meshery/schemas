@@ -13632,9 +13632,9 @@ export type GetUserCredentialsApiResponse = /** status 200 Credentials response 
     userId: string;
     /** UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for. */
     orgOwner?: string;
-    /** Credential type (e.g. token, basic, AWS). */
+    /** Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
     type: string;
-    /** Key-value pairs containing the sensitive credential data. */
+    /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
     secret?: object;
     /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
     fingerprint?: string;
@@ -13675,9 +13675,9 @@ export type SaveUserCredentialApiResponse = /** status 201 Credential saved */ {
   userId: string;
   /** UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for. */
   orgOwner?: string;
-  /** Credential type (e.g. token, basic, AWS). */
+  /** Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
   type: string;
-  /** Key-value pairs containing the sensitive credential data. */
+  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
   secret?: object;
   /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
   fingerprint?: string;
@@ -13715,9 +13715,9 @@ export type UpdateUserCredentialApiResponse = /** status 200 Credential updated 
   userId: string;
   /** UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for. */
   orgOwner?: string;
-  /** Credential type (e.g. token, basic, AWS). */
+  /** Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
   type: string;
-  /** Key-value pairs containing the sensitive credential data. */
+  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
   secret?: object;
   /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
   fingerprint?: string;
@@ -13760,9 +13760,9 @@ export type GetCredentialByIdApiResponse = /** status 200 Credential response */
   userId: string;
   /** UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for. */
   orgOwner?: string;
-  /** Credential type (e.g. token, basic, AWS). */
+  /** Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
   type: string;
-  /** Key-value pairs containing the sensitive credential data. */
+  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
   secret?: object;
   /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
   fingerprint?: string;
