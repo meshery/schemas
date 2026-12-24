@@ -119,7 +119,7 @@ Every consumer that persists environments must therefore, on its own side:
 Use the positive test. `EnvironmentPurpose` is a bare string type, so its zero
 value is `""` - the state of every row written before the column existed and of
 any consumer that has not yet migrated its storage. `Purpose != user` answers
-"administrative" for that empty value and for every purpose a later schema adds,
+"privileged" for that empty value and for every purpose a later schema adds,
 which grants authority by accident.
 
 Go consumers call `models/v1beta3/environment.Environment.IsAdministrative()`.
@@ -197,10 +197,10 @@ an error), and more than one match (which is an error).
 
 ## Extending the enum
 
-Additional administrative purposes are additional enum values, not additional
+Additional privileged purposes are additional enum values, not additional
 boolean columns. The uniqueness invariant generalises to each new value
 unchanged, and a resolver keyed on a specific value keeps selecting the right
-environment when a second administrative purpose appears - which a single
+environment when another privileged purpose appears - which a single
 boolean could not do, since it would leave the two indistinguishable and force
 a fall back to name matching.
 
