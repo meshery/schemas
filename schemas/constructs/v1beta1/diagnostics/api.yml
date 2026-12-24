@@ -41,9 +41,12 @@ paths:
         the first occurrence at once and later occurrences as one daily
         total this way. A repeat is applied only when it matches the
         stored report's client.kind and, when the stored report carries
-        one, its installId; otherwise the server answers 409 and changes
-        nothing, so a reused id cannot move another report's count or
-        occurredAt. A 409 is final: the client drops that send and does
+        one, its installId and, when the stored report was sent signed in
+        and so carries an organization, the caller's organization;
+        otherwise the server answers 409 and changes nothing, so a
+        reused id cannot move another report's count or occurredAt. A
+        report sent with the client key alone carries no organization,
+        so the organization is not compared for it. A 409 is final: the client drops that send and does
         not retry it. Served by Layer5 Cloud (meshery-cloud #6330),
         which must implement the repeat merge before any app sends a
         repeat; see the downstream desktop diagnostics issue #771.

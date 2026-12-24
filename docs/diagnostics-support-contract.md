@@ -112,8 +112,10 @@ header of whole seconds (at least 1), which is declared on the response.
   the later `occurredAt` (a delayed retry of an earlier send never moves
   either backwards), keeps everything else, and the server answers 200 with
   `{diagnosticId}`. A repeat is applied only when it matches the stored
-  report's `client.kind` and, when the stored report carries one, its
-  `installId`; otherwise the server answers 409 and changes nothing, so a
+  report's `client.kind`, its `installId` when the stored report carries
+  one, and the caller's organization when the stored report was sent
+  signed in and so carries one (a report sent with the client key alone has
+  none, so none is compared); otherwise the server answers 409 and changes nothing, so a
   reused id cannot inflate another report's `count` or move its
   `occurredAt`. A 409 is final: the client drops that send and never
   retries it from its queue, as it does a 413. Cloud must implement this, and accept the new surfaces,
@@ -160,7 +162,7 @@ which Cloud does not serve yet (see [Serving status](#serving-status)).
 | Success | `201 {diagnosticId}` - the client's id, or one the server generated; `200 {diagnosticId}` - a repeat of an id already stored, merged to the larger `count` and later `occurredAt` | `200 {status: "received", diagnosticId?}` |
 | 400 | MeshKit error: invalid or unknown field, wrong client kind | MeshKit error |
 | 401 | `{message}`: no session and no valid client key - rotate the key, this is not an expired session | same |
-| 409 | MeshKit error: a repeat whose `client.kind` does not match the stored report, or whose `installId` differs from or omits the one the stored report carries; nothing changed, and the client drops that send | - |
+| 409 | MeshKit error: a repeat whose `client.kind` does not match the stored report, or whose `installId` differs from or omits the one the stored report carries, or whose organization differs from the one a signed-in stored report carries; nothing changed, and the client drops that send | - |
 | 413 | MeshKit error: body over 16 KB - do not retry the same body | same |
 | 429 | MeshKit error plus `Retry-After` (whole seconds, at least 1) | same |
 | 500 | MeshKit error | MeshKit error |
