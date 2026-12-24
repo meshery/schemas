@@ -7,8 +7,6 @@ import (
 	"fmt"
 )
 
-
-
 func StructToMap(obj interface{}) (map[string]interface{}, error) {
 	var result map[string]interface{}
 	bytes, err := json.Marshal(obj)

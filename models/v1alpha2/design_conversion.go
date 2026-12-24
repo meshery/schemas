@@ -1,3 +1,3 @@
 package v1alpha2
 
-func(p *PatternFile) Hub(){}
+func (p *PatternFile) Hub() {}
