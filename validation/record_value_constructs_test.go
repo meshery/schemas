@@ -2,6 +2,7 @@ package validation
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path"
 	"path/filepath"
@@ -225,6 +226,26 @@ func TestActivityMetricsFiguresMatchActivityResult(t *testing.T) {
 	sort.Strings(rowFigures)
 	if got, want := rowFigures, sortedKeys(figures); !reflect.DeepEqual(got, want) {
 		t.Errorf("activity_metrics figures = %v, want activity_result's ActivityMetrics figures %v", got, want)
+	}
+}
+
+// TestActivityResultNewFiguresHaveLowerBound pins minimum: 0 on the four
+// engagement figures added to activity_result's ActivityMetrics, so the
+// advisory schema gate (rule 39, numeric bounds) stays clean.
+func TestActivityResultNewFiguresHaveLowerBound(t *testing.T) {
+	figures, ok := mustLookup(t, loadYAMLMap(t, "schemas/constructs/v1beta3/activity_result/api.yml"),
+		"components", "schemas", "ActivityMetrics", "properties").(map[string]any)
+	if !ok {
+		t.Fatal("activity_result ActivityMetrics has no properties mapping")
+	}
+	for _, fig := range []string{"replies", "quotes", "bookmarks", "shares"} {
+		prop, ok := figures[fig].(map[string]any)
+		if !ok {
+			t.Fatalf("activity_result ActivityMetrics missing figure %q", fig)
+		}
+		if fmt.Sprint(prop["minimum"]) != "0" {
+			t.Errorf("activity_result ActivityMetrics.%s minimum = %v, want 0", fig, prop["minimum"])
+		}
 	}
 }
 

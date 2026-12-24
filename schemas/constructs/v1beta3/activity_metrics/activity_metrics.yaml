@@ -6,22 +6,22 @@ description: |
   entry carries the envelope and this construct names the value's shape.
   One row is one activity as one collection read it (from a platform export,
   API, or page), identified by
-  (organizationId, platform, activityRef, readingDate): a later export adds a
+  (organizationId, platform, activityRef, readingDate): a later collection adds a
   reading rather than replacing an earlier one, so the rows are a time series
   and the reading with the latest readingDate is an activity's current
   figures. The ledger keeps one entry per key. The entry's `value` carries these
   fields in the store's snake_case column names (`reading_date`); the typed
-  read answers them in the camelCase below. Re-importing an
-  export replaces that day's entry, so readers never see the same key twice
-  and must not sum a post's readings. The figures come from a
+  read answers them in the camelCase below. Recording the same
+  key again replaces that day's entry, so readers never see the same key twice
+  and must not sum a post's readings. Export rows come from a
   LinkedIn page content export's "All posts" sheet, whose header sits under
-  a disclaimer row; readingDate is that export's date, the day the figures
+  a disclaimer row; readingDate is the day the figures
   were true as of. `matched` records whether the row's link resolved to a
   stored content activity at import (through `content.promotion_link`,
   per-profile entries of an `all` row included); an unmatched row is kept,
   not dropped - the post was made outside the posting client and is still the page's
-  reception. Every figure is nullable: a blank figure in the source export
-  is not a zero.
+  reception. Every figure is nullable: a figure the source did not report
+  is null, not zero.
 type: object
 additionalProperties: false
 required:

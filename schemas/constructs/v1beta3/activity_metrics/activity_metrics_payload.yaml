@@ -1,7 +1,7 @@
 $schema: http://json-schema.org/draft-07/schema#
 title: Activity Metrics Payload Schema
 description: |
-  Payload for recording one activity's reception figures as of one export,
+  Payload for recording one activity's reception figures as of one collection,
   the value of an `activity-metrics` ledger entry. Contains only
   client-settable fields; the row has no server-generated fields, because
   the ledger stores the value as sent (the entry envelope carries the

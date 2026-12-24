@@ -427,18 +427,22 @@ components:
         replies:
           type: number
           nullable: true
+          minimum: 0
           description: Replies on the activity.
         quotes:
           type: number
           nullable: true
+          minimum: 0
           description: Quotes of the activity.
         bookmarks:
           type: number
           nullable: true
+          minimum: 0
           description: Bookmarks or saves on the activity.
         shares:
           type: number
           nullable: true
+          minimum: 0
           description: Shares of the activity.
 
     ActivityComparison:
