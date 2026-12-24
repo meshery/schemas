@@ -242,7 +242,8 @@ Both come from the canonical permissions sheet and hold one keychain each.
 | Configure Model Connections | `SecurityManagementConfigureModelConnections` | Create and delete the environment; create, update, delete and verify a connection |
 | Use Model Connections | `SecurityManagementUseModelConnections` | Generate |
 
-The sheet grants both to Organization Admins and Workspace Admins.
+The sheet grants both to Organization Admins and Workspace Admins, and grants
+Use Model Connections to Team Admins and ordinary members too.
 
 They are separate because generating spends the organization's money and
 configuring handles its credential: someone may hold either without the other.
