@@ -192,7 +192,7 @@ const MetricDailySchema: Record<string, unknown> = {
                         "x-go-type": "MetricDaily",
                         "$schema": "http://json-schema.org/draft-07/schema#",
                         "title": "Metric Daily Schema",
-                        "description": "A subject's account figures for one day. Stored in `metric_daily`, keyed by (`organizationId`,\n`subjectId`, `day`) and partitioned by month on `day`. A write merges by figure: the keys it carries\nare set and the others are kept. A write whose `readAt` is older than the row's only adds keys the row\nlacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.\n",
+                        "description": "A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by\n(`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure\nand by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older\nthan the row's only adds keys the row lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.\n",
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
@@ -353,6 +353,89 @@ const MetricDailySchema: Record<string, unknown> = {
                             "type": "string",
                             "format": "date-time",
                             "x-go-type-skip-optional-pointer": true
+                          },
+                          "topLists": {
+                            "type": "object",
+                            "maxProperties": 10,
+                            "x-go-type-skip-optional-pointer": true,
+                            "x-go-type": "core.Map",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/core",
+                              "name": "core"
+                            },
+                            "additionalProperties": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "description": "A platform's ranked list for a window, such as the sites that sent the most visitors. It is a window figure: it never adds across days or readings, and a write that carries a key replaces the whole list, subject to the row's `readAt` rule. See docs/analytics-history-contract.md.",
+                              "required": [
+                                "windowStart",
+                                "windowEnd",
+                                "entries"
+                              ],
+                              "properties": {
+                                "windowStart": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "x-go-type": "core.Date",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/core",
+                                    "name": "core"
+                                  },
+                                  "description": "The first day the list covers."
+                                },
+                                "windowEnd": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "x-go-type": "core.Date",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/core",
+                                    "name": "core"
+                                  },
+                                  "description": "The last day the list covers."
+                                },
+                                "entries": {
+                                  "type": "array",
+                                  "maxItems": 10,
+                                  "description": "The ranked entries, the largest `count` first; at most 10.",
+                                  "items": {
+                                    "x-go-type": "MetricTopListEntry",
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "description": "One ranked entry of a top list.",
+                                    "required": [
+                                      "name",
+                                      "count"
+                                    ],
+                                    "properties": {
+                                      "name": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 512,
+                                        "description": "What is ranked, as the platform names it, such as a site or a path."
+                                      },
+                                      "count": {
+                                        "type": "number",
+                                        "format": "double",
+                                        "minimum": 0,
+                                        "description": "The entry's total over the window."
+                                      },
+                                      "uniqueCount": {
+                                        "type": "number",
+                                        "format": "double",
+                                        "minimum": 0,
+                                        "description": "The entry's distinct count over the window, omitted when the platform reports none."
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "description": "The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "top_lists",
+                              "json": "topLists,omitempty"
+                            },
+                            "x-order": 11
                           }
                         }
                       }
@@ -780,7 +863,7 @@ const MetricDailySchema: Record<string, unknown> = {
         ],
         "summary": "Write daily figures",
         "operationId": "upsertMetricDaily",
-        "description": "Upserts each row by (`subjectId`, `day`), merging by figure: a key the row\ncarries is set, others are kept, and a row with an older `readAt` than the\nstored one only adds keys the stored row lacks. A key the catalog does not\nlist for the subject's platform and kind, at scope `account`, answers 400; a\nsubject that is not the organization's answers 404. All rows are written or\nnone; a row named twice in one batch answers 400. Authorization: a live\nmember of the session organization, the rule of the ledger writes these\nreplace.\n",
+        "description": "Upserts each row by (`subjectId`, `day`), merging by figure and by top list:\na key the row carries is set, others are kept, and a row with an older `readAt`\nthan the stored one only adds keys the stored row lacks. A key the catalog does\nnot list for the subject's platform and kind, at scope `account`, answers 400,\nas does a `topLists` key that is not a `topList` figure or a `values` key that\nis not a `number` figure; a subject that is not the organization's answers 404. All rows are written or\nnone; a row named twice in one batch answers 400. Authorization: a live\nmember of the session organization, the rule of the ledger writes these\nreplace.\n",
         "parameters": [
           {
             "name": "X-Current-Orgid",
@@ -867,6 +950,88 @@ const MetricDailySchema: Record<string, unknown> = {
                           "description": "The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column.",
                           "x-oapi-codegen-extra-tags": {
                             "db": "values"
+                          }
+                        },
+                        "topLists": {
+                          "type": "object",
+                          "maxProperties": 10,
+                          "x-go-type-skip-optional-pointer": true,
+                          "x-go-type": "core.Map",
+                          "x-go-type-import": {
+                            "path": "github.com/meshery/schemas/models/core",
+                            "name": "core"
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "description": "A platform's ranked list for a window, such as the sites that sent the most visitors. It is a window figure: it never adds across days or readings, and a write that carries a key replaces the whole list, subject to the row's `readAt` rule. See docs/analytics-history-contract.md.",
+                            "required": [
+                              "windowStart",
+                              "windowEnd",
+                              "entries"
+                            ],
+                            "properties": {
+                              "windowStart": {
+                                "type": "string",
+                                "format": "date",
+                                "x-go-type": "core.Date",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/core",
+                                  "name": "core"
+                                },
+                                "description": "The first day the list covers."
+                              },
+                              "windowEnd": {
+                                "type": "string",
+                                "format": "date",
+                                "x-go-type": "core.Date",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/core",
+                                  "name": "core"
+                                },
+                                "description": "The last day the list covers."
+                              },
+                              "entries": {
+                                "type": "array",
+                                "maxItems": 10,
+                                "description": "The ranked entries, the largest `count` first; at most 10.",
+                                "items": {
+                                  "x-go-type": "MetricTopListEntry",
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "description": "One ranked entry of a top list.",
+                                  "required": [
+                                    "name",
+                                    "count"
+                                  ],
+                                  "properties": {
+                                    "name": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 512,
+                                      "description": "What is ranked, as the platform names it, such as a site or a path."
+                                    },
+                                    "count": {
+                                      "type": "number",
+                                      "format": "double",
+                                      "minimum": 0,
+                                      "description": "The entry's total over the window."
+                                    },
+                                    "uniqueCount": {
+                                      "type": "number",
+                                      "format": "double",
+                                      "minimum": 0,
+                                      "description": "The entry's distinct count over the window, omitted when the platform reports none."
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "description": "The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent.",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "top_lists",
+                            "json": "topLists,omitempty"
                           }
                         },
                         "source": {
@@ -962,7 +1127,7 @@ const MetricDailySchema: Record<string, unknown> = {
                         "x-go-type": "MetricDaily",
                         "$schema": "http://json-schema.org/draft-07/schema#",
                         "title": "Metric Daily Schema",
-                        "description": "A subject's account figures for one day. Stored in `metric_daily`, keyed by (`organizationId`,\n`subjectId`, `day`) and partitioned by month on `day`. A write merges by figure: the keys it carries\nare set and the others are kept. A write whose `readAt` is older than the row's only adds keys the row\nlacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.\n",
+                        "description": "A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by\n(`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure\nand by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older\nthan the row's only adds keys the row lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.\n",
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
@@ -1123,6 +1288,89 @@ const MetricDailySchema: Record<string, unknown> = {
                             "type": "string",
                             "format": "date-time",
                             "x-go-type-skip-optional-pointer": true
+                          },
+                          "topLists": {
+                            "type": "object",
+                            "maxProperties": 10,
+                            "x-go-type-skip-optional-pointer": true,
+                            "x-go-type": "core.Map",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/core",
+                              "name": "core"
+                            },
+                            "additionalProperties": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "description": "A platform's ranked list for a window, such as the sites that sent the most visitors. It is a window figure: it never adds across days or readings, and a write that carries a key replaces the whole list, subject to the row's `readAt` rule. See docs/analytics-history-contract.md.",
+                              "required": [
+                                "windowStart",
+                                "windowEnd",
+                                "entries"
+                              ],
+                              "properties": {
+                                "windowStart": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "x-go-type": "core.Date",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/core",
+                                    "name": "core"
+                                  },
+                                  "description": "The first day the list covers."
+                                },
+                                "windowEnd": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "x-go-type": "core.Date",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/core",
+                                    "name": "core"
+                                  },
+                                  "description": "The last day the list covers."
+                                },
+                                "entries": {
+                                  "type": "array",
+                                  "maxItems": 10,
+                                  "description": "The ranked entries, the largest `count` first; at most 10.",
+                                  "items": {
+                                    "x-go-type": "MetricTopListEntry",
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "description": "One ranked entry of a top list.",
+                                    "required": [
+                                      "name",
+                                      "count"
+                                    ],
+                                    "properties": {
+                                      "name": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 512,
+                                        "description": "What is ranked, as the platform names it, such as a site or a path."
+                                      },
+                                      "count": {
+                                        "type": "number",
+                                        "format": "double",
+                                        "minimum": 0,
+                                        "description": "The entry's total over the window."
+                                      },
+                                      "uniqueCount": {
+                                        "type": "number",
+                                        "format": "double",
+                                        "minimum": 0,
+                                        "description": "The entry's distinct count over the window, omitted when the platform reports none."
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "description": "The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "top_lists",
+                              "json": "topLists,omitempty"
+                            },
+                            "x-order": 11
                           }
                         }
                       }
@@ -1966,7 +2214,7 @@ const MetricDailySchema: Record<string, unknown> = {
       "MetricDaily": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "title": "Metric Daily Schema",
-        "description": "A subject's account figures for one day. Stored in `metric_daily`, keyed by (`organizationId`,\n`subjectId`, `day`) and partitioned by month on `day`. A write merges by figure: the keys it carries\nare set and the others are kept. A write whose `readAt` is older than the row's only adds keys the row\nlacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.\n",
+        "description": "A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by\n(`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure\nand by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older\nthan the row's only adds keys the row lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.\n",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -2127,6 +2375,89 @@ const MetricDailySchema: Record<string, unknown> = {
             "type": "string",
             "format": "date-time",
             "x-go-type-skip-optional-pointer": true
+          },
+          "topLists": {
+            "type": "object",
+            "maxProperties": 10,
+            "x-go-type-skip-optional-pointer": true,
+            "x-go-type": "core.Map",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/core",
+              "name": "core"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "A platform's ranked list for a window, such as the sites that sent the most visitors. It is a window figure: it never adds across days or readings, and a write that carries a key replaces the whole list, subject to the row's `readAt` rule. See docs/analytics-history-contract.md.",
+              "required": [
+                "windowStart",
+                "windowEnd",
+                "entries"
+              ],
+              "properties": {
+                "windowStart": {
+                  "type": "string",
+                  "format": "date",
+                  "x-go-type": "core.Date",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/core",
+                    "name": "core"
+                  },
+                  "description": "The first day the list covers."
+                },
+                "windowEnd": {
+                  "type": "string",
+                  "format": "date",
+                  "x-go-type": "core.Date",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/core",
+                    "name": "core"
+                  },
+                  "description": "The last day the list covers."
+                },
+                "entries": {
+                  "type": "array",
+                  "maxItems": 10,
+                  "description": "The ranked entries, the largest `count` first; at most 10.",
+                  "items": {
+                    "x-go-type": "MetricTopListEntry",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "One ranked entry of a top list.",
+                    "required": [
+                      "name",
+                      "count"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 512,
+                        "description": "What is ranked, as the platform names it, such as a site or a path."
+                      },
+                      "count": {
+                        "type": "number",
+                        "format": "double",
+                        "minimum": 0,
+                        "description": "The entry's total over the window."
+                      },
+                      "uniqueCount": {
+                        "type": "number",
+                        "format": "double",
+                        "minimum": 0,
+                        "description": "The entry's distinct count over the window, omitted when the platform reports none."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description": "The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "top_lists",
+              "json": "topLists,omitempty"
+            },
+            "x-order": 11
           }
         }
       },
@@ -2184,6 +2515,88 @@ const MetricDailySchema: Record<string, unknown> = {
             "description": "The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column.",
             "x-oapi-codegen-extra-tags": {
               "db": "values"
+            }
+          },
+          "topLists": {
+            "type": "object",
+            "maxProperties": 10,
+            "x-go-type-skip-optional-pointer": true,
+            "x-go-type": "core.Map",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/core",
+              "name": "core"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "A platform's ranked list for a window, such as the sites that sent the most visitors. It is a window figure: it never adds across days or readings, and a write that carries a key replaces the whole list, subject to the row's `readAt` rule. See docs/analytics-history-contract.md.",
+              "required": [
+                "windowStart",
+                "windowEnd",
+                "entries"
+              ],
+              "properties": {
+                "windowStart": {
+                  "type": "string",
+                  "format": "date",
+                  "x-go-type": "core.Date",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/core",
+                    "name": "core"
+                  },
+                  "description": "The first day the list covers."
+                },
+                "windowEnd": {
+                  "type": "string",
+                  "format": "date",
+                  "x-go-type": "core.Date",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/core",
+                    "name": "core"
+                  },
+                  "description": "The last day the list covers."
+                },
+                "entries": {
+                  "type": "array",
+                  "maxItems": 10,
+                  "description": "The ranked entries, the largest `count` first; at most 10.",
+                  "items": {
+                    "x-go-type": "MetricTopListEntry",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "One ranked entry of a top list.",
+                    "required": [
+                      "name",
+                      "count"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 512,
+                        "description": "What is ranked, as the platform names it, such as a site or a path."
+                      },
+                      "count": {
+                        "type": "number",
+                        "format": "double",
+                        "minimum": 0,
+                        "description": "The entry's total over the window."
+                      },
+                      "uniqueCount": {
+                        "type": "number",
+                        "format": "double",
+                        "minimum": 0,
+                        "description": "The entry's distinct count over the window, omitted when the platform reports none."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description": "The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "top_lists",
+              "json": "topLists,omitempty"
             }
           },
           "source": {
@@ -2321,6 +2734,88 @@ const MetricDailySchema: Record<string, unknown> = {
                     "db": "values"
                   }
                 },
+                "topLists": {
+                  "type": "object",
+                  "maxProperties": 10,
+                  "x-go-type-skip-optional-pointer": true,
+                  "x-go-type": "core.Map",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/core",
+                    "name": "core"
+                  },
+                  "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "A platform's ranked list for a window, such as the sites that sent the most visitors. It is a window figure: it never adds across days or readings, and a write that carries a key replaces the whole list, subject to the row's `readAt` rule. See docs/analytics-history-contract.md.",
+                    "required": [
+                      "windowStart",
+                      "windowEnd",
+                      "entries"
+                    ],
+                    "properties": {
+                      "windowStart": {
+                        "type": "string",
+                        "format": "date",
+                        "x-go-type": "core.Date",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/core",
+                          "name": "core"
+                        },
+                        "description": "The first day the list covers."
+                      },
+                      "windowEnd": {
+                        "type": "string",
+                        "format": "date",
+                        "x-go-type": "core.Date",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/core",
+                          "name": "core"
+                        },
+                        "description": "The last day the list covers."
+                      },
+                      "entries": {
+                        "type": "array",
+                        "maxItems": 10,
+                        "description": "The ranked entries, the largest `count` first; at most 10.",
+                        "items": {
+                          "x-go-type": "MetricTopListEntry",
+                          "type": "object",
+                          "additionalProperties": false,
+                          "description": "One ranked entry of a top list.",
+                          "required": [
+                            "name",
+                            "count"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 512,
+                              "description": "What is ranked, as the platform names it, such as a site or a path."
+                            },
+                            "count": {
+                              "type": "number",
+                              "format": "double",
+                              "minimum": 0,
+                              "description": "The entry's total over the window."
+                            },
+                            "uniqueCount": {
+                              "type": "number",
+                              "format": "double",
+                              "minimum": 0,
+                              "description": "The entry's distinct count over the window, omitted when the platform reports none."
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "description": "The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "top_lists",
+                    "json": "topLists,omitempty"
+                  }
+                },
                 "source": {
                   "x-go-type": "metric_definitionv1beta3.MetricSource",
                   "x-go-type-import": {
@@ -2406,7 +2901,7 @@ const MetricDailySchema: Record<string, unknown> = {
               "x-go-type": "MetricDaily",
               "$schema": "http://json-schema.org/draft-07/schema#",
               "title": "Metric Daily Schema",
-              "description": "A subject's account figures for one day. Stored in `metric_daily`, keyed by (`organizationId`,\n`subjectId`, `day`) and partitioned by month on `day`. A write merges by figure: the keys it carries\nare set and the others are kept. A write whose `readAt` is older than the row's only adds keys the row\nlacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.\n",
+              "description": "A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by\n(`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure\nand by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older\nthan the row's only adds keys the row lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.\n",
               "type": "object",
               "additionalProperties": false,
               "required": [
@@ -2567,6 +3062,89 @@ const MetricDailySchema: Record<string, unknown> = {
                   "type": "string",
                   "format": "date-time",
                   "x-go-type-skip-optional-pointer": true
+                },
+                "topLists": {
+                  "type": "object",
+                  "maxProperties": 10,
+                  "x-go-type-skip-optional-pointer": true,
+                  "x-go-type": "core.Map",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/core",
+                    "name": "core"
+                  },
+                  "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "A platform's ranked list for a window, such as the sites that sent the most visitors. It is a window figure: it never adds across days or readings, and a write that carries a key replaces the whole list, subject to the row's `readAt` rule. See docs/analytics-history-contract.md.",
+                    "required": [
+                      "windowStart",
+                      "windowEnd",
+                      "entries"
+                    ],
+                    "properties": {
+                      "windowStart": {
+                        "type": "string",
+                        "format": "date",
+                        "x-go-type": "core.Date",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/core",
+                          "name": "core"
+                        },
+                        "description": "The first day the list covers."
+                      },
+                      "windowEnd": {
+                        "type": "string",
+                        "format": "date",
+                        "x-go-type": "core.Date",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/core",
+                          "name": "core"
+                        },
+                        "description": "The last day the list covers."
+                      },
+                      "entries": {
+                        "type": "array",
+                        "maxItems": 10,
+                        "description": "The ranked entries, the largest `count` first; at most 10.",
+                        "items": {
+                          "x-go-type": "MetricTopListEntry",
+                          "type": "object",
+                          "additionalProperties": false,
+                          "description": "One ranked entry of a top list.",
+                          "required": [
+                            "name",
+                            "count"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 512,
+                              "description": "What is ranked, as the platform names it, such as a site or a path."
+                            },
+                            "count": {
+                              "type": "number",
+                              "format": "double",
+                              "minimum": 0,
+                              "description": "The entry's total over the window."
+                            },
+                            "uniqueCount": {
+                              "type": "number",
+                              "format": "double",
+                              "minimum": 0,
+                              "description": "The entry's distinct count over the window, omitted when the platform reports none."
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "description": "The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "top_lists",
+                    "json": "topLists,omitempty"
+                  },
+                  "x-order": 11
                 }
               }
             }
@@ -2590,7 +3168,7 @@ const MetricDailySchema: Record<string, unknown> = {
               "x-go-type": "MetricDaily",
               "$schema": "http://json-schema.org/draft-07/schema#",
               "title": "Metric Daily Schema",
-              "description": "A subject's account figures for one day. Stored in `metric_daily`, keyed by (`organizationId`,\n`subjectId`, `day`) and partitioned by month on `day`. A write merges by figure: the keys it carries\nare set and the others are kept. A write whose `readAt` is older than the row's only adds keys the row\nlacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.\n",
+              "description": "A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by\n(`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure\nand by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older\nthan the row's only adds keys the row lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.\n",
               "type": "object",
               "additionalProperties": false,
               "required": [
@@ -2751,6 +3329,89 @@ const MetricDailySchema: Record<string, unknown> = {
                   "type": "string",
                   "format": "date-time",
                   "x-go-type-skip-optional-pointer": true
+                },
+                "topLists": {
+                  "type": "object",
+                  "maxProperties": 10,
+                  "x-go-type-skip-optional-pointer": true,
+                  "x-go-type": "core.Map",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/core",
+                    "name": "core"
+                  },
+                  "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "A platform's ranked list for a window, such as the sites that sent the most visitors. It is a window figure: it never adds across days or readings, and a write that carries a key replaces the whole list, subject to the row's `readAt` rule. See docs/analytics-history-contract.md.",
+                    "required": [
+                      "windowStart",
+                      "windowEnd",
+                      "entries"
+                    ],
+                    "properties": {
+                      "windowStart": {
+                        "type": "string",
+                        "format": "date",
+                        "x-go-type": "core.Date",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/core",
+                          "name": "core"
+                        },
+                        "description": "The first day the list covers."
+                      },
+                      "windowEnd": {
+                        "type": "string",
+                        "format": "date",
+                        "x-go-type": "core.Date",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/core",
+                          "name": "core"
+                        },
+                        "description": "The last day the list covers."
+                      },
+                      "entries": {
+                        "type": "array",
+                        "maxItems": 10,
+                        "description": "The ranked entries, the largest `count` first; at most 10.",
+                        "items": {
+                          "x-go-type": "MetricTopListEntry",
+                          "type": "object",
+                          "additionalProperties": false,
+                          "description": "One ranked entry of a top list.",
+                          "required": [
+                            "name",
+                            "count"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 512,
+                              "description": "What is ranked, as the platform names it, such as a site or a path."
+                            },
+                            "count": {
+                              "type": "number",
+                              "format": "double",
+                              "minimum": 0,
+                              "description": "The entry's total over the window."
+                            },
+                            "uniqueCount": {
+                              "type": "number",
+                              "format": "double",
+                              "minimum": 0,
+                              "description": "The entry's distinct count over the window, omitted when the platform reports none."
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "description": "The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "top_lists",
+                    "json": "topLists,omitempty"
+                  },
+                  "x-order": 11
                 }
               }
             }
