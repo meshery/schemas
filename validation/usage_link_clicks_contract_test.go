@@ -204,7 +204,7 @@ func TestWorstCaseLinkClickBatchFitsTheBodyCap(t *testing.T) {
 	}
 }
 
-// Source: the totals read BLOW-1442 needs. The overall computers figure is
+// The overall computers figure is
 // COUNT(DISTINCT install_id), so the schema must not let it be read as a
 // sum, and the route is bearer-only with a 404 for non-administrators.
 func TestGetLinkClickTotalsOperation(t *testing.T) {

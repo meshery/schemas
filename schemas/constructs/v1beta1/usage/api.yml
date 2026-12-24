@@ -115,9 +115,9 @@ paths:
         "400":
           $ref: "#/components/responses/MeshkitError400"
         "401":
-          $ref: "#/components/responses/BearerUnauthorized"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
-          $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/MeshkitError404"
         "500":
           $ref: "#/components/responses/MeshkitError500"
 
@@ -148,6 +148,10 @@ components:
   responses:
     MeshkitError400:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError400"
+    MeshkitError401:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError401"
+    MeshkitError404:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError404"
     MeshkitError500:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError500"
     ClientKeyUnauthorized:
@@ -166,21 +170,6 @@ components:
               message:
                 type: string
                 description: The refusal, for example "Client key required for operation is invalid or missing".
-    BearerUnauthorized:
-      description: No valid bearer token.
-      content:
-        application/json:
-          schema:
-            $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
-    NotFound:
-      description: >-
-        Not found. The answer for an unknown route and for a caller who is
-        not a provider administrator alike, so the route's existence is not
-        disclosed.
-      content:
-        application/json:
-          schema:
-            $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
     PayloadTooLarge:
       description: The request body exceeds the 16 KB cap. Do not retry the same body.
       content:
