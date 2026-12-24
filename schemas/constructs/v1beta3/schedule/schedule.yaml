@@ -363,3 +363,31 @@ properties:
       db: last_outcome_event_id
       json: "lastOutcomeEventId,omitempty"
     x-order: 33
+  placement:
+    $ref: ./api.yml#/components/schemas/SchedulePlacement
+    description: >
+      Which kind of runner runs the schedule: `computer` (the default) or
+      `hosted`. The claim enforces it: a hosted runner takes only `hosted`
+      schedules, and a client computer takes `computer` schedules at their
+      due time and `hosted` ones once they are `fallbackWaitMinutes` past due
+      and unclaimed. A computer's claim on a `hosted` schedule before then
+      answers `409`; with the organization's `hostedRuns` switch off, or no
+      live runner connection of the owner, no wait applies and a computer
+      claims it at its due time. The client never sets `hosted` on an action the Blowhorn
+      routes registry does not allow to run hosted.
+    default: computer
+    x-oapi-codegen-extra-tags:
+      db: placement
+      json: "placement,omitempty"
+    x-order: 34
+  fallbackWaitMinutes:
+    $ref: ./api.yml#/components/schemas/ScheduleFallbackWaitMinutes
+    description: >
+      Minutes past due after which a client computer may claim a `hosted`
+      schedule while it is unclaimed. No effect on a `computer` schedule.
+      Default 5.
+    default: 5
+    x-oapi-codegen-extra-tags:
+      db: fallback_wait_minutes
+      json: "fallbackWaitMinutes,omitempty"
+    x-order: 35

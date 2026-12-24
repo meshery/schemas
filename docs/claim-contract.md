@@ -64,7 +64,8 @@ A claim answers one question: is someone already acting on this resource? It
 does not answer whether the resource is ready to act on. A provider does not
 refuse a claim because of a resource's own domain state, with one exception the
 schedule contract makes: a schedule that is disabled, paused (itself or by the
-organization pause) or `cancelled` is refused with `409`, so those controls hold
+organization pause) or `cancelled`, or a `hosted` schedule claimed by a client
+computer before its `fallbackWaitMinutes` have passed (unless the organization's `hostedRuns` switch is off or the owner has no live runner connection, when no wait applies), is refused with `409`, so those controls hold
 even against a worker that never reads them
 ([schedule-contract.md](schedule-contract.md)). A `watch` schedule on `reddit`, `all` or
 no platform also needs the claimant's Read Reddit key and is refused with `403`

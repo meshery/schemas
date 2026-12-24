@@ -524,7 +524,7 @@ in one transaction at `POST /api/schedules/claims`), and renewed and released at
 `/api/claims/{claimId}/renew` and `/release`. The schedule carries its
 live claim as the read-only `claim` field. Releasing a schedule's claim records the run's outcome
 on the schedule in the same transaction (`lastRunAt`, `lastError`, `status`, `retryCount`,
-`nextRunAt`), and deleting a schedule expires its live claim. `GET /api/schedules/{scheduleId}`
+`nextRunAt`), and deleting a schedule expires its live claim. A computer's claim on a `hosted` schedule answers `409` until its `fallbackWaitMinutes` have passed (no wait applies with the organization's `hostedRuns` switch off or no live runner connection of the owner); a hosted runner's claim is taken only by `takeRunnerRuns`. `GET /api/schedules/{scheduleId}`
 answers an `ETag`; send it as `If-Match` on `PUT` to make the update conditional (412 when stale).
 The rules a consumer must enforce:
 

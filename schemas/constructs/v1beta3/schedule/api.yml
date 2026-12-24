@@ -250,7 +250,12 @@ paths:
       operationId: createScheduleClaim
       description: |
         Creates a schedule and takes its claim for the caller's connection in
-        one transaction, and answers with both. It is `createSchedule`
+        one transaction, and answers with both. A computer's claim on a
+        `hosted` schedule is refused with `409` and nothing is stored, as in
+        `createClaim`, until `fallbackWaitMinutes` have passed since it was due,
+        or unless no hosted runner could take it (the
+        organization's `hostedRuns` switch is off, or the owner has no live
+        runner connection). It is `createSchedule`
         followed by `createClaim` (`resourceType` `schedule`), and either both
         happen or neither does: a refusal at any step stores no schedule and
         no claim, so a refused start leaves no schedule row behind. It is for
@@ -897,6 +902,40 @@ components:
         - ScheduleVisibilityPublic
         - ScheduleVisibilityOrg
         - ScheduleVisibilityPrivate
+
+    SchedulePlacement:
+      type: string
+      description: |
+        Which kind of runner runs the schedule: `computer` (the default) is a
+        client computer, `hosted` is a hosted runner of the account. The wait
+        is one-way: a hosted runner takes only a `hosted` schedule, and a
+        client computer may also take a due, unclaimed `hosted` schedule once
+        it is `fallbackWaitMinutes` past due, so a stopped hosted runner never
+        strands it. A `computer` schedule is never taken by a hosted runner,
+        so a routine nobody moves behaves as it did. The claim enforces it
+        (a claim that placement refuses answers `409`). The wait applies only
+        while a hosted runner could take the schedule: with the organization's
+        `hostedRuns` switch off, or no live runner connection of the owner, a
+        computer claims a `hosted` schedule at its due time. Whether a
+        platform or action may run hosted is decided by the Blowhorn routes
+        registry, which the runner and the client enforce; this value carries
+        no list of platforms.
+      enum:
+        - computer
+        - hosted
+      x-enum-varnames:
+        - SchedulePlacementComputer
+        - SchedulePlacementHosted
+
+    ScheduleFallbackWaitMinutes:
+      type: integer
+      description: |
+        Minutes past a `hosted` schedule's due time after which a client
+        computer may claim it while it is still unclaimed. It has no effect on
+        a `computer` schedule. Default 5.
+      minimum: 0
+      maximum: 1440
+      default: 5
 
     ScheduleAction:
       type: string
@@ -1564,6 +1603,23 @@ components:
             visibility is preserved.
           x-oapi-codegen-extra-tags:
             json: "visibility,omitempty"
+        placement:
+          $ref: "#/components/schemas/SchedulePlacement"
+          description: |
+            Which kind of runner runs the schedule first: `computer` or
+            `hosted`. Defaults to `computer` on creation. Omitted on update,
+            the stored value is kept.
+          x-oapi-codegen-extra-tags:
+            json: "placement,omitempty"
+        fallbackWaitMinutes:
+          $ref: "#/components/schemas/ScheduleFallbackWaitMinutes"
+          description: |
+            Minutes past due after which a client computer may claim a
+            `hosted` schedule while it is unclaimed. Defaults to 5 on
+            creation.
+            Omitted on update, the stored value is kept.
+          x-oapi-codegen-extra-tags:
+            json: "fallbackWaitMinutes,omitempty"
 
     ScheduleClaimPayload:
       type: object

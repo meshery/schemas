@@ -97,6 +97,18 @@ and `BlowhornAnalyticsRollup` are capabilities, the first for report export
 every seat of the workspace. The window, the totals read and the answers that
 carry them are in [analytics-history-contract.md](analytics-history-contract.md#the-plan-window).
 
+## The hosted run features
+
+`HostedSending` and `HostedReadings` are capabilities; `HostedSendsPerDay` and
+`HostedRunsAtOnce` are caps. A hosted runner may run sending schedules only when
+the plan grants `HostedSending` and the organization is under
+`HostedSendsPerDay`; it may collect analytics readings when the plan grants
+`HostedReadings`, and readings never count against the daily sending amount. A
+plan that has not decided an amount lists `HostedSendsPerDay` and
+`HostedRunsAtOnce` with the sentinel `999999999999`; unlisted reads as `0`,
+like every cap. See
+[hosted-runner-contract.md](hosted-runner-contract.md).
+
 ## Consumers
 
 - **The downstream posting client** - `outbox/entitlement.py` parses the organization
