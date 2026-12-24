@@ -251,6 +251,16 @@ const injectedRtkApi = api
         query: (queryArg) => ({ url: `/api/usage/link-clicks`, method: "POST", body: queryArg.body }),
         invalidatesTags: ["Usage_Usage"],
       }),
+      getLinkClickTotals: build.query<GetLinkClickTotalsApiResponse, GetLinkClickTotalsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/usage/link-clicks/totals`,
+          params: {
+            from: queryArg?.["from"],
+            to: queryArg?.to,
+          },
+        }),
+        providesTags: ["Usage_Usage"],
+      }),
       deleteBadgeById: build.mutation<DeleteBadgeByIdApiResponse, DeleteBadgeByIdApiArg>({
         query: (queryArg) => ({ url: `/api/organizations/badges/${queryArg.badgeId}`, method: "DELETE" }),
         invalidatesTags: ["Badge_Badge"],
@@ -4427,6 +4437,31 @@ export type SubmitLinkClickCountsApiArg = {
       count: number;
     }[];
   };
+};
+export type GetLinkClickTotalsApiResponse = /** status 200 Link click totals for the range */ {
+  /** The first UTC day the totals cover, inclusive, as resolved by the server. */
+  from: string;
+  /** The last UTC day the totals cover, inclusive, as resolved by the server. */
+  to: string;
+  /** Total clicks over the range, across every link and surface. */
+  clicks: number;
+  /** Distinct installs that clicked anything in the range, that is COUNT(DISTINCT install_id) over all links. Not the sum of the per-link `computers` figures, which would count an install once per link it opened. */
+  computers: number;
+  /** One entry per link with at least one click in the range. */
+  links: {
+    /** Coarse id of the link, as in LinkClickCount.linkId. */
+    linkId: string;
+    /** Clicks on this link over the range, across surfaces. */
+    clicks: number;
+    /** Distinct installs that clicked this link in the range. */
+    computers: number;
+  }[];
+};
+export type GetLinkClickTotalsApiArg = {
+  /** First UTC day of the range, `YYYY-MM-DD`, inclusive. When absent the range starts at the earliest stored day. A `from` later than `to` is a 400. */
+  from?: string;
+  /** Last UTC day of the range, `YYYY-MM-DD`, inclusive. When absent the range ends at today (UTC). */
+  to?: string;
 };
 export type DeleteBadgeByIdApiResponse = unknown;
 export type DeleteBadgeByIdApiArg = {
@@ -34141,6 +34176,8 @@ export const {
   useLazyGetSystemVersionQuery,
   useSendTestEmailMutation,
   useSubmitLinkClickCountsMutation,
+  useGetLinkClickTotalsQuery,
+  useLazyGetLinkClickTotalsQuery,
   useDeleteBadgeByIdMutation,
   useGetBadgeByIdQuery,
   useLazyGetBadgeByIdQuery,
