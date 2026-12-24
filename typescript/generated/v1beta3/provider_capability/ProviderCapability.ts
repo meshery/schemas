@@ -48,7 +48,8 @@ export interface components {
          *     describes the authenticated caller's roles, plan, entitlements and
          *     permission keys. New fields arrive only with a new `contractVersion`
          *     (1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to
-         *     `session`).
+         *     `session`; 1.3 adds `usageEndpoint`). `diagnosticsEndpoint` and
+         *     `supportEndpoint` are served under 1.2.
          */
         ProviderCapability: {
             /** @description Provider type, for example `remote`. */
@@ -192,7 +193,7 @@ export interface components {
                      * @description Name of the entitled feature.
                      * @enum {string}
                      */
-                    name: "ComponentsInDesign" | "RelationshipsInDesign" | "DesignsInWorkspace" | "WorkspacesInOrganization" | "ImageSizeInDesign" | "SizePerDesign" | "BlowhornProfiles" | "BlowhornBrowserAutomation" | "BlowhornScheduler" | "BlowhornDevicesPerSeat" | "BlowhornPlatformLinkedIn" | "BlowhornPlatformX" | "BlowhornPlatformReddit" | "BlowhornPlatformHackerNews" | "BlowhornPlatformSlack" | "BlowhornPlatformBluesky" | "BlowhornPlatformGitHub" | "BlowhornPlatformBlog";
+                    name: "ComponentsInDesign" | "RelationshipsInDesign" | "DesignsInWorkspace" | "WorkspacesInOrganization" | "ImageSizeInDesign" | "SizePerDesign" | "BlowhornProfiles" | "BlowhornBrowserAutomation" | "BlowhornScheduler" | "BlowhornDevicesPerSeat" | "BlowhornPlatformLinkedIn" | "BlowhornPlatformX" | "BlowhornPlatformReddit" | "BlowhornPlatformHackerNews" | "BlowhornPlatformSlack" | "BlowhornPlatformBluesky" | "BlowhornPlatformGitHub" | "BlowhornPlatformBlog" | "SchedulesPerDay" | "ContentItemsPerDay" | "PendingMediaUploadsPerMember" | "BlowhornAnalyticsHistoryDays" | "BlowhornAnalyticsReports" | "BlowhornAnalyticsRollup";
                     /**
                      * Format: double
                      * @description Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability.
@@ -221,6 +222,12 @@ export interface components {
                     overLimit: boolean;
                 };
             };
+            /** @description Path that accepts anonymous failure diagnostics, for example `/api/diagnostics/failures` (`v1beta1/diagnostics`). Absent when the provider does not serve it. */
+            diagnosticsEndpoint?: string;
+            /** @description Path that accepts anonymous support requests, for example `/api/support/anonymous` (`v1beta1/support`). Absent when the provider does not serve it. */
+            supportEndpoint?: string;
+            /** @description Path that accepts anonymous link click counts, for example `/api/usage/link-clicks` (`v1beta1/usage`). Authenticated by the `X-Client-Key` pre-shared key alone. Absent when the provider does not serve it, and a client then sends no counts and keeps no queue for it. Added in contract 1.3. A path relative to the provider's base URL, never an absolute or protocol-relative URL: a client sends the `X-Client-Key` to it, so a client resolves it against the base URL it fetched the document from and sends the key nowhere else. */
+            usageEndpoint?: string;
             /** @description Extension points; shape owned by the provider. */
             extensions?: {
                 [key: string]: unknown;
@@ -393,7 +400,7 @@ export interface components {
                  * @description Name of the entitled feature.
                  * @enum {string}
                  */
-                name: "ComponentsInDesign" | "RelationshipsInDesign" | "DesignsInWorkspace" | "WorkspacesInOrganization" | "ImageSizeInDesign" | "SizePerDesign" | "BlowhornProfiles" | "BlowhornBrowserAutomation" | "BlowhornScheduler" | "BlowhornDevicesPerSeat" | "BlowhornPlatformLinkedIn" | "BlowhornPlatformX" | "BlowhornPlatformReddit" | "BlowhornPlatformHackerNews" | "BlowhornPlatformSlack" | "BlowhornPlatformBluesky" | "BlowhornPlatformGitHub" | "BlowhornPlatformBlog";
+                name: "ComponentsInDesign" | "RelationshipsInDesign" | "DesignsInWorkspace" | "WorkspacesInOrganization" | "ImageSizeInDesign" | "SizePerDesign" | "BlowhornProfiles" | "BlowhornBrowserAutomation" | "BlowhornScheduler" | "BlowhornDevicesPerSeat" | "BlowhornPlatformLinkedIn" | "BlowhornPlatformX" | "BlowhornPlatformReddit" | "BlowhornPlatformHackerNews" | "BlowhornPlatformSlack" | "BlowhornPlatformBluesky" | "BlowhornPlatformGitHub" | "BlowhornPlatformBlog" | "SchedulesPerDay" | "ContentItemsPerDay" | "PendingMediaUploadsPerMember" | "BlowhornAnalyticsHistoryDays" | "BlowhornAnalyticsReports" | "BlowhornAnalyticsRollup";
                 /**
                  * Format: double
                  * @description Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability.
@@ -691,7 +698,7 @@ export interface operations {
                                  * @description Name of the entitled feature.
                                  * @enum {string}
                                  */
-                                name: "ComponentsInDesign" | "RelationshipsInDesign" | "DesignsInWorkspace" | "WorkspacesInOrganization" | "ImageSizeInDesign" | "SizePerDesign" | "BlowhornProfiles" | "BlowhornBrowserAutomation" | "BlowhornScheduler" | "BlowhornDevicesPerSeat" | "BlowhornPlatformLinkedIn" | "BlowhornPlatformX" | "BlowhornPlatformReddit" | "BlowhornPlatformHackerNews" | "BlowhornPlatformSlack" | "BlowhornPlatformBluesky" | "BlowhornPlatformGitHub" | "BlowhornPlatformBlog";
+                                name: "ComponentsInDesign" | "RelationshipsInDesign" | "DesignsInWorkspace" | "WorkspacesInOrganization" | "ImageSizeInDesign" | "SizePerDesign" | "BlowhornProfiles" | "BlowhornBrowserAutomation" | "BlowhornScheduler" | "BlowhornDevicesPerSeat" | "BlowhornPlatformLinkedIn" | "BlowhornPlatformX" | "BlowhornPlatformReddit" | "BlowhornPlatformHackerNews" | "BlowhornPlatformSlack" | "BlowhornPlatformBluesky" | "BlowhornPlatformGitHub" | "BlowhornPlatformBlog" | "SchedulesPerDay" | "ContentItemsPerDay" | "PendingMediaUploadsPerMember" | "BlowhornAnalyticsHistoryDays" | "BlowhornAnalyticsReports" | "BlowhornAnalyticsRollup";
                                 /**
                                  * Format: double
                                  * @description Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability.
@@ -720,6 +727,12 @@ export interface operations {
                                 overLimit: boolean;
                             };
                         };
+                        /** @description Path that accepts anonymous failure diagnostics, for example `/api/diagnostics/failures` (`v1beta1/diagnostics`). Absent when the provider does not serve it. */
+                        diagnosticsEndpoint?: string;
+                        /** @description Path that accepts anonymous support requests, for example `/api/support/anonymous` (`v1beta1/support`). Absent when the provider does not serve it. */
+                        supportEndpoint?: string;
+                        /** @description Path that accepts anonymous link click counts, for example `/api/usage/link-clicks` (`v1beta1/usage`). Authenticated by the `X-Client-Key` pre-shared key alone. Absent when the provider does not serve it, and a client then sends no counts and keeps no queue for it. Added in contract 1.3. A path relative to the provider's base URL, never an absolute or protocol-relative URL: a client sends the `X-Client-Key` to it, so a client resolves it against the base URL it fetched the document from and sends the key nowhere else. */
+                        usageEndpoint?: string;
                         /** @description Extension points; shape owned by the provider. */
                         extensions?: {
                             [key: string]: unknown;

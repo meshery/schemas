@@ -15,9 +15,23 @@
     "extension": true
   },
   {
+    "construct": "activity",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/activity/activity.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "activity_metrics",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/activity_metrics/activity_metrics.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "activity_reading",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/activity_reading/activity_reading.yaml",
     "core": false,
     "extension": true
   },
@@ -36,9 +50,23 @@
     "extension": true
   },
   {
+    "construct": "analytics_takeout",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/analytics_takeout/analytics_takeout.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "badge",
     "version": "v1beta2",
     "href": "/schemas/constructs/v1beta2/badge/api.yml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "blowhorn_desktop",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/blowhorn_desktop/blowhorn_desktop.yaml",
     "core": false,
     "extension": true
   },
@@ -216,6 +244,13 @@
     "extension": true
   },
   {
+    "construct": "identity_provider",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/identity_provider/identity_provider.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "invitation",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/invitation/invitation.yaml",
@@ -254,6 +289,41 @@
     "construct": "mention_alias",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/mention_alias/mention_alias.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "metric_daily",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/metric_daily/metric_daily.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "metric_definition",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/metric_definition/metric_definition.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "metric_rollup",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/metric_rollup/metric_rollup.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "metric_subject",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/metric_subject/metric_subject.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "metric_total",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/metric_total/metric_total.yaml",
     "core": false,
     "extension": true
   },
@@ -314,6 +384,13 @@
     "href": "/schemas/constructs/v1beta3/plan/plan.yaml",
     "core": false,
     "extension": true
+  },
+  {
+    "construct": "platform",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/platform/platform.yaml",
+    "core": false,
+    "extension": false
   },
   {
     "construct": "posture",
@@ -446,6 +523,13 @@
     "construct": "token",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/token/token.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "usage",
+    "version": "v1beta1",
+    "href": "/schemas/constructs/v1beta1/usage/api.yml",
     "core": false,
     "extension": true
   },

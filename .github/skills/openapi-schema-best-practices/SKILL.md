@@ -705,6 +705,7 @@ These are the most common mistakes. If you catch yourself doing any of them, sto
 # Run schema design validator (enforces all naming/casing/design rules)
 go run ./cmd/validate-schemas              # fails on violations
 go run ./cmd/validate-schemas --warn       # reports only
+go run ./cmd/validate-schemas --warn-fail  # fails on blocking or unbaselined advisory issues
 make validate-schemas                      # same via Makefile
 
 # Full build (validates + generates everything - validator is step 1)
@@ -722,7 +723,7 @@ make
 
 ### What the validator enforces
 
-The validator (`validation/` Go package, using kin-openapi for spec parsing) checks 41 rules covering every naming convention, structural requirement, code-generation annotation, template accuracy, and API design principle. By default, blocking violations fail the build (exit 1). Use `--warn` to report advisories without failing (exit 0). For deprecated construct audit scope, see `docs/schema-review-checklist.md`.
+The validator (`validation/` Go package, using kin-openapi for spec parsing) checks 41 rules covering every naming convention, structural requirement, code-generation annotation, template accuracy, and API design principle. By default, blocking violations fail the build (exit 1). Use `--warn` to report advisories without failing (exit 0), or `--warn-fail` to fail on blocking violations and advisories not covered by the baseline. For deprecated construct audit scope, see `docs/schema-review-checklist.md`.
 
 **Naming rules (1-11):**
 - `additionalProperties: false` on entity schemas

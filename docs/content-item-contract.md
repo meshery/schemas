@@ -41,13 +41,21 @@ would change the stored shape of every YouTube item. Keys
 outside the typed set are kept as given and the posting client reads them as
 part of `extra`; new writers put such values under `extra`.
 
-**Platforms.** `ContentItemPlatform` lists every spelling the posting client
-reads (`SUPPORTED_POST_PLATFORMS` in the Blowhorn engine): `linkedin`, `x`,
-`twitter`, `reddit`, `hn`, `slack`, `bluesky`, `bsky`, `github`, `youtube`,
-`layer5` and `meshery`. `twitter` reads as `x` and `bsky` as `bluesky`; new
-writers use `x` and `bluesky`. `layer5` and `meshery` are blog platforms the
-posting run refuses at posting time. Lower case only: the engine lowercases
-what it reads, but a writer that relies on that hides a typo from validation.
+**Platforms.** `ContentItemPlatform` lists the platforms the posting client
+publishes to (`SUPPORTED_POST_PLATFORMS` in the Blowhorn engine): `linkedin`,
+`x`, `twitter`, `reddit`, `hn`, `slack`, `bluesky`, `github`, `youtube`,
+`layer5` and `meshery`. Bluesky has one value, `bluesky`; the alias `bsky` is
+not in the enum. `twitter` reads as `x`; new writers use `x`. `layer5` and
+`meshery` are blog platforms the posting run refuses at posting time.
+
+The enum lists only the canonical lower-case values, which generated clients
+and the hosted MCP server send. Matching is case-insensitive: on create,
+replace and merge the server accepts a listed platform in any case, and
+`bsky`, and stores the canonical value (`Bluesky` and `bsky` are stored as
+`bluesky`). A value stored in another form is answered in canonical form, as
+[Stored items match on read](#the-data-blob) says, so a read item's platform
+always validates. An unknown platform is refused with `400`. The posting
+client reads a platform the same way.
 `validation/content_item_contract_test.go` pins the list.
 
 **Why `approved` is a boolean only.** An older posting client reads any
@@ -67,7 +75,8 @@ key without resending the others.
 `ContentItemData`, so items stored before `data` was typed are normalized once
 by the server, the way the posting client already reads them: `promote_on` to
 an RFC 3339 instant in UTC, `approved` to a boolean (a value the posting
-client reads as true becomes `true`), `platform` lowercased, and a value that
+client reads as true becomes `true`), `platform` lowercased with `bsky` read
+as `bluesky`, and a value that
 fits no typed key moved under `extra`. After that, a write-back of a read item
 always validates, through the hosted server too.
 
@@ -266,14 +275,17 @@ until they do, and this PR is not blocked on the hierarchy issue:
 - An explicit `required` or `not_required` wins, as above. Its source is `item`.
 - `inherit`, or an absent value, resolves with source `fallback`, by the
   organization's plan:
-  - **`required`** for a write by an AI app (an OAuth client; the write sets
-    `createdByClient`) when the organization's plan has publish approval.
-  - **`not_required`** for every other write: a person's write, and an AI
-    app's write when the plan has no publish approval.
+  - **`required`** when the organization's plan has publish approval and the
+    writer lacks Decide Content Item Approvals. The key is read in the session
+    organization and narrowed by the token's scopes, like any key, so an AI app
+    token, which never carries it, is held while a person who holds it is not.
+    `createdByClient` takes no part: it is provenance only.
+  - **`not_required`** otherwise: a writer who holds the key, and every write
+    when the plan has no publish approval.
 - Publish approval is a plan feature (`BlowhornPublishApproval`, to be added
   to `FeatureName` in `v1beta1/feature` with the plan that grants it). Until
-  that value exists no plan has it, so today an AI app's write under an
-  inherited policy lands with no hold. The server reads the feature from the
+  that value exists no plan has it, so today a write under an inherited
+  policy lands with no hold. The server reads the feature from the
   organization's active subscriptions; a failure to read it fails the write
   rather than guessing.
 - No higher level is read. `agentsActWithoutApproval` is not consulted during
@@ -293,8 +305,9 @@ runs the queue posts an item only when both are open:
    open on the item. Only the server sets it (at insert, at a content edit, at
    a policy change) and only `approveRequest` lifts a hold.
 
-So an AI app's write is held for a person only when the organization's plan
-has publish approval (or a person set the item's policy to `required`);
+So a write is held for a person only when the organization's plan has publish
+approval and the writer lacks Decide Content Item Approvals (or a person set
+the item's policy to `required`);
 otherwise it lands without a hold and posts once `data.approved` is true. No
 AI app tool can lift a hold: `approveRequest` carries no `x-mcp` and no scope
 keychain carries the deciding key. `data.approved` is not the server-owned
@@ -433,8 +446,8 @@ person cannot edit an approved item into running without a decision.
 
 The table below is the target model. During the interim, the only sources are
 `item` and `fallback`, so the rows that name a higher level do not occur yet,
-and the `fallback` row is the plan rule above: `true` only for an AI app's
-write when the plan has publish approval.
+and the `fallback` row is the plan rule above: `true` only when the plan has publish
+approval and the writer lacks Decide Content Item Approvals.
 
 | Item `approvalPolicy` | Higher level sets | `approvalRequired` | `approvalPolicySource` | Insert effect |
 | --- | --- | --- | --- | --- |
@@ -442,15 +455,15 @@ write when the plan has publish approval.
 | `not_required` | `required` | false | `item` | `approved` true, no request |
 | absent or `inherit` | `not_required` | false | the level that set it | `approved` true, no request |
 | absent or `inherit` | nothing, or `inherit` only | true | `fallback` | `approved` false, pending request |
-| absent or `inherit` (interim) | nothing: an AI app's write where the plan has publish approval | true | `fallback` | `approved` false, pending request |
-| absent or `inherit` (interim) | nothing: any other write | false | `fallback` | `approved` true, no request |
+| absent or `inherit` (interim) | nothing: the plan has publish approval and the writer lacks Decide Content Item Approvals | true | `fallback` | `approved` false, pending request |
+| absent or `inherit` (interim) | nothing: the plan has no publish approval, or the writer holds the key | false | `fallback` | `approved` true, no request |
 
 The higher level in the examples stands for whichever level the hierarchy
 issue places there; the table does not fix the order. The interim rows are the
 `item` rows and the absent-or-`inherit` `fallback` row: an explicit value
 decides with source `item`, and `inherit` or absent resolves by the plan rule
-(required for an AI app's write when the plan has publish approval, not
-required otherwise, in which case the insert effect is `approved` true with no
+(required when the plan has publish approval and the writer lacks Decide
+Content Item Approvals, not required otherwise, in which case the insert effect is `approved` true with no
 request).
 
 ## Approval on an `approvalPolicy` change
@@ -531,10 +544,17 @@ key, is set out in [`mcp-operation-contract.md`](mcp-operation-contract.md#idemp
 The permanent `409` of insert carries `row_number_taken`, so the in-flight case
 is told apart by its `code`.
 
-**The daily cap.** An organization's AI apps may create 100 items per UTC day
-in all: inserts whose `createdByClient` is set count, deleted items included.
-An insert past the cap answers `429` with a `Retry-After` that reaches the
-next midnight UTC, and inserts nothing.
+**The daily limit.** The daily limit is the plan's `ContentItemsPerDay`
+quantity ("Content items created per day", see
+[`feature-entitlement-contract.md`](feature-entitlement-contract.md)), an
+entitlement of the organization's subscription plan and never a permission:
+no key lifts it. The count is every create in the organization since UTC
+midnight, deleted items included, whoever made them. When the quantity is
+above 0, an insert once the count has reached it answers `429` with a `Retry-After` that reaches the
+next midnight UTC, and inserts nothing. A plan that does not list the feature
+or lists it with quantity `0` answers the plan-miss `403` instead.
+`createdByClient` is provenance only
+and takes no part in the count.
 
 ### Migrating from the `Approved?` column
 

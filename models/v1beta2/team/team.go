@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/meshery/schemas/models/core"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 )
 
 // Team A Team is a group of one or more users. Teams are often used as a grouping mechanism for assigning permissions, whether in the context of an organization, a workspace, or some other domain within Meshery. Learn more at https://docs.meshery.io/concepts/logical/teams
@@ -37,7 +38,7 @@ type Team struct {
 type TeamMember struct {
 	// JoinedAt SQL null Timestamp to handle null values of time.
 	JoinedAt             core.NullTime          `db:"joined_at" json:"joinedAt" yaml:"joinedAt,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // TeamMembersPage Paginated list of team members.
@@ -146,6 +147,9 @@ type TeamId = core.TeamId
 // UserId user's email or username
 type UserId = core.UserId
 
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
+
 // Getter for additional properties for TeamMember. Returns the specified
 // element and whether it was found
 func (a TeamMember) Get(fieldName string) (value interface{}, found bool) {
@@ -210,4 +214,10 @@ func (a TeamMember) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(object)
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a TeamMember) MarshalYAML() (interface{}, error) {
+	type yamlFields TeamMember
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

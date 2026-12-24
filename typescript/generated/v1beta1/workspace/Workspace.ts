@@ -656,6 +656,8 @@ export interface components {
                  * @description The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.
                  */
                 readonly organizationId?: string;
+                /** @description Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it. */
+                readonly canEdit?: boolean;
                 location?: {
                     [key: string]: string;
                 };
@@ -2082,6 +2084,8 @@ export interface components {
             organization_id: string;
             /** @description Name of the organization this view belongs to. */
             organization_name?: string;
+            /** @description Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+            readonly canEdit?: boolean;
             /**
              * Format: date-time
              * @description Timestamp when the resource was created.
@@ -2134,6 +2138,8 @@ export interface components {
                 organization_id: string;
                 /** @description Name of the organization this view belongs to. */
                 organization_name?: string;
+                /** @description Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+                readonly canEdit?: boolean;
                 /**
                  * Format: date-time
                  * @description Timestamp when the resource was created.
@@ -3317,6 +3323,8 @@ export interface operations {
                              * @description The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.
                              */
                             readonly organizationId?: string;
+                            /** @description Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it. */
+                            readonly canEdit?: boolean;
                             location?: {
                                 [key: string]: string;
                             };
@@ -4964,6 +4972,8 @@ export interface operations {
                             organization_id: string;
                             /** @description Name of the organization this view belongs to. */
                             organization_name?: string;
+                            /** @description Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+                            readonly canEdit?: boolean;
                             /**
                              * Format: date-time
                              * @description Timestamp when the resource was created.

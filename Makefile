@@ -47,7 +47,7 @@ generate-site-index: site-data-generate
 #-----------------------------------------------------------------------------
 # OpenAPI spec
 #-----------------------------------------------------------------------------
-.PHONY: setup generate-ts generate-enums-ts test-enums-ts test-generated-outputs publish-ts bundle-openapi generate-golang test-gofmt generate-rtk test-rtk generate-python test-python generate-rust test-rust test-ts golangci validate-schemas validate-schemas-strict audit-schemas audit-schemas-full audit-schemas-style-full audit-schemas-debt-full
+.PHONY: setup generate-ts test-generate-ts generate-enums-ts test-enums-ts test-generated-outputs publish-ts bundle-openapi generate-golang test-gofmt test-generate-golang generate-rtk test-rtk generate-python test-python generate-rust test-rust test-ts golangci validate-schemas validate-schemas-strict audit-schemas audit-schemas-full audit-schemas-style-full audit-schemas-debt-full audit-schemas-gate
 
 ## (Re)Initialize Golang (go.mod) and Node (package.json) manifests
 setup:
@@ -57,6 +57,11 @@ setup:
 ## Generate typescript library, json templates, yaml templates
 generate-ts:
 	npm run generate:types
+	$(MAKE) --no-print-directory test-generate-ts
+
+## Run TypeScript type generation regression tests (reads schema sources, needs no bundle)
+test-generate-ts:
+	node --test tests/generate-typescript.test.js
 
 ## Generate TypeScript runtime constants for `x-ts-const` OpenAPI enums (requires bundle-openapi)
 generate-enums-ts:
@@ -88,10 +93,15 @@ bundle-openapi: dep-check
 generate-golang: bundle-openapi
 	node build/generate-golang.js
 	$(MAKE) --no-print-directory test-gofmt
+	$(MAKE) --no-print-directory test-generate-golang
 
 ## Run gofmt helper regression tests
 test-gofmt:
 	node --test tests/gofmt.test.js
+
+## Run Go generator regression tests (parameter aliases, import mappings)
+test-generate-golang:
+	node --test tests/generate-golang-parameter-aliases.test.js tests/generate-golang-yaml-tags.test.js tests/validate-schemas-generate-golang.test.js
 
 ## Generate RTK Query clients (requires bundle-openapi)
 generate-rtk: bundle-openapi
@@ -105,6 +115,7 @@ test-rtk: bundle-openapi
 	node --test tests/generate-rtk.test.js
 	node --test tests/readonly-request-body.test.js
 	node --test tests/environment-connections-response.test.js
+	node --test tests/event-mutation-providers.test.js
 	node --test tests/view-filters-types.test.js
 	node --test tests/validate-schemas-bundle-openapi.test.js
 
@@ -141,7 +152,7 @@ golang-generate: generate-golang
 #-----------------------------------------------------------------------------
 # Permissions
 #-----------------------------------------------------------------------------
-.PHONY: generate-permissions generate-permissions-go generate-permissions-ts test-oauth-scopes test-oauth-verified-clients test-golang
+.PHONY: generate-permissions generate-permissions-go generate-permissions-ts test-oauth-scopes test-oauth-verified-clients test-no-mistakes-worktree test-golang
 
 ## Generate Go permission key constants from permissions.csv
 generate-permissions-go:
@@ -164,6 +175,10 @@ test-oauth-scopes:
 test-oauth-verified-clients:
 	node --test tests/oauth-verified-clients.test.js
 
+## Run the build/no-mistakes.js tests (a run reaches its own worktree's gate)
+test-no-mistakes-worktree:
+	node --test tests/no-mistakes-worktree.test.js
+
 ## Run Go tests
 test-golang:
 	go build ./...
@@ -184,6 +199,10 @@ validate-schemas-strict:
 ## Report new advisory schema issues without failing the build (uses advisory baseline)
 audit-schemas:
 	go run ./cmd/validate-schemas --warn
+
+## Fail on any blocking violation or unbaselined advisory schema issue
+audit-schemas-gate:
+	go run ./cmd/validate-schemas --warn-fail
 
 ## Report the full actionable advisory schema backlog without failing the build
 audit-schemas-full:

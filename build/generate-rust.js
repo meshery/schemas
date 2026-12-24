@@ -179,6 +179,33 @@ function specDigest(absolutePath) {
 }
 
 /**
+ * Make each operation's error responses readable by one progenitor type.
+ * progenitor 0.17.0 panics on an operation whose error responses do not share
+ * one type, so where a JSON body sits beside plain-text ones, every error of
+ * that operation is declared plain text and the client returns its raw bytes.
+ *
+ * @param {Object} spec - Parsed, dereferenced OpenAPI document (not modified)
+ * @returns {Object} The adjusted copy
+ */
+function rawMixedErrorResponses(spec) {
+  const adjusted = structuredClone(spec);
+  for (const pathItem of Object.values(adjusted.paths || {})) {
+    for (const operation of Object.values(pathItem)) {
+      const errors = Object.entries(operation?.responses || {})
+        .filter(([status, response]) => !/^[123]/.test(status) && response.content)
+        .map(([, response]) => response);
+      const isJson = (response) => "application/json" in response.content;
+      if (errors.some(isJson) && !errors.every(isJson)) {
+        for (const response of errors.filter(isJson)) {
+          response.content = { "text/plain": { schema: { type: "string" } } };
+        }
+      }
+    }
+  }
+  return adjusted;
+}
+
+/**
  * List every file under the given directories, as paths relative to
  * `root` (POSIX separators, sorted).
  *
@@ -426,7 +453,11 @@ function generatePilotPackage(glue, pkg, stagingRoot) {
   const specSnapshot = path.join(stagingRoot, `${pkg.version}-${pkg.dirName}-spec.json`);
   fs.copyFileSync(paths.fromRoot(specRelative), specSnapshot);
 
-  const { stdout, stderr } = run(glue, [specSnapshot, stagedDir]);
+  const glueInput = path.join(stagingRoot, `${pkg.version}-${pkg.dirName}-glue.json`);
+  const spec = JSON.parse(fs.readFileSync(specSnapshot, "utf-8"));
+  fs.writeFileSync(glueInput, JSON.stringify(rawMixedErrorResponses(spec)), "utf-8");
+
+  const { stdout, stderr } = run(glue, [glueInput, stagedDir]);
   if (stderr.trim() !== "") {
     throw new Error(`Rust generation for ${pkg.version}/${pkg.dirName} wrote to stderr (treated as an error):\n${stderr}`);
   }
@@ -591,6 +622,7 @@ module.exports = {
   missingDependencyLines,
   parseHostTriple,
   parseToolchainChannel,
+  rawMixedErrorResponses,
   specDigest,
   main,
 };

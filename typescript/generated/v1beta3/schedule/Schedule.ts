@@ -18,6 +18,10 @@ export interface paths {
          *     schedule carries its live claim, when one is held. The live claim names
          *     the connection (typically a desktop app install) that is currently
          *     running the schedule.
+         *     Optional keyset paging (`cursor` and `limit`, docs/http-api-design.md)
+         *     orders rows by `updatedAt DESC, id DESC` and returns `nextCursor`;
+         *     omitting both keeps offset paging unchanged. Combining `cursor` or
+         *     `limit` with `page`, `pageSize`, or `order` answers 400.
          */
         get: operations["listSchedules"];
         put?: never;
@@ -31,7 +35,7 @@ export interface paths {
          *     resource of `targetType` in the organization, else 400. Send
          *     `paused: true` to create the schedule already paused. `visibility`
          *     defaults to `public`. `createdByClient` is set from the access
-         *     token's OAuth client.
+         *     token's OAuth client; it records provenance only and decides nothing.
          *     `params.rowNumber` is assigned by the server in the same transaction
          *     as the insert: one more than the highest row number the
          *     organization's schedules have used, counting soft-deleted schedules,
@@ -41,17 +45,28 @@ export interface paths {
          *     commands (`ScheduleAction` and the `x-args-schema` and `x-platforms`
          *     maps on it): an unknown action, an argument the action does not
          *     accept, a missing required argument, a platform the action does not
-         *     run on, a missing `params.profile` (unless the action is `report`)
-         *     and a profile list or `all` for an action that acts as one profile
-         *     are each refused with 400, so a schedule the posting client would
-         *     skip as invalid is never stored.
+         *     run on, a missing `params.profile` (unless the action is `report`),
+         *     a profile list or `all` for an action that acts as one profile, and
+         *     `args.subreddit` or `args.window` unless `platform` is `reddit`, and
+         *     `args.window` unless `args.sort` is `top` are each refused with 400,
+         *     so a schedule the posting client would skip as invalid is never
+         *     stored.
          *     Approval: when the organization's plan has publish approval, a write
-         *     by an AI app (an OAuth client) that stores an ad-hoc engagement
-         *     schedule (`ScheduleAction` `x-ad-hoc`) with `dryRun` false is refused
-         *     with 403 and nothing is stored; a person's write, and any write when
-         *     the plan has no publish approval, is stored. A per-organization daily
-         *     limit on the schedules created by AI apps (counted by
-         *     `createdByClient`) answers 429.
+         *     that stores a live ad-hoc engagement schedule (`ScheduleAction`
+         *     `x-ad-hoc`) with `dryRun` false is refused with 403 and nothing is
+         *     stored unless the caller holds the Decide Content Item Approvals key;
+         *     a token's scopes narrow the key like any other, so a token whose
+         *     scopes do not carry it does not hold it. Any write when the plan has
+         *     no publish approval, and any dry run, is stored. The daily limit is a
+         *     plan entitlement, not a permission: `SchedulesPerDay` is the
+         *     most schedules the organization may create per UTC day, counting
+         *     every create since UTC midnight, deleted schedules included, whoever
+         *     made it. At the quantity a create answers 429 for any caller, and no
+         *     key lifts it.
+         *     A `watch` whose `platform` is `reddit`, `all` or omitted also needs the Read
+         *     Reddit key (scope `platforms:read`) of the writer, for every caller
+         *     and for a dry run too; without it the write answers 403
+         *     and nothing is stored. `args.redditConsent` is deprecated and ignored.
          *     The optional `Idempotency-Key` header makes the create safe to
          *     retry: within 24 hours the same key with the same request hash
          *     returns the first response without creating another schedule, and
@@ -62,6 +77,57 @@ export interface paths {
          *     stored response; after a 5xx, a retry is processed as new.
          */
         post: operations["createSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/schedules/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a schedule and claim it
+         * @description Creates a schedule and takes its claim for the caller's connection in
+         *     one transaction, and answers with both. It is `createSchedule`
+         *     followed by `createClaim` (`resourceType` `schedule`), and either both
+         *     happen or neither does: a refusal at any step stores no schedule and
+         *     no claim, so a refused start leaves no schedule row behind. It is for
+         *     a worker that begins an activity the moment it is asked and must also
+         *     record it: the schedule is the record, the claim is the right to run
+         *     it.
+         *     `schedule` is the `createSchedule` body, validated and refused by the
+         *     same rules (`SchedulePayload`: the commands and arguments, the plan
+         *     approval rule for live ad-hoc engagement, the Read Reddit key for a
+         *     watch, the `SchedulesPerDay` quantity). `connectionId` and
+         *     `durationMinutes` are the `createClaim` body, with the same rules:
+         *     `connectionId` must be the caller's own live connection in the
+         *     session organization (`404` otherwise, the same answer as an unknown
+         *     organization), and the server applies its default duration. The claim
+         *     is refused with `409` when the new schedule may not be taken now: it
+         *     is created disabled, paused or `cancelled`, or the organization's
+         *     schedule pause or stop is in force. The schedule is new, so no other
+         *     claimant can hold it: a held-by-another `409` and a replayed claim
+         *     cannot occur, and success is always `201`. Taking the claim sets the
+         *     schedule's `status` to `running`, so the answer's `schedule` carries
+         *     `status` `running` and its live `claim`. A claim on a `watch` that
+         *     reads Reddit needs the Read Reddit key (`403` without it).
+         *     The caller needs both keys, each checked in the session organization:
+         *     Create schedule and Take and renew claims. The optional
+         *     `Idempotency-Key` header makes a retry safe exactly as for
+         *     `createSchedule`: the same key and request returns the first answer
+         *     without creating another schedule or claim, and a different request
+         *     under the same key answers 422. The replayed `201` is the stored first
+         *     answer, so its claim is a snapshot of that moment: it may since have
+         *     expired or been released. `getScheduleById` reads the live claim.
+         */
+        post: operations["createScheduleClaim"];
         delete?: never;
         options?: never;
         head?: never;
@@ -102,9 +168,18 @@ export interface paths {
          *     the server then records `pausedAt` and `pausedBy`. Pausing a paused
          *     schedule keeps its original `pausedAt`; omitting `paused` leaves the
          *     pause unchanged.
+         *     A write that leaves a `watch` on `platform` `reddit`, `all` or omitted and
+         *     adds or re-arms it also needs the Read Reddit key (scope
+         *     `platforms:read`) of the writer, for every caller and
+         *     for a dry run too: it changes `action`, `params`, `dryRun`, `runAt` or
+         *     `nextRunAt`, or sets `status` scheduled or pending, `paused` false or
+         *     `enabled` true. Without the key it answers 403 and nothing is written.
+         *     A write that only cancels, pauses or disables never needs it.
          *     Approval: when the organization's plan has publish approval, a write
-         *     by an AI app that leaves the schedule an ad-hoc engagement schedule
-         *     with `dryRun` false is refused with 403 and nothing is written, but
+         *     that leaves the schedule a live ad-hoc engagement schedule with
+         *     `dryRun` false is refused with 403 and nothing is written unless the
+         *     caller holds the Decide Content Item Approvals key (narrowed by a
+         *     token's scopes), but
          *     only when the write adds or re-arms engagement: it changes `action`,
          *     `params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status`
          *     scheduled or pending, `paused` false or `enabled` true. A write that
@@ -218,8 +293,8 @@ export interface components {
          *     (`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and
          *     its outcome. Schedules belong to an organization and may be linked to a
          *     workspace. A worker takes a schedule through the generic `claim`
-         *     construct (`POST /api/claims` with `resourceType` `schedule`); there is
-         *     no schedule-specific claim route. While the claim is live no other worker
+         *     construct (`POST /api/claims` with `resourceType` `schedule`), or creates
+         *     and claims one in a single call with `POST /api/schedules/claims`. While the claim is live no other worker
          *     can take the schedule, and a claim past its `expiresAt` is stale so the
          *     schedule is claimable again. Releasing the claim records the run's
          *     outcome on the schedule in the same transaction (see `status`,
@@ -319,7 +394,7 @@ export interface components {
                     page?: string;
                     /** @description Where `invite` finds the people to invite. The client's default is `scrape`. */
                     source?: string;
-                    /** @description The most people or accounts one run acts on. For `follow`, 0 follows the target alone. */
+                    /** @description The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
                     limit?: number;
                     /** @description For `withdraw`, the age in days an invitation must exceed. */
                     olderThan?: number;
@@ -344,6 +419,33 @@ export interface components {
                     headless?: boolean;
                     /** @description Write a detailed run log. */
                     verbose?: boolean;
+                    /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
+                    query?: string;
+                    /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+                    subreddit?: string;
+                    /**
+                     * @description The order a `watch` ranks results in. The posting client reads `top`
+                     *     or `latest` on every platform, and `latest` when it is left out; its
+                     *     Reddit and GitHub searches refuse any other value.
+                     * @enum {string}
+                     */
+                    sort?: "top" | "latest";
+                    /**
+                     * @description The time window of a `watch` on `platform` `reddit` that sorts by
+                     *     `top`. A write that sets it with any other platform, or without
+                     *     `sort` `top`, is refused with 400.
+                     * @enum {string}
+                     */
+                    window?: "hour" | "day" | "week" | "month" | "year" | "all";
+                    /**
+                     * @deprecated
+                     * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                     *     Still accepted so existing clients are not refused, and slated
+                     *     for removal in a later API version. Whether Reddit is read is
+                     *     decided by the Read Reddit permission key (scope `platforms:read`)
+                     *     alone; see docs/schedule-contract.md.
+                     */
+                    redditConsent?: boolean;
                 };
                 /** @description Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
                 heldMaxRetries?: number;
@@ -560,7 +662,7 @@ export interface components {
              * @default false
              */
             dryRun: boolean;
-            /** @description OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created. */
+            /** @description OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client. */
             createdByClient?: string;
             /**
              * @description The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -651,11 +753,11 @@ export interface components {
          *     that act on an audience the person did not queue content for: an
          *     action mapped to an empty list is always ad-hoc, and an action mapped
          *     to argument names is ad-hoc when `args` carries any of them. A server
-         *     validates a write against these maps, and an AI app's ad-hoc write
-         *     that is not a dry run follows the approval rule (createSchedule).
+         *     validates a write against these maps, and a live ad-hoc write (not a dry
+         *     run) follows the approval rule (createSchedule).
          * @enum {string}
          */
-        ScheduleAction: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report";
+        ScheduleAction: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch";
         /**
          * @description The platform a schedule's action runs on. `all` runs it on every
          *     platform the action supports; an omitted `params.platform` reads as
@@ -677,6 +779,11 @@ export interface components {
          *     `rowNumber` is refused with 400, as is any other key not listed here.
          *     `profile` is required unless the action is `report`, and the server
          *     checks `platform` and `args` against the action (`ScheduleAction`).
+         *     `args.subreddit` and `args.window` are refused with 400 unless
+         *     `platform` is `reddit`: the posting client refuses them on a Bluesky
+         *     or GitHub leg before it searches, so a watch on those platforms would
+         *     never run, and one on `all` (or with no platform) would read only
+         *     Reddit and fail its other legs on every run.
          */
         ScheduleParamsPayload: {
             /**
@@ -721,7 +828,7 @@ export interface components {
                 page?: string;
                 /** @description Where `invite` finds the people to invite. The client's default is `scrape`. */
                 source?: string;
-                /** @description The most people or accounts one run acts on. For `follow`, 0 follows the target alone. */
+                /** @description The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
                 limit?: number;
                 /** @description For `withdraw`, the age in days an invitation must exceed. */
                 olderThan?: number;
@@ -746,6 +853,33 @@ export interface components {
                 headless?: boolean;
                 /** @description Write a detailed run log. */
                 verbose?: boolean;
+                /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
+                query?: string;
+                /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+                subreddit?: string;
+                /**
+                 * @description The order a `watch` ranks results in. The posting client reads `top`
+                 *     or `latest` on every platform, and `latest` when it is left out; its
+                 *     Reddit and GitHub searches refuse any other value.
+                 * @enum {string}
+                 */
+                sort?: "top" | "latest";
+                /**
+                 * @description The time window of a `watch` on `platform` `reddit` that sorts by
+                 *     `top`. A write that sets it with any other platform, or without
+                 *     `sort` `top`, is refused with 400.
+                 * @enum {string}
+                 */
+                window?: "hour" | "day" | "week" | "month" | "year" | "all";
+                /**
+                 * @deprecated
+                 * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                 *     Still accepted so existing clients are not refused, and slated
+                 *     for removal in a later API version. Whether Reddit is read is
+                 *     decided by the Read Reddit permission key (scope `platforms:read`)
+                 *     alone; see docs/schedule-contract.md.
+                 */
+                redditConsent?: boolean;
             };
             /**
              * @description Bookkeeping of the posting client: the schedule's own
@@ -807,7 +941,7 @@ export interface components {
                 page?: string;
                 /** @description Where `invite` finds the people to invite. The client's default is `scrape`. */
                 source?: string;
-                /** @description The most people or accounts one run acts on. For `follow`, 0 follows the target alone. */
+                /** @description The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
                 limit?: number;
                 /** @description For `withdraw`, the age in days an invitation must exceed. */
                 olderThan?: number;
@@ -832,6 +966,33 @@ export interface components {
                 headless?: boolean;
                 /** @description Write a detailed run log. */
                 verbose?: boolean;
+                /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
+                query?: string;
+                /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+                subreddit?: string;
+                /**
+                 * @description The order a `watch` ranks results in. The posting client reads `top`
+                 *     or `latest` on every platform, and `latest` when it is left out; its
+                 *     Reddit and GitHub searches refuse any other value.
+                 * @enum {string}
+                 */
+                sort?: "top" | "latest";
+                /**
+                 * @description The time window of a `watch` on `platform` `reddit` that sorts by
+                 *     `top`. A write that sets it with any other platform, or without
+                 *     `sort` `top`, is refused with 400.
+                 * @enum {string}
+                 */
+                window?: "hour" | "day" | "week" | "month" | "year" | "all";
+                /**
+                 * @deprecated
+                 * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                 *     Still accepted so existing clients are not refused, and slated
+                 *     for removal in a later API version. Whether Reddit is read is
+                 *     decided by the Read Reddit permission key (scope `platforms:read`)
+                 *     alone; see docs/schedule-contract.md.
+                 */
+                redditConsent?: boolean;
             };
             /** @description Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
             heldMaxRetries?: number;
@@ -857,7 +1018,7 @@ export interface components {
             page?: string;
             /** @description Where `invite` finds the people to invite. The client's default is `scrape`. */
             source?: string;
-            /** @description The most people or accounts one run acts on. For `follow`, 0 follows the target alone. */
+            /** @description The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
             limit?: number;
             /** @description For `withdraw`, the age in days an invitation must exceed. */
             olderThan?: number;
@@ -882,6 +1043,33 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
+            query?: string;
+            /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+            subreddit?: string;
+            /**
+             * @description The order a `watch` ranks results in. The posting client reads `top`
+             *     or `latest` on every platform, and `latest` when it is left out; its
+             *     Reddit and GitHub searches refuse any other value.
+             * @enum {string}
+             */
+            sort?: "top" | "latest";
+            /**
+             * @description The time window of a `watch` on `platform` `reddit` that sorts by
+             *     `top`. A write that sets it with any other platform, or without
+             *     `sort` `top`, is refused with 400.
+             * @enum {string}
+             */
+            window?: "hour" | "day" | "week" | "month" | "year" | "all";
+            /**
+             * @deprecated
+             * @description Deprecated and ignored: it grants nothing and withholds nothing.
+             *     Still accepted so existing clients are not refused, and slated
+             *     for removal in a later API version. Whether Reddit is read is
+             *     decided by the Read Reddit permission key (scope `platforms:read`)
+             *     alone; see docs/schedule-contract.md.
+             */
+            redditConsent?: boolean;
         };
         /** @description The `args` `post` accepts. */
         ScheduleArgsPost: {
@@ -1014,6 +1202,58 @@ export interface components {
             verbose?: boolean;
         };
         /**
+         * @description The `args` `watch` accepts. `query` is required: an unattended watch
+         *     has nothing to search for without it. `window` is refused with 400
+         *     unless `sort` is `top`, the only order the posting client reads a
+         *     Reddit time window with. The schedule's `posture` sets the pace of
+         *     its reads.
+         */
+        ScheduleArgsWatch: {
+            /** @description The words to search for; the posting client accepts Lucene syntax. */
+            query: string;
+            /** @description With `platform` `reddit` only, refused with 400 otherwise: the one subreddit to search, named without the `r/` prefix. */
+            subreddit?: string;
+            /**
+             * @description The order a `watch` ranks results in. The posting client reads `top`
+             *     or `latest` on every platform, and `latest` when it is left out; its
+             *     Reddit and GitHub searches refuse any other value.
+             * @enum {string}
+             */
+            sort?: "top" | "latest";
+            /**
+             * @description The time window of a `watch` on `platform` `reddit` that sorts by
+             *     `top`. A write that sets it with any other platform, or without
+             *     `sort` `top`, is refused with 400.
+             * @enum {string}
+             */
+            window?: "hour" | "day" | "week" | "month" | "year" | "all";
+            /** @description The most results each platform reads per run, 1 to 100; the posting client reads 25 when it is left out. */
+            limit?: number;
+            /**
+             * @deprecated
+             * @description Deprecated and ignored; still accepted, slated for removal. The Read Reddit key (scope `platforms:read`) alone decides whether Reddit is read.
+             */
+            redditConsent?: boolean;
+            /** @description Run the browser without a window (true) or with one (false); omitted lets the app choose. */
+            headless?: boolean;
+            /** @description Write a detailed run log. */
+            verbose?: boolean;
+        };
+        /**
+         * @description The order a `watch` ranks results in. The posting client reads `top`
+         *     or `latest` on every platform, and `latest` when it is left out; its
+         *     Reddit and GitHub searches refuse any other value.
+         * @enum {string}
+         */
+        ScheduleWatchSort: "top" | "latest";
+        /**
+         * @description The time window of a `watch` on `platform` `reddit` that sorts by
+         *     `top`. A write that sets it with any other platform, or without
+         *     `sort` `top`, is refused with 400.
+         * @enum {string}
+         */
+        ScheduleWatchWindow: "hour" | "day" | "week" | "month" | "year" | "all";
+        /**
          * @description Payload for creating or updating a schedule. Contains only
          *     client-settable fields; the owning `organizationId`, `createdBy`, the
          *     claim, `pausedAt`, `pausedBy`, `lastRunAt`, `lastError` and the
@@ -1053,11 +1293,11 @@ export interface components {
              *     that act on an audience the person did not queue content for: an
              *     action mapped to an empty list is always ad-hoc, and an action mapped
              *     to argument names is ad-hoc when `args` carries any of them. A server
-             *     validates a write against these maps, and an AI app's ad-hoc write
-             *     that is not a dry run follows the approval rule (createSchedule).
+             *     validates a write against these maps, and a live ad-hoc write (not a dry
+             *     run) follows the approval rule (createSchedule).
              * @enum {string}
              */
-            action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report";
+            action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch";
             /**
              * @description Type of the resource the schedule acts on (`content_item` or
              *     `profile` where the server serves them). Stored and checked, but
@@ -1078,6 +1318,11 @@ export interface components {
              *     `rowNumber` is refused with 400, as is any other key not listed here.
              *     `profile` is required unless the action is `report`, and the server
              *     checks `platform` and `args` against the action (`ScheduleAction`).
+             *     `args.subreddit` and `args.window` are refused with 400 unless
+             *     `platform` is `reddit`: the posting client refuses them on a Bluesky
+             *     or GitHub leg before it searches, so a watch on those platforms would
+             *     never run, and one on `all` (or with no platform) would read only
+             *     Reddit and fail its other legs on every run.
              */
             params?: {
                 /**
@@ -1122,7 +1367,7 @@ export interface components {
                     page?: string;
                     /** @description Where `invite` finds the people to invite. The client's default is `scrape`. */
                     source?: string;
-                    /** @description The most people or accounts one run acts on. For `follow`, 0 follows the target alone. */
+                    /** @description The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
                     limit?: number;
                     /** @description For `withdraw`, the age in days an invitation must exceed. */
                     olderThan?: number;
@@ -1147,6 +1392,33 @@ export interface components {
                     headless?: boolean;
                     /** @description Write a detailed run log. */
                     verbose?: boolean;
+                    /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
+                    query?: string;
+                    /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+                    subreddit?: string;
+                    /**
+                     * @description The order a `watch` ranks results in. The posting client reads `top`
+                     *     or `latest` on every platform, and `latest` when it is left out; its
+                     *     Reddit and GitHub searches refuse any other value.
+                     * @enum {string}
+                     */
+                    sort?: "top" | "latest";
+                    /**
+                     * @description The time window of a `watch` on `platform` `reddit` that sorts by
+                     *     `top`. A write that sets it with any other platform, or without
+                     *     `sort` `top`, is refused with 400.
+                     * @enum {string}
+                     */
+                    window?: "hour" | "day" | "week" | "month" | "year" | "all";
+                    /**
+                     * @deprecated
+                     * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                     *     Still accepted so existing clients are not refused, and slated
+                     *     for removal in a later API version. Whether Reddit is read is
+                     *     decided by the Read Reddit permission key (scope `platforms:read`)
+                     *     alone; see docs/schedule-contract.md.
+                     */
+                    redditConsent?: boolean;
                 };
                 /**
                  * @description Bookkeeping of the posting client: the schedule's own
@@ -1176,7 +1448,7 @@ export interface components {
              * @description Whether the schedule is eligible to run.
              * @default true
              */
-            enabled: boolean;
+            enabled?: boolean;
             /**
              * Format: date-time
              * @description Time the schedule first becomes due.
@@ -1199,7 +1471,7 @@ export interface components {
              *     are not replayed.
              * @default
              */
-            recurrence: string;
+            recurrence?: string;
             /**
              * @description IANA time zone name (for example `UTC` or `America/Chicago`) in which
              *     `daily`, `weekly` and `monthly` recurrences keep their wall-clock
@@ -1207,7 +1479,7 @@ export interface components {
              *     refuses a name it does not know with 400.
              * @default UTC
              */
-            timezone: string;
+            timezone?: string;
             /**
              * @description The statuses a client may write. `pending` and `scheduled` arm the
              *     schedule; `cancelled` ends it without deleting it (moving a schedule
@@ -1223,12 +1495,12 @@ export interface components {
              * @description Maximum retries before the run is marked failed.
              * @default 0
              */
-            maxRetries: number;
+            maxRetries?: number;
             /**
              * @description Minutes to wait before a retry becomes due.
              * @default 0
              */
-            retryDelayMinutes: number;
+            retryDelayMinutes?: number;
             /**
              * @description `true` pauses the schedule so it is never claimed; `false`
              *     resumes it. Omit to leave the pause unchanged. The server records
@@ -1255,16 +1527,320 @@ export interface components {
              */
             visibility?: "public" | "org" | "private";
         };
-        /** @description Paginated collection of schedules. */
-        SchedulePage: {
-            /** @description Current page number of the result set. */
-            page: number;
-            /** @description Number of items per page. */
-            pageSize: number;
-            /** @description Total number of items available. */
-            totalCount: number;
-            /** @description Schedules included on this page of results. */
-            schedules: {
+        /**
+         * @description Payload for creating a schedule and taking its claim in one call: the
+         *     `createSchedule` body and the `createClaim` holder. The owning
+         *     `organizationId`, `claimantUserId`, `status` and timestamps are
+         *     server-managed.
+         */
+        ScheduleClaimPayload: {
+            /**
+             * @description Payload for creating or updating a schedule. Contains only
+             *     client-settable fields; the owning `organizationId`, `createdBy`, the
+             *     claim, `pausedAt`, `pausedBy`, `lastRunAt`, `lastError` and the
+             *     timestamps are server-managed and refused as unknown fields, as are
+             *     `createdByClient`, `lastOutcome`, `lastOutcomeEventId` and
+             *     `params.rowNumber`. Pausing is a field, not an operation: `paused`
+             *     pauses or resumes the schedule. `status` accepts only `pending`,
+             *     `scheduled` and `cancelled` here (otherwise 400); the other values
+             *     are set by the server as the schedule is claimed and released.
+             *     `expectedUpdatedAt` is a precondition, not a stored field.
+             */
+            schedule: {
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                id?: string;
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                workspaceId?: string;
+                /** @description Human-readable name for the schedule. */
+                name: string;
+                /**
+                 * @description The command the posting client runs when it holds the schedule's
+                 *     claim: one of its schedulable commands. Commands that are not here
+                 *     (unfollow, find, star, send, session checks, sign-in) cannot be
+                 *     scheduled. Three maps keyed by action carry the rest of the
+                 *     contract as data: `x-args-schema` names the component schema of the
+                 *     action's `args` (the keys it accepts, their types and the ones it
+                 *     requires), `x-platforms` lists the platforms it may run on (`all`
+                 *     among them where it may run on every platform it supports), and
+                 *     `x-multi-profile` lists the actions whose `params.profile` may be a
+                 *     comma-separated list or `all`; every other action acts as one
+                 *     profile. `x-ad-hoc` marks the ad-hoc engagement schedules, the ones
+                 *     that act on an audience the person did not queue content for: an
+                 *     action mapped to an empty list is always ad-hoc, and an action mapped
+                 *     to argument names is ad-hoc when `args` carries any of them. A server
+                 *     validates a write against these maps, and a live ad-hoc write (not a dry
+                 *     run) follows the approval rule (createSchedule).
+                 * @enum {string}
+                 */
+                action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch";
+                /**
+                 * @description Type of the resource the schedule acts on (`content_item` or
+                 *     `profile` where the server serves them). Stored and checked, but
+                 *     the posting client does not act on it yet: a `post` schedule
+                 *     posts every approved, due queue item of its profile and platform
+                 *     until the client supports a `content_item` target.
+                 */
+                targetType?: string;
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                targetId?: string;
+                /**
+                 * @description Client-settable schedule parameters. Sent on a write, it replaces the
+                 *     stored parameters as a whole, except `rowNumber`, which the server
+                 *     assigns on create and keeps on every update; a payload that carries
+                 *     `rowNumber` is refused with 400, as is any other key not listed here.
+                 *     `profile` is required unless the action is `report`, and the server
+                 *     checks `platform` and `args` against the action (`ScheduleAction`).
+                 *     `args.subreddit` and `args.window` are refused with 400 unless
+                 *     `platform` is `reddit`: the posting client refuses them on a Bluesky
+                 *     or GitHub leg before it searches, so a watch on those platforms would
+                 *     never run, and one on `all` (or with no platform) would read only
+                 *     Reddit and fail its other legs on every run.
+                 */
+                params?: {
+                    /**
+                     * @description Name of the publishing profile the action runs as. A
+                     *     comma-separated list or `all` is accepted only for the actions in
+                     *     `x-multi-profile` on `ScheduleAction`. Required unless the action
+                     *     is `report`.
+                     */
+                    profile?: string;
+                    /**
+                     * @description The platform a schedule's action runs on. `all` runs it on every
+                     *     platform the action supports; an omitted `params.platform` reads as
+                     *     `all`. `tiktok` is accepted for `post` only. Which platforms each
+                     *     action accepts is the `x-platforms` map on `ScheduleAction`.
+                     * @enum {string}
+                     */
+                    platform?: "all" | "bluesky" | "github" | "hn" | "layer5" | "linkedin" | "meshery" | "reddit" | "slack" | "x" | "youtube" | "tiktok";
+                    /**
+                     * @description How the desktop app drives the browser for the run. `default` (the
+                     *     value an omitted `params.driverMode` reads as) lets the app choose.
+                     * @enum {string}
+                     */
+                    driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
+                    /**
+                     * @description The action's own options, in camelCase; the posting client maps
+                     *     each key to its command's flag (`olderThan` to `--older-than`).
+                     *     This schema is the union of every action's keys; the keys one
+                     *     action accepts, and the ones it requires, are the component
+                     *     `x-args-schema` names for it on `ScheduleAction`, and a server
+                     *     refuses a key the action does not accept with 400. The run's Posture
+                     *     and visibility are not arguments: they are the schedule's `posture`
+                     *     and `visibility`.
+                     */
+                    args?: {
+                        /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                        target?: string;
+                        /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
+                        amplify?: string;
+                        /** @description The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
+                        message?: string;
+                        /** @description The page `invite` invites connections to follow. */
+                        page?: string;
+                        /** @description Where `invite` finds the people to invite. The client's default is `scrape`. */
+                        source?: string;
+                        /** @description The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
+                        limit?: number;
+                        /** @description For `withdraw`, the age in days an invitation must exceed. */
+                        olderThan?: number;
+                        /** @description For `analytics`, how many days back to collect. */
+                        lookback?: number;
+                        /** @description How many roster entries `connect` or `reconcile` samples. */
+                        sample?: number;
+                        /** @description For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
+                        apply?: boolean;
+                        /** @description For `connect`, reconcile the roster first. */
+                        reconcile?: boolean;
+                        /**
+                         * @description File name of a connections export in the desktop app's own data
+                         *     folder, where the app resolves it. A name only: a path (a `/` or
+                         *     `\`, or a leading `.`) is refused, so a write cannot point the app
+                         *     at any other file on the computer that runs the schedule.
+                         */
+                        connections?: string;
+                        /** @description Comma-separated accounts or items the run leaves alone. */
+                        exclude?: string;
+                        /** @description Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
+                        headless?: boolean;
+                        /** @description Write a detailed run log. */
+                        verbose?: boolean;
+                        /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
+                        query?: string;
+                        /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+                        subreddit?: string;
+                        /**
+                         * @description The order a `watch` ranks results in. The posting client reads `top`
+                         *     or `latest` on every platform, and `latest` when it is left out; its
+                         *     Reddit and GitHub searches refuse any other value.
+                         * @enum {string}
+                         */
+                        sort?: "top" | "latest";
+                        /**
+                         * @description The time window of a `watch` on `platform` `reddit` that sorts by
+                         *     `top`. A write that sets it with any other platform, or without
+                         *     `sort` `top`, is refused with 400.
+                         * @enum {string}
+                         */
+                        window?: "hour" | "day" | "week" | "month" | "year" | "all";
+                        /**
+                         * @deprecated
+                         * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                         *     Still accepted so existing clients are not refused, and slated
+                         *     for removal in a later API version. Whether Reddit is read is
+                         *     decided by the Read Reddit permission key (scope `platforms:read`)
+                         *     alone; see docs/schedule-contract.md.
+                         */
+                        redditConsent?: boolean;
+                    };
+                    /**
+                     * @description Bookkeeping of the posting client: the schedule's own
+                     *     `maxRetries` while the client raised it for one retry its Posture
+                     *     granted. Written and removed by that client only; other clients
+                     *     leave it out.
+                     */
+                    heldMaxRetries?: number;
+                };
+                /**
+                 * @description `true` makes every run a rehearsal: the posting client walks the
+                 *     action without acting on any platform and records nothing as
+                 *     done, then releases the claim with the rehearsal's outcome and
+                 *     event. Omitted on create it is false; omitted on update it is
+                 *     kept. A dry-run schedule is never held by the approval rule.
+                 */
+                dryRun?: boolean;
+                /**
+                 * Format: date-time
+                 * @description Precondition for an update: the `updatedAt` the schedule carried
+                 *     when it was last read. When it no longer equals the stored
+                 *     `updatedAt` the update is refused with 412 and nothing is
+                 *     written. Ignored on create.
+                 */
+                expectedUpdatedAt?: string;
+                /**
+                 * @description Whether the schedule is eligible to run.
+                 * @default true
+                 */
+                enabled?: boolean;
+                /**
+                 * Format: date-time
+                 * @description Time the schedule first becomes due.
+                 */
+                runAt?: string | null;
+                /**
+                 * Format: date-time
+                 * @description Next time the schedule becomes due. Omitted on create, it defaults to `runAt`; omitted on update, it is kept. Send null for never due again.
+                 */
+                nextRunAt?: string | null;
+                /**
+                 * @description How the schedule repeats once it has run. Empty, `once` and `none`
+                 *     mean run once. `hourly` repeats every hour; `daily`, `weekly` and
+                 *     `monthly` repeat at the same wall-clock time one calendar day, week
+                 *     or month later in the schedule's `timezone`, so a daily schedule
+                 *     keeps its local time across daylight-saving changes. `every:<n>`
+                 *     repeats every `n` minutes (1 to 999999). Occurrences are counted
+                 *     from `runAt` (else from the current `nextRunAt`); the next due time
+                 *     is the first occurrence after the run is released, so missed runs
+                 *     are not replayed.
+                 * @default
+                 */
+                recurrence?: string;
+                /**
+                 * @description IANA time zone name (for example `UTC` or `America/Chicago`) in which
+                 *     `daily`, `weekly` and `monthly` recurrences keep their wall-clock
+                 *     time. Instants (`runAt`, `nextRunAt`) are always absolute. The server
+                 *     refuses a name it does not know with 400.
+                 * @default UTC
+                 */
+                timezone?: string;
+                /**
+                 * @description The statuses a client may write. `pending` and `scheduled` arm the
+                 *     schedule; `cancelled` ends it without deleting it (moving a schedule
+                 *     into `cancelled` needs the Cancel schedule key). Every other
+                 *     `ScheduleStatus` value is set by the server as the schedule is
+                 *     claimed and released.
+                 * @enum {string}
+                 */
+                status?: "pending" | "scheduled" | "cancelled";
+                /** @description Retries used so far for the current run, for example 0 to re-arm a schedule. Omitted on update, it is kept. */
+                retryCount?: number;
+                /**
+                 * @description Maximum retries before the run is marked failed.
+                 * @default 0
+                 */
+                maxRetries?: number;
+                /**
+                 * @description Minutes to wait before a retry becomes due.
+                 * @default 0
+                 */
+                retryDelayMinutes?: number;
+                /**
+                 * @description `true` pauses the schedule so it is never claimed; `false`
+                 *     resumes it. Omit to leave the pause unchanged. The server records
+                 *     `pausedAt` and `pausedBy`.
+                 */
+                paused?: boolean;
+                /** @description Reason for pausing; stored only while `paused` is true and cleared on resume. */
+                pauseReason?: string;
+                /**
+                 * Posture Schema
+                 * @description Optional Posture this schedule runs under, resolved above
+                 *     the profile x platform resolution and below an explicit per-run
+                 *     flag. Omit to inherit: the schedule then runs under whatever
+                 *     profile x platform, configuration, environment, account or
+                 *     default resolves to, exactly as before.
+                 * @enum {string}
+                 */
+                posture?: "cautious" | "standard" | "brisk";
+                /**
+                 * @description Visibility of the schedule: `public`, `org`, or `private`.
+                 *     Defaults to `public` on creation. Omitted on update, the existing
+                 *     visibility is preserved.
+                 * @enum {string}
+                 */
+                visibility?: "public" | "org" | "private";
+            };
+            /**
+             * Format: uuid
+             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+             */
+            connectionId: string;
+            /** @description Requested claim duration in minutes; the server applies its default (30) when omitted and may cap it. */
+            durationMinutes?: number;
+        };
+        /** @description A schedule created and claimed in one call: the schedule as `getScheduleById` answers it (`status` `running`, its live claim in `claim`) and the claim as `createClaim` answers it. */
+        ScheduleClaim: {
+            /**
+             * Schedule Schema
+             * @description Server-returned schedule. A schedule is a job: an action to run, what it
+             *     acts on (`targetType`, `targetId`) and its parameters, when it is due
+             *     (`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and
+             *     its outcome. Schedules belong to an organization and may be linked to a
+             *     workspace. A worker takes a schedule through the generic `claim`
+             *     construct (`POST /api/claims` with `resourceType` `schedule`), or creates
+             *     and claims one in a single call with `POST /api/schedules/claims`. While the claim is live no other worker
+             *     can take the schedule, and a claim past its `expiresAt` is stale so the
+             *     schedule is claimable again. Releasing the claim records the run's
+             *     outcome on the schedule in the same transaction (see `status`,
+             *     `lastOutcome` and `lastOutcomeEventId`). The `claim` and the status
+             *     values `assigned`, `claimed` and `running` are server-managed; taking the
+             *     claim sets `running`. Pausing is data, not an operation: a client sets
+             *     `paused` (and optionally `pauseReason`) on create or update, and the
+             *     server records `pausedAt` and `pausedBy`. Cancelling is data too: a
+             *     client sets `status` `cancelled`, and the schedule is never claimed
+             *     again until it is re-armed. Server-managed fields are absent from
+             *     SchedulePayload, so a write that carries one is refused
+             *     (docs/schedule-contract.md).
+             */
+            schedule: {
                 /**
                  * Format: uuid
                  * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
@@ -1350,7 +1926,7 @@ export interface components {
                         page?: string;
                         /** @description Where `invite` finds the people to invite. The client's default is `scrape`. */
                         source?: string;
-                        /** @description The most people or accounts one run acts on. For `follow`, 0 follows the target alone. */
+                        /** @description The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
                         limit?: number;
                         /** @description For `withdraw`, the age in days an invitation must exceed. */
                         olderThan?: number;
@@ -1375,6 +1951,33 @@ export interface components {
                         headless?: boolean;
                         /** @description Write a detailed run log. */
                         verbose?: boolean;
+                        /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
+                        query?: string;
+                        /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+                        subreddit?: string;
+                        /**
+                         * @description The order a `watch` ranks results in. The posting client reads `top`
+                         *     or `latest` on every platform, and `latest` when it is left out; its
+                         *     Reddit and GitHub searches refuse any other value.
+                         * @enum {string}
+                         */
+                        sort?: "top" | "latest";
+                        /**
+                         * @description The time window of a `watch` on `platform` `reddit` that sorts by
+                         *     `top`. A write that sets it with any other platform, or without
+                         *     `sort` `top`, is refused with 400.
+                         * @enum {string}
+                         */
+                        window?: "hour" | "day" | "week" | "month" | "year" | "all";
+                        /**
+                         * @deprecated
+                         * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                         *     Still accepted so existing clients are not refused, and slated
+                         *     for removal in a later API version. Whether Reddit is read is
+                         *     decided by the Read Reddit permission key (scope `platforms:read`)
+                         *     alone; see docs/schedule-contract.md.
+                         */
+                        redditConsent?: boolean;
                     };
                     /** @description Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
                     heldMaxRetries?: number;
@@ -1591,7 +2194,469 @@ export interface components {
                  * @default false
                  */
                 dryRun: boolean;
-                /** @description OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created. */
+                /** @description OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client. */
+                createdByClient?: string;
+                /**
+                 * @description The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
+                 * @enum {string}
+                 */
+                lastOutcome?: "completed" | "failed" | "cancelled";
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                lastOutcomeEventId?: string;
+            };
+            /**
+             * Claim Schema
+             * @description The active claim the connection holds on the schedule.
+             */
+            claim: {
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                id: string;
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                organizationId: string;
+                /** @description Type of the claimed resource, the construct name in snake_case, for example `content_item` or `schedule`. */
+                resourceType: string;
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                resourceId: string;
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                claimantConnectionId?: string;
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                claimantUserId?: string;
+                /**
+                 * @description Lifecycle of the claim. `active` while held, `released` once the holder (or a member allowed to release it) lets it go, `expired` once `expiresAt` passed without a renewal or the holding connection was deleted. Expiry is evaluated when the claim is read, so a claim never reads `active` past its `expiresAt`.
+                 * @enum {string}
+                 */
+                status: "active" | "released" | "expired";
+                /**
+                 * Format: date-time
+                 * @description Time the claim was taken.
+                 */
+                claimedAt: string;
+                /**
+                 * Format: date-time
+                 * @description Time the claim lapses unless the holder renews it. Always set by the server; a claim past this time is stale.
+                 */
+                expiresAt: string;
+                /**
+                 * Format: date-time
+                 * @description Time of the last renewal. Null until the claim is first renewed.
+                 */
+                renewedAt?: string | null;
+                /**
+                 * Format: date-time
+                 * @description Time the claim was released. Null while the claim is active or after it expired.
+                 */
+                releasedAt?: string | null;
+                /**
+                 * @description What the releaser reported when the claim was released: `completed` when the work behind it finished, `failed` when it was attempted and did not succeed, `cancelled` when it was let go without the work being done (including a release by another member). Omitted while the claim is active and on an expired claim.
+                 * @enum {string}
+                 */
+                outcome?: "completed" | "failed" | "cancelled";
+                /** @description Error reported with a `failed` outcome. Omitted otherwise. */
+                outcomeError?: string;
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                outcomeEventId?: string;
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                releasedBy?: string;
+                /**
+                 * Format: date-time
+                 * @description Timestamp of claim creation.
+                 */
+                createdAt: string;
+                /**
+                 * Format: date-time
+                 * @description Timestamp of last claim modification.
+                 */
+                updatedAt: string;
+            };
+        };
+        /** @description Paginated collection of schedules. */
+        SchedulePage: {
+            /** @description Current page number of the result set. */
+            page: number;
+            /** @description Number of items per page. */
+            pageSize: number;
+            /** @description Total number of items available. */
+            totalCount: number;
+            /** @description Schedules included on this page of results. */
+            schedules: {
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                readonly id: string;
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                readonly organizationId: string;
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                workspaceId?: string;
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                readonly createdBy?: string;
+                /** @description Human-readable name for the schedule. */
+                name: string;
+                /** @description The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid. */
+                action: string;
+                /**
+                 * @description Type of the resource the schedule acts on, named the way a claim's
+                 *     `resourceType` is (lowercase snake_case construct name, for example
+                 *     `content_item` or `profile`). A server verifies the target types it
+                 *     serves and refuses others with 400. Set together with `targetId` or
+                 *     not at all.
+                 */
+                targetType?: string;
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                targetId?: string;
+                /** @description The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here. */
+                params?: {
+                    /**
+                     * Format: int64
+                     * @description The schedule's activity number: assigned by the server in the
+                     *     create transaction (one more than the highest number the
+                     *     organization's schedules have used, soft-deleted ones included)
+                     *     and unique among the live schedules of the organization. Never
+                     *     client-settable and never changed by an update.
+                     */
+                    rowNumber: number;
+                    /** @description Name of the publishing profile the action runs as. */
+                    profile?: string;
+                    /**
+                     * @description The platform a schedule's action runs on. `all` runs it on every
+                     *     platform the action supports; an omitted `params.platform` reads as
+                     *     `all`. `tiktok` is accepted for `post` only. Which platforms each
+                     *     action accepts is the `x-platforms` map on `ScheduleAction`.
+                     * @enum {string}
+                     */
+                    platform?: "all" | "bluesky" | "github" | "hn" | "layer5" | "linkedin" | "meshery" | "reddit" | "slack" | "x" | "youtube" | "tiktok";
+                    /**
+                     * @description How the desktop app drives the browser for the run. `default` (the
+                     *     value an omitted `params.driverMode` reads as) lets the app choose.
+                     * @enum {string}
+                     */
+                    driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
+                    /**
+                     * @description The action's own options, in camelCase; the posting client maps
+                     *     each key to its command's flag (`olderThan` to `--older-than`).
+                     *     This schema is the union of every action's keys; the keys one
+                     *     action accepts, and the ones it requires, are the component
+                     *     `x-args-schema` names for it on `ScheduleAction`, and a server
+                     *     refuses a key the action does not accept with 400. The run's Posture
+                     *     and visibility are not arguments: they are the schedule's `posture`
+                     *     and `visibility`.
+                     */
+                    args?: {
+                        /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                        target?: string;
+                        /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
+                        amplify?: string;
+                        /** @description The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
+                        message?: string;
+                        /** @description The page `invite` invites connections to follow. */
+                        page?: string;
+                        /** @description Where `invite` finds the people to invite. The client's default is `scrape`. */
+                        source?: string;
+                        /** @description The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
+                        limit?: number;
+                        /** @description For `withdraw`, the age in days an invitation must exceed. */
+                        olderThan?: number;
+                        /** @description For `analytics`, how many days back to collect. */
+                        lookback?: number;
+                        /** @description How many roster entries `connect` or `reconcile` samples. */
+                        sample?: number;
+                        /** @description For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
+                        apply?: boolean;
+                        /** @description For `connect`, reconcile the roster first. */
+                        reconcile?: boolean;
+                        /**
+                         * @description File name of a connections export in the desktop app's own data
+                         *     folder, where the app resolves it. A name only: a path (a `/` or
+                         *     `\`, or a leading `.`) is refused, so a write cannot point the app
+                         *     at any other file on the computer that runs the schedule.
+                         */
+                        connections?: string;
+                        /** @description Comma-separated accounts or items the run leaves alone. */
+                        exclude?: string;
+                        /** @description Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
+                        headless?: boolean;
+                        /** @description Write a detailed run log. */
+                        verbose?: boolean;
+                        /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
+                        query?: string;
+                        /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+                        subreddit?: string;
+                        /**
+                         * @description The order a `watch` ranks results in. The posting client reads `top`
+                         *     or `latest` on every platform, and `latest` when it is left out; its
+                         *     Reddit and GitHub searches refuse any other value.
+                         * @enum {string}
+                         */
+                        sort?: "top" | "latest";
+                        /**
+                         * @description The time window of a `watch` on `platform` `reddit` that sorts by
+                         *     `top`. A write that sets it with any other platform, or without
+                         *     `sort` `top`, is refused with 400.
+                         * @enum {string}
+                         */
+                        window?: "hour" | "day" | "week" | "month" | "year" | "all";
+                        /**
+                         * @deprecated
+                         * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                         *     Still accepted so existing clients are not refused, and slated
+                         *     for removal in a later API version. Whether Reddit is read is
+                         *     decided by the Read Reddit permission key (scope `platforms:read`)
+                         *     alone; see docs/schedule-contract.md.
+                         */
+                        redditConsent?: boolean;
+                    };
+                    /** @description Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
+                    heldMaxRetries?: number;
+                };
+                /**
+                 * @description Whether the schedule is eligible to run. A disabled schedule is never claimed.
+                 * @default true
+                 */
+                enabled: boolean;
+                /**
+                 * Format: date-time
+                 * @description Time the schedule first becomes due.
+                 */
+                runAt?: string | null;
+                /**
+                 * Format: date-time
+                 * @description Next time the schedule becomes due. Null when it is never due again.
+                 */
+                nextRunAt?: string | null;
+                /**
+                 * @description How the schedule repeats once it has run. Empty, `once` and `none`
+                 *     mean run once. `hourly` repeats every hour; `daily`, `weekly` and
+                 *     `monthly` repeat at the same wall-clock time one calendar day, week
+                 *     or month later in the schedule's `timezone`, so a daily schedule
+                 *     keeps its local time across daylight-saving changes. `every:<n>`
+                 *     repeats every `n` minutes (1 to 999999). Occurrences are counted
+                 *     from `runAt` (else from the current `nextRunAt`); the next due time
+                 *     is the first occurrence after the run is released, so missed runs
+                 *     are not replayed.
+                 * @default
+                 */
+                recurrence: string;
+                /**
+                 * @description IANA time zone name (for example `UTC` or `America/Chicago`) in which
+                 *     `daily`, `weekly` and `monthly` recurrences keep their wall-clock
+                 *     time. Instants (`runAt`, `nextRunAt`) are always absolute. The server
+                 *     refuses a name it does not know with 400.
+                 * @default UTC
+                 */
+                timezone: string;
+                /**
+                 * @description Lifecycle status of a schedule. `pending`: created, not yet
+                 *     due-scheduled. `scheduled`: waiting for its due time. `assigned`:
+                 *     designated for a particular worker but not yet claimed. `claimed`: a
+                 *     worker holds the claim and has not started. `running`: a worker
+                 *     took the claim (the claim sets it) and has not released it; once
+                 *     that claim is stale the schedule is claimable again whatever its
+                 *     stored `running`. `retrying`: the last attempt failed and
+                 *     another is due. `completed` and `failed` are terminal for a run-once
+                 *     schedule; a recurring schedule returns to `scheduled` when its claim
+                 *     is released. `cancelled` is set by a client (it needs the Cancel
+                 *     schedule key) or by a run-once release with a `cancelled` outcome; a
+                 *     cancelled schedule is never claimed until a client re-arms it with
+                 *     `scheduled`.
+                 * @enum {string}
+                 */
+                status: "pending" | "scheduled" | "assigned" | "claimed" | "running" | "retrying" | "completed" | "failed" | "cancelled";
+                /**
+                 * @description Attempts already retried for the current run.
+                 * @default 0
+                 */
+                retryCount: number;
+                /**
+                 * @description Maximum retries before the run is marked failed.
+                 * @default 0
+                 */
+                maxRetries: number;
+                /**
+                 * @description Minutes to wait before a retry becomes due.
+                 * @default 0
+                 */
+                retryDelayMinutes: number;
+                /**
+                 * Format: date-time
+                 * @description Time the most recent attempt ended (the release time of its claim). Server-managed.
+                 */
+                readonly lastRunAt?: string | null;
+                /** @description Error reported by the most recent attempt; empty after a successful one. Server-managed. */
+                readonly lastError?: string;
+                /**
+                 * Claim Schema
+                 * @description The schedule's live claim, when one is held. A read-only view of the claim construct; omitted when the schedule is unclaimed.
+                 */
+                readonly claim?: {
+                    /**
+                     * Format: uuid
+                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                     */
+                    id: string;
+                    /**
+                     * Format: uuid
+                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                     */
+                    organizationId: string;
+                    /** @description Type of the claimed resource, the construct name in snake_case, for example `content_item` or `schedule`. */
+                    resourceType: string;
+                    /**
+                     * Format: uuid
+                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                     */
+                    resourceId: string;
+                    /**
+                     * Format: uuid
+                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                     */
+                    claimantConnectionId?: string;
+                    /**
+                     * Format: uuid
+                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                     */
+                    claimantUserId?: string;
+                    /**
+                     * @description Lifecycle of the claim. `active` while held, `released` once the holder (or a member allowed to release it) lets it go, `expired` once `expiresAt` passed without a renewal or the holding connection was deleted. Expiry is evaluated when the claim is read, so a claim never reads `active` past its `expiresAt`.
+                     * @enum {string}
+                     */
+                    status: "active" | "released" | "expired";
+                    /**
+                     * Format: date-time
+                     * @description Time the claim was taken.
+                     */
+                    claimedAt: string;
+                    /**
+                     * Format: date-time
+                     * @description Time the claim lapses unless the holder renews it. Always set by the server; a claim past this time is stale.
+                     */
+                    expiresAt: string;
+                    /**
+                     * Format: date-time
+                     * @description Time of the last renewal. Null until the claim is first renewed.
+                     */
+                    renewedAt?: string | null;
+                    /**
+                     * Format: date-time
+                     * @description Time the claim was released. Null while the claim is active or after it expired.
+                     */
+                    releasedAt?: string | null;
+                    /**
+                     * @description What the releaser reported when the claim was released: `completed` when the work behind it finished, `failed` when it was attempted and did not succeed, `cancelled` when it was let go without the work being done (including a release by another member). Omitted while the claim is active and on an expired claim.
+                     * @enum {string}
+                     */
+                    outcome?: "completed" | "failed" | "cancelled";
+                    /** @description Error reported with a `failed` outcome. Omitted otherwise. */
+                    outcomeError?: string;
+                    /**
+                     * Format: uuid
+                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                     */
+                    outcomeEventId?: string;
+                    /**
+                     * Format: uuid
+                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                     */
+                    releasedBy?: string;
+                    /**
+                     * Format: date-time
+                     * @description Timestamp of claim creation.
+                     */
+                    createdAt: string;
+                    /**
+                     * Format: date-time
+                     * @description Timestamp of last claim modification.
+                     */
+                    updatedAt: string;
+                };
+                /**
+                 * Format: date-time
+                 * @description Time the schedule was paused. Null when the schedule is not paused. Server-managed.
+                 */
+                readonly pausedAt?: string | null;
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                readonly pausedBy?: string;
+                /** @description Reason given for pausing the schedule, set with `paused` on create or update. Empty when not paused. */
+                pauseReason?: string;
+                /**
+                 * Format: date-time
+                 * @description Timestamp of schedule creation.
+                 */
+                readonly createdAt: string;
+                /**
+                 * Format: date-time
+                 * @description Timestamp of last schedule modification.
+                 */
+                readonly updatedAt: string;
+                /**
+                 * Format: date-time
+                 * @description Timestamp when the schedule was soft-deleted. Null while live.
+                 */
+                readonly deletedAt?: string | null;
+                /**
+                 * Posture Schema
+                 * @description Optional Posture this schedule runs under, resolved above the
+                 *     profile x platform resolution and below an explicit per-run flag.
+                 *     Omitted when the schedule has no override: it then runs under whatever
+                 *     profile x platform, configuration, environment, account or default
+                 *     resolves to, exactly as before. Any value outside the Posture
+                 *     enum is refused with 400.
+                 * @enum {string}
+                 */
+                posture?: "cautious" | "standard" | "brisk";
+                /**
+                 * @description Visibility of the schedule: `public` (the default) allows completed runs
+                 *     to appear on the unauthenticated public activity feed (subject to user
+                 *     preferences), `org` restricts visibility to members of the schedule's
+                 *     organization, and `private` restricts it to the schedule owner.
+                 * @default public
+                 * @enum {string}
+                 */
+                visibility: "public" | "org" | "private";
+                /**
+                 * @description Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
+                 * @default false
+                 */
+                dryRun: boolean;
+                /** @description OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client. */
                 createdByClient?: string;
                 /**
                  * @description The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -1604,6 +2669,8 @@ export interface components {
                  */
                 lastOutcomeEventId?: string;
             }[];
+            /** @description Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+            nextCursor?: string | null;
         };
         /**
          * @description A completed schedule run projected into the public feed. Never includes
@@ -1759,15 +2826,6 @@ export interface components {
                 "text/plain": string;
             };
         };
-        /** @description Expired JWT token used or insufficient privilege */
-        401: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "text/plain": string;
-            };
-        };
         /** @description Forbidden */
         403: {
             headers: {
@@ -1887,6 +2945,127 @@ export interface components {
                 };
             };
         };
+        /** @description Conflict on create-and-claim. The new schedule may not be taken now (created disabled, paused or `cancelled`, or the organization's schedule pause or stop is in force), which the claim construct's refusal answers as a `MeshkitError` or plain text; or the body's `code` is `idempotency_key_in_flight` (a retry whose first request with the same Idempotency-Key is still being processed) or `organization_selection_required` (the call needs an organization, none was named, and more than one of the caller's organizations qualifies: repeat the call with one of `choices[].id` as `X-Current-Orgid`). Nothing is stored in any case. */
+        ScheduleClaimConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /**
+                     * @description Machine-readable reason. Always `idempotency_key_in_flight` for this body.
+                     * @enum {string}
+                     */
+                    code: "idempotency_key_in_flight";
+                    /** @description The sentence the caller is shown. */
+                    message: string;
+                } | {
+                    /**
+                     * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                     * @enum {string}
+                     */
+                    code: "organization_selection_required";
+                    /** @description The sentence the caller is shown. */
+                    message: string;
+                    /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                    choices: {
+                        /**
+                         * Format: uuid
+                         * @description Organization ID.
+                         */
+                        id: string;
+                        /** @description Name of the organization. */
+                        name: string;
+                        /** @description Description of the organization. */
+                        description: string;
+                    }[];
+                } | {
+                    /** @description The sentence the caller is shown. */
+                    error: string;
+                    /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                    code?: string;
+                    /**
+                     * @description MeshKit severity name. Omitted when MeshKit reports none.
+                     * @enum {string}
+                     */
+                    severity?: "emergency" | "alert" | "critical" | "fatal";
+                    /** @description MeshKit's probable causes of the error. */
+                    probableCause?: string[];
+                    /** @description MeshKit's suggested remediations for the error. */
+                    suggestedRemediation?: string[];
+                    /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                    planRequirement?: {
+                        /**
+                         * Format: uuid
+                         * @description The organization whose plan was checked, the acting organization of the call.
+                         */
+                        organizationId: string;
+                        /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                        feature?: string;
+                        /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                        featureTitle?: string;
+                        /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                        currentPlans: string[];
+                        /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                        eligiblePlans: string[];
+                        /**
+                         * Format: uri
+                         * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                         */
+                        upgradeUrl?: string;
+                        /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                        upgradeRoles: string[];
+                    };
+                };
+                "text/plain": string;
+            };
+        };
+        /** @description Expired or missing session, or insufficient privilege */
+        MeshkitError401: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description The sentence the caller is shown. */
+                    error: string;
+                    /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                    code?: string;
+                    /**
+                     * @description MeshKit severity name. Omitted when MeshKit reports none.
+                     * @enum {string}
+                     */
+                    severity?: "emergency" | "alert" | "critical" | "fatal";
+                    /** @description MeshKit's probable causes of the error. */
+                    probableCause?: string[];
+                    /** @description MeshKit's suggested remediations for the error. */
+                    suggestedRemediation?: string[];
+                    /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                    planRequirement?: {
+                        /**
+                         * Format: uuid
+                         * @description The organization whose plan was checked, the acting organization of the call.
+                         */
+                        organizationId: string;
+                        /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                        feature?: string;
+                        /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                        featureTitle?: string;
+                        /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                        currentPlans: string[];
+                        /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                        eligiblePlans: string[];
+                        /**
+                         * Format: uri
+                         * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                         */
+                        upgradeUrl?: string;
+                        /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                        upgradeRoles: string[];
+                    };
+                };
+            };
+        };
         /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
         MeshkitError429: {
             headers: {
@@ -1951,6 +3130,10 @@ export interface components {
         workspaceIdQuery: string;
         /** @description Only schedules in this status. */
         statusQuery: "pending" | "scheduled" | "assigned" | "claimed" | "running" | "retrying" | "completed" | "failed" | "cancelled";
+        /** @description Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+        cursor: string;
+        /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+        limit: number;
         /** @description Get responses by page */
         page: number;
         /** @description Number of items per page. */
@@ -1976,6 +3159,10 @@ export interface operations {
                 page?: number;
                 /** @description Number of items per page. */
                 pageSize?: number;
+                /** @description Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+                cursor?: string;
+                /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+                limit?: number;
                 /** @description Get responses that match search param value */
                 search?: string;
                 /** @description Get ordered responses */
@@ -2094,7 +3281,7 @@ export interface operations {
                                     page?: string;
                                     /** @description Where `invite` finds the people to invite. The client's default is `scrape`. */
                                     source?: string;
-                                    /** @description The most people or accounts one run acts on. For `follow`, 0 follows the target alone. */
+                                    /** @description The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
                                     limit?: number;
                                     /** @description For `withdraw`, the age in days an invitation must exceed. */
                                     olderThan?: number;
@@ -2119,6 +3306,33 @@ export interface operations {
                                     headless?: boolean;
                                     /** @description Write a detailed run log. */
                                     verbose?: boolean;
+                                    /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
+                                    query?: string;
+                                    /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+                                    subreddit?: string;
+                                    /**
+                                     * @description The order a `watch` ranks results in. The posting client reads `top`
+                                     *     or `latest` on every platform, and `latest` when it is left out; its
+                                     *     Reddit and GitHub searches refuse any other value.
+                                     * @enum {string}
+                                     */
+                                    sort?: "top" | "latest";
+                                    /**
+                                     * @description The time window of a `watch` on `platform` `reddit` that sorts by
+                                     *     `top`. A write that sets it with any other platform, or without
+                                     *     `sort` `top`, is refused with 400.
+                                     * @enum {string}
+                                     */
+                                    window?: "hour" | "day" | "week" | "month" | "year" | "all";
+                                    /**
+                                     * @deprecated
+                                     * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                                     *     Still accepted so existing clients are not refused, and slated
+                                     *     for removal in a later API version. Whether Reddit is read is
+                                     *     decided by the Read Reddit permission key (scope `platforms:read`)
+                                     *     alone; see docs/schedule-contract.md.
+                                     */
+                                    redditConsent?: boolean;
                                 };
                                 /** @description Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
                                 heldMaxRetries?: number;
@@ -2335,7 +3549,7 @@ export interface operations {
                              * @default false
                              */
                             dryRun: boolean;
-                            /** @description OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created. */
+                            /** @description OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client. */
                             createdByClient?: string;
                             /**
                              * @description The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -2348,6 +3562,8 @@ export interface operations {
                              */
                             lastOutcomeEventId?: string;
                         }[];
+                        /** @description Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+                        nextCursor?: string | null;
                     };
                 };
             };
@@ -2360,13 +3576,50 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Result not found */
@@ -2508,11 +3761,11 @@ export interface operations {
                      *     that act on an audience the person did not queue content for: an
                      *     action mapped to an empty list is always ad-hoc, and an action mapped
                      *     to argument names is ad-hoc when `args` carries any of them. A server
-                     *     validates a write against these maps, and an AI app's ad-hoc write
-                     *     that is not a dry run follows the approval rule (createSchedule).
+                     *     validates a write against these maps, and a live ad-hoc write (not a dry
+                     *     run) follows the approval rule (createSchedule).
                      * @enum {string}
                      */
-                    action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report";
+                    action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch";
                     /**
                      * @description Type of the resource the schedule acts on (`content_item` or
                      *     `profile` where the server serves them). Stored and checked, but
@@ -2533,6 +3786,11 @@ export interface operations {
                      *     `rowNumber` is refused with 400, as is any other key not listed here.
                      *     `profile` is required unless the action is `report`, and the server
                      *     checks `platform` and `args` against the action (`ScheduleAction`).
+                     *     `args.subreddit` and `args.window` are refused with 400 unless
+                     *     `platform` is `reddit`: the posting client refuses them on a Bluesky
+                     *     or GitHub leg before it searches, so a watch on those platforms would
+                     *     never run, and one on `all` (or with no platform) would read only
+                     *     Reddit and fail its other legs on every run.
                      */
                     params?: {
                         /**
@@ -2577,7 +3835,7 @@ export interface operations {
                             page?: string;
                             /** @description Where `invite` finds the people to invite. The client's default is `scrape`. */
                             source?: string;
-                            /** @description The most people or accounts one run acts on. For `follow`, 0 follows the target alone. */
+                            /** @description The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
                             limit?: number;
                             /** @description For `withdraw`, the age in days an invitation must exceed. */
                             olderThan?: number;
@@ -2602,6 +3860,33 @@ export interface operations {
                             headless?: boolean;
                             /** @description Write a detailed run log. */
                             verbose?: boolean;
+                            /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
+                            query?: string;
+                            /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+                            subreddit?: string;
+                            /**
+                             * @description The order a `watch` ranks results in. The posting client reads `top`
+                             *     or `latest` on every platform, and `latest` when it is left out; its
+                             *     Reddit and GitHub searches refuse any other value.
+                             * @enum {string}
+                             */
+                            sort?: "top" | "latest";
+                            /**
+                             * @description The time window of a `watch` on `platform` `reddit` that sorts by
+                             *     `top`. A write that sets it with any other platform, or without
+                             *     `sort` `top`, is refused with 400.
+                             * @enum {string}
+                             */
+                            window?: "hour" | "day" | "week" | "month" | "year" | "all";
+                            /**
+                             * @deprecated
+                             * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                             *     Still accepted so existing clients are not refused, and slated
+                             *     for removal in a later API version. Whether Reddit is read is
+                             *     decided by the Read Reddit permission key (scope `platforms:read`)
+                             *     alone; see docs/schedule-contract.md.
+                             */
+                            redditConsent?: boolean;
                         };
                         /**
                          * @description Bookkeeping of the posting client: the schedule's own
@@ -2807,7 +4092,7 @@ export interface operations {
                                 page?: string;
                                 /** @description Where `invite` finds the people to invite. The client's default is `scrape`. */
                                 source?: string;
-                                /** @description The most people or accounts one run acts on. For `follow`, 0 follows the target alone. */
+                                /** @description The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
                                 limit?: number;
                                 /** @description For `withdraw`, the age in days an invitation must exceed. */
                                 olderThan?: number;
@@ -2832,6 +4117,33 @@ export interface operations {
                                 headless?: boolean;
                                 /** @description Write a detailed run log. */
                                 verbose?: boolean;
+                                /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
+                                query?: string;
+                                /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+                                subreddit?: string;
+                                /**
+                                 * @description The order a `watch` ranks results in. The posting client reads `top`
+                                 *     or `latest` on every platform, and `latest` when it is left out; its
+                                 *     Reddit and GitHub searches refuse any other value.
+                                 * @enum {string}
+                                 */
+                                sort?: "top" | "latest";
+                                /**
+                                 * @description The time window of a `watch` on `platform` `reddit` that sorts by
+                                 *     `top`. A write that sets it with any other platform, or without
+                                 *     `sort` `top`, is refused with 400.
+                                 * @enum {string}
+                                 */
+                                window?: "hour" | "day" | "week" | "month" | "year" | "all";
+                                /**
+                                 * @deprecated
+                                 * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                                 *     Still accepted so existing clients are not refused, and slated
+                                 *     for removal in a later API version. Whether Reddit is read is
+                                 *     decided by the Read Reddit permission key (scope `platforms:read`)
+                                 *     alone; see docs/schedule-contract.md.
+                                 */
+                                redditConsent?: boolean;
                             };
                             /** @description Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
                             heldMaxRetries?: number;
@@ -3048,7 +4360,7 @@ export interface operations {
                          * @default false
                          */
                         dryRun: boolean;
-                        /** @description OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created. */
+                        /** @description OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client. */
                         createdByClient?: string;
                         /**
                          * @description The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -3072,21 +4384,96 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
-            /** @description Forbidden */
+            /** @description Forbidden - the caller lacks the Create schedule key; or the plan has publish approval and the write arms a live ad-hoc engagement schedule (`dryRun` false) for a caller without the Decide Content Item Approvals key (narrowed by a token's scopes); or a `watch` on `reddit`, `all` or no platform needs the Read Reddit key the caller lacks. Nothing is stored. When the organization's plan does not list `SchedulesPerDay`, the refusal is a plan miss: a `MeshkitError` body that carries `planRequirement`. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                     "text/plain": string;
                 };
             };
@@ -3204,775 +4591,72 @@ export interface operations {
             };
         };
     };
-    getScheduleById: {
+    createScheduleClaim: {
         parameters: {
             query?: never;
             header?: {
+                /** @description Client-chosen key that makes a create safe to retry. The server keeps the organization, the user, the key, a hash of the request and the final response for 24 hours. Only a final response that is not a 5xx is stored. The server answers a 5xx only after it has rolled back the write; a 5xx it answers is not stored and releases the key's claim, so a retry with the same key is processed as new. A response the server has committed is final and is stored, even if a gateway in front of the server later fails the client's connection. A retry with the same key and the same request hash returns the stored response without creating anything again. A retry with the same key and a different request hash answers 422 and creates nothing. A retry with the same key that arrives while the earlier request with that key is still being processed answers 409 with the body `code` `idempotency_key_in_flight` and creates nothing. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new. Precedence: while the first request with a key is in flight, every retry with that key answers 409 whatever its body; only once the first request has finished does a retry with a different body answer 422. The in-flight claim of a request that never finished expires 24 hours after it was taken, the same TTL as the stored response; no shorter in-flight lease applies. A retry after that expiry is processed as new. Omitted, the create is not deduplicated. Use a fresh random value (a UUID) per intended create. */
+                "Idempotency-Key"?: string;
                 /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
             };
-            path: {
-                /** @description Schedule ID */
-                scheduleId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Schedule response */
-            200: {
-                headers: {
-                    /** @description Strong entity tag of the schedule. It changes whenever the schedule changes; send it back as `If-Match` to make updateSchedule conditional. */
-                    ETag?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /**
-                         * Format: uuid
-                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                         */
-                        readonly id: string;
-                        /**
-                         * Format: uuid
-                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                         */
-                        readonly organizationId: string;
-                        /**
-                         * Format: uuid
-                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                         */
-                        workspaceId?: string;
-                        /**
-                         * Format: uuid
-                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                         */
-                        readonly createdBy?: string;
-                        /** @description Human-readable name for the schedule. */
-                        name: string;
-                        /** @description The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid. */
-                        action: string;
-                        /**
-                         * @description Type of the resource the schedule acts on, named the way a claim's
-                         *     `resourceType` is (lowercase snake_case construct name, for example
-                         *     `content_item` or `profile`). A server verifies the target types it
-                         *     serves and refuses others with 400. Set together with `targetId` or
-                         *     not at all.
-                         */
-                        targetType?: string;
-                        /**
-                         * Format: uuid
-                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                         */
-                        targetId?: string;
-                        /** @description The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here. */
-                        params?: {
-                            /**
-                             * Format: int64
-                             * @description The schedule's activity number: assigned by the server in the
-                             *     create transaction (one more than the highest number the
-                             *     organization's schedules have used, soft-deleted ones included)
-                             *     and unique among the live schedules of the organization. Never
-                             *     client-settable and never changed by an update.
-                             */
-                            rowNumber: number;
-                            /** @description Name of the publishing profile the action runs as. */
-                            profile?: string;
-                            /**
-                             * @description The platform a schedule's action runs on. `all` runs it on every
-                             *     platform the action supports; an omitted `params.platform` reads as
-                             *     `all`. `tiktok` is accepted for `post` only. Which platforms each
-                             *     action accepts is the `x-platforms` map on `ScheduleAction`.
-                             * @enum {string}
-                             */
-                            platform?: "all" | "bluesky" | "github" | "hn" | "layer5" | "linkedin" | "meshery" | "reddit" | "slack" | "x" | "youtube" | "tiktok";
-                            /**
-                             * @description How the desktop app drives the browser for the run. `default` (the
-                             *     value an omitted `params.driverMode` reads as) lets the app choose.
-                             * @enum {string}
-                             */
-                            driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
-                            /**
-                             * @description The action's own options, in camelCase; the posting client maps
-                             *     each key to its command's flag (`olderThan` to `--older-than`).
-                             *     This schema is the union of every action's keys; the keys one
-                             *     action accepts, and the ones it requires, are the component
-                             *     `x-args-schema` names for it on `ScheduleAction`, and a server
-                             *     refuses a key the action does not accept with 400. The run's Posture
-                             *     and visibility are not arguments: they are the schedule's `posture`
-                             *     and `visibility`.
-                             */
-                            args?: {
-                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
-                                target?: string;
-                                /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
-                                amplify?: string;
-                                /** @description The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
-                                message?: string;
-                                /** @description The page `invite` invites connections to follow. */
-                                page?: string;
-                                /** @description Where `invite` finds the people to invite. The client's default is `scrape`. */
-                                source?: string;
-                                /** @description The most people or accounts one run acts on. For `follow`, 0 follows the target alone. */
-                                limit?: number;
-                                /** @description For `withdraw`, the age in days an invitation must exceed. */
-                                olderThan?: number;
-                                /** @description For `analytics`, how many days back to collect. */
-                                lookback?: number;
-                                /** @description How many roster entries `connect` or `reconcile` samples. */
-                                sample?: number;
-                                /** @description For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
-                                apply?: boolean;
-                                /** @description For `connect`, reconcile the roster first. */
-                                reconcile?: boolean;
-                                /**
-                                 * @description File name of a connections export in the desktop app's own data
-                                 *     folder, where the app resolves it. A name only: a path (a `/` or
-                                 *     `\`, or a leading `.`) is refused, so a write cannot point the app
-                                 *     at any other file on the computer that runs the schedule.
-                                 */
-                                connections?: string;
-                                /** @description Comma-separated accounts or items the run leaves alone. */
-                                exclude?: string;
-                                /** @description Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
-                                headless?: boolean;
-                                /** @description Write a detailed run log. */
-                                verbose?: boolean;
-                            };
-                            /** @description Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
-                            heldMaxRetries?: number;
-                        };
-                        /**
-                         * @description Whether the schedule is eligible to run. A disabled schedule is never claimed.
-                         * @default true
-                         */
-                        enabled: boolean;
-                        /**
-                         * Format: date-time
-                         * @description Time the schedule first becomes due.
-                         */
-                        runAt?: string | null;
-                        /**
-                         * Format: date-time
-                         * @description Next time the schedule becomes due. Null when it is never due again.
-                         */
-                        nextRunAt?: string | null;
-                        /**
-                         * @description How the schedule repeats once it has run. Empty, `once` and `none`
-                         *     mean run once. `hourly` repeats every hour; `daily`, `weekly` and
-                         *     `monthly` repeat at the same wall-clock time one calendar day, week
-                         *     or month later in the schedule's `timezone`, so a daily schedule
-                         *     keeps its local time across daylight-saving changes. `every:<n>`
-                         *     repeats every `n` minutes (1 to 999999). Occurrences are counted
-                         *     from `runAt` (else from the current `nextRunAt`); the next due time
-                         *     is the first occurrence after the run is released, so missed runs
-                         *     are not replayed.
-                         * @default
-                         */
-                        recurrence: string;
-                        /**
-                         * @description IANA time zone name (for example `UTC` or `America/Chicago`) in which
-                         *     `daily`, `weekly` and `monthly` recurrences keep their wall-clock
-                         *     time. Instants (`runAt`, `nextRunAt`) are always absolute. The server
-                         *     refuses a name it does not know with 400.
-                         * @default UTC
-                         */
-                        timezone: string;
-                        /**
-                         * @description Lifecycle status of a schedule. `pending`: created, not yet
-                         *     due-scheduled. `scheduled`: waiting for its due time. `assigned`:
-                         *     designated for a particular worker but not yet claimed. `claimed`: a
-                         *     worker holds the claim and has not started. `running`: a worker
-                         *     took the claim (the claim sets it) and has not released it; once
-                         *     that claim is stale the schedule is claimable again whatever its
-                         *     stored `running`. `retrying`: the last attempt failed and
-                         *     another is due. `completed` and `failed` are terminal for a run-once
-                         *     schedule; a recurring schedule returns to `scheduled` when its claim
-                         *     is released. `cancelled` is set by a client (it needs the Cancel
-                         *     schedule key) or by a run-once release with a `cancelled` outcome; a
-                         *     cancelled schedule is never claimed until a client re-arms it with
-                         *     `scheduled`.
-                         * @enum {string}
-                         */
-                        status: "pending" | "scheduled" | "assigned" | "claimed" | "running" | "retrying" | "completed" | "failed" | "cancelled";
-                        /**
-                         * @description Attempts already retried for the current run.
-                         * @default 0
-                         */
-                        retryCount: number;
-                        /**
-                         * @description Maximum retries before the run is marked failed.
-                         * @default 0
-                         */
-                        maxRetries: number;
-                        /**
-                         * @description Minutes to wait before a retry becomes due.
-                         * @default 0
-                         */
-                        retryDelayMinutes: number;
-                        /**
-                         * Format: date-time
-                         * @description Time the most recent attempt ended (the release time of its claim). Server-managed.
-                         */
-                        readonly lastRunAt?: string | null;
-                        /** @description Error reported by the most recent attempt; empty after a successful one. Server-managed. */
-                        readonly lastError?: string;
-                        /**
-                         * Claim Schema
-                         * @description The schedule's live claim, when one is held. A read-only view of the claim construct; omitted when the schedule is unclaimed.
-                         */
-                        readonly claim?: {
-                            /**
-                             * Format: uuid
-                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                             */
-                            id: string;
-                            /**
-                             * Format: uuid
-                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                             */
-                            organizationId: string;
-                            /** @description Type of the claimed resource, the construct name in snake_case, for example `content_item` or `schedule`. */
-                            resourceType: string;
-                            /**
-                             * Format: uuid
-                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                             */
-                            resourceId: string;
-                            /**
-                             * Format: uuid
-                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                             */
-                            claimantConnectionId?: string;
-                            /**
-                             * Format: uuid
-                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                             */
-                            claimantUserId?: string;
-                            /**
-                             * @description Lifecycle of the claim. `active` while held, `released` once the holder (or a member allowed to release it) lets it go, `expired` once `expiresAt` passed without a renewal or the holding connection was deleted. Expiry is evaluated when the claim is read, so a claim never reads `active` past its `expiresAt`.
-                             * @enum {string}
-                             */
-                            status: "active" | "released" | "expired";
-                            /**
-                             * Format: date-time
-                             * @description Time the claim was taken.
-                             */
-                            claimedAt: string;
-                            /**
-                             * Format: date-time
-                             * @description Time the claim lapses unless the holder renews it. Always set by the server; a claim past this time is stale.
-                             */
-                            expiresAt: string;
-                            /**
-                             * Format: date-time
-                             * @description Time of the last renewal. Null until the claim is first renewed.
-                             */
-                            renewedAt?: string | null;
-                            /**
-                             * Format: date-time
-                             * @description Time the claim was released. Null while the claim is active or after it expired.
-                             */
-                            releasedAt?: string | null;
-                            /**
-                             * @description What the releaser reported when the claim was released: `completed` when the work behind it finished, `failed` when it was attempted and did not succeed, `cancelled` when it was let go without the work being done (including a release by another member). Omitted while the claim is active and on an expired claim.
-                             * @enum {string}
-                             */
-                            outcome?: "completed" | "failed" | "cancelled";
-                            /** @description Error reported with a `failed` outcome. Omitted otherwise. */
-                            outcomeError?: string;
-                            /**
-                             * Format: uuid
-                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                             */
-                            outcomeEventId?: string;
-                            /**
-                             * Format: uuid
-                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                             */
-                            releasedBy?: string;
-                            /**
-                             * Format: date-time
-                             * @description Timestamp of claim creation.
-                             */
-                            createdAt: string;
-                            /**
-                             * Format: date-time
-                             * @description Timestamp of last claim modification.
-                             */
-                            updatedAt: string;
-                        };
-                        /**
-                         * Format: date-time
-                         * @description Time the schedule was paused. Null when the schedule is not paused. Server-managed.
-                         */
-                        readonly pausedAt?: string | null;
-                        /**
-                         * Format: uuid
-                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                         */
-                        readonly pausedBy?: string;
-                        /** @description Reason given for pausing the schedule, set with `paused` on create or update. Empty when not paused. */
-                        pauseReason?: string;
-                        /**
-                         * Format: date-time
-                         * @description Timestamp of schedule creation.
-                         */
-                        readonly createdAt: string;
-                        /**
-                         * Format: date-time
-                         * @description Timestamp of last schedule modification.
-                         */
-                        readonly updatedAt: string;
-                        /**
-                         * Format: date-time
-                         * @description Timestamp when the schedule was soft-deleted. Null while live.
-                         */
-                        readonly deletedAt?: string | null;
-                        /**
-                         * Posture Schema
-                         * @description Optional Posture this schedule runs under, resolved above the
-                         *     profile x platform resolution and below an explicit per-run flag.
-                         *     Omitted when the schedule has no override: it then runs under whatever
-                         *     profile x platform, configuration, environment, account or default
-                         *     resolves to, exactly as before. Any value outside the Posture
-                         *     enum is refused with 400.
-                         * @enum {string}
-                         */
-                        posture?: "cautious" | "standard" | "brisk";
-                        /**
-                         * @description Visibility of the schedule: `public` (the default) allows completed runs
-                         *     to appear on the unauthenticated public activity feed (subject to user
-                         *     preferences), `org` restricts visibility to members of the schedule's
-                         *     organization, and `private` restricts it to the schedule owner.
-                         * @default public
-                         * @enum {string}
-                         */
-                        visibility: "public" | "org" | "private";
-                        /**
-                         * @description Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
-                         * @default false
-                         */
-                        dryRun: boolean;
-                        /** @description OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created. */
-                        createdByClient?: string;
-                        /**
-                         * @description The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
-                         * @enum {string}
-                         */
-                        lastOutcome?: "completed" | "failed" | "cancelled";
-                        /**
-                         * Format: uuid
-                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                         */
-                        lastOutcomeEventId?: string;
-                    };
-                };
-            };
-            /** @description Invalid request body or request param */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Expired JWT token used or insufficient privilege */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Result not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /**
-                         * @description Machine-readable reason. Always `organization_selection_required` for this body.
-                         * @enum {string}
-                         */
-                        code: "organization_selection_required";
-                        /** @description The sentence the caller is shown. */
-                        message: string;
-                        /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
-                        choices: {
-                            /**
-                             * Format: uuid
-                             * @description Organization ID.
-                             */
-                            id: string;
-                            /** @description Name of the organization. */
-                            name: string;
-                            /** @description Description of the organization. */
-                            description: string;
-                        }[];
-                    };
-                };
-            };
-            /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
-            429: {
-                headers: {
-                    /** @description Number of seconds the caller must wait before retrying. */
-                    "Retry-After": number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description The sentence the caller is shown. */
-                        error: string;
-                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
-                        code?: string;
-                        /**
-                         * @description MeshKit severity name. Omitted when MeshKit reports none.
-                         * @enum {string}
-                         */
-                        severity?: "emergency" | "alert" | "critical" | "fatal";
-                        /** @description MeshKit's probable causes of the error. */
-                        probableCause?: string[];
-                        /** @description MeshKit's suggested remediations for the error. */
-                        suggestedRemediation?: string[];
-                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                        planRequirement?: {
-                            /**
-                             * Format: uuid
-                             * @description The organization whose plan was checked, the acting organization of the call.
-                             */
-                            organizationId: string;
-                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                            feature?: string;
-                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                            featureTitle?: string;
-                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                            currentPlans: string[];
-                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                            eligiblePlans: string[];
-                            /**
-                             * Format: uri
-                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                             */
-                            upgradeUrl?: string;
-                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                            upgradeRoles: string[];
-                        };
-                    };
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-        };
-    };
-    updateSchedule: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Entity tag of the schedule as last read, from the `ETag` header of getScheduleById, createSchedule or updateSchedule. When present the write applies only if it still matches; otherwise 412. */
-                "If-Match"?: string;
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
-                "X-Current-Orgid"?: string;
-            };
-            path: {
-                /** @description Schedule ID */
-                scheduleId: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
                 "application/json": {
                     /**
-                     * Format: uuid
-                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                     * @description Payload for creating or updating a schedule. Contains only
+                     *     client-settable fields; the owning `organizationId`, `createdBy`, the
+                     *     claim, `pausedAt`, `pausedBy`, `lastRunAt`, `lastError` and the
+                     *     timestamps are server-managed and refused as unknown fields, as are
+                     *     `createdByClient`, `lastOutcome`, `lastOutcomeEventId` and
+                     *     `params.rowNumber`. Pausing is a field, not an operation: `paused`
+                     *     pauses or resumes the schedule. `status` accepts only `pending`,
+                     *     `scheduled` and `cancelled` here (otherwise 400); the other values
+                     *     are set by the server as the schedule is claimed and released.
+                     *     `expectedUpdatedAt` is a precondition, not a stored field.
                      */
-                    id?: string;
-                    /**
-                     * Format: uuid
-                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                     */
-                    workspaceId?: string;
-                    /** @description Human-readable name for the schedule. */
-                    name: string;
-                    /**
-                     * @description The command the posting client runs when it holds the schedule's
-                     *     claim: one of its schedulable commands. Commands that are not here
-                     *     (unfollow, find, star, send, session checks, sign-in) cannot be
-                     *     scheduled. Three maps keyed by action carry the rest of the
-                     *     contract as data: `x-args-schema` names the component schema of the
-                     *     action's `args` (the keys it accepts, their types and the ones it
-                     *     requires), `x-platforms` lists the platforms it may run on (`all`
-                     *     among them where it may run on every platform it supports), and
-                     *     `x-multi-profile` lists the actions whose `params.profile` may be a
-                     *     comma-separated list or `all`; every other action acts as one
-                     *     profile. `x-ad-hoc` marks the ad-hoc engagement schedules, the ones
-                     *     that act on an audience the person did not queue content for: an
-                     *     action mapped to an empty list is always ad-hoc, and an action mapped
-                     *     to argument names is ad-hoc when `args` carries any of them. A server
-                     *     validates a write against these maps, and an AI app's ad-hoc write
-                     *     that is not a dry run follows the approval rule (createSchedule).
-                     * @enum {string}
-                     */
-                    action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report";
-                    /**
-                     * @description Type of the resource the schedule acts on (`content_item` or
-                     *     `profile` where the server serves them). Stored and checked, but
-                     *     the posting client does not act on it yet: a `post` schedule
-                     *     posts every approved, due queue item of its profile and platform
-                     *     until the client supports a `content_item` target.
-                     */
-                    targetType?: string;
-                    /**
-                     * Format: uuid
-                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                     */
-                    targetId?: string;
-                    /**
-                     * @description Client-settable schedule parameters. Sent on a write, it replaces the
-                     *     stored parameters as a whole, except `rowNumber`, which the server
-                     *     assigns on create and keeps on every update; a payload that carries
-                     *     `rowNumber` is refused with 400, as is any other key not listed here.
-                     *     `profile` is required unless the action is `report`, and the server
-                     *     checks `platform` and `args` against the action (`ScheduleAction`).
-                     */
-                    params?: {
-                        /**
-                         * @description Name of the publishing profile the action runs as. A
-                         *     comma-separated list or `all` is accepted only for the actions in
-                         *     `x-multi-profile` on `ScheduleAction`. Required unless the action
-                         *     is `report`.
-                         */
-                        profile?: string;
-                        /**
-                         * @description The platform a schedule's action runs on. `all` runs it on every
-                         *     platform the action supports; an omitted `params.platform` reads as
-                         *     `all`. `tiktok` is accepted for `post` only. Which platforms each
-                         *     action accepts is the `x-platforms` map on `ScheduleAction`.
-                         * @enum {string}
-                         */
-                        platform?: "all" | "bluesky" | "github" | "hn" | "layer5" | "linkedin" | "meshery" | "reddit" | "slack" | "x" | "youtube" | "tiktok";
-                        /**
-                         * @description How the desktop app drives the browser for the run. `default` (the
-                         *     value an omitted `params.driverMode` reads as) lets the app choose.
-                         * @enum {string}
-                         */
-                        driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
-                        /**
-                         * @description The action's own options, in camelCase; the posting client maps
-                         *     each key to its command's flag (`olderThan` to `--older-than`).
-                         *     This schema is the union of every action's keys; the keys one
-                         *     action accepts, and the ones it requires, are the component
-                         *     `x-args-schema` names for it on `ScheduleAction`, and a server
-                         *     refuses a key the action does not accept with 400. The run's Posture
-                         *     and visibility are not arguments: they are the schedule's `posture`
-                         *     and `visibility`.
-                         */
-                        args?: {
-                            /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
-                            target?: string;
-                            /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
-                            amplify?: string;
-                            /** @description The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
-                            message?: string;
-                            /** @description The page `invite` invites connections to follow. */
-                            page?: string;
-                            /** @description Where `invite` finds the people to invite. The client's default is `scrape`. */
-                            source?: string;
-                            /** @description The most people or accounts one run acts on. For `follow`, 0 follows the target alone. */
-                            limit?: number;
-                            /** @description For `withdraw`, the age in days an invitation must exceed. */
-                            olderThan?: number;
-                            /** @description For `analytics`, how many days back to collect. */
-                            lookback?: number;
-                            /** @description How many roster entries `connect` or `reconcile` samples. */
-                            sample?: number;
-                            /** @description For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
-                            apply?: boolean;
-                            /** @description For `connect`, reconcile the roster first. */
-                            reconcile?: boolean;
-                            /**
-                             * @description File name of a connections export in the desktop app's own data
-                             *     folder, where the app resolves it. A name only: a path (a `/` or
-                             *     `\`, or a leading `.`) is refused, so a write cannot point the app
-                             *     at any other file on the computer that runs the schedule.
-                             */
-                            connections?: string;
-                            /** @description Comma-separated accounts or items the run leaves alone. */
-                            exclude?: string;
-                            /** @description Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
-                            headless?: boolean;
-                            /** @description Write a detailed run log. */
-                            verbose?: boolean;
-                        };
-                        /**
-                         * @description Bookkeeping of the posting client: the schedule's own
-                         *     `maxRetries` while the client raised it for one retry its Posture
-                         *     granted. Written and removed by that client only; other clients
-                         *     leave it out.
-                         */
-                        heldMaxRetries?: number;
-                    };
-                    /**
-                     * @description `true` makes every run a rehearsal: the posting client walks the
-                     *     action without acting on any platform and records nothing as
-                     *     done, then releases the claim with the rehearsal's outcome and
-                     *     event. Omitted on create it is false; omitted on update it is
-                     *     kept. A dry-run schedule is never held by the approval rule.
-                     */
-                    dryRun?: boolean;
-                    /**
-                     * Format: date-time
-                     * @description Precondition for an update: the `updatedAt` the schedule carried
-                     *     when it was last read. When it no longer equals the stored
-                     *     `updatedAt` the update is refused with 412 and nothing is
-                     *     written. Ignored on create.
-                     */
-                    expectedUpdatedAt?: string;
-                    /**
-                     * @description Whether the schedule is eligible to run.
-                     * @default true
-                     */
-                    enabled?: boolean;
-                    /**
-                     * Format: date-time
-                     * @description Time the schedule first becomes due.
-                     */
-                    runAt?: string | null;
-                    /**
-                     * Format: date-time
-                     * @description Next time the schedule becomes due. Omitted on create, it defaults to `runAt`; omitted on update, it is kept. Send null for never due again.
-                     */
-                    nextRunAt?: string | null;
-                    /**
-                     * @description How the schedule repeats once it has run. Empty, `once` and `none`
-                     *     mean run once. `hourly` repeats every hour; `daily`, `weekly` and
-                     *     `monthly` repeat at the same wall-clock time one calendar day, week
-                     *     or month later in the schedule's `timezone`, so a daily schedule
-                     *     keeps its local time across daylight-saving changes. `every:<n>`
-                     *     repeats every `n` minutes (1 to 999999). Occurrences are counted
-                     *     from `runAt` (else from the current `nextRunAt`); the next due time
-                     *     is the first occurrence after the run is released, so missed runs
-                     *     are not replayed.
-                     * @default
-                     */
-                    recurrence?: string;
-                    /**
-                     * @description IANA time zone name (for example `UTC` or `America/Chicago`) in which
-                     *     `daily`, `weekly` and `monthly` recurrences keep their wall-clock
-                     *     time. Instants (`runAt`, `nextRunAt`) are always absolute. The server
-                     *     refuses a name it does not know with 400.
-                     * @default UTC
-                     */
-                    timezone?: string;
-                    /**
-                     * @description The statuses a client may write. `pending` and `scheduled` arm the
-                     *     schedule; `cancelled` ends it without deleting it (moving a schedule
-                     *     into `cancelled` needs the Cancel schedule key). Every other
-                     *     `ScheduleStatus` value is set by the server as the schedule is
-                     *     claimed and released.
-                     * @enum {string}
-                     */
-                    status?: "pending" | "scheduled" | "cancelled";
-                    /** @description Retries used so far for the current run, for example 0 to re-arm a schedule. Omitted on update, it is kept. */
-                    retryCount?: number;
-                    /**
-                     * @description Maximum retries before the run is marked failed.
-                     * @default 0
-                     */
-                    maxRetries?: number;
-                    /**
-                     * @description Minutes to wait before a retry becomes due.
-                     * @default 0
-                     */
-                    retryDelayMinutes?: number;
-                    /**
-                     * @description `true` pauses the schedule so it is never claimed; `false`
-                     *     resumes it. Omit to leave the pause unchanged. The server records
-                     *     `pausedAt` and `pausedBy`.
-                     */
-                    paused?: boolean;
-                    /** @description Reason for pausing; stored only while `paused` is true and cleared on resume. */
-                    pauseReason?: string;
-                    /**
-                     * Posture Schema
-                     * @description Optional Posture this schedule runs under, resolved above
-                     *     the profile x platform resolution and below an explicit per-run
-                     *     flag. Omit to inherit: the schedule then runs under whatever
-                     *     profile x platform, configuration, environment, account or
-                     *     default resolves to, exactly as before.
-                     * @enum {string}
-                     */
-                    posture?: "cautious" | "standard" | "brisk";
-                    /**
-                     * @description Visibility of the schedule: `public`, `org`, or `private`.
-                     *     Defaults to `public` on creation. Omitted on update, the existing
-                     *     visibility is preserved.
-                     * @enum {string}
-                     */
-                    visibility?: "public" | "org" | "private";
-                };
-            };
-        };
-        responses: {
-            /** @description Schedule updated */
-            200: {
-                headers: {
-                    /** @description Strong entity tag of the schedule. It changes whenever the schedule changes; send it back as `If-Match` to make updateSchedule conditional. */
-                    ETag?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
+                    schedule: {
                         /**
                          * Format: uuid
                          * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
-                        readonly id: string;
-                        /**
-                         * Format: uuid
-                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                         */
-                        readonly organizationId: string;
+                        id?: string;
                         /**
                          * Format: uuid
                          * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
                         workspaceId?: string;
-                        /**
-                         * Format: uuid
-                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                         */
-                        readonly createdBy?: string;
                         /** @description Human-readable name for the schedule. */
                         name: string;
-                        /** @description The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid. */
-                        action: string;
                         /**
-                         * @description Type of the resource the schedule acts on, named the way a claim's
-                         *     `resourceType` is (lowercase snake_case construct name, for example
-                         *     `content_item` or `profile`). A server verifies the target types it
-                         *     serves and refuses others with 400. Set together with `targetId` or
-                         *     not at all.
+                         * @description The command the posting client runs when it holds the schedule's
+                         *     claim: one of its schedulable commands. Commands that are not here
+                         *     (unfollow, find, star, send, session checks, sign-in) cannot be
+                         *     scheduled. Three maps keyed by action carry the rest of the
+                         *     contract as data: `x-args-schema` names the component schema of the
+                         *     action's `args` (the keys it accepts, their types and the ones it
+                         *     requires), `x-platforms` lists the platforms it may run on (`all`
+                         *     among them where it may run on every platform it supports), and
+                         *     `x-multi-profile` lists the actions whose `params.profile` may be a
+                         *     comma-separated list or `all`; every other action acts as one
+                         *     profile. `x-ad-hoc` marks the ad-hoc engagement schedules, the ones
+                         *     that act on an audience the person did not queue content for: an
+                         *     action mapped to an empty list is always ad-hoc, and an action mapped
+                         *     to argument names is ad-hoc when `args` carries any of them. A server
+                         *     validates a write against these maps, and a live ad-hoc write (not a dry
+                         *     run) follows the approval rule (createSchedule).
+                         * @enum {string}
+                         */
+                        action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch";
+                        /**
+                         * @description Type of the resource the schedule acts on (`content_item` or
+                         *     `profile` where the server serves them). Stored and checked, but
+                         *     the posting client does not act on it yet: a `post` schedule
+                         *     posts every approved, due queue item of its profile and platform
+                         *     until the client supports a `content_item` target.
                          */
                         targetType?: string;
                         /**
@@ -3980,18 +4664,26 @@ export interface operations {
                          * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
                         targetId?: string;
-                        /** @description The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here. */
+                        /**
+                         * @description Client-settable schedule parameters. Sent on a write, it replaces the
+                         *     stored parameters as a whole, except `rowNumber`, which the server
+                         *     assigns on create and keeps on every update; a payload that carries
+                         *     `rowNumber` is refused with 400, as is any other key not listed here.
+                         *     `profile` is required unless the action is `report`, and the server
+                         *     checks `platform` and `args` against the action (`ScheduleAction`).
+                         *     `args.subreddit` and `args.window` are refused with 400 unless
+                         *     `platform` is `reddit`: the posting client refuses them on a Bluesky
+                         *     or GitHub leg before it searches, so a watch on those platforms would
+                         *     never run, and one on `all` (or with no platform) would read only
+                         *     Reddit and fail its other legs on every run.
+                         */
                         params?: {
                             /**
-                             * Format: int64
-                             * @description The schedule's activity number: assigned by the server in the
-                             *     create transaction (one more than the highest number the
-                             *     organization's schedules have used, soft-deleted ones included)
-                             *     and unique among the live schedules of the organization. Never
-                             *     client-settable and never changed by an update.
+                             * @description Name of the publishing profile the action runs as. A
+                             *     comma-separated list or `all` is accepted only for the actions in
+                             *     `x-multi-profile` on `ScheduleAction`. Required unless the action
+                             *     is `report`.
                              */
-                            rowNumber: number;
-                            /** @description Name of the publishing profile the action runs as. */
                             profile?: string;
                             /**
                              * @description The platform a schedule's action runs on. `all` runs it on every
@@ -4028,7 +4720,7 @@ export interface operations {
                                 page?: string;
                                 /** @description Where `invite` finds the people to invite. The client's default is `scrape`. */
                                 source?: string;
-                                /** @description The most people or accounts one run acts on. For `follow`, 0 follows the target alone. */
+                                /** @description The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
                                 limit?: number;
                                 /** @description For `withdraw`, the age in days an invitation must exceed. */
                                 olderThan?: number;
@@ -4053,15 +4745,63 @@ export interface operations {
                                 headless?: boolean;
                                 /** @description Write a detailed run log. */
                                 verbose?: boolean;
+                                /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
+                                query?: string;
+                                /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+                                subreddit?: string;
+                                /**
+                                 * @description The order a `watch` ranks results in. The posting client reads `top`
+                                 *     or `latest` on every platform, and `latest` when it is left out; its
+                                 *     Reddit and GitHub searches refuse any other value.
+                                 * @enum {string}
+                                 */
+                                sort?: "top" | "latest";
+                                /**
+                                 * @description The time window of a `watch` on `platform` `reddit` that sorts by
+                                 *     `top`. A write that sets it with any other platform, or without
+                                 *     `sort` `top`, is refused with 400.
+                                 * @enum {string}
+                                 */
+                                window?: "hour" | "day" | "week" | "month" | "year" | "all";
+                                /**
+                                 * @deprecated
+                                 * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                                 *     Still accepted so existing clients are not refused, and slated
+                                 *     for removal in a later API version. Whether Reddit is read is
+                                 *     decided by the Read Reddit permission key (scope `platforms:read`)
+                                 *     alone; see docs/schedule-contract.md.
+                                 */
+                                redditConsent?: boolean;
                             };
-                            /** @description Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
+                            /**
+                             * @description Bookkeeping of the posting client: the schedule's own
+                             *     `maxRetries` while the client raised it for one retry its Posture
+                             *     granted. Written and removed by that client only; other clients
+                             *     leave it out.
+                             */
                             heldMaxRetries?: number;
                         };
                         /**
-                         * @description Whether the schedule is eligible to run. A disabled schedule is never claimed.
+                         * @description `true` makes every run a rehearsal: the posting client walks the
+                         *     action without acting on any platform and records nothing as
+                         *     done, then releases the claim with the rehearsal's outcome and
+                         *     event. Omitted on create it is false; omitted on update it is
+                         *     kept. A dry-run schedule is never held by the approval rule.
+                         */
+                        dryRun?: boolean;
+                        /**
+                         * Format: date-time
+                         * @description Precondition for an update: the `updatedAt` the schedule carried
+                         *     when it was last read. When it no longer equals the stored
+                         *     `updatedAt` the update is refused with 412 and nothing is
+                         *     written. Ignored on create.
+                         */
+                        expectedUpdatedAt?: string;
+                        /**
+                         * @description Whether the schedule is eligible to run.
                          * @default true
                          */
-                        enabled: boolean;
+                        enabled?: boolean;
                         /**
                          * Format: date-time
                          * @description Time the schedule first becomes due.
@@ -4069,7 +4809,7 @@ export interface operations {
                         runAt?: string | null;
                         /**
                          * Format: date-time
-                         * @description Next time the schedule becomes due. Null when it is never due again.
+                         * @description Next time the schedule becomes due. Omitted on create, it defaults to `runAt`; omitted on update, it is kept. Send null for never due again.
                          */
                         nextRunAt?: string | null;
                         /**
@@ -4084,7 +4824,7 @@ export interface operations {
                          *     are not replayed.
                          * @default
                          */
-                        recurrence: string;
+                        recurrence?: string;
                         /**
                          * @description IANA time zone name (for example `UTC` or `America/Chicago`) in which
                          *     `daily`, `weekly` and `monthly` recurrences keep their wall-clock
@@ -4092,463 +4832,97 @@ export interface operations {
                          *     refuses a name it does not know with 400.
                          * @default UTC
                          */
-                        timezone: string;
+                        timezone?: string;
                         /**
-                         * @description Lifecycle status of a schedule. `pending`: created, not yet
-                         *     due-scheduled. `scheduled`: waiting for its due time. `assigned`:
-                         *     designated for a particular worker but not yet claimed. `claimed`: a
-                         *     worker holds the claim and has not started. `running`: a worker
-                         *     took the claim (the claim sets it) and has not released it; once
-                         *     that claim is stale the schedule is claimable again whatever its
-                         *     stored `running`. `retrying`: the last attempt failed and
-                         *     another is due. `completed` and `failed` are terminal for a run-once
-                         *     schedule; a recurring schedule returns to `scheduled` when its claim
-                         *     is released. `cancelled` is set by a client (it needs the Cancel
-                         *     schedule key) or by a run-once release with a `cancelled` outcome; a
-                         *     cancelled schedule is never claimed until a client re-arms it with
-                         *     `scheduled`.
+                         * @description The statuses a client may write. `pending` and `scheduled` arm the
+                         *     schedule; `cancelled` ends it without deleting it (moving a schedule
+                         *     into `cancelled` needs the Cancel schedule key). Every other
+                         *     `ScheduleStatus` value is set by the server as the schedule is
+                         *     claimed and released.
                          * @enum {string}
                          */
-                        status: "pending" | "scheduled" | "assigned" | "claimed" | "running" | "retrying" | "completed" | "failed" | "cancelled";
-                        /**
-                         * @description Attempts already retried for the current run.
-                         * @default 0
-                         */
-                        retryCount: number;
+                        status?: "pending" | "scheduled" | "cancelled";
+                        /** @description Retries used so far for the current run, for example 0 to re-arm a schedule. Omitted on update, it is kept. */
+                        retryCount?: number;
                         /**
                          * @description Maximum retries before the run is marked failed.
                          * @default 0
                          */
-                        maxRetries: number;
+                        maxRetries?: number;
                         /**
                          * @description Minutes to wait before a retry becomes due.
                          * @default 0
                          */
-                        retryDelayMinutes: number;
+                        retryDelayMinutes?: number;
                         /**
-                         * Format: date-time
-                         * @description Time the most recent attempt ended (the release time of its claim). Server-managed.
+                         * @description `true` pauses the schedule so it is never claimed; `false`
+                         *     resumes it. Omit to leave the pause unchanged. The server records
+                         *     `pausedAt` and `pausedBy`.
                          */
-                        readonly lastRunAt?: string | null;
-                        /** @description Error reported by the most recent attempt; empty after a successful one. Server-managed. */
-                        readonly lastError?: string;
-                        /**
-                         * Claim Schema
-                         * @description The schedule's live claim, when one is held. A read-only view of the claim construct; omitted when the schedule is unclaimed.
-                         */
-                        readonly claim?: {
-                            /**
-                             * Format: uuid
-                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                             */
-                            id: string;
-                            /**
-                             * Format: uuid
-                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                             */
-                            organizationId: string;
-                            /** @description Type of the claimed resource, the construct name in snake_case, for example `content_item` or `schedule`. */
-                            resourceType: string;
-                            /**
-                             * Format: uuid
-                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                             */
-                            resourceId: string;
-                            /**
-                             * Format: uuid
-                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                             */
-                            claimantConnectionId?: string;
-                            /**
-                             * Format: uuid
-                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                             */
-                            claimantUserId?: string;
-                            /**
-                             * @description Lifecycle of the claim. `active` while held, `released` once the holder (or a member allowed to release it) lets it go, `expired` once `expiresAt` passed without a renewal or the holding connection was deleted. Expiry is evaluated when the claim is read, so a claim never reads `active` past its `expiresAt`.
-                             * @enum {string}
-                             */
-                            status: "active" | "released" | "expired";
-                            /**
-                             * Format: date-time
-                             * @description Time the claim was taken.
-                             */
-                            claimedAt: string;
-                            /**
-                             * Format: date-time
-                             * @description Time the claim lapses unless the holder renews it. Always set by the server; a claim past this time is stale.
-                             */
-                            expiresAt: string;
-                            /**
-                             * Format: date-time
-                             * @description Time of the last renewal. Null until the claim is first renewed.
-                             */
-                            renewedAt?: string | null;
-                            /**
-                             * Format: date-time
-                             * @description Time the claim was released. Null while the claim is active or after it expired.
-                             */
-                            releasedAt?: string | null;
-                            /**
-                             * @description What the releaser reported when the claim was released: `completed` when the work behind it finished, `failed` when it was attempted and did not succeed, `cancelled` when it was let go without the work being done (including a release by another member). Omitted while the claim is active and on an expired claim.
-                             * @enum {string}
-                             */
-                            outcome?: "completed" | "failed" | "cancelled";
-                            /** @description Error reported with a `failed` outcome. Omitted otherwise. */
-                            outcomeError?: string;
-                            /**
-                             * Format: uuid
-                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                             */
-                            outcomeEventId?: string;
-                            /**
-                             * Format: uuid
-                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                             */
-                            releasedBy?: string;
-                            /**
-                             * Format: date-time
-                             * @description Timestamp of claim creation.
-                             */
-                            createdAt: string;
-                            /**
-                             * Format: date-time
-                             * @description Timestamp of last claim modification.
-                             */
-                            updatedAt: string;
-                        };
-                        /**
-                         * Format: date-time
-                         * @description Time the schedule was paused. Null when the schedule is not paused. Server-managed.
-                         */
-                        readonly pausedAt?: string | null;
-                        /**
-                         * Format: uuid
-                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                         */
-                        readonly pausedBy?: string;
-                        /** @description Reason given for pausing the schedule, set with `paused` on create or update. Empty when not paused. */
+                        paused?: boolean;
+                        /** @description Reason for pausing; stored only while `paused` is true and cleared on resume. */
                         pauseReason?: string;
                         /**
-                         * Format: date-time
-                         * @description Timestamp of schedule creation.
-                         */
-                        readonly createdAt: string;
-                        /**
-                         * Format: date-time
-                         * @description Timestamp of last schedule modification.
-                         */
-                        readonly updatedAt: string;
-                        /**
-                         * Format: date-time
-                         * @description Timestamp when the schedule was soft-deleted. Null while live.
-                         */
-                        readonly deletedAt?: string | null;
-                        /**
                          * Posture Schema
-                         * @description Optional Posture this schedule runs under, resolved above the
-                         *     profile x platform resolution and below an explicit per-run flag.
-                         *     Omitted when the schedule has no override: it then runs under whatever
-                         *     profile x platform, configuration, environment, account or default
-                         *     resolves to, exactly as before. Any value outside the Posture
-                         *     enum is refused with 400.
+                         * @description Optional Posture this schedule runs under, resolved above
+                         *     the profile x platform resolution and below an explicit per-run
+                         *     flag. Omit to inherit: the schedule then runs under whatever
+                         *     profile x platform, configuration, environment, account or
+                         *     default resolves to, exactly as before.
                          * @enum {string}
                          */
                         posture?: "cautious" | "standard" | "brisk";
                         /**
-                         * @description Visibility of the schedule: `public` (the default) allows completed runs
-                         *     to appear on the unauthenticated public activity feed (subject to user
-                         *     preferences), `org` restricts visibility to members of the schedule's
-                         *     organization, and `private` restricts it to the schedule owner.
-                         * @default public
+                         * @description Visibility of the schedule: `public`, `org`, or `private`.
+                         *     Defaults to `public` on creation. Omitted on update, the existing
+                         *     visibility is preserved.
                          * @enum {string}
                          */
-                        visibility: "public" | "org" | "private";
-                        /**
-                         * @description Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
-                         * @default false
-                         */
-                        dryRun: boolean;
-                        /** @description OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created. */
-                        createdByClient?: string;
-                        /**
-                         * @description The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
-                         * @enum {string}
-                         */
-                        lastOutcome?: "completed" | "failed" | "cancelled";
-                        /**
-                         * Format: uuid
-                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-                         */
-                        lastOutcomeEventId?: string;
+                        visibility?: "public" | "org" | "private";
                     };
-                };
-            };
-            /** @description Invalid request body or request param */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Expired JWT token used or insufficient privilege */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Result not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /**
-                         * @description Machine-readable reason. Always `organization_selection_required` for this body.
-                         * @enum {string}
-                         */
-                        code: "organization_selection_required";
-                        /** @description The sentence the caller is shown. */
-                        message: string;
-                        /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
-                        choices: {
-                            /**
-                             * Format: uuid
-                             * @description Organization ID.
-                             */
-                            id: string;
-                            /** @description Name of the organization. */
-                            name: string;
-                            /** @description Description of the organization. */
-                            description: string;
-                        }[];
-                    };
-                };
-            };
-            /** @description Precondition failed - `If-Match` does not match the schedule's current entity tag, or `expectedUpdatedAt` does not match its current `updatedAt`, so nothing was written. Read the schedule again and reapply the change. */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
-            429: {
-                headers: {
-                    /** @description Number of seconds the caller must wait before retrying. */
-                    "Retry-After": number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description The sentence the caller is shown. */
-                        error: string;
-                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
-                        code?: string;
-                        /**
-                         * @description MeshKit severity name. Omitted when MeshKit reports none.
-                         * @enum {string}
-                         */
-                        severity?: "emergency" | "alert" | "critical" | "fatal";
-                        /** @description MeshKit's probable causes of the error. */
-                        probableCause?: string[];
-                        /** @description MeshKit's suggested remediations for the error. */
-                        suggestedRemediation?: string[];
-                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                        planRequirement?: {
-                            /**
-                             * Format: uuid
-                             * @description The organization whose plan was checked, the acting organization of the call.
-                             */
-                            organizationId: string;
-                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                            feature?: string;
-                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                            featureTitle?: string;
-                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                            currentPlans: string[];
-                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                            eligiblePlans: string[];
-                            /**
-                             * Format: uri
-                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                             */
-                            upgradeUrl?: string;
-                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                            upgradeRoles: string[];
-                        };
-                    };
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
+                    /**
+                     * Format: uuid
+                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                     */
+                    connectionId: string;
+                    /** @description Requested claim duration in minutes; the server applies its default (30) when omitted and may cap it. */
+                    durationMinutes?: number;
                 };
             };
         };
-    };
-    deleteScheduleById: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Schedule ID */
-                scheduleId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
         responses: {
-            /** @description Schedule deleted */
-            204: {
+            /** @description Schedule created and claimed */
+            201: {
                 headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Expired JWT token used or insufficient privilege */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Result not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
-            429: {
-                headers: {
-                    /** @description Number of seconds the caller must wait before retrying. */
-                    "Retry-After": number;
+                    /** @description Strong entity tag of the schedule. It changes whenever the schedule changes; send it back as `If-Match` to make updateSchedule conditional. */
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        /** @description The sentence the caller is shown. */
-                        error: string;
-                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
-                        code?: string;
                         /**
-                         * @description MeshKit severity name. Omitted when MeshKit reports none.
-                         * @enum {string}
+                         * Schedule Schema
+                         * @description Server-returned schedule. A schedule is a job: an action to run, what it
+                         *     acts on (`targetType`, `targetId`) and its parameters, when it is due
+                         *     (`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and
+                         *     its outcome. Schedules belong to an organization and may be linked to a
+                         *     workspace. A worker takes a schedule through the generic `claim`
+                         *     construct (`POST /api/claims` with `resourceType` `schedule`), or creates
+                         *     and claims one in a single call with `POST /api/schedules/claims`. While the claim is live no other worker
+                         *     can take the schedule, and a claim past its `expiresAt` is stale so the
+                         *     schedule is claimable again. Releasing the claim records the run's
+                         *     outcome on the schedule in the same transaction (see `status`,
+                         *     `lastOutcome` and `lastOutcomeEventId`). The `claim` and the status
+                         *     values `assigned`, `claimed` and `running` are server-managed; taking the
+                         *     claim sets `running`. Pausing is data, not an operation: a client sets
+                         *     `paused` (and optionally `pauseReason`) on create or update, and the
+                         *     server records `pausedAt` and `pausedBy`. Cancelling is data too: a
+                         *     client sets `status` `cancelled`, and the schedule is never claimed
+                         *     again until it is re-armed. Server-managed fields are absent from
+                         *     SchedulePayload, so a write that carries one is refused
+                         *     (docs/schedule-contract.md).
                          */
-                        severity?: "emergency" | "alert" | "critical" | "fatal";
-                        /** @description MeshKit's probable causes of the error. */
-                        probableCause?: string[];
-                        /** @description MeshKit's suggested remediations for the error. */
-                        suggestedRemediation?: string[];
-                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                        planRequirement?: {
-                            /**
-                             * Format: uuid
-                             * @description The organization whose plan was checked, the acting organization of the call.
-                             */
-                            organizationId: string;
-                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                            feature?: string;
-                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                            featureTitle?: string;
-                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                            currentPlans: string[];
-                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                            eligiblePlans: string[];
-                            /**
-                             * Format: uri
-                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                             */
-                            upgradeUrl?: string;
-                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                            upgradeRoles: string[];
-                        };
-                    };
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-        };
-    };
-    getSchedulesOfWorkspace: {
-        parameters: {
-            query?: {
-                /** @description Get responses by page */
-                page?: number;
-                /** @description Number of items per page. */
-                pageSize?: number;
-                /** @description Get responses that match search param value */
-                search?: string;
-                /** @description Get ordered responses */
-                order?: string;
-                /** @description Only schedules in this status. */
-                status?: "pending" | "scheduled" | "assigned" | "claimed" | "running" | "retrying" | "completed" | "failed" | "cancelled";
-            };
-            header?: never;
-            path: {
-                /** @description Workspace ID */
-                workspaceId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Schedules page */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description Current page number of the result set. */
-                        page: number;
-                        /** @description Number of items per page. */
-                        pageSize: number;
-                        /** @description Total number of items available. */
-                        totalCount: number;
-                        /** @description Schedules included on this page of results. */
-                        schedules: {
+                        schedule: {
                             /**
                              * Format: uuid
                              * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
@@ -4634,7 +5008,7 @@ export interface operations {
                                     page?: string;
                                     /** @description Where `invite` finds the people to invite. The client's default is `scrape`. */
                                     source?: string;
-                                    /** @description The most people or accounts one run acts on. For `follow`, 0 follows the target alone. */
+                                    /** @description The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
                                     limit?: number;
                                     /** @description For `withdraw`, the age in days an invitation must exceed. */
                                     olderThan?: number;
@@ -4659,6 +5033,33 @@ export interface operations {
                                     headless?: boolean;
                                     /** @description Write a detailed run log. */
                                     verbose?: boolean;
+                                    /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
+                                    query?: string;
+                                    /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+                                    subreddit?: string;
+                                    /**
+                                     * @description The order a `watch` ranks results in. The posting client reads `top`
+                                     *     or `latest` on every platform, and `latest` when it is left out; its
+                                     *     Reddit and GitHub searches refuse any other value.
+                                     * @enum {string}
+                                     */
+                                    sort?: "top" | "latest";
+                                    /**
+                                     * @description The time window of a `watch` on `platform` `reddit` that sorts by
+                                     *     `top`. A write that sets it with any other platform, or without
+                                     *     `sort` `top`, is refused with 400.
+                                     * @enum {string}
+                                     */
+                                    window?: "hour" | "day" | "week" | "month" | "year" | "all";
+                                    /**
+                                     * @deprecated
+                                     * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                                     *     Still accepted so existing clients are not refused, and slated
+                                     *     for removal in a later API version. Whether Reddit is read is
+                                     *     decided by the Read Reddit permission key (scope `platforms:read`)
+                                     *     alone; see docs/schedule-contract.md.
+                                     */
+                                    redditConsent?: boolean;
                                 };
                                 /** @description Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
                                 heldMaxRetries?: number;
@@ -4875,7 +5276,7 @@ export interface operations {
                              * @default false
                              */
                             dryRun: boolean;
-                            /** @description OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created. */
+                            /** @description OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client. */
                             createdByClient?: string;
                             /**
                              * @description The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -4887,7 +5288,92 @@ export interface operations {
                              * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                              */
                             lastOutcomeEventId?: string;
-                        }[];
+                        };
+                        /**
+                         * Claim Schema
+                         * @description The active claim the connection holds on the schedule.
+                         */
+                        claim: {
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            id: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            organizationId: string;
+                            /** @description Type of the claimed resource, the construct name in snake_case, for example `content_item` or `schedule`. */
+                            resourceType: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            resourceId: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            claimantConnectionId?: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            claimantUserId?: string;
+                            /**
+                             * @description Lifecycle of the claim. `active` while held, `released` once the holder (or a member allowed to release it) lets it go, `expired` once `expiresAt` passed without a renewal or the holding connection was deleted. Expiry is evaluated when the claim is read, so a claim never reads `active` past its `expiresAt`.
+                             * @enum {string}
+                             */
+                            status: "active" | "released" | "expired";
+                            /**
+                             * Format: date-time
+                             * @description Time the claim was taken.
+                             */
+                            claimedAt: string;
+                            /**
+                             * Format: date-time
+                             * @description Time the claim lapses unless the holder renews it. Always set by the server; a claim past this time is stale.
+                             */
+                            expiresAt: string;
+                            /**
+                             * Format: date-time
+                             * @description Time of the last renewal. Null until the claim is first renewed.
+                             */
+                            renewedAt?: string | null;
+                            /**
+                             * Format: date-time
+                             * @description Time the claim was released. Null while the claim is active or after it expired.
+                             */
+                            releasedAt?: string | null;
+                            /**
+                             * @description What the releaser reported when the claim was released: `completed` when the work behind it finished, `failed` when it was attempted and did not succeed, `cancelled` when it was let go without the work being done (including a release by another member). Omitted while the claim is active and on an expired claim.
+                             * @enum {string}
+                             */
+                            outcome?: "completed" | "failed" | "cancelled";
+                            /** @description Error reported with a `failed` outcome. Omitted otherwise. */
+                            outcomeError?: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            outcomeEventId?: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            releasedBy?: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp of claim creation.
+                             */
+                            createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp of last claim modification.
+                             */
+                            updatedAt: string;
+                        };
                     };
                 };
             };
@@ -4900,8 +5386,101 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Forbidden - the caller lacks the Create schedule or Take and renew claims key; or the plan has publish approval and the write arms a live ad-hoc engagement schedule for a caller without the Decide Content Item Approvals key; or a `watch` on `reddit`, `all` or no platform needs the Read Reddit key the caller lacks. Nothing is stored. A plan without `SchedulesPerDay` is a plan miss whose body carries `planRequirement`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                    "text/plain": string;
+                };
+            };
+            /** @description Result not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4909,8 +5488,83 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Result not found */
-            404: {
+            /** @description Conflict on create-and-claim. The new schedule may not be taken now (created disabled, paused or `cancelled`, or the organization's schedule pause or stop is in force), which the claim construct's refusal answers as a `MeshkitError` or plain text; or the body's `code` is `idempotency_key_in_flight` (a retry whose first request with the same Idempotency-Key is still being processed) or `organization_selection_required` (the call needs an organization, none was named, and more than one of the caller's organizations qualifies: repeat the call with one of `choices[].id` as `X-Current-Orgid`). Nothing is stored in any case. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Machine-readable reason. Always `idempotency_key_in_flight` for this body.
+                         * @enum {string}
+                         */
+                        code: "idempotency_key_in_flight";
+                        /** @description The sentence the caller is shown. */
+                        message: string;
+                    } | {
+                        /**
+                         * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                         * @enum {string}
+                         */
+                        code: "organization_selection_required";
+                        /** @description The sentence the caller is shown. */
+                        message: string;
+                        /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                        choices: {
+                            /**
+                             * Format: uuid
+                             * @description Organization ID.
+                             */
+                            id: string;
+                            /** @description Name of the organization. */
+                            name: string;
+                            /** @description Description of the organization. */
+                            description: string;
+                        }[];
+                    } | {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                    "text/plain": string;
+                };
+            };
+            /** @description Unprocessable - the Idempotency-Key was already used with a different request body */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4977,13 +5631,14 @@ export interface operations {
             };
         };
     };
-    assignScheduleToWorkspace: {
+    getScheduleById: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                "X-Current-Orgid"?: string;
+            };
             path: {
-                /** @description Workspace ID */
-                workspaceId: string;
                 /** @description Schedule ID */
                 scheduleId: string;
             };
@@ -4991,9 +5646,11 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The linked schedule */
+            /** @description Schedule response */
             200: {
                 headers: {
+                    /** @description Strong entity tag of the schedule. It changes whenever the schedule changes; send it back as `If-Match` to make updateSchedule conditional. */
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5083,7 +5740,7 @@ export interface operations {
                                 page?: string;
                                 /** @description Where `invite` finds the people to invite. The client's default is `scrape`. */
                                 source?: string;
-                                /** @description The most people or accounts one run acts on. For `follow`, 0 follows the target alone. */
+                                /** @description The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
                                 limit?: number;
                                 /** @description For `withdraw`, the age in days an invitation must exceed. */
                                 olderThan?: number;
@@ -5108,6 +5765,33 @@ export interface operations {
                                 headless?: boolean;
                                 /** @description Write a detailed run log. */
                                 verbose?: boolean;
+                                /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
+                                query?: string;
+                                /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+                                subreddit?: string;
+                                /**
+                                 * @description The order a `watch` ranks results in. The posting client reads `top`
+                                 *     or `latest` on every platform, and `latest` when it is left out; its
+                                 *     Reddit and GitHub searches refuse any other value.
+                                 * @enum {string}
+                                 */
+                                sort?: "top" | "latest";
+                                /**
+                                 * @description The time window of a `watch` on `platform` `reddit` that sorts by
+                                 *     `top`. A write that sets it with any other platform, or without
+                                 *     `sort` `top`, is refused with 400.
+                                 * @enum {string}
+                                 */
+                                window?: "hour" | "day" | "week" | "month" | "year" | "all";
+                                /**
+                                 * @deprecated
+                                 * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                                 *     Still accepted so existing clients are not refused, and slated
+                                 *     for removal in a later API version. Whether Reddit is read is
+                                 *     decided by the Read Reddit permission key (scope `platforms:read`)
+                                 *     alone; see docs/schedule-contract.md.
+                                 */
+                                redditConsent?: boolean;
                             };
                             /** @description Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
                             heldMaxRetries?: number;
@@ -5324,7 +6008,7 @@ export interface operations {
                          * @default false
                          */
                         dryRun: boolean;
-                        /** @description OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created. */
+                        /** @description OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client. */
                         createdByClient?: string;
                         /**
                          * @description The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -5348,13 +6032,2083 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "text/plain": string;
+                };
+            };
+            /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                         * @enum {string}
+                         */
+                        code: "organization_selection_required";
+                        /** @description The sentence the caller is shown. */
+                        message: string;
+                        /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                        choices: {
+                            /**
+                             * Format: uuid
+                             * @description Organization ID.
+                             */
+                            id: string;
+                            /** @description Name of the organization. */
+                            name: string;
+                            /** @description Description of the organization. */
+                            description: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
+            429: {
+                headers: {
+                    /** @description Number of seconds the caller must wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    updateSchedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Entity tag of the schedule as last read, from the `ETag` header of getScheduleById, createSchedule or updateSchedule. When present the write applies only if it still matches; otherwise 412. */
+                "If-Match"?: string;
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                "X-Current-Orgid"?: string;
+            };
+            path: {
+                /** @description Schedule ID */
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                     */
+                    id?: string;
+                    /**
+                     * Format: uuid
+                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                     */
+                    workspaceId?: string;
+                    /** @description Human-readable name for the schedule. */
+                    name: string;
+                    /**
+                     * @description The command the posting client runs when it holds the schedule's
+                     *     claim: one of its schedulable commands. Commands that are not here
+                     *     (unfollow, find, star, send, session checks, sign-in) cannot be
+                     *     scheduled. Three maps keyed by action carry the rest of the
+                     *     contract as data: `x-args-schema` names the component schema of the
+                     *     action's `args` (the keys it accepts, their types and the ones it
+                     *     requires), `x-platforms` lists the platforms it may run on (`all`
+                     *     among them where it may run on every platform it supports), and
+                     *     `x-multi-profile` lists the actions whose `params.profile` may be a
+                     *     comma-separated list or `all`; every other action acts as one
+                     *     profile. `x-ad-hoc` marks the ad-hoc engagement schedules, the ones
+                     *     that act on an audience the person did not queue content for: an
+                     *     action mapped to an empty list is always ad-hoc, and an action mapped
+                     *     to argument names is ad-hoc when `args` carries any of them. A server
+                     *     validates a write against these maps, and a live ad-hoc write (not a dry
+                     *     run) follows the approval rule (createSchedule).
+                     * @enum {string}
+                     */
+                    action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch";
+                    /**
+                     * @description Type of the resource the schedule acts on (`content_item` or
+                     *     `profile` where the server serves them). Stored and checked, but
+                     *     the posting client does not act on it yet: a `post` schedule
+                     *     posts every approved, due queue item of its profile and platform
+                     *     until the client supports a `content_item` target.
+                     */
+                    targetType?: string;
+                    /**
+                     * Format: uuid
+                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                     */
+                    targetId?: string;
+                    /**
+                     * @description Client-settable schedule parameters. Sent on a write, it replaces the
+                     *     stored parameters as a whole, except `rowNumber`, which the server
+                     *     assigns on create and keeps on every update; a payload that carries
+                     *     `rowNumber` is refused with 400, as is any other key not listed here.
+                     *     `profile` is required unless the action is `report`, and the server
+                     *     checks `platform` and `args` against the action (`ScheduleAction`).
+                     *     `args.subreddit` and `args.window` are refused with 400 unless
+                     *     `platform` is `reddit`: the posting client refuses them on a Bluesky
+                     *     or GitHub leg before it searches, so a watch on those platforms would
+                     *     never run, and one on `all` (or with no platform) would read only
+                     *     Reddit and fail its other legs on every run.
+                     */
+                    params?: {
+                        /**
+                         * @description Name of the publishing profile the action runs as. A
+                         *     comma-separated list or `all` is accepted only for the actions in
+                         *     `x-multi-profile` on `ScheduleAction`. Required unless the action
+                         *     is `report`.
+                         */
+                        profile?: string;
+                        /**
+                         * @description The platform a schedule's action runs on. `all` runs it on every
+                         *     platform the action supports; an omitted `params.platform` reads as
+                         *     `all`. `tiktok` is accepted for `post` only. Which platforms each
+                         *     action accepts is the `x-platforms` map on `ScheduleAction`.
+                         * @enum {string}
+                         */
+                        platform?: "all" | "bluesky" | "github" | "hn" | "layer5" | "linkedin" | "meshery" | "reddit" | "slack" | "x" | "youtube" | "tiktok";
+                        /**
+                         * @description How the desktop app drives the browser for the run. `default` (the
+                         *     value an omitted `params.driverMode` reads as) lets the app choose.
+                         * @enum {string}
+                         */
+                        driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
+                        /**
+                         * @description The action's own options, in camelCase; the posting client maps
+                         *     each key to its command's flag (`olderThan` to `--older-than`).
+                         *     This schema is the union of every action's keys; the keys one
+                         *     action accepts, and the ones it requires, are the component
+                         *     `x-args-schema` names for it on `ScheduleAction`, and a server
+                         *     refuses a key the action does not accept with 400. The run's Posture
+                         *     and visibility are not arguments: they are the schedule's `posture`
+                         *     and `visibility`.
+                         */
+                        args?: {
+                            /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                            target?: string;
+                            /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
+                            amplify?: string;
+                            /** @description The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
+                            message?: string;
+                            /** @description The page `invite` invites connections to follow. */
+                            page?: string;
+                            /** @description Where `invite` finds the people to invite. The client's default is `scrape`. */
+                            source?: string;
+                            /** @description The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
+                            limit?: number;
+                            /** @description For `withdraw`, the age in days an invitation must exceed. */
+                            olderThan?: number;
+                            /** @description For `analytics`, how many days back to collect. */
+                            lookback?: number;
+                            /** @description How many roster entries `connect` or `reconcile` samples. */
+                            sample?: number;
+                            /** @description For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
+                            apply?: boolean;
+                            /** @description For `connect`, reconcile the roster first. */
+                            reconcile?: boolean;
+                            /**
+                             * @description File name of a connections export in the desktop app's own data
+                             *     folder, where the app resolves it. A name only: a path (a `/` or
+                             *     `\`, or a leading `.`) is refused, so a write cannot point the app
+                             *     at any other file on the computer that runs the schedule.
+                             */
+                            connections?: string;
+                            /** @description Comma-separated accounts or items the run leaves alone. */
+                            exclude?: string;
+                            /** @description Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
+                            headless?: boolean;
+                            /** @description Write a detailed run log. */
+                            verbose?: boolean;
+                            /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
+                            query?: string;
+                            /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+                            subreddit?: string;
+                            /**
+                             * @description The order a `watch` ranks results in. The posting client reads `top`
+                             *     or `latest` on every platform, and `latest` when it is left out; its
+                             *     Reddit and GitHub searches refuse any other value.
+                             * @enum {string}
+                             */
+                            sort?: "top" | "latest";
+                            /**
+                             * @description The time window of a `watch` on `platform` `reddit` that sorts by
+                             *     `top`. A write that sets it with any other platform, or without
+                             *     `sort` `top`, is refused with 400.
+                             * @enum {string}
+                             */
+                            window?: "hour" | "day" | "week" | "month" | "year" | "all";
+                            /**
+                             * @deprecated
+                             * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                             *     Still accepted so existing clients are not refused, and slated
+                             *     for removal in a later API version. Whether Reddit is read is
+                             *     decided by the Read Reddit permission key (scope `platforms:read`)
+                             *     alone; see docs/schedule-contract.md.
+                             */
+                            redditConsent?: boolean;
+                        };
+                        /**
+                         * @description Bookkeeping of the posting client: the schedule's own
+                         *     `maxRetries` while the client raised it for one retry its Posture
+                         *     granted. Written and removed by that client only; other clients
+                         *     leave it out.
+                         */
+                        heldMaxRetries?: number;
+                    };
+                    /**
+                     * @description `true` makes every run a rehearsal: the posting client walks the
+                     *     action without acting on any platform and records nothing as
+                     *     done, then releases the claim with the rehearsal's outcome and
+                     *     event. Omitted on create it is false; omitted on update it is
+                     *     kept. A dry-run schedule is never held by the approval rule.
+                     */
+                    dryRun?: boolean;
+                    /**
+                     * Format: date-time
+                     * @description Precondition for an update: the `updatedAt` the schedule carried
+                     *     when it was last read. When it no longer equals the stored
+                     *     `updatedAt` the update is refused with 412 and nothing is
+                     *     written. Ignored on create.
+                     */
+                    expectedUpdatedAt?: string;
+                    /**
+                     * @description Whether the schedule is eligible to run.
+                     * @default true
+                     */
+                    enabled?: boolean;
+                    /**
+                     * Format: date-time
+                     * @description Time the schedule first becomes due.
+                     */
+                    runAt?: string | null;
+                    /**
+                     * Format: date-time
+                     * @description Next time the schedule becomes due. Omitted on create, it defaults to `runAt`; omitted on update, it is kept. Send null for never due again.
+                     */
+                    nextRunAt?: string | null;
+                    /**
+                     * @description How the schedule repeats once it has run. Empty, `once` and `none`
+                     *     mean run once. `hourly` repeats every hour; `daily`, `weekly` and
+                     *     `monthly` repeat at the same wall-clock time one calendar day, week
+                     *     or month later in the schedule's `timezone`, so a daily schedule
+                     *     keeps its local time across daylight-saving changes. `every:<n>`
+                     *     repeats every `n` minutes (1 to 999999). Occurrences are counted
+                     *     from `runAt` (else from the current `nextRunAt`); the next due time
+                     *     is the first occurrence after the run is released, so missed runs
+                     *     are not replayed.
+                     * @default
+                     */
+                    recurrence?: string;
+                    /**
+                     * @description IANA time zone name (for example `UTC` or `America/Chicago`) in which
+                     *     `daily`, `weekly` and `monthly` recurrences keep their wall-clock
+                     *     time. Instants (`runAt`, `nextRunAt`) are always absolute. The server
+                     *     refuses a name it does not know with 400.
+                     * @default UTC
+                     */
+                    timezone?: string;
+                    /**
+                     * @description The statuses a client may write. `pending` and `scheduled` arm the
+                     *     schedule; `cancelled` ends it without deleting it (moving a schedule
+                     *     into `cancelled` needs the Cancel schedule key). Every other
+                     *     `ScheduleStatus` value is set by the server as the schedule is
+                     *     claimed and released.
+                     * @enum {string}
+                     */
+                    status?: "pending" | "scheduled" | "cancelled";
+                    /** @description Retries used so far for the current run, for example 0 to re-arm a schedule. Omitted on update, it is kept. */
+                    retryCount?: number;
+                    /**
+                     * @description Maximum retries before the run is marked failed.
+                     * @default 0
+                     */
+                    maxRetries?: number;
+                    /**
+                     * @description Minutes to wait before a retry becomes due.
+                     * @default 0
+                     */
+                    retryDelayMinutes?: number;
+                    /**
+                     * @description `true` pauses the schedule so it is never claimed; `false`
+                     *     resumes it. Omit to leave the pause unchanged. The server records
+                     *     `pausedAt` and `pausedBy`.
+                     */
+                    paused?: boolean;
+                    /** @description Reason for pausing; stored only while `paused` is true and cleared on resume. */
+                    pauseReason?: string;
+                    /**
+                     * Posture Schema
+                     * @description Optional Posture this schedule runs under, resolved above
+                     *     the profile x platform resolution and below an explicit per-run
+                     *     flag. Omit to inherit: the schedule then runs under whatever
+                     *     profile x platform, configuration, environment, account or
+                     *     default resolves to, exactly as before.
+                     * @enum {string}
+                     */
+                    posture?: "cautious" | "standard" | "brisk";
+                    /**
+                     * @description Visibility of the schedule: `public`, `org`, or `private`.
+                     *     Defaults to `public` on creation. Omitted on update, the existing
+                     *     visibility is preserved.
+                     * @enum {string}
+                     */
+                    visibility?: "public" | "org" | "private";
+                };
+            };
+        };
+        responses: {
+            /** @description Schedule updated */
+            200: {
+                headers: {
+                    /** @description Strong entity tag of the schedule. It changes whenever the schedule changes; send it back as `If-Match` to make updateSchedule conditional. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        readonly id: string;
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        readonly organizationId: string;
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        workspaceId?: string;
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        readonly createdBy?: string;
+                        /** @description Human-readable name for the schedule. */
+                        name: string;
+                        /** @description The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid. */
+                        action: string;
+                        /**
+                         * @description Type of the resource the schedule acts on, named the way a claim's
+                         *     `resourceType` is (lowercase snake_case construct name, for example
+                         *     `content_item` or `profile`). A server verifies the target types it
+                         *     serves and refuses others with 400. Set together with `targetId` or
+                         *     not at all.
+                         */
+                        targetType?: string;
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        targetId?: string;
+                        /** @description The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here. */
+                        params?: {
+                            /**
+                             * Format: int64
+                             * @description The schedule's activity number: assigned by the server in the
+                             *     create transaction (one more than the highest number the
+                             *     organization's schedules have used, soft-deleted ones included)
+                             *     and unique among the live schedules of the organization. Never
+                             *     client-settable and never changed by an update.
+                             */
+                            rowNumber: number;
+                            /** @description Name of the publishing profile the action runs as. */
+                            profile?: string;
+                            /**
+                             * @description The platform a schedule's action runs on. `all` runs it on every
+                             *     platform the action supports; an omitted `params.platform` reads as
+                             *     `all`. `tiktok` is accepted for `post` only. Which platforms each
+                             *     action accepts is the `x-platforms` map on `ScheduleAction`.
+                             * @enum {string}
+                             */
+                            platform?: "all" | "bluesky" | "github" | "hn" | "layer5" | "linkedin" | "meshery" | "reddit" | "slack" | "x" | "youtube" | "tiktok";
+                            /**
+                             * @description How the desktop app drives the browser for the run. `default` (the
+                             *     value an omitted `params.driverMode` reads as) lets the app choose.
+                             * @enum {string}
+                             */
+                            driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
+                            /**
+                             * @description The action's own options, in camelCase; the posting client maps
+                             *     each key to its command's flag (`olderThan` to `--older-than`).
+                             *     This schema is the union of every action's keys; the keys one
+                             *     action accepts, and the ones it requires, are the component
+                             *     `x-args-schema` names for it on `ScheduleAction`, and a server
+                             *     refuses a key the action does not accept with 400. The run's Posture
+                             *     and visibility are not arguments: they are the schedule's `posture`
+                             *     and `visibility`.
+                             */
+                            args?: {
+                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                                target?: string;
+                                /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
+                                amplify?: string;
+                                /** @description The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
+                                message?: string;
+                                /** @description The page `invite` invites connections to follow. */
+                                page?: string;
+                                /** @description Where `invite` finds the people to invite. The client's default is `scrape`. */
+                                source?: string;
+                                /** @description The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
+                                limit?: number;
+                                /** @description For `withdraw`, the age in days an invitation must exceed. */
+                                olderThan?: number;
+                                /** @description For `analytics`, how many days back to collect. */
+                                lookback?: number;
+                                /** @description How many roster entries `connect` or `reconcile` samples. */
+                                sample?: number;
+                                /** @description For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
+                                apply?: boolean;
+                                /** @description For `connect`, reconcile the roster first. */
+                                reconcile?: boolean;
+                                /**
+                                 * @description File name of a connections export in the desktop app's own data
+                                 *     folder, where the app resolves it. A name only: a path (a `/` or
+                                 *     `\`, or a leading `.`) is refused, so a write cannot point the app
+                                 *     at any other file on the computer that runs the schedule.
+                                 */
+                                connections?: string;
+                                /** @description Comma-separated accounts or items the run leaves alone. */
+                                exclude?: string;
+                                /** @description Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
+                                headless?: boolean;
+                                /** @description Write a detailed run log. */
+                                verbose?: boolean;
+                                /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
+                                query?: string;
+                                /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+                                subreddit?: string;
+                                /**
+                                 * @description The order a `watch` ranks results in. The posting client reads `top`
+                                 *     or `latest` on every platform, and `latest` when it is left out; its
+                                 *     Reddit and GitHub searches refuse any other value.
+                                 * @enum {string}
+                                 */
+                                sort?: "top" | "latest";
+                                /**
+                                 * @description The time window of a `watch` on `platform` `reddit` that sorts by
+                                 *     `top`. A write that sets it with any other platform, or without
+                                 *     `sort` `top`, is refused with 400.
+                                 * @enum {string}
+                                 */
+                                window?: "hour" | "day" | "week" | "month" | "year" | "all";
+                                /**
+                                 * @deprecated
+                                 * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                                 *     Still accepted so existing clients are not refused, and slated
+                                 *     for removal in a later API version. Whether Reddit is read is
+                                 *     decided by the Read Reddit permission key (scope `platforms:read`)
+                                 *     alone; see docs/schedule-contract.md.
+                                 */
+                                redditConsent?: boolean;
+                            };
+                            /** @description Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
+                            heldMaxRetries?: number;
+                        };
+                        /**
+                         * @description Whether the schedule is eligible to run. A disabled schedule is never claimed.
+                         * @default true
+                         */
+                        enabled: boolean;
+                        /**
+                         * Format: date-time
+                         * @description Time the schedule first becomes due.
+                         */
+                        runAt?: string | null;
+                        /**
+                         * Format: date-time
+                         * @description Next time the schedule becomes due. Null when it is never due again.
+                         */
+                        nextRunAt?: string | null;
+                        /**
+                         * @description How the schedule repeats once it has run. Empty, `once` and `none`
+                         *     mean run once. `hourly` repeats every hour; `daily`, `weekly` and
+                         *     `monthly` repeat at the same wall-clock time one calendar day, week
+                         *     or month later in the schedule's `timezone`, so a daily schedule
+                         *     keeps its local time across daylight-saving changes. `every:<n>`
+                         *     repeats every `n` minutes (1 to 999999). Occurrences are counted
+                         *     from `runAt` (else from the current `nextRunAt`); the next due time
+                         *     is the first occurrence after the run is released, so missed runs
+                         *     are not replayed.
+                         * @default
+                         */
+                        recurrence: string;
+                        /**
+                         * @description IANA time zone name (for example `UTC` or `America/Chicago`) in which
+                         *     `daily`, `weekly` and `monthly` recurrences keep their wall-clock
+                         *     time. Instants (`runAt`, `nextRunAt`) are always absolute. The server
+                         *     refuses a name it does not know with 400.
+                         * @default UTC
+                         */
+                        timezone: string;
+                        /**
+                         * @description Lifecycle status of a schedule. `pending`: created, not yet
+                         *     due-scheduled. `scheduled`: waiting for its due time. `assigned`:
+                         *     designated for a particular worker but not yet claimed. `claimed`: a
+                         *     worker holds the claim and has not started. `running`: a worker
+                         *     took the claim (the claim sets it) and has not released it; once
+                         *     that claim is stale the schedule is claimable again whatever its
+                         *     stored `running`. `retrying`: the last attempt failed and
+                         *     another is due. `completed` and `failed` are terminal for a run-once
+                         *     schedule; a recurring schedule returns to `scheduled` when its claim
+                         *     is released. `cancelled` is set by a client (it needs the Cancel
+                         *     schedule key) or by a run-once release with a `cancelled` outcome; a
+                         *     cancelled schedule is never claimed until a client re-arms it with
+                         *     `scheduled`.
+                         * @enum {string}
+                         */
+                        status: "pending" | "scheduled" | "assigned" | "claimed" | "running" | "retrying" | "completed" | "failed" | "cancelled";
+                        /**
+                         * @description Attempts already retried for the current run.
+                         * @default 0
+                         */
+                        retryCount: number;
+                        /**
+                         * @description Maximum retries before the run is marked failed.
+                         * @default 0
+                         */
+                        maxRetries: number;
+                        /**
+                         * @description Minutes to wait before a retry becomes due.
+                         * @default 0
+                         */
+                        retryDelayMinutes: number;
+                        /**
+                         * Format: date-time
+                         * @description Time the most recent attempt ended (the release time of its claim). Server-managed.
+                         */
+                        readonly lastRunAt?: string | null;
+                        /** @description Error reported by the most recent attempt; empty after a successful one. Server-managed. */
+                        readonly lastError?: string;
+                        /**
+                         * Claim Schema
+                         * @description The schedule's live claim, when one is held. A read-only view of the claim construct; omitted when the schedule is unclaimed.
+                         */
+                        readonly claim?: {
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            id: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            organizationId: string;
+                            /** @description Type of the claimed resource, the construct name in snake_case, for example `content_item` or `schedule`. */
+                            resourceType: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            resourceId: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            claimantConnectionId?: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            claimantUserId?: string;
+                            /**
+                             * @description Lifecycle of the claim. `active` while held, `released` once the holder (or a member allowed to release it) lets it go, `expired` once `expiresAt` passed without a renewal or the holding connection was deleted. Expiry is evaluated when the claim is read, so a claim never reads `active` past its `expiresAt`.
+                             * @enum {string}
+                             */
+                            status: "active" | "released" | "expired";
+                            /**
+                             * Format: date-time
+                             * @description Time the claim was taken.
+                             */
+                            claimedAt: string;
+                            /**
+                             * Format: date-time
+                             * @description Time the claim lapses unless the holder renews it. Always set by the server; a claim past this time is stale.
+                             */
+                            expiresAt: string;
+                            /**
+                             * Format: date-time
+                             * @description Time of the last renewal. Null until the claim is first renewed.
+                             */
+                            renewedAt?: string | null;
+                            /**
+                             * Format: date-time
+                             * @description Time the claim was released. Null while the claim is active or after it expired.
+                             */
+                            releasedAt?: string | null;
+                            /**
+                             * @description What the releaser reported when the claim was released: `completed` when the work behind it finished, `failed` when it was attempted and did not succeed, `cancelled` when it was let go without the work being done (including a release by another member). Omitted while the claim is active and on an expired claim.
+                             * @enum {string}
+                             */
+                            outcome?: "completed" | "failed" | "cancelled";
+                            /** @description Error reported with a `failed` outcome. Omitted otherwise. */
+                            outcomeError?: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            outcomeEventId?: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            releasedBy?: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp of claim creation.
+                             */
+                            createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp of last claim modification.
+                             */
+                            updatedAt: string;
+                        };
+                        /**
+                         * Format: date-time
+                         * @description Time the schedule was paused. Null when the schedule is not paused. Server-managed.
+                         */
+                        readonly pausedAt?: string | null;
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        readonly pausedBy?: string;
+                        /** @description Reason given for pausing the schedule, set with `paused` on create or update. Empty when not paused. */
+                        pauseReason?: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp of schedule creation.
+                         */
+                        readonly createdAt: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp of last schedule modification.
+                         */
+                        readonly updatedAt: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp when the schedule was soft-deleted. Null while live.
+                         */
+                        readonly deletedAt?: string | null;
+                        /**
+                         * Posture Schema
+                         * @description Optional Posture this schedule runs under, resolved above the
+                         *     profile x platform resolution and below an explicit per-run flag.
+                         *     Omitted when the schedule has no override: it then runs under whatever
+                         *     profile x platform, configuration, environment, account or default
+                         *     resolves to, exactly as before. Any value outside the Posture
+                         *     enum is refused with 400.
+                         * @enum {string}
+                         */
+                        posture?: "cautious" | "standard" | "brisk";
+                        /**
+                         * @description Visibility of the schedule: `public` (the default) allows completed runs
+                         *     to appear on the unauthenticated public activity feed (subject to user
+                         *     preferences), `org` restricts visibility to members of the schedule's
+                         *     organization, and `private` restricts it to the schedule owner.
+                         * @default public
+                         * @enum {string}
+                         */
+                        visibility: "public" | "org" | "private";
+                        /**
+                         * @description Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
+                         * @default false
+                         */
+                        dryRun: boolean;
+                        /** @description OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client. */
+                        createdByClient?: string;
+                        /**
+                         * @description The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
+                         * @enum {string}
+                         */
+                        lastOutcome?: "completed" | "failed" | "cancelled";
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        lastOutcomeEventId?: string;
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired or missing session, or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Forbidden - the caller lacks the Edit schedule key; or the plan has publish approval and the write arms a live ad-hoc engagement schedule (`dryRun` false) for a caller without the Decide Content Item Approvals key (narrowed by a token's scopes); or a write that cancels needs the Cancel schedule key, or a `watch` write needs the Read Reddit key the caller lacks. Nothing is written. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                         * @enum {string}
+                         */
+                        code: "organization_selection_required";
+                        /** @description The sentence the caller is shown. */
+                        message: string;
+                        /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                        choices: {
+                            /**
+                             * Format: uuid
+                             * @description Organization ID.
+                             */
+                            id: string;
+                            /** @description Name of the organization. */
+                            name: string;
+                            /** @description Description of the organization. */
+                            description: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Precondition failed - `If-Match` does not match the schedule's current entity tag, or `expectedUpdatedAt` does not match its current `updatedAt`, so nothing was written. Read the schedule again and reapply the change. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
+            429: {
+                headers: {
+                    /** @description Number of seconds the caller must wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    deleteScheduleById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Schedule ID */
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Schedule deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Expired or missing session, or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
+            429: {
+                headers: {
+                    /** @description Number of seconds the caller must wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    getSchedulesOfWorkspace: {
+        parameters: {
+            query?: {
+                /** @description Get responses by page */
+                page?: number;
+                /** @description Number of items per page. */
+                pageSize?: number;
+                /** @description Get responses that match search param value */
+                search?: string;
+                /** @description Get ordered responses */
+                order?: string;
+                /** @description Only schedules in this status. */
+                status?: "pending" | "scheduled" | "assigned" | "claimed" | "running" | "retrying" | "completed" | "failed" | "cancelled";
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID */
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Schedules page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Current page number of the result set. */
+                        page: number;
+                        /** @description Number of items per page. */
+                        pageSize: number;
+                        /** @description Total number of items available. */
+                        totalCount: number;
+                        /** @description Schedules included on this page of results. */
+                        schedules: {
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            readonly id: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            readonly organizationId: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            workspaceId?: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            readonly createdBy?: string;
+                            /** @description Human-readable name for the schedule. */
+                            name: string;
+                            /** @description The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid. */
+                            action: string;
+                            /**
+                             * @description Type of the resource the schedule acts on, named the way a claim's
+                             *     `resourceType` is (lowercase snake_case construct name, for example
+                             *     `content_item` or `profile`). A server verifies the target types it
+                             *     serves and refuses others with 400. Set together with `targetId` or
+                             *     not at all.
+                             */
+                            targetType?: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            targetId?: string;
+                            /** @description The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here. */
+                            params?: {
+                                /**
+                                 * Format: int64
+                                 * @description The schedule's activity number: assigned by the server in the
+                                 *     create transaction (one more than the highest number the
+                                 *     organization's schedules have used, soft-deleted ones included)
+                                 *     and unique among the live schedules of the organization. Never
+                                 *     client-settable and never changed by an update.
+                                 */
+                                rowNumber: number;
+                                /** @description Name of the publishing profile the action runs as. */
+                                profile?: string;
+                                /**
+                                 * @description The platform a schedule's action runs on. `all` runs it on every
+                                 *     platform the action supports; an omitted `params.platform` reads as
+                                 *     `all`. `tiktok` is accepted for `post` only. Which platforms each
+                                 *     action accepts is the `x-platforms` map on `ScheduleAction`.
+                                 * @enum {string}
+                                 */
+                                platform?: "all" | "bluesky" | "github" | "hn" | "layer5" | "linkedin" | "meshery" | "reddit" | "slack" | "x" | "youtube" | "tiktok";
+                                /**
+                                 * @description How the desktop app drives the browser for the run. `default` (the
+                                 *     value an omitted `params.driverMode` reads as) lets the app choose.
+                                 * @enum {string}
+                                 */
+                                driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
+                                /**
+                                 * @description The action's own options, in camelCase; the posting client maps
+                                 *     each key to its command's flag (`olderThan` to `--older-than`).
+                                 *     This schema is the union of every action's keys; the keys one
+                                 *     action accepts, and the ones it requires, are the component
+                                 *     `x-args-schema` names for it on `ScheduleAction`, and a server
+                                 *     refuses a key the action does not accept with 400. The run's Posture
+                                 *     and visibility are not arguments: they are the schedule's `posture`
+                                 *     and `visibility`.
+                                 */
+                                args?: {
+                                    /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                                    target?: string;
+                                    /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
+                                    amplify?: string;
+                                    /** @description The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
+                                    message?: string;
+                                    /** @description The page `invite` invites connections to follow. */
+                                    page?: string;
+                                    /** @description Where `invite` finds the people to invite. The client's default is `scrape`. */
+                                    source?: string;
+                                    /** @description The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
+                                    limit?: number;
+                                    /** @description For `withdraw`, the age in days an invitation must exceed. */
+                                    olderThan?: number;
+                                    /** @description For `analytics`, how many days back to collect. */
+                                    lookback?: number;
+                                    /** @description How many roster entries `connect` or `reconcile` samples. */
+                                    sample?: number;
+                                    /** @description For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
+                                    apply?: boolean;
+                                    /** @description For `connect`, reconcile the roster first. */
+                                    reconcile?: boolean;
+                                    /**
+                                     * @description File name of a connections export in the desktop app's own data
+                                     *     folder, where the app resolves it. A name only: a path (a `/` or
+                                     *     `\`, or a leading `.`) is refused, so a write cannot point the app
+                                     *     at any other file on the computer that runs the schedule.
+                                     */
+                                    connections?: string;
+                                    /** @description Comma-separated accounts or items the run leaves alone. */
+                                    exclude?: string;
+                                    /** @description Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
+                                    headless?: boolean;
+                                    /** @description Write a detailed run log. */
+                                    verbose?: boolean;
+                                    /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
+                                    query?: string;
+                                    /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+                                    subreddit?: string;
+                                    /**
+                                     * @description The order a `watch` ranks results in. The posting client reads `top`
+                                     *     or `latest` on every platform, and `latest` when it is left out; its
+                                     *     Reddit and GitHub searches refuse any other value.
+                                     * @enum {string}
+                                     */
+                                    sort?: "top" | "latest";
+                                    /**
+                                     * @description The time window of a `watch` on `platform` `reddit` that sorts by
+                                     *     `top`. A write that sets it with any other platform, or without
+                                     *     `sort` `top`, is refused with 400.
+                                     * @enum {string}
+                                     */
+                                    window?: "hour" | "day" | "week" | "month" | "year" | "all";
+                                    /**
+                                     * @deprecated
+                                     * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                                     *     Still accepted so existing clients are not refused, and slated
+                                     *     for removal in a later API version. Whether Reddit is read is
+                                     *     decided by the Read Reddit permission key (scope `platforms:read`)
+                                     *     alone; see docs/schedule-contract.md.
+                                     */
+                                    redditConsent?: boolean;
+                                };
+                                /** @description Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
+                                heldMaxRetries?: number;
+                            };
+                            /**
+                             * @description Whether the schedule is eligible to run. A disabled schedule is never claimed.
+                             * @default true
+                             */
+                            enabled: boolean;
+                            /**
+                             * Format: date-time
+                             * @description Time the schedule first becomes due.
+                             */
+                            runAt?: string | null;
+                            /**
+                             * Format: date-time
+                             * @description Next time the schedule becomes due. Null when it is never due again.
+                             */
+                            nextRunAt?: string | null;
+                            /**
+                             * @description How the schedule repeats once it has run. Empty, `once` and `none`
+                             *     mean run once. `hourly` repeats every hour; `daily`, `weekly` and
+                             *     `monthly` repeat at the same wall-clock time one calendar day, week
+                             *     or month later in the schedule's `timezone`, so a daily schedule
+                             *     keeps its local time across daylight-saving changes. `every:<n>`
+                             *     repeats every `n` minutes (1 to 999999). Occurrences are counted
+                             *     from `runAt` (else from the current `nextRunAt`); the next due time
+                             *     is the first occurrence after the run is released, so missed runs
+                             *     are not replayed.
+                             * @default
+                             */
+                            recurrence: string;
+                            /**
+                             * @description IANA time zone name (for example `UTC` or `America/Chicago`) in which
+                             *     `daily`, `weekly` and `monthly` recurrences keep their wall-clock
+                             *     time. Instants (`runAt`, `nextRunAt`) are always absolute. The server
+                             *     refuses a name it does not know with 400.
+                             * @default UTC
+                             */
+                            timezone: string;
+                            /**
+                             * @description Lifecycle status of a schedule. `pending`: created, not yet
+                             *     due-scheduled. `scheduled`: waiting for its due time. `assigned`:
+                             *     designated for a particular worker but not yet claimed. `claimed`: a
+                             *     worker holds the claim and has not started. `running`: a worker
+                             *     took the claim (the claim sets it) and has not released it; once
+                             *     that claim is stale the schedule is claimable again whatever its
+                             *     stored `running`. `retrying`: the last attempt failed and
+                             *     another is due. `completed` and `failed` are terminal for a run-once
+                             *     schedule; a recurring schedule returns to `scheduled` when its claim
+                             *     is released. `cancelled` is set by a client (it needs the Cancel
+                             *     schedule key) or by a run-once release with a `cancelled` outcome; a
+                             *     cancelled schedule is never claimed until a client re-arms it with
+                             *     `scheduled`.
+                             * @enum {string}
+                             */
+                            status: "pending" | "scheduled" | "assigned" | "claimed" | "running" | "retrying" | "completed" | "failed" | "cancelled";
+                            /**
+                             * @description Attempts already retried for the current run.
+                             * @default 0
+                             */
+                            retryCount: number;
+                            /**
+                             * @description Maximum retries before the run is marked failed.
+                             * @default 0
+                             */
+                            maxRetries: number;
+                            /**
+                             * @description Minutes to wait before a retry becomes due.
+                             * @default 0
+                             */
+                            retryDelayMinutes: number;
+                            /**
+                             * Format: date-time
+                             * @description Time the most recent attempt ended (the release time of its claim). Server-managed.
+                             */
+                            readonly lastRunAt?: string | null;
+                            /** @description Error reported by the most recent attempt; empty after a successful one. Server-managed. */
+                            readonly lastError?: string;
+                            /**
+                             * Claim Schema
+                             * @description The schedule's live claim, when one is held. A read-only view of the claim construct; omitted when the schedule is unclaimed.
+                             */
+                            readonly claim?: {
+                                /**
+                                 * Format: uuid
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                 */
+                                id: string;
+                                /**
+                                 * Format: uuid
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                 */
+                                organizationId: string;
+                                /** @description Type of the claimed resource, the construct name in snake_case, for example `content_item` or `schedule`. */
+                                resourceType: string;
+                                /**
+                                 * Format: uuid
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                 */
+                                resourceId: string;
+                                /**
+                                 * Format: uuid
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                 */
+                                claimantConnectionId?: string;
+                                /**
+                                 * Format: uuid
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                 */
+                                claimantUserId?: string;
+                                /**
+                                 * @description Lifecycle of the claim. `active` while held, `released` once the holder (or a member allowed to release it) lets it go, `expired` once `expiresAt` passed without a renewal or the holding connection was deleted. Expiry is evaluated when the claim is read, so a claim never reads `active` past its `expiresAt`.
+                                 * @enum {string}
+                                 */
+                                status: "active" | "released" | "expired";
+                                /**
+                                 * Format: date-time
+                                 * @description Time the claim was taken.
+                                 */
+                                claimedAt: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Time the claim lapses unless the holder renews it. Always set by the server; a claim past this time is stale.
+                                 */
+                                expiresAt: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Time of the last renewal. Null until the claim is first renewed.
+                                 */
+                                renewedAt?: string | null;
+                                /**
+                                 * Format: date-time
+                                 * @description Time the claim was released. Null while the claim is active or after it expired.
+                                 */
+                                releasedAt?: string | null;
+                                /**
+                                 * @description What the releaser reported when the claim was released: `completed` when the work behind it finished, `failed` when it was attempted and did not succeed, `cancelled` when it was let go without the work being done (including a release by another member). Omitted while the claim is active and on an expired claim.
+                                 * @enum {string}
+                                 */
+                                outcome?: "completed" | "failed" | "cancelled";
+                                /** @description Error reported with a `failed` outcome. Omitted otherwise. */
+                                outcomeError?: string;
+                                /**
+                                 * Format: uuid
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                 */
+                                outcomeEventId?: string;
+                                /**
+                                 * Format: uuid
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                 */
+                                releasedBy?: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp of claim creation.
+                                 */
+                                createdAt: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp of last claim modification.
+                                 */
+                                updatedAt: string;
+                            };
+                            /**
+                             * Format: date-time
+                             * @description Time the schedule was paused. Null when the schedule is not paused. Server-managed.
+                             */
+                            readonly pausedAt?: string | null;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            readonly pausedBy?: string;
+                            /** @description Reason given for pausing the schedule, set with `paused` on create or update. Empty when not paused. */
+                            pauseReason?: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp of schedule creation.
+                             */
+                            readonly createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp of last schedule modification.
+                             */
+                            readonly updatedAt: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the schedule was soft-deleted. Null while live.
+                             */
+                            readonly deletedAt?: string | null;
+                            /**
+                             * Posture Schema
+                             * @description Optional Posture this schedule runs under, resolved above the
+                             *     profile x platform resolution and below an explicit per-run flag.
+                             *     Omitted when the schedule has no override: it then runs under whatever
+                             *     profile x platform, configuration, environment, account or default
+                             *     resolves to, exactly as before. Any value outside the Posture
+                             *     enum is refused with 400.
+                             * @enum {string}
+                             */
+                            posture?: "cautious" | "standard" | "brisk";
+                            /**
+                             * @description Visibility of the schedule: `public` (the default) allows completed runs
+                             *     to appear on the unauthenticated public activity feed (subject to user
+                             *     preferences), `org` restricts visibility to members of the schedule's
+                             *     organization, and `private` restricts it to the schedule owner.
+                             * @default public
+                             * @enum {string}
+                             */
+                            visibility: "public" | "org" | "private";
+                            /**
+                             * @description Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
+                             * @default false
+                             */
+                            dryRun: boolean;
+                            /** @description OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client. */
+                            createdByClient?: string;
+                            /**
+                             * @description The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
+                             * @enum {string}
+                             */
+                            lastOutcome?: "completed" | "failed" | "cancelled";
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            lastOutcomeEventId?: string;
+                        }[];
+                        /** @description Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+                        nextCursor?: string | null;
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired or missing session, or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
+            429: {
+                headers: {
+                    /** @description Number of seconds the caller must wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    assignScheduleToWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID */
+                workspaceId: string;
+                /** @description Schedule ID */
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The linked schedule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        readonly id: string;
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        readonly organizationId: string;
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        workspaceId?: string;
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        readonly createdBy?: string;
+                        /** @description Human-readable name for the schedule. */
+                        name: string;
+                        /** @description The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid. */
+                        action: string;
+                        /**
+                         * @description Type of the resource the schedule acts on, named the way a claim's
+                         *     `resourceType` is (lowercase snake_case construct name, for example
+                         *     `content_item` or `profile`). A server verifies the target types it
+                         *     serves and refuses others with 400. Set together with `targetId` or
+                         *     not at all.
+                         */
+                        targetType?: string;
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        targetId?: string;
+                        /** @description The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here. */
+                        params?: {
+                            /**
+                             * Format: int64
+                             * @description The schedule's activity number: assigned by the server in the
+                             *     create transaction (one more than the highest number the
+                             *     organization's schedules have used, soft-deleted ones included)
+                             *     and unique among the live schedules of the organization. Never
+                             *     client-settable and never changed by an update.
+                             */
+                            rowNumber: number;
+                            /** @description Name of the publishing profile the action runs as. */
+                            profile?: string;
+                            /**
+                             * @description The platform a schedule's action runs on. `all` runs it on every
+                             *     platform the action supports; an omitted `params.platform` reads as
+                             *     `all`. `tiktok` is accepted for `post` only. Which platforms each
+                             *     action accepts is the `x-platforms` map on `ScheduleAction`.
+                             * @enum {string}
+                             */
+                            platform?: "all" | "bluesky" | "github" | "hn" | "layer5" | "linkedin" | "meshery" | "reddit" | "slack" | "x" | "youtube" | "tiktok";
+                            /**
+                             * @description How the desktop app drives the browser for the run. `default` (the
+                             *     value an omitted `params.driverMode` reads as) lets the app choose.
+                             * @enum {string}
+                             */
+                            driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
+                            /**
+                             * @description The action's own options, in camelCase; the posting client maps
+                             *     each key to its command's flag (`olderThan` to `--older-than`).
+                             *     This schema is the union of every action's keys; the keys one
+                             *     action accepts, and the ones it requires, are the component
+                             *     `x-args-schema` names for it on `ScheduleAction`, and a server
+                             *     refuses a key the action does not accept with 400. The run's Posture
+                             *     and visibility are not arguments: they are the schedule's `posture`
+                             *     and `visibility`.
+                             */
+                            args?: {
+                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                                target?: string;
+                                /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
+                                amplify?: string;
+                                /** @description The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
+                                message?: string;
+                                /** @description The page `invite` invites connections to follow. */
+                                page?: string;
+                                /** @description Where `invite` finds the people to invite. The client's default is `scrape`. */
+                                source?: string;
+                                /** @description The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
+                                limit?: number;
+                                /** @description For `withdraw`, the age in days an invitation must exceed. */
+                                olderThan?: number;
+                                /** @description For `analytics`, how many days back to collect. */
+                                lookback?: number;
+                                /** @description How many roster entries `connect` or `reconcile` samples. */
+                                sample?: number;
+                                /** @description For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
+                                apply?: boolean;
+                                /** @description For `connect`, reconcile the roster first. */
+                                reconcile?: boolean;
+                                /**
+                                 * @description File name of a connections export in the desktop app's own data
+                                 *     folder, where the app resolves it. A name only: a path (a `/` or
+                                 *     `\`, or a leading `.`) is refused, so a write cannot point the app
+                                 *     at any other file on the computer that runs the schedule.
+                                 */
+                                connections?: string;
+                                /** @description Comma-separated accounts or items the run leaves alone. */
+                                exclude?: string;
+                                /** @description Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
+                                headless?: boolean;
+                                /** @description Write a detailed run log. */
+                                verbose?: boolean;
+                                /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
+                                query?: string;
+                                /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+                                subreddit?: string;
+                                /**
+                                 * @description The order a `watch` ranks results in. The posting client reads `top`
+                                 *     or `latest` on every platform, and `latest` when it is left out; its
+                                 *     Reddit and GitHub searches refuse any other value.
+                                 * @enum {string}
+                                 */
+                                sort?: "top" | "latest";
+                                /**
+                                 * @description The time window of a `watch` on `platform` `reddit` that sorts by
+                                 *     `top`. A write that sets it with any other platform, or without
+                                 *     `sort` `top`, is refused with 400.
+                                 * @enum {string}
+                                 */
+                                window?: "hour" | "day" | "week" | "month" | "year" | "all";
+                                /**
+                                 * @deprecated
+                                 * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                                 *     Still accepted so existing clients are not refused, and slated
+                                 *     for removal in a later API version. Whether Reddit is read is
+                                 *     decided by the Read Reddit permission key (scope `platforms:read`)
+                                 *     alone; see docs/schedule-contract.md.
+                                 */
+                                redditConsent?: boolean;
+                            };
+                            /** @description Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
+                            heldMaxRetries?: number;
+                        };
+                        /**
+                         * @description Whether the schedule is eligible to run. A disabled schedule is never claimed.
+                         * @default true
+                         */
+                        enabled: boolean;
+                        /**
+                         * Format: date-time
+                         * @description Time the schedule first becomes due.
+                         */
+                        runAt?: string | null;
+                        /**
+                         * Format: date-time
+                         * @description Next time the schedule becomes due. Null when it is never due again.
+                         */
+                        nextRunAt?: string | null;
+                        /**
+                         * @description How the schedule repeats once it has run. Empty, `once` and `none`
+                         *     mean run once. `hourly` repeats every hour; `daily`, `weekly` and
+                         *     `monthly` repeat at the same wall-clock time one calendar day, week
+                         *     or month later in the schedule's `timezone`, so a daily schedule
+                         *     keeps its local time across daylight-saving changes. `every:<n>`
+                         *     repeats every `n` minutes (1 to 999999). Occurrences are counted
+                         *     from `runAt` (else from the current `nextRunAt`); the next due time
+                         *     is the first occurrence after the run is released, so missed runs
+                         *     are not replayed.
+                         * @default
+                         */
+                        recurrence: string;
+                        /**
+                         * @description IANA time zone name (for example `UTC` or `America/Chicago`) in which
+                         *     `daily`, `weekly` and `monthly` recurrences keep their wall-clock
+                         *     time. Instants (`runAt`, `nextRunAt`) are always absolute. The server
+                         *     refuses a name it does not know with 400.
+                         * @default UTC
+                         */
+                        timezone: string;
+                        /**
+                         * @description Lifecycle status of a schedule. `pending`: created, not yet
+                         *     due-scheduled. `scheduled`: waiting for its due time. `assigned`:
+                         *     designated for a particular worker but not yet claimed. `claimed`: a
+                         *     worker holds the claim and has not started. `running`: a worker
+                         *     took the claim (the claim sets it) and has not released it; once
+                         *     that claim is stale the schedule is claimable again whatever its
+                         *     stored `running`. `retrying`: the last attempt failed and
+                         *     another is due. `completed` and `failed` are terminal for a run-once
+                         *     schedule; a recurring schedule returns to `scheduled` when its claim
+                         *     is released. `cancelled` is set by a client (it needs the Cancel
+                         *     schedule key) or by a run-once release with a `cancelled` outcome; a
+                         *     cancelled schedule is never claimed until a client re-arms it with
+                         *     `scheduled`.
+                         * @enum {string}
+                         */
+                        status: "pending" | "scheduled" | "assigned" | "claimed" | "running" | "retrying" | "completed" | "failed" | "cancelled";
+                        /**
+                         * @description Attempts already retried for the current run.
+                         * @default 0
+                         */
+                        retryCount: number;
+                        /**
+                         * @description Maximum retries before the run is marked failed.
+                         * @default 0
+                         */
+                        maxRetries: number;
+                        /**
+                         * @description Minutes to wait before a retry becomes due.
+                         * @default 0
+                         */
+                        retryDelayMinutes: number;
+                        /**
+                         * Format: date-time
+                         * @description Time the most recent attempt ended (the release time of its claim). Server-managed.
+                         */
+                        readonly lastRunAt?: string | null;
+                        /** @description Error reported by the most recent attempt; empty after a successful one. Server-managed. */
+                        readonly lastError?: string;
+                        /**
+                         * Claim Schema
+                         * @description The schedule's live claim, when one is held. A read-only view of the claim construct; omitted when the schedule is unclaimed.
+                         */
+                        readonly claim?: {
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            id: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            organizationId: string;
+                            /** @description Type of the claimed resource, the construct name in snake_case, for example `content_item` or `schedule`. */
+                            resourceType: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            resourceId: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            claimantConnectionId?: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            claimantUserId?: string;
+                            /**
+                             * @description Lifecycle of the claim. `active` while held, `released` once the holder (or a member allowed to release it) lets it go, `expired` once `expiresAt` passed without a renewal or the holding connection was deleted. Expiry is evaluated when the claim is read, so a claim never reads `active` past its `expiresAt`.
+                             * @enum {string}
+                             */
+                            status: "active" | "released" | "expired";
+                            /**
+                             * Format: date-time
+                             * @description Time the claim was taken.
+                             */
+                            claimedAt: string;
+                            /**
+                             * Format: date-time
+                             * @description Time the claim lapses unless the holder renews it. Always set by the server; a claim past this time is stale.
+                             */
+                            expiresAt: string;
+                            /**
+                             * Format: date-time
+                             * @description Time of the last renewal. Null until the claim is first renewed.
+                             */
+                            renewedAt?: string | null;
+                            /**
+                             * Format: date-time
+                             * @description Time the claim was released. Null while the claim is active or after it expired.
+                             */
+                            releasedAt?: string | null;
+                            /**
+                             * @description What the releaser reported when the claim was released: `completed` when the work behind it finished, `failed` when it was attempted and did not succeed, `cancelled` when it was let go without the work being done (including a release by another member). Omitted while the claim is active and on an expired claim.
+                             * @enum {string}
+                             */
+                            outcome?: "completed" | "failed" | "cancelled";
+                            /** @description Error reported with a `failed` outcome. Omitted otherwise. */
+                            outcomeError?: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            outcomeEventId?: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            releasedBy?: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp of claim creation.
+                             */
+                            createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp of last claim modification.
+                             */
+                            updatedAt: string;
+                        };
+                        /**
+                         * Format: date-time
+                         * @description Time the schedule was paused. Null when the schedule is not paused. Server-managed.
+                         */
+                        readonly pausedAt?: string | null;
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        readonly pausedBy?: string;
+                        /** @description Reason given for pausing the schedule, set with `paused` on create or update. Empty when not paused. */
+                        pauseReason?: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp of schedule creation.
+                         */
+                        readonly createdAt: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp of last schedule modification.
+                         */
+                        readonly updatedAt: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp when the schedule was soft-deleted. Null while live.
+                         */
+                        readonly deletedAt?: string | null;
+                        /**
+                         * Posture Schema
+                         * @description Optional Posture this schedule runs under, resolved above the
+                         *     profile x platform resolution and below an explicit per-run flag.
+                         *     Omitted when the schedule has no override: it then runs under whatever
+                         *     profile x platform, configuration, environment, account or default
+                         *     resolves to, exactly as before. Any value outside the Posture
+                         *     enum is refused with 400.
+                         * @enum {string}
+                         */
+                        posture?: "cautious" | "standard" | "brisk";
+                        /**
+                         * @description Visibility of the schedule: `public` (the default) allows completed runs
+                         *     to appear on the unauthenticated public activity feed (subject to user
+                         *     preferences), `org` restricts visibility to members of the schedule's
+                         *     organization, and `private` restricts it to the schedule owner.
+                         * @default public
+                         * @enum {string}
+                         */
+                        visibility: "public" | "org" | "private";
+                        /**
+                         * @description Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
+                         * @default false
+                         */
+                        dryRun: boolean;
+                        /** @description OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client. */
+                        createdByClient?: string;
+                        /**
+                         * @description The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
+                         * @enum {string}
+                         */
+                        lastOutcome?: "completed" | "failed" | "cancelled";
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        lastOutcomeEventId?: string;
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired or missing session, or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Result not found */
@@ -5446,13 +8200,50 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Result not found */

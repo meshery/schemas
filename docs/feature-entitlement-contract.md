@@ -16,7 +16,7 @@ which kind it is.
 
 | Kind | Reading | Examples |
 | --- | --- | --- |
-| Cap | `quantity` is the maximum. `999999999999` is the unlimited sentinel. | `ComponentsInDesign`, `BlowhornProfiles`, `BlowhornDevicesPerSeat` |
+| Cap | `quantity` is the maximum. `999999999999` is the unlimited sentinel. | `ComponentsInDesign`, `BlowhornProfiles`, `BlowhornDevicesPerSeat`, `SchedulesPerDay`, `ContentItemsPerDay`, `PendingMediaUploadsPerMember` |
 | Capability | Any `quantity` greater than `0` grants it. `0` refuses it. | `BlowhornBrowserAutomation`, `BlowhornScheduler`, every `BlowhornPlatform*` |
 
 Two rules hold for both kinds:
@@ -49,6 +49,53 @@ flag column is the name `outbox/entitlement.py` maps each value to.
 | `BlowhornPlatformBluesky` | Capability | `platforms` (`bluesky`) |
 | `BlowhornPlatformGitHub` | Capability | `platforms` (`github`) |
 | `BlowhornPlatformBlog` | Capability | `platforms` (`blog`) |
+
+## The daily schedule limit
+
+`SchedulesPerDay` ("Schedules created per day") is a cap: the most schedules an
+organization may create in one UTC day. A server counts every create in the
+organization since UTC midnight, deleted schedules included, whoever made it,
+and refuses the next create with `429` once the count reaches `quantity`; no
+permission key lifts it, an Organization Admin's included. An organization
+whose plan does not list the feature gets the plan-miss refusal below, since a
+feature a plan does not list is not granted. A quantity limit is an
+entitlement set by the subscription plan, never a permission key: no key
+exists to tell levels of consumption apart. The schedule `429` is described in
+[schedule-contract.md](schedule-contract.md).
+
+## The daily content item limit
+
+`ContentItemsPerDay` ("Content items created per day") is a cap: the most
+content items an organization may create in one UTC day. A server counts every
+create in the organization since UTC midnight, deleted items included, whoever
+made them, and refuses the next insert with `429` once the count reaches
+a positive `quantity`. No permission key lifts it, and `createdByClient` is provenance
+only. It replaces the fixed 100 an AI app could create. An organization whose
+plan does not list the feature, or lists it with `quantity` `0`, gets the
+plan-miss refusal (`403` with `planRequirement`, below): a cap of 0 is not
+granted, so the `429` is never the first answer. The `429` is described in [content-item-contract.md](content-item-contract.md).
+
+## The pending media upload limit
+
+`PendingMediaUploadsPerMember` ("Pending media uploads per member") is a cap:
+the most `pending` media assets one member may hold in an organization. A
+server counts the member's live `pending` assets whichever caller started them,
+a person in the app or an OAuth client acting for them, and refuses the next
+create with `429` once the count reaches a positive `quantity`. No permission key lifts
+it. It replaces the per-app and per-person server settings. An organization whose plan does not
+list the feature, or lists it with `quantity` `0`, gets the plan-miss refusal
+(`403` with `planRequirement`, below): a cap of 0 is not granted. The `429` is described in
+[media-asset-contract.md](media-asset-contract.md).
+
+## The analytics features
+
+`BlowhornAnalyticsHistoryDays` ("Blowhorn analytics history days") is a cap in
+days, the way `ImageSizeInDesign` is a cap in bytes: how far back from today a
+history read may show, never how much is kept or written. `BlowhornAnalyticsReports`
+and `BlowhornAnalyticsRollup` are capabilities, the first for report export
+(scheduled delivery where `quantity` is `2`) and the second for totals across
+every seat of the workspace. The window, the totals read and the answers that
+carry them are in [analytics-history-contract.md](analytics-history-contract.md#the-plan-window).
 
 ## Consumers
 

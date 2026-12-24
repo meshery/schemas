@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	core "github.com/meshery/schemas/models/core"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	connectionv1beta3 "github.com/meshery/schemas/models/v1beta3/connection"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
@@ -226,7 +227,7 @@ type SystemMessageResponse struct {
 type SystemSessionSync struct {
 	// K8sConfig Kubernetes contexts currently tracked by the Meshery server.
 	K8sConfig            *[]SystemSessionSyncK8sContext `json:"k8sConfig,omitempty" yaml:"k8sConfig,omitempty"`
-	AdditionalProperties map[string]interface{}         `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{}         `json:"-" yaml:",inline"`
 }
 
 // SystemSessionSyncK8sContext Kubernetes context tracked by Meshery.
@@ -273,6 +274,9 @@ type SystemVersion struct {
 	// Version Meshery Cloud deployment version.
 	Version *string `json:"version,omitempty" yaml:"version,omitempty"`
 }
+
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
 
 // Getter for additional properties for SystemSessionSync. Returns the specified
 // element and whether it was found
@@ -340,4 +344,10 @@ func (a SystemSessionSync) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(object)
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a SystemSessionSync) MarshalYAML() (interface{}, error) {
+	type yamlFields SystemSessionSync
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

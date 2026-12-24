@@ -211,21 +211,28 @@ cannot silently hide unchecked operations; only a spec that loads and carries
 | `getOrgs` | v1beta2/organization | `GET /api/identity/orgs` | `account:read` |
 | `getDesktopConnectionsOfOrganization` | v1beta3/connection | `GET /api/integrations/connections/desktop` | `connections:read` |
 | `listFollowerHistory` | v1beta3/analytics_history | `GET /api/analytics/follower-history` | `analytics:read` |
+| `listMetricSubjects` | v1beta3/metric_subject | `GET /api/analytics/metric-subjects` | `analytics:read` |
+| `listMetricDefinitions` | v1beta3/metric_definition | `GET /api/analytics/metric-definitions` | `analytics:read` |
+| `listActivities` | v1beta3/activity | `GET /api/analytics/activities` | `analytics:read` |
+| `listMetricRollups` | v1beta3/metric_rollup | `GET /api/analytics/metric-rollups` | `analytics:read` |
+| `listMetricTotals` | v1beta3/metric_total | `GET /api/analytics/metric-totals` | `analytics:read` |
 | `listActivityMetrics` | v1beta3/activity_metrics | `GET /api/analytics/activity-metrics` | `analytics:read` |
 | `listFollowerMetrics` | v1beta3/follower_metrics | `GET /api/analytics/follower-metrics` | `analytics:read` |
 | `listContentMetrics` | v1beta3/content_metrics | `GET /api/analytics/content-metrics` | `analytics:read` |
 | `listFollowerDemographics` | v1beta3/follower_demographics | `GET /api/analytics/follower-demographics` | `analytics:read` |
 | `getActivityResult` | v1beta3/activity_result | `GET /api/analytics/activity-results/{contentItemId}` | `analytics:read` |
 | `listRuns` | v1beta3/run_record | `GET /api/events/runs` | `events:read` |
+| `getRunSummary` | v1beta3/run_record | `GET /api/analytics/runs/summary` | `events:read` |
+| `listRunKinds` | v1beta3/run_record | `GET /api/analytics/run-kinds` | `events:read` |
 | `getEntitlementSummary` | v1beta3/plan | `GET /api/entitlement/summary` | `account:read` |
 
 The schedule tools write one schedule: its action is a schedulable command,
 its `params` have a typed layout with a server-assigned `rowNumber`, a one-time
 schedule with `runAt` now is the run-now path, `dryRun` rehearses, and
 `status` `cancelled` cancels (with the Cancel schedule key). When the plan has
-publish approval, a write by an AI app that adds or re-arms an ad-hoc
-engagement schedule that is not a dry run answers `403`; a cancel, pause or
-disable never does. The contract is [schedule-contract.md](schedule-contract.md).
+publish approval, a write that adds or re-arms a live ad-hoc engagement
+schedule (not a dry run) answers `403` without the Decide Content Item
+Approvals key; a cancel, pause or disable never does. The contract is [schedule-contract.md](schedule-contract.md).
 The four organization controls are in
 [schedule-pause-contract.md](schedule-pause-contract.md).
 
@@ -241,12 +248,13 @@ contract is [chrome-profile-mapping-contract.md](chrome-profile-mapping-contract
 
 The analytics reads (`listFollowerHistory`, `listActivityMetrics`,
 `listFollowerMetrics`, `listContentMetrics`, `listFollowerDemographics`), the
-run history (`listRuns`) and the activity result of one content item
-(`getActivityResult`) answer typed, cursor-paged rows over the analytics
+run history (`listRuns`), its summary (`getRunSummary`) and the run kinds
+present (`listRunKinds`), and the activity result of one content item
+(`getActivityResult`) answer typed rows and figures over the analytics
 ledgers and the run records, and `getEntitlementSummary` answers what the
 plan allows and how much of it is in use; their contract is
-[analytics-contract.md](analytics-contract.md). `listRuns` is under
-`events:read` because it reads events; its `organization` scope needs Edit
+[analytics-contract.md](analytics-contract.md). The run reads are under
+`events:read` because they read events; their `organization` scope needs Edit
 Organization, which no scope carries, so an AI app reads its person's own
 runs. `listLedgerEntries` stays un-annotated: its free `ledger` argument would
 also reach contact ledgers.
@@ -258,9 +266,11 @@ of the queue and keep it) are the only tools that write content items (the
 media asset tools write files, never a post). They never publish and never
 approve. The client that runs the queue posts an item only when both gates
 are open: its `data.approved` is true (marked ready, a content value the AI app
-may set itself) and its typed `approved` is true (no hold). Whether an AI
-app's write is held follows the organization's plan: when the plan has
-publish approval, an inherited policy resolves to required, and the write
+may set itself) and its typed `approved` is true (no hold). Whether a write
+is held follows the organization's plan and the writer's key: when the plan has
+publish approval and the writer lacks Decide Content Item Approvals (read in the
+session organization, narrowed by the token's scopes), an inherited policy
+resolves to required, and the write
 lands with `approved` false and a pending `content_item_approval` request that
 only a person holding Decide Content Item Approvals decides in the app
 (`approveRequest` carries no `x-mcp`, and no scope carries that key);
@@ -310,9 +320,9 @@ The rules the schema states and a test pins:
   and changes nothing. A client should always send it; `updateContentItem`
   keeps it optional because people's writers share the payload, and
   `updateContentItemFields` requires it.
-- A per-organization daily limit of 100 items created by AI apps per UTC day
-  (counted by `createdByClient`) answers `429` on `insertContentItem`, which
-  declares it (every operation declares the shared `429` for rate limits).
+- The organization's plan limit of content items created per UTC day (the
+  `ContentItemsPerDay` quantity, counting every create whoever made it) answers
+  `429` on `insertContentItem` once a positive quantity is reached; a plan that does not list the feature or lists it with quantity `0` answers the plan-miss `403`. The operation declares the `429` (every operation declares the shared `429` for rate limits).
 - All four accept `X-Current-Orgid`. Where more than one organization
   qualifies and none is named, the `409` carries the
   `OrganizationSelectionRequiredError` body: `insertContentItem` adds it to the
@@ -357,6 +367,8 @@ never carry `x-mcp`, with the reason:
 | `approveRequest`, `denyRequest` | Deciding a request is a human act in the app, so an AI app can never approve or deny its own work. Rule 48 refuses them too. |
 | `patchOrgPreferences` | It also writes branding and links and is role gated, so no scope keychain can bound it. |
 | `updateOrg` | It rewrites the whole organization and is role gated, so no scope keychain can bound it. |
+| `getBlowhornDesktopShell`, `listBlowhornDesktopActivity` | Desktop aggregates whose parts need keys of several scope keychains (and, for the shell, list members' email addresses), so no single scope can bound them; each part is already a tool on its own route ([blowhorn-desktop-contract.md](blowhorn-desktop-contract.md)). |
+| `getBlowhornDesktopRevision` | A desktop cache revalidation token; it answers no record data a model could use. |
 
 Every DELETE is refused by Rule 48 as well; retracting a content item and
 cancelling a schedule are state changes (POST or PUT), never a delete.
@@ -394,6 +406,7 @@ too: a token without a read scope cannot call that read.
 | `approvals:read` | Request View | View Requests |
 | `analytics:read` | Analytics View | View Ledger Entries (Workflow Management / Ledgers) |
 | `controls:write` | Control Edit | Pause schedules, Stop schedules |
+| `platforms:read` | Platform Read | Read Reddit (Workflow Management / Platforms) |
 
 Keys added for these scopes, all in `build/permissions.csv` and pinned by ID in
 `validation/oauth_scope_grants_test.go`:
@@ -404,12 +417,28 @@ Keys added for these scopes, all in `build/permissions.csv` and pinned by ID in
 | Cancel schedule (Workflow Management / Schedules) | `WorkflowManagementCancelSchedule` | members | Schedule Edit |
 | Stop schedules (Workflow Management / Schedules) | `WorkflowManagementStopSchedules` | Org Admin | Control Edit |
 | View Ledger Entries (Workflow Management / Ledgers) | `WorkflowManagementViewLedgerEntries` | members | Analytics View |
+| Read Reddit (Workflow Management / Platforms) | `WorkflowManagementReadReddit` | members | Platform Read |
 
 Retract and cancel are state changes, never deletes: a retracted item leaves
 the posting queue and stays readable, and a cancelled schedule never runs
 again and stays readable. Pause schedules moved from `schedule:write` to
 `controls:write`, so a token that may edit one schedule cannot halt every
 schedule of the organization; no route checked it before the move.
+
+**Reading Reddit is one key.** Read Reddit decides whether Reddit is read,
+for an AI app and a person alike, attended or not: there is no other rule and
+no per-schedule flag. The key sits in the Platform Read keychain, the scope
+`platforms:read`, whose consent line says it lets the holder read Reddit
+through the person's signed-in browser. Adding a key to Platform Read later
+would widen every existing `platforms:read` grant beyond the consent line, so
+it needs its own decision. Every member role holds the key as shipped; an
+organization changes that by editing the roles' keychains, and a connection
+narrows it by the scopes it was granted, like any other key. Creating or
+arming a `watch` schedule whose `platform` is `reddit`, `all` or omitted (it reads as
+`all`), and claiming
+one, needs Read Reddit (`docs/schedule-contract.md`, "The keyword watch").
+No operation is annotated with `platforms:read` yet: Cloud checks the key on
+the schedule writes and the claim, and a token holds it through the scope.
 
 Each scope's description is the consent line a person reads before granting
 it. It is written once per scope, the same text in `build/oauth-scopes.json`
@@ -461,8 +490,9 @@ the ones Cloud checks once it keys them: View Connections, View Events, View
 Plans (for `getFeaturesByOrganization`), View Profile (for `getUser` and
 `getOrgs`), View Workspace, View Profiles and View
 Ledger Entries (for the ledger reads and the analytics reads). The analytics
-reads, `listRuns` and `getEntitlementSummary` are new routes, declared with
-their key (View Ledger Entries, View Events and View Plans) from the start. Until Cloud keys them (decision 12, U9 step S4), a token
+reads, `listRuns`, `getRunSummary`, `listRunKinds` and `getEntitlementSummary`
+are new routes, declared with their key (View Ledger Entries, View Events and
+View Plans) from the start. Until Cloud keys them (decision 12, U9 step S4), a token
 scoped to the matching scope is refused outright with 403 on those routes:
 layer5io/meshery-cloud#6369 installs a default-deny gate, so a scoped token on
 a route that makes no permission-key decision is refused there. The mention
@@ -565,12 +595,15 @@ organization.
 ## `Idempotency-Key`
 
 `components.parameters.idempotencyKey` in `v1beta2/core/api.yml` is an
-optional header on `insertContentItem` and `createSchedule`. The server keeps
+optional header on `insertContentItem`, `createSchedule` and `createScheduleClaim`. The server keeps
 the organization, the user, the key, a hash of the request and the final
 response for 24 hours. Only a final response that is not a `5xx` is stored:
 
 - the same key with the same request hash returns the stored response and
-  creates nothing again;
+  creates nothing again. For `createScheduleClaim` a successful first call stores
+  its `201`, so the claim it carries is a snapshot of that moment: it may since
+  have been renewed, released or expired, and `getScheduleById` reads the live
+  claim;
 - the same key with a different request hash answers `422` and creates nothing;
 - a retry with the same key that arrives while the first request with that key
   is still being processed answers `409` and creates nothing; once the first
@@ -613,9 +646,10 @@ in-flight case by that `code`.
   other `409`: `row_number_taken` for a `rowNumber` a live item holds. The
   in-flight code is distinct from it.
 
-Both operations declare the `422` and the `409` responses. A test pins that
-only those two operations declare the header, that both declare the `409`, and
-that the in-flight code is declared on both and is distinct from the permanent
+All three operations declare the `422` and the `409` responses; the
+`createScheduleClaim` `409` is `ScheduleClaimConflict`. A test pins that only
+those three operations declare the header, that each declares the `409`, and
+that the in-flight code is declared on each and is distinct from the permanent
 insert codes.
 
 ## Tool errors
@@ -631,7 +665,7 @@ content; `remedy` is the next step. The other fields appear when they apply:
 | --- | --- |
 | `httpStatus`, `errorCode` | The call reached a route: its status, and its MeshKit code when it named one (component-scoped; branch on `code`). |
 | `retryAfterSeconds`, `retryAt` | `rate_limited` or `cap_reached`, when the route said when to retry. |
-| `scope` | `insufficient_scope`: the scope the token lacks. |
+| `scope` | `insufficient_scope`: the scope the token lacks. A `reddit` or `all` watch write refused for want of Read Reddit names `platforms:read`. A claim is not a tool call, so its refusal is the claim route's own `403`, not a tool error. |
 | `choices` | `organization_selection_required`: the organizations to choose from, each an `OrganizationSelectionChoice` (the 409 body's). |
 | `planRequirement` | `plan_required`: the organization's plan does not include what the call needs. The same `PlanRequirement` as the 403 body's `planRequirement` ([feature entitlement contract](feature-entitlement-contract.md#a-plan-miss-explains-itself)): the feature in human terms, the organization's current plans, the plans that include it, where the plan is changed and which roles may change it. A model tells its person exactly that, and that an organization admin makes the change, rather than retrying. |
 

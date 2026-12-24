@@ -22,7 +22,7 @@ Within a given API version / resource version, every element has exactly one cor
 | URL path segments | kebab-case, plural nouns | `/api/role-holders`, `/api/workspaces` | ~~`/api/roleHolders`~~ |
 | URL path params + ID-like query params | `camelCase + Id` | `{orgId}`, `?userId=…`, `?workspaceId=…` | ~~`{orgID}`~~, ~~`{org_id}`~~, ~~`?workspace_id=…`~~ |
 | Shared pagination/search/sort/filter query params | `camelCase` | `?page=…`, `?pageSize=…`, `?search=…`, `?order=…`, `?filter=…` | ~~`?pagesize=…`~~, ~~`?page_size=…`~~ |
-| `operationId` | lower camelCase verbNoun | `getAllRoles`, `createWorkspace`, `getWorkspaces` | ~~`GetAllRoles`~~, ~~`get_all_roles`~~ |
+| `operationId` | lower camelCase verbNoun and globally unique across active constructs | `getAllRoles`, `createWorkspace`, `getWorkspaces` | ~~`GetAllRoles`~~, ~~`get_all_roles`~~, duplicated IDs |
 | TypeScript property / RTK arg | camelCase | `response.userId`, `queryArg.orgId` | ~~`response.user_id`~~, ~~`queryArg.orgID`~~ |
 | Go type names | PascalCase (generated) | `Connection`, `KeychainPayload` | - |
 | TypeScript type names | PascalCase (generated) | `Connection`, `KeychainPayload` | - |
@@ -34,6 +34,8 @@ Within a given API version / resource version, every element has exactly one cor
 **Typing an existing free-form blob keeps its published keys.** When a property that was a free-form object (`type: object`, `additionalProperties: true`) gets declared keys, the keys already stored in it are published wire values, and they keep their spelling even when that is snake_case or holds spaces. Recasing them would split every stored row from every new one, which is a partial casing migration. Example: the content item's `data` (`ContentItemData`) keeps the posting client's `message_text`, `promote_on` and `extra["Approved by"]` ([content item contract](content-item-contract.md#the-data-blob)). A key that is new to the blob, with no stored rows, follows the camelCase rule.
 
 **A typed read over a stored record value answers the construct's camelCase.** The record-value constructs (the analytics ledger values and the run record, [analytics-contract.md](analytics-contract.md)) were published camelCase while the posting client stores their values in its own snake_case column names inside an opaque ledger value or event metadata, which no published operation answered. The typed reads are their first wire, so they answer the published camelCase and the server maps the stored names (`reading_date` to `readingDate`) and reads either spelling. This is not a partial migration: no published response carried the snake_case keys.
+
+**A version bump that recases keys still reads the old keys where old documents are stored.** A newer type embedded in a stored document, such as the v1beta2 model and v1beta3 connection inside every design component, decodes the older spellings (`connection_id`, `user_id`, `created_at`) as well as the current ones and writes only the current ones, so an old document keeps its values when it is decoded and saved. See [reading keys an earlier version spelled differently](schema-authoring-reference.md#reading-keys-an-earlier-version-spelled-differently).
 
 **Existing enum wire values are compatibility-sensitive.** Use lowercase for newly introduced enum literals, but do not recase published enum values in-place within the same API version. The validator exempts legacy enum values that already exist on the baseline branch.
 

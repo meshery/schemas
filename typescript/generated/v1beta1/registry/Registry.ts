@@ -4232,7 +4232,7 @@ export interface components {
                      * @default no
                      * @enum {string}
                      */
-                    ghost: "yes" | "no";
+                    ghost?: "yes" | "no";
                     /** @description The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
                     activeBgColor?: string;
                     /** @description The opacity of the active background indicator. Selector needs to be *core*. */

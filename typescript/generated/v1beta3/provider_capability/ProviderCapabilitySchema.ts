@@ -100,7 +100,7 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                 "schema": {
                   "$schema": "http://json-schema.org/draft-07/schema#",
                   "title": "Provider Capability Schema",
-                  "description": "The remote provider's capabilities document. Existing fields describe the\nprovider and its extensions; `contractVersion` and `membership` let a\nnative client gate on the provider's contract and on its organization\nmembership after authenticating; `compatibility` tells a client that\nnamed itself whether its version is still accepted, and `session`\ndescribes the authenticated caller's roles, plan, entitlements and\npermission keys. New fields arrive only with a new `contractVersion`\n(1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to\n`session`).\n",
+                  "description": "The remote provider's capabilities document. Existing fields describe the\nprovider and its extensions; `contractVersion` and `membership` let a\nnative client gate on the provider's contract and on its organization\nmembership after authenticating; `compatibility` tells a client that\nnamed itself whether its version is still accepted, and `session`\ndescribes the authenticated caller's roles, plan, entitlements and\npermission keys. New fields arrive only with a new `contractVersion`\n(1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to\n`session`; 1.3 adds `usageEndpoint`). `diagnosticsEndpoint` and\n`supportEndpoint` are served under 1.2.\n",
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
@@ -561,7 +561,13 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                                   "BlowhornPlatformSlack",
                                   "BlowhornPlatformBluesky",
                                   "BlowhornPlatformGitHub",
-                                  "BlowhornPlatformBlog"
+                                  "BlowhornPlatformBlog",
+                                  "SchedulesPerDay",
+                                  "ContentItemsPerDay",
+                                  "PendingMediaUploadsPerMember",
+                                  "BlowhornAnalyticsHistoryDays",
+                                  "BlowhornAnalyticsReports",
+                                  "BlowhornAnalyticsRollup"
                                 ],
                                 "x-enumDescriptions": {
                                   "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -581,7 +587,13 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                                   "BlowhornPlatformSlack": "The client may publish to Slack; granted when quantity is greater than 0.",
                                   "BlowhornPlatformBluesky": "The client may publish to Bluesky; granted when quantity is greater than 0.",
                                   "BlowhornPlatformGitHub": "The client may publish to GitHub; granted when quantity is greater than 0.",
-                                  "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0."
+                                  "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0.",
+                                  "SchedulesPerDay": "Maximum number of schedules an organization may create per UTC day, counting every create since UTC midnight (deleted schedules included) by whoever made it; 999999999999 is unlimited.",
+                                  "ContentItemsPerDay": "Maximum number of content items an organization may create per UTC day, counting every create since UTC midnight (deleted items included) by whoever made it; 999999999999 is unlimited.",
+                                  "PendingMediaUploadsPerMember": "Maximum number of pending media uploads a member may hold in an organization at once, counting those started by any caller acting for the member; 999999999999 is unlimited.",
+                                  "BlowhornAnalyticsHistoryDays": "Maximum number of days, counted back from today, of analytics history the organization may see on a read; 999999999999 is unlimited. It limits what is shown, never what is kept or written.",
+                                  "BlowhornAnalyticsReports": "The client may export analytics reports; granted when quantity is greater than 0, and scheduled delivery where quantity is 2.",
+                                  "BlowhornAnalyticsRollup": "The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0."
                                 },
                                 "x-enumTitles": {
                                   "ComponentsInDesign": "Components per design",
@@ -601,7 +613,13 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                                   "BlowhornPlatformSlack": "Blowhorn publishing to Slack",
                                   "BlowhornPlatformBluesky": "Blowhorn publishing to Bluesky",
                                   "BlowhornPlatformGitHub": "Blowhorn publishing to GitHub",
-                                  "BlowhornPlatformBlog": "Blowhorn publishing to a blog"
+                                  "BlowhornPlatformBlog": "Blowhorn publishing to a blog",
+                                  "SchedulesPerDay": "Schedules created per day",
+                                  "ContentItemsPerDay": "Content items created per day",
+                                  "PendingMediaUploadsPerMember": "Pending media uploads per member",
+                                  "BlowhornAnalyticsHistoryDays": "Blowhorn analytics history days",
+                                  "BlowhornAnalyticsReports": "Blowhorn analytics reports",
+                                  "BlowhornAnalyticsRollup": "Blowhorn workspace analytics"
                                 }
                               },
                               "quantity": {
@@ -686,6 +704,24 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                         }
                       }
                     },
+                    "diagnosticsEndpoint": {
+                      "type": "string",
+                      "description": "Path that accepts anonymous failure diagnostics, for example `/api/diagnostics/failures` (`v1beta1/diagnostics`). Absent when the provider does not serve it.\n",
+                      "maxLength": 1024,
+                      "pattern": "^/([^/\\\\\\s][^\\\\\\s]*)?$"
+                    },
+                    "supportEndpoint": {
+                      "type": "string",
+                      "description": "Path that accepts anonymous support requests, for example `/api/support/anonymous` (`v1beta1/support`). Absent when the provider does not serve it.\n",
+                      "maxLength": 1024,
+                      "pattern": "^/([^/\\\\\\s][^\\\\\\s]*)?$"
+                    },
+                    "usageEndpoint": {
+                      "type": "string",
+                      "description": "Path that accepts anonymous link click counts, for example `/api/usage/link-clicks` (`v1beta1/usage`). Authenticated by the `X-Client-Key` pre-shared key alone. Absent when the provider does not serve it, and a client then sends no counts and keeps no queue for it. Added in contract 1.3. A path relative to the provider's base URL, never an absolute or protocol-relative URL: a client sends the `X-Client-Key` to it, so a client resolves it against the base URL it fetched the document from and sends the key nowhere else.\n",
+                      "maxLength": 1024,
+                      "pattern": "^/([^/\\\\\\s][^\\\\\\s]*)?$"
+                    },
                     "extensions": {
                       "type": "object",
                       "description": "Extension points; shape owned by the provider.",
@@ -763,7 +799,7 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
                   "required": [
                     "error"
                   ],
@@ -920,7 +956,7 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
           "application/json": {
             "schema": {
               "type": "object",
-              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
               "required": [
                 "error"
               ],
@@ -1139,7 +1175,7 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
       "ProviderCapability": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "title": "Provider Capability Schema",
-        "description": "The remote provider's capabilities document. Existing fields describe the\nprovider and its extensions; `contractVersion` and `membership` let a\nnative client gate on the provider's contract and on its organization\nmembership after authenticating; `compatibility` tells a client that\nnamed itself whether its version is still accepted, and `session`\ndescribes the authenticated caller's roles, plan, entitlements and\npermission keys. New fields arrive only with a new `contractVersion`\n(1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to\n`session`).\n",
+        "description": "The remote provider's capabilities document. Existing fields describe the\nprovider and its extensions; `contractVersion` and `membership` let a\nnative client gate on the provider's contract and on its organization\nmembership after authenticating; `compatibility` tells a client that\nnamed itself whether its version is still accepted, and `session`\ndescribes the authenticated caller's roles, plan, entitlements and\npermission keys. New fields arrive only with a new `contractVersion`\n(1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to\n`session`; 1.3 adds `usageEndpoint`). `diagnosticsEndpoint` and\n`supportEndpoint` are served under 1.2.\n",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -1600,7 +1636,13 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                         "BlowhornPlatformSlack",
                         "BlowhornPlatformBluesky",
                         "BlowhornPlatformGitHub",
-                        "BlowhornPlatformBlog"
+                        "BlowhornPlatformBlog",
+                        "SchedulesPerDay",
+                        "ContentItemsPerDay",
+                        "PendingMediaUploadsPerMember",
+                        "BlowhornAnalyticsHistoryDays",
+                        "BlowhornAnalyticsReports",
+                        "BlowhornAnalyticsRollup"
                       ],
                       "x-enumDescriptions": {
                         "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -1620,7 +1662,13 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                         "BlowhornPlatformSlack": "The client may publish to Slack; granted when quantity is greater than 0.",
                         "BlowhornPlatformBluesky": "The client may publish to Bluesky; granted when quantity is greater than 0.",
                         "BlowhornPlatformGitHub": "The client may publish to GitHub; granted when quantity is greater than 0.",
-                        "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0."
+                        "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0.",
+                        "SchedulesPerDay": "Maximum number of schedules an organization may create per UTC day, counting every create since UTC midnight (deleted schedules included) by whoever made it; 999999999999 is unlimited.",
+                        "ContentItemsPerDay": "Maximum number of content items an organization may create per UTC day, counting every create since UTC midnight (deleted items included) by whoever made it; 999999999999 is unlimited.",
+                        "PendingMediaUploadsPerMember": "Maximum number of pending media uploads a member may hold in an organization at once, counting those started by any caller acting for the member; 999999999999 is unlimited.",
+                        "BlowhornAnalyticsHistoryDays": "Maximum number of days, counted back from today, of analytics history the organization may see on a read; 999999999999 is unlimited. It limits what is shown, never what is kept or written.",
+                        "BlowhornAnalyticsReports": "The client may export analytics reports; granted when quantity is greater than 0, and scheduled delivery where quantity is 2.",
+                        "BlowhornAnalyticsRollup": "The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0."
                       },
                       "x-enumTitles": {
                         "ComponentsInDesign": "Components per design",
@@ -1640,7 +1688,13 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                         "BlowhornPlatformSlack": "Blowhorn publishing to Slack",
                         "BlowhornPlatformBluesky": "Blowhorn publishing to Bluesky",
                         "BlowhornPlatformGitHub": "Blowhorn publishing to GitHub",
-                        "BlowhornPlatformBlog": "Blowhorn publishing to a blog"
+                        "BlowhornPlatformBlog": "Blowhorn publishing to a blog",
+                        "SchedulesPerDay": "Schedules created per day",
+                        "ContentItemsPerDay": "Content items created per day",
+                        "PendingMediaUploadsPerMember": "Pending media uploads per member",
+                        "BlowhornAnalyticsHistoryDays": "Blowhorn analytics history days",
+                        "BlowhornAnalyticsReports": "Blowhorn analytics reports",
+                        "BlowhornAnalyticsRollup": "Blowhorn workspace analytics"
                       }
                     },
                     "quantity": {
@@ -1724,6 +1778,24 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                 }
               }
             }
+          },
+          "diagnosticsEndpoint": {
+            "type": "string",
+            "description": "Path that accepts anonymous failure diagnostics, for example `/api/diagnostics/failures` (`v1beta1/diagnostics`). Absent when the provider does not serve it.\n",
+            "maxLength": 1024,
+            "pattern": "^/([^/\\\\\\s][^\\\\\\s]*)?$"
+          },
+          "supportEndpoint": {
+            "type": "string",
+            "description": "Path that accepts anonymous support requests, for example `/api/support/anonymous` (`v1beta1/support`). Absent when the provider does not serve it.\n",
+            "maxLength": 1024,
+            "pattern": "^/([^/\\\\\\s][^\\\\\\s]*)?$"
+          },
+          "usageEndpoint": {
+            "type": "string",
+            "description": "Path that accepts anonymous link click counts, for example `/api/usage/link-clicks` (`v1beta1/usage`). Authenticated by the `X-Client-Key` pre-shared key alone. Absent when the provider does not serve it, and a client then sends no counts and keeps no queue for it. Added in contract 1.3. A path relative to the provider's base URL, never an absolute or protocol-relative URL: a client sends the `X-Client-Key` to it, so a client resolves it against the base URL it fetched the document from and sends the key nowhere else.\n",
+            "maxLength": 1024,
+            "pattern": "^/([^/\\\\\\s][^\\\\\\s]*)?$"
           },
           "extensions": {
             "type": "object",
@@ -2293,7 +2365,13 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                     "BlowhornPlatformSlack",
                     "BlowhornPlatformBluesky",
                     "BlowhornPlatformGitHub",
-                    "BlowhornPlatformBlog"
+                    "BlowhornPlatformBlog",
+                    "SchedulesPerDay",
+                    "ContentItemsPerDay",
+                    "PendingMediaUploadsPerMember",
+                    "BlowhornAnalyticsHistoryDays",
+                    "BlowhornAnalyticsReports",
+                    "BlowhornAnalyticsRollup"
                   ],
                   "x-enumDescriptions": {
                     "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -2313,7 +2391,13 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                     "BlowhornPlatformSlack": "The client may publish to Slack; granted when quantity is greater than 0.",
                     "BlowhornPlatformBluesky": "The client may publish to Bluesky; granted when quantity is greater than 0.",
                     "BlowhornPlatformGitHub": "The client may publish to GitHub; granted when quantity is greater than 0.",
-                    "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0."
+                    "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0.",
+                    "SchedulesPerDay": "Maximum number of schedules an organization may create per UTC day, counting every create since UTC midnight (deleted schedules included) by whoever made it; 999999999999 is unlimited.",
+                    "ContentItemsPerDay": "Maximum number of content items an organization may create per UTC day, counting every create since UTC midnight (deleted items included) by whoever made it; 999999999999 is unlimited.",
+                    "PendingMediaUploadsPerMember": "Maximum number of pending media uploads a member may hold in an organization at once, counting those started by any caller acting for the member; 999999999999 is unlimited.",
+                    "BlowhornAnalyticsHistoryDays": "Maximum number of days, counted back from today, of analytics history the organization may see on a read; 999999999999 is unlimited. It limits what is shown, never what is kept or written.",
+                    "BlowhornAnalyticsReports": "The client may export analytics reports; granted when quantity is greater than 0, and scheduled delivery where quantity is 2.",
+                    "BlowhornAnalyticsRollup": "The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0."
                   },
                   "x-enumTitles": {
                     "ComponentsInDesign": "Components per design",
@@ -2333,7 +2417,13 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                     "BlowhornPlatformSlack": "Blowhorn publishing to Slack",
                     "BlowhornPlatformBluesky": "Blowhorn publishing to Bluesky",
                     "BlowhornPlatformGitHub": "Blowhorn publishing to GitHub",
-                    "BlowhornPlatformBlog": "Blowhorn publishing to a blog"
+                    "BlowhornPlatformBlog": "Blowhorn publishing to a blog",
+                    "SchedulesPerDay": "Schedules created per day",
+                    "ContentItemsPerDay": "Content items created per day",
+                    "PendingMediaUploadsPerMember": "Pending media uploads per member",
+                    "BlowhornAnalyticsHistoryDays": "Blowhorn analytics history days",
+                    "BlowhornAnalyticsReports": "Blowhorn analytics reports",
+                    "BlowhornAnalyticsRollup": "Blowhorn workspace analytics"
                   }
                 },
                 "quantity": {

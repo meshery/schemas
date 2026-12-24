@@ -25,9 +25,10 @@ info:
     `inherit` or absent inherits from higher-level settings, hierarchy defined
     in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until
     the upstream policies exist, `inherit` or absent resolves by the
-    organization's plan: to `required` for a write by an AI app (an OAuth
-    client) when the plan has publish approval, and to `not_required` for
-    every other write. The posting client posts an item only when its
+    organization's plan: to `required` when the plan has publish approval and
+    the writer lacks Decide Content Item Approvals (read in the session
+    organization and narrowed by the token's scopes, like any key), and to
+    `not_required` otherwise. The posting client posts an item only when its
     `data.approved` is true (marked ready) and its `approved` is true (no
     hold), so a hold is the second gate, never the only one (the two-gate
     rule in docs/content-item-contract.md).
@@ -89,10 +90,16 @@ paths:
         case-insensitively. An `X-Current-Orgid` that is not a UUID answers
         400. A `threadId` query parameter is not part of this operation; a
         server ignores it like any unknown query parameter.
+        Optional keyset paging (`cursor` and `limit`, docs/http-api-design.md)
+        orders rows by `rowNumber ASC, id ASC` and returns `nextCursor`;
+        omitting both keeps offset paging unchanged. Combining `cursor` or
+        `limit` with `page`, `pageSize`, `pagesize`, or `order` answers 400.
       parameters:
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
         - $ref: "#/components/parameters/pagesize"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
         - $ref: "#/components/parameters/search"
         - $ref: "#/components/parameters/order"
         - name: profile
@@ -112,7 +119,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -134,7 +141,7 @@ paths:
         title: Add a content item to the queue
         scope: content:write
         description: >-
-          Adds one planned post to the organization's queue. Whether a person's approval follows depends on the organization's plan, so show the person the exact content and get their yes before calling; in the result, `approved` false means the item is held for a person's decision and `approvalRequired` says whether approval applies to it. Send `profile`, the id of one of the organization's profiles, and `data`: `platform` (linkedin, x, reddit, hn, slack, bluesky, github or youtube), `message_text`, and what the platform needs of `title`, `destination`, `encoded_post`, `image_url`, `video_url`, `gdrive_link`, `amplify` and `comment_on`; `promote_on` (an RFC 3339 time) holds it until then. It posts only when both gates are open: `data.approved` is true (marked ready; leave it out to keep a draft) and no hold is open (`approved` is true). When the organization's plan has publish approval, the item lands held, with `approved` false and a pending approval request that only a person decides in the app (no tool can approve or deny); otherwise it lands with no hold, and a ready item posts at the next posting run. Never send `date_promoted`, `promotion_link` or `extra["Approved by"]`: the posting client and people record them, and a value from an AI app answers 400. Send `idempotencyKey` so a retry is safe: the same key with the same request returns the first result and creates nothing again, and the same key with a different request answers 422. The organization's AI apps may create 100 items per UTC day in all; past that the call answers 429 until midnight UTC. An `approvalPolicy` of `required` or `not_required` answers 403 for an AI app, so omit it. An unknown field, a value outside its type, a `profile` that names no profile of the organization or an `X-Current-Orgid` that is not a UUID answers 400.
+          Adds one planned post to the organization's queue. Whether a person's approval follows depends on the organization's plan, so show the person the exact content and get their yes before calling; in the result, `approved` false means the item is held for a person's decision and `approvalRequired` says whether approval applies to it. Send `profile`, the id of one of the organization's profiles, and `data`: `platform` (linkedin, x, reddit, hn, slack, bluesky, github or youtube), `message_text`, and what the platform needs of `title`, `destination`, `encoded_post`, `image_url`, `video_url`, `gdrive_link`, `amplify` and `comment_on`; `promote_on` (an RFC 3339 time) holds it until then. It posts only when both gates are open: `data.approved` is true (marked ready; leave it out to keep a draft) and no hold is open (`approved` is true). When the organization's plan has publish approval and you lack Decide Content Item Approvals (an AI app's token never carries it), the item lands held, with `approved` false and a pending approval request that only a person decides in the app (no tool can approve or deny); otherwise it lands with no hold, and a ready item posts at the next posting run. Never send `date_promoted`, `promotion_link` or `extra["Approved by"]`: the posting client and people record them, and a value from an AI app answers 400. Send `idempotencyKey` so a retry is safe: the same key with the same request returns the first result and creates nothing again, and the same key with a different request answers 422. The plan limits items created per UTC day, counting every create, deleted ones included, whoever made it; past a positive quantity the call answers 429 until midnight UTC; quantity 0 answers 403. An `approvalPolicy` of `required` or `not_required` answers 403 without Decide Content Item Approvals, so omit it. An unknown field, a value outside its type, a `profile` that names no profile of the organization or an `X-Current-Orgid` that is not a UUID answers 400.
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
         - $ref: "#/components/parameters/currentOrgId"
@@ -178,10 +185,15 @@ paths:
         Deleting an asset afterwards does not check content item
         references, so the posting client still checks readiness when the
         item posts.
-        An AI app's inserts count against a cap of 100 items per
-        organization per UTC day (items whose `createdByClient` is set,
-        deleted ones included); an insert past it answers 429 with a
-        `Retry-After` that reaches the next midnight UTC.
+        The organization's plan limits how many content items may be
+        created per UTC day (the `ContentItemsPerDay` quantity). Every
+        create since 00:00 UTC counts, deleted items included, whoever made
+        it; when the quantity is above 0, an insert once the count has
+        reached it answers 429 with a `Retry-After` that reaches the next
+        midnight UTC. A plan that does not list the feature or lists it with
+        quantity 0 answers the plan-miss 403 instead. No
+        permission key lifts it. `createdByClient` is provenance only and
+        takes no part in the count.
         The optional `Idempotency-Key` header makes the insert safe to
         retry: within 24 hours the same key with the same request hash
         returns the first response without inserting again, and the same
@@ -208,8 +220,9 @@ paths:
         pending `content_item_approval` request; when it is not required the
         server sets `approved` true and opens no request. Interim: until the
         upstream policies exist, inherit resolves by the organization's plan:
-        to required for a write by an AI app when the plan has publish
-        approval, and to not required for every other write.
+        to required when the plan has publish approval and the writer lacks
+        Decide Content Item Approvals (narrowed by the token's scopes), and
+        to not required otherwise.
         `approved` is never in the payload (docs/content-item-contract.md,
         Approval policy).
       requestBody:
@@ -228,9 +241,23 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
-          $ref: "#/components/responses/403"
+          description: >-
+            Forbidden - the caller lacks the Create Content Item key, or sent
+            an `approvalPolicy` of `required` or `not_required` without
+            Decide Content Item Approvals. Nothing is inserted. When the
+            organization's plan does not list `ContentItemsPerDay` or lists it
+            with `quantity` `0`, the
+            refusal is a plan miss: a `MeshkitError` body that carries
+            `planRequirement`.
+          content:
+            application/json:
+              schema:
+                $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+            text/plain:
+              schema:
+                type: string
         "404":
           $ref: "#/components/responses/404"
         "409":
@@ -268,7 +295,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -290,7 +317,7 @@ paths:
         title: Edit a content item
         scope: content:write
         description: >-
-          Replaces the fields it sends of the content item with the given ID. Whether a person's approval follows depends on the organization's plan, so show the person the exact content and get their yes before calling; in the result, `approved` false means the item is held for a person's decision and `approvalRequired` says whether approval applies to it. A sent `data` replaces the whole blob: read the item first and send every key back, or use `updateContentItemFields` to change only some keys. `data` takes the keys `insertContentItem` lists (`platform`, `message_text`, `title`, `destination`, `encoded_post`, `promote_on`, `approved`, the media links, `amplify`, `comment_on`, `extra`). Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. A retry of a call that succeeded also answers 409, because the fingerprint changed, so it never applies twice: read the item again and check whether the change is there. The item posts only when both gates are open: `data.approved` is true (marked ready) and no hold is open (`approved` is true). Set `data.approved` to true to mark it ready, or to false to take it back to a draft. A content edit checks the hold again: the item is held, with `approved` false and a new pending approval request that only a person decides in the app (no tool can approve or deny), when a person set its stored approval policy to `required`, or when it inherits and the organization's plan has publish approval. Otherwise an approved item stays approved and no request opens. An edit never lifts a hold: a held item stays held, with a fresh request for the new content. Send `date_promoted`, `promotion_link` and `extra["Approved by"]` back exactly as read: an AI app that changes or drops one gets 400. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it or send the stored value. An unknown field, a value outside its type or an `X-Current-Orgid` that is not a UUID answers 400.
+          Replaces the fields it sends of the content item with the given ID. Whether a person's approval follows depends on the organization's plan, so show the person the exact content and get their yes before calling; in the result, `approved` false means the item is held for a person's decision and `approvalRequired` says whether approval applies to it. A sent `data` replaces the whole blob: read the item first and send every key back, or use `updateContentItemFields` to change only some keys. `data` takes the keys `insertContentItem` lists (`platform`, `message_text`, `title`, `destination`, `encoded_post`, `promote_on`, `approved`, the media links, `amplify`, `comment_on`, `extra`). Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. A retry of a call that succeeded also answers 409, because the fingerprint changed, so it never applies twice: read the item again and check whether the change is there. The item posts only when both gates are open: `data.approved` is true (marked ready) and no hold is open (`approved` is true). Set `data.approved` to true to mark it ready, or to false to take it back to a draft. A content edit checks the hold again: the item is held, with `approved` false and a new pending approval request that only a person decides in the app (no tool can approve or deny), when its stored approval policy is `required`, or when it inherits, the organization's plan has publish approval and you lack Decide Content Item Approvals. Otherwise an approved item stays approved. An edit never lifts a hold; a held item stays held with a fresh request. Send `date_promoted`, `promotion_link` and `extra["Approved by"]` back exactly as read: an AI app that changes or drops one gets 400. An `approvalPolicy` that differs from the stored one answers 403 without Decide Content Item Approvals, so omit it or send the stored value. An unknown field, a value outside its type or an `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Conditionally updates the content item. When
         `expectedFingerprint` is supplied and stale, the update is
@@ -329,8 +356,9 @@ paths:
         content re-resolves its effective approval in the same transaction,
         with the same rule as insert: the `approvalPolicy` the update stores,
         then the higher-level settings (interim: `inherit` or absent resolves
-        by the organization's plan, to `required` for a write by an AI app
-        when the plan has publish approval and to `not_required` otherwise). It records `approvalRequired` and
+        by the organization's plan, to `required` when the plan has publish
+        approval and the writer lacks Decide Content Item Approvals, narrowed
+        by the token's scopes, and to `not_required` otherwise). It records `approvalRequired` and
         `approvalPolicySource` again. Content is `profile`, `rowNumber`,
         `data` (without the server-owned `Approved?` mirror and the result
         and record keys) and `mediaAssetIds`, compared with the stored
@@ -390,7 +418,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -427,7 +455,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -451,7 +479,7 @@ paths:
         title: Change some fields of a content item
         scope: content:write
         description: >-
-          Changes some fields of the content item with the given ID and keeps the rest. Whether a person's approval follows depends on the organization's plan, so show the person the exact content and get their yes before calling; in the result, `approved` false means the item is held for a person's decision and `approvalRequired` says whether approval applies to it. Each `data` key you send replaces that key and every other stored key is kept; inside `data.extra` the same holds one level down. A key sent as null is removed (any key but `platform`). `profile`, `rowNumber`, `mediaAssetIds` and `approvalPolicy` are replaced when sent and kept when omitted. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. A retry of a call that succeeded also answers 409, because the fingerprint changed, so it never applies twice: read the item again and check whether the change is there. To mark an item ready send `data` with `approved` true; it posts only once no hold is open too (`approved` is true). The result counts as an edit the way `updateContentItem` does: when a person set the item's approval policy to `required`, or it inherits and the organization's plan has publish approval, a content edit holds it, with `approved` false and a pending approval request that only a person decides in the app (no tool can approve or deny). An edit never lifts a hold. `date_promoted`, `promotion_link` and `extra["Approved by"]` are recorded by the posting client and people: an AI app that changes one gets 400. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it. An unknown field, a value outside its type or an `X-Current-Orgid` that is not a UUID answers 400.
+          Changes some fields of the content item with the given ID and keeps the rest. Whether a person's approval follows depends on the organization's plan, so show the person the exact content and get their yes before calling; in the result, `approved` false means the item is held for a person's decision and `approvalRequired` says whether approval applies to it. Each `data` key you send replaces that key and every other stored key is kept; inside `data.extra` the same holds one level down. A key sent as null is removed (any key but `platform`). `profile`, `rowNumber`, `mediaAssetIds` and `approvalPolicy` are replaced when sent and kept when omitted. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. A retry of a call that succeeded also answers 409, because the fingerprint changed, so it never applies twice: read the item again and check whether the change is there. To mark an item ready send `data` with `approved` true; it posts only once no hold is open too (`approved` is true). The result counts as an edit the way `updateContentItem` does: when a person set the item's approval policy to `required`, or it inherits, the organization's plan has publish approval and you lack Decide Content Item Approvals, a content edit holds it, with `approved` false and a pending approval request that only a person decides in the app (no tool can approve or deny). An edit never lifts a hold. `date_promoted`, `promotion_link` and `extra["Approved by"]` are recorded by the posting client and people: an AI app that changes one gets 400. An `approvalPolicy` that differs from the stored one answers 403 without Decide Content Item Approvals, so omit it. An unknown field, a value outside its type or an `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Conditionally merges the sent fields into the content item. It is
         `updateContentItem` with merge semantics, and every rule of that
@@ -493,7 +521,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -576,7 +604,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -592,7 +620,7 @@ components:
   securitySchemes:
     jwt:
       type: http
-      scheme: Bearer [REDACTED]
+      scheme: bearer
       bearerFormat: JWT
 
   responses:
@@ -602,8 +630,6 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/422"
     400:
       $ref: "../../v1beta2/core/api.yml#/components/responses/400"
-    401:
-      $ref: "../../v1beta2/core/api.yml#/components/responses/401"
     404:
       $ref: "../../v1beta2/core/api.yml#/components/responses/404"
     403:
@@ -652,6 +678,8 @@ components:
               - $ref: "#/components/schemas/ContentItemInsertConflict"
               - $ref: "../../v1beta2/core/api.yml#/components/schemas/IdempotencyKeyInFlightError"
               - $ref: "../../v1beta2/core/api.yml#/components/schemas/OrganizationSelectionRequiredError"
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
     MeshkitError429:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
     500:
@@ -679,6 +707,10 @@ components:
       required: true
       schema:
         $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+    cursor:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/cursor"
+    limit:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/limit"
     page:
       $ref: "../../v1beta2/core/api.yml#/components/parameters/page"
     pageSize:
@@ -804,8 +836,9 @@ components:
             is accepted, and an omitted value on update keeps the stored one and is
             never refused. An AI app token never carries that key. Interim: until
             the upstream policies exist, `inherit` or absent resolves by the
-            organization's plan (to `required` for a write by an AI app when
-            the plan has publish approval, to `not_required` otherwise), and
+            organization's plan (to `required` when the plan has publish
+            approval and the writer lacks Decide Content Item Approvals,
+            narrowed by the token's scopes, to `not_required` otherwise), and
             the item's approval source is `item` for an explicit value or
             `fallback` for `inherit` or absent.
           x-oapi-codegen-extra-tags:
@@ -1112,11 +1145,17 @@ components:
     ContentItemPlatform:
       type: string
       description: |
-        The platform an item posts to, in every spelling the posting client
-        reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-        use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-        the posting run does not publish to: such an item stays queued and
-        is refused at posting time. Lower case only.
+        The platform an item posts to: the platforms the posting client
+        publishes to, each spelled once in canonical lower case. Bluesky is
+        `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+        `layer5` and `meshery` name blog platforms the posting run does not
+        publish to: such an item stays queued and is refused at posting time.
+        The enum lists only these canonical values, which generated clients
+        and the hosted MCP server send. Matching is case-insensitive: on
+        create, replace and merge the server accepts a listed platform in
+        any case, and `bsky`, and stores the canonical value (lowercased,
+        `bsky` as `bluesky`); a stored value is answered in that form. An
+        unknown platform is refused with 400.
       enum:
         - linkedin
         - x
@@ -1125,7 +1164,6 @@ components:
         - hn
         - slack
         - bluesky
-        - bsky
         - github
         - youtube
         - layer5
@@ -1138,7 +1176,6 @@ components:
         - ContentItemPlatformHn
         - ContentItemPlatformSlack
         - ContentItemPlatformBluesky
-        - ContentItemPlatformBsky
         - ContentItemPlatformGithub
         - ContentItemPlatformYoutube
         - ContentItemPlatformLayer5
@@ -1163,9 +1200,10 @@ components:
         `approved`; this value only says whether approval is needed.
         Interim: until the upstream platform, workspace and profile policies
         exist, `inherit` and an absent value resolve with approval source
-        `fallback`, by the organization's plan: to `required` for a write by
-        an AI app (an OAuth client) when the plan has publish approval, and to
-        `not_required` for every other write, a person's write included. The
+        `fallback`, by the organization's plan: to `required` when the plan has
+        publish approval and the writer lacks Decide Content Item Approvals
+        (read in the session organization, narrowed by the token's scopes),
+        and to `not_required` otherwise, a person holding the key included. The
         user preference `agentsActWithoutApproval` is not consulted during the
         interim.
       enum:
@@ -1219,3 +1257,11 @@ components:
             $ref: "#/components/schemas/ContentItem"
             x-go-type: ContentItem
           description: Content items included on this page of results.
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: >-
+            Opaque keyset cursor for the next page when paged with `cursor` or
+            `limit`. Send it back unchanged as `cursor` with the same filters;
+            null or omitted on the last cursor page, and omitted in offset mode.
