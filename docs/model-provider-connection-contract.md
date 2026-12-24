@@ -185,8 +185,8 @@ as old as `verifiedAt`.
 | Value | Meaning |
 | --- | --- |
 | `ok` | At least 10% of each reported limit remains |
-| `low` | Less than 10% of the request limit or of the token limit remains |
-| `exhausted` | Nothing remains |
+| `low` | Less than 10% of the request limit or of the token limit remains, and no reported limit is used up |
+| `exhausted` | Any reported limit has nothing left, even when another has capacity |
 | `unknown` | The provider does not report it |
 
 `quota.source` says where it was read: `provider_headers`, `provider_error` or
@@ -200,11 +200,12 @@ treat it as `valid` or `ok`.
 
 `warnings` is on the verification, on the generate result and on the stored
 connection. A warning never makes a call fail: a generate call that succeeds
-while capacity is low answers `200` with the warning.
+while capacity is low, or that uses up the last of it, answers `200` with the
+warning.
 
 | `code` | Raised when |
 | --- | --- |
-| `quota_nearing_limit` | `quota.state` is `low` |
+| `quota_nearing_limit` | `quota.state` is `low` or `exhausted` |
 | `credential_expiring` | `credentialState` is `expiring` |
 
 Later versions may add codes, so a client ignores one it does not know.

@@ -654,8 +654,9 @@ components:
     ModelProviderQuotaState:
       type: string
       description: >-
-        How much capacity is left. `low` means less than 10% of the request
-        limit or of the token limit remains. `exhausted` means none does.
+        How much capacity is left. `exhausted` means any reported limit has
+        nothing left, even when another has capacity. Otherwise `low` means
+        less than 10% of the request limit or of the token limit remains.
         `unknown` means the provider does not report it, and must never be
         shown or treated as healthy.
       enum:
@@ -737,9 +738,9 @@ components:
       type: string
       description: >-
         What the warning is about. `quota_nearing_limit` is raised when the
-        quota `state` is `low`, and `credential_expiring` when the credential
-        state is `expiring`. Later versions may add codes, so a client ignores
-        one it does not know.
+        quota `state` is `low` or `exhausted`, and `credential_expiring` when
+        the credential state is `expiring`. Later versions may add codes, so a
+        client ignores one it does not know.
       enum:
         - quota_nearing_limit
         - credential_expiring
@@ -751,7 +752,7 @@ components:
     ModelProviderWarning:
       type: object
       additionalProperties: false
-      description: Something that will stop the connection from working soon. It never makes a call fail.
+      description: Something that stops the connection from working, now or soon. It never makes a call fail.
       required:
         - code
       properties:

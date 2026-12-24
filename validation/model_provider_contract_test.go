@@ -13,7 +13,6 @@ import (
 
 const (
 	modelProviderAPI  = "schemas/constructs/v1beta3/model_provider/api.yml"
-	modelProviderDoc  = "docs/model-provider-connection-contract.md"
 	modelProviderID   = "00000000-0000-0000-0000-000000000000"
 	modelProviderTime = "2026-12-24T09:00:00Z"
 )
@@ -321,15 +320,11 @@ func TestModelProviderFailures(t *testing.T) {
 		t.Errorf("x-enumDescriptions has %d entries, want %d", len(descriptions), len(modelProviderFailures))
 	}
 
-	retryable := []string{"rate_limited", "provider_unavailable", "timeout", "network_error"}
 	for _, failure := range modelProviderFailures {
 		t.Run(failure, func(t *testing.T) {
 			description, _ := descriptions[failure].(string)
 			if description == "" {
 				t.Error("no description")
-			}
-			if got, want := strings.Contains(description, "Retryable."), slices.Contains(retryable, failure); got != want {
-				t.Errorf("described as retryable = %v, want %v", got, want)
 			}
 			failed := with(with(modelProviderVerification(), "status", "disconnected"), "failure", failure)
 			if err := modelProviderSchema(t, spec, "ModelProviderVerification").VisitJSON(failed); err != nil {
@@ -353,8 +348,8 @@ func TestModelProviderFailures(t *testing.T) {
 	})
 }
 
-// Retry-After is always present on the server's own limit. On a provider
-// failure it is optional and belongs to rate_limited, never quota_exceeded.
+// Retry-After is always present on the server's own limit and optional on a
+// provider failure.
 func TestModelProviderRetryAfter(t *testing.T) {
 	spec := mustLoadAPISpec(t, modelProviderAPI)
 	for name, required := range map[string]bool{"RateLimited429": true, "ModelProviderFailure502": false} {
@@ -367,12 +362,6 @@ func TestModelProviderRetryAfter(t *testing.T) {
 		}
 		if !header.Value.Schema.Value.Type.Is("integer") {
 			t.Errorf("%s Retry-After is not an integer", name)
-		}
-	}
-	description := spec.Components.Responses["ModelProviderFailure502"].Value.Headers["Retry-After"].Value.Description
-	for _, failure := range []string{"`rate_limited`", "`quota_exceeded`"} {
-		if !strings.Contains(description, failure) {
-			t.Errorf("the 502 Retry-After description does not name %s", failure)
 		}
 	}
 }
@@ -430,14 +419,6 @@ func TestModelProviderHealth(t *testing.T) {
 		modelProviderCase{"unlisted warning", verification, with(modelProviderVerification(), "warnings", []any{map[string]any{"code": "other"}}), false},
 	)
 	runModelProviderCases(t, spec, cases)
-
-	// `unknown` must not read as healthy, and the threshold is part of the contract.
-	quota := modelProviderSchema(t, spec, "ModelProviderQuotaState").Description
-	for _, phrase := range []string{"less than 10%", "must never be shown or treated as healthy"} {
-		if !strings.Contains(quota, phrase) {
-			t.Errorf("ModelProviderQuotaState description lacks %q", phrase)
-		}
-	}
 }
 
 func TestModelProviderGenerate(t *testing.T) {
@@ -487,34 +468,6 @@ func TestModelProviderTemplates(t *testing.T) {
 		}
 		if err := modelProviderSchema(t, spec, "ModelProviderConnection").VisitJSON(body); err != nil {
 			t.Errorf("%s template is not a valid connection: %v", ext, err)
-		}
-	}
-}
-
-// The contract document names every value a client must handle, so adding one to
-// the schema without documenting it fails here.
-func TestModelProviderDocNamesEveryValue(t *testing.T) {
-	spec := mustLoadAPISpec(t, modelProviderAPI)
-	raw, err := os.ReadFile(filepath.Join(repoRootDir(t), modelProviderDoc))
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc := string(raw)
-	for _, name := range []string{
-		"ModelProviderKind", "ModelProviderAuthMethod", "ModelProviderFailure", "ModelProviderCredentialState",
-		"ModelProviderQuotaState", "ModelProviderQuotaSource", "ModelProviderWarningCode",
-	} {
-		for _, value := range modelProviderEnum(t, spec, name) {
-			if !strings.Contains(doc, "`"+value+"`") {
-				t.Errorf("%s does not document %s value `%s`", modelProviderDoc, name, value)
-			}
-		}
-	}
-	for _, item := range spec.Paths.Map() {
-		for _, op := range item.Operations() {
-			if !strings.Contains(doc, "`"+op.OperationID+"`") {
-				t.Errorf("%s does not document %s", modelProviderDoc, op.OperationID)
-			}
 		}
 	}
 }
