@@ -15,7 +15,7 @@ export interface paths {
         put?: never;
         /**
          * Submit a failure diagnostic
-         * @description Accepts a small, anonymous, redacted diagnostic of a client-side failure, so maintainers learn about it before anyone writes in. Authentication is a per-client-kind, per-release-channel pre-shared key in the X-Client-Key header (a speed bump plus a revocation handle, not a strong secret: the key ships in the app and can be extracted). A signed-in caller may use its bearer token instead; then the organization is attached, and only then. The server enforces a body cap, strict decoding (unknown fields are rejected), rate limits, server-side re-redaction, and a 90-day retention on stored rows. Served by Layer5 Cloud (meshery-cloud #6330); see the downstream desktop diagnostics issue #771.
+         * @description Accepts a small, anonymous, redacted diagnostic of a client-side failure, so maintainers learn about it before anyone writes in. Authentication is a per-client-kind, per-release-channel pre-shared key in the X-Client-Key header (a speed bump plus a revocation handle, not a strong secret: the key ships in the app and can be extracted). A signed-in caller may use its bearer token instead; then the organization is attached, and only then. The server enforces a body cap, strict decoding (unknown fields are rejected), rate limits, server-side re-redaction, and a 90-day retention on stored rows. A second POST with the same diagnosticId is an update, not a conflict: the stored report keeps everything from its first send, takes the larger count and the later occurredAt (a delayed retry of an earlier send never moves either backwards), and the server answers 200 with the same body as the 201. A client sends the first occurrence at once and later occurrences as one daily total this way. A repeat is applied only when it matches the stored report's client.kind and, when the stored report carries one, its installId and, when the stored report was sent signed in and so carries an organization, the caller's organization (a repeat with none is refused); otherwise the server answers 409 and changes nothing, so a reused id cannot move another report's count or occurredAt. A report sent with the client key alone carries no organization, so the organization is not compared for it. A 409 is final: the client drops that send and does not retry it. Served by Layer5 Cloud (meshery-cloud #6330), which must implement the repeat merge before any app sends a repeat; see the downstream desktop diagnostics issue #771.
          */
         post: operations["submitFailureDiagnostic"];
         delete?: never;
@@ -99,10 +99,10 @@ export interface components {
             failure: {
                 /**
                  * Surface
-                 * @description Where the failure first became visible to the person.
+                 * @description Where the failure first became visible to the person. `extension` is the Chrome extension and `cli` is a terminal command. Cloud must accept a surface before any app sends it; an older Cloud answers 400 to one it does not know.
                  * @enum {string}
                  */
-                surface: "tray" | "popover" | "console" | "service";
+                surface: "tray" | "popover" | "console" | "service" | "extension" | "cli";
                 /**
                  * Cause
                  * @description Stable machine-readable name for the cause. Deliberately a patterned string, not a closed enum: new failure causes are named by the client over time, and a closed enum would make the server reject reports carrying a cause it does not know yet. Consumers must treat an unknown cause as opaque, never as an error. Known causes today are the desktop engine's StoreUnavailable.cause names: unavailable, not_configured, incomplete, bad_setting, config_unreadable, tunnel_refused, tunnel_silent, tunnel_off, not_postgres, auth_rejected, host_not_permitted, database_missing, timeout, version_unreadable, ledger_unreadable, schema_behind, schema_ahead, schema_edited, no_organization, unknown_organization, plus other named causes as clients add them.
@@ -123,6 +123,49 @@ export interface components {
                  * @description How many scheduled ticks the failure skipped, when the failure interrupted scheduled work.
                  */
                 ticksSkipped: number;
+                /**
+                 * Failure Context
+                 * @description Optional, closed description of where the failure happened. Every field is optional and none is free text: each is an enum, a pattern or a range. The patterns check spelling and length, not where a value came from, so a client must build command and platform from its own fixed lists and never from user input. A client sends only the fields that apply to the failure. It is advisory: the server stores it as sent and does not check it against the surface, so a pair that does not fit (for example surface cli with an extensionVersion) is kept, and counted for the product management report instead of rejected.
+                 */
+                context?: {
+                    /**
+                     * Command
+                     * @description Short lowercase name of the command or operation that failed, for example `publish` or `diagnostics`. A client takes it from its own list of commands, never from its arguments.
+                     */
+                    command?: string;
+                    /**
+                     * Platform
+                     * @description Short lowercase name of the social platform the failure concerned, for example `linkedin`. A client takes it from its own list of platforms, never from an account.
+                     */
+                    platform?: string;
+                    /**
+                     * Driver
+                     * @description How the browser was driven: the Chrome extension or the DevTools protocol.
+                     * @enum {string}
+                     */
+                    driver?: "extension" | "cdp";
+                    /**
+                     * Route
+                     * @description Whether the work went through a platform API or through the browser.
+                     * @enum {string}
+                     */
+                    route?: "api" | "browser";
+                    /**
+                     * Exit Code
+                     * @description Exit code of the command, when the failure ended one.
+                     */
+                    exitCode?: number;
+                    /**
+                     * Extension Version
+                     * @description Chrome extension version, dotted numbers only, for example 1.4.2.
+                     */
+                    extensionVersion?: string;
+                    /**
+                     * Browser Major Version
+                     * @description Chrome major version, for example 131.
+                     */
+                    browserMajor?: number;
+                };
             };
             /** Compatibility */
             compat: {
@@ -148,6 +191,52 @@ export interface components {
     responses: {
         /** @description Invalid request body or request param */
         MeshkitError400: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description The sentence the caller is shown. */
+                    error: string;
+                    /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                    code?: string;
+                    /**
+                     * @description MeshKit severity name. Omitted when MeshKit reports none.
+                     * @enum {string}
+                     */
+                    severity?: "emergency" | "alert" | "critical" | "fatal";
+                    /** @description MeshKit's probable causes of the error. */
+                    probableCause?: string[];
+                    /** @description MeshKit's suggested remediations for the error. */
+                    suggestedRemediation?: string[];
+                    /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                    planRequirement?: {
+                        /**
+                         * Format: uuid
+                         * @description The organization whose plan was checked, the acting organization of the call.
+                         */
+                        organizationId: string;
+                        /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                        feature?: string;
+                        /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                        featureTitle?: string;
+                        /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                        currentPlans: string[];
+                        /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                        eligiblePlans: string[];
+                        /**
+                         * Format: uri
+                         * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                         */
+                        upgradeUrl?: string;
+                        /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                        upgradeRoles: string[];
+                    };
+                };
+            };
+        };
+        /** @description Conflict */
+        MeshkitError409: {
             headers: {
                 [name: string]: unknown;
             };
@@ -431,10 +520,10 @@ export interface operations {
                     failure: {
                         /**
                          * Surface
-                         * @description Where the failure first became visible to the person.
+                         * @description Where the failure first became visible to the person. `extension` is the Chrome extension and `cli` is a terminal command. Cloud must accept a surface before any app sends it; an older Cloud answers 400 to one it does not know.
                          * @enum {string}
                          */
-                        surface: "tray" | "popover" | "console" | "service";
+                        surface: "tray" | "popover" | "console" | "service" | "extension" | "cli";
                         /**
                          * Cause
                          * @description Stable machine-readable name for the cause. Deliberately a patterned string, not a closed enum: new failure causes are named by the client over time, and a closed enum would make the server reject reports carrying a cause it does not know yet. Consumers must treat an unknown cause as opaque, never as an error. Known causes today are the desktop engine's StoreUnavailable.cause names: unavailable, not_configured, incomplete, bad_setting, config_unreadable, tunnel_refused, tunnel_silent, tunnel_off, not_postgres, auth_rejected, host_not_permitted, database_missing, timeout, version_unreadable, ledger_unreadable, schema_behind, schema_ahead, schema_edited, no_organization, unknown_organization, plus other named causes as clients add them.
@@ -455,6 +544,49 @@ export interface operations {
                          * @description How many scheduled ticks the failure skipped, when the failure interrupted scheduled work.
                          */
                         ticksSkipped: number;
+                        /**
+                         * Failure Context
+                         * @description Optional, closed description of where the failure happened. Every field is optional and none is free text: each is an enum, a pattern or a range. The patterns check spelling and length, not where a value came from, so a client must build command and platform from its own fixed lists and never from user input. A client sends only the fields that apply to the failure. It is advisory: the server stores it as sent and does not check it against the surface, so a pair that does not fit (for example surface cli with an extensionVersion) is kept, and counted for the product management report instead of rejected.
+                         */
+                        context?: {
+                            /**
+                             * Command
+                             * @description Short lowercase name of the command or operation that failed, for example `publish` or `diagnostics`. A client takes it from its own list of commands, never from its arguments.
+                             */
+                            command?: string;
+                            /**
+                             * Platform
+                             * @description Short lowercase name of the social platform the failure concerned, for example `linkedin`. A client takes it from its own list of platforms, never from an account.
+                             */
+                            platform?: string;
+                            /**
+                             * Driver
+                             * @description How the browser was driven: the Chrome extension or the DevTools protocol.
+                             * @enum {string}
+                             */
+                            driver?: "extension" | "cdp";
+                            /**
+                             * Route
+                             * @description Whether the work went through a platform API or through the browser.
+                             * @enum {string}
+                             */
+                            route?: "api" | "browser";
+                            /**
+                             * Exit Code
+                             * @description Exit code of the command, when the failure ended one.
+                             */
+                            exitCode?: number;
+                            /**
+                             * Extension Version
+                             * @description Chrome extension version, dotted numbers only, for example 1.4.2.
+                             */
+                            extensionVersion?: string;
+                            /**
+                             * Browser Major Version
+                             * @description Chrome major version, for example 131.
+                             */
+                            browserMajor?: number;
+                        };
                     };
                     /** Compatibility */
                     compat: {
@@ -479,6 +611,21 @@ export interface operations {
             };
         };
         responses: {
+            /** @description A report with this diagnosticId already existed; it kept the larger count and the later occurredAt, and nothing else changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description The stored diagnostic's id, the one the client sent.
+                         */
+                        diagnosticId: string;
+                    };
+                };
+            };
             /** @description Failure diagnostic stored */
             201: {
                 headers: {
@@ -549,6 +696,52 @@ export interface operations {
                     "application/json": {
                         /** @description The refusal, for example "Client key required for operation is invalid or missing". */
                         message: string;
+                    };
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
                     };
                 };
             };

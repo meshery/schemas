@@ -1,13 +1,13 @@
 package pattern
 
 import (
-	"math/big"
 	"reflect"
 	"strings"
 
 	"github.com/gofrs/uuid"
 	"github.com/meshery/meshkit/utils"
 	"github.com/meshery/schemas/models/conversion"
+	"github.com/meshery/schemas/models/core"
 	"github.com/meshery/schemas/models/v1alpha2"
 	"github.com/meshery/schemas/models/v1beta1"
 	"github.com/meshery/schemas/models/v1beta1/component"
@@ -170,10 +170,19 @@ func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, serv
 	cmp.Metadata = _compMetadata
 	cmp.Metadata.IsNamespaced = isNamespaced
 
-	pos, err := utils.MarshalAndUnmarshal[interface{}, position](extensionsMetadata["position"])
-	if err == nil {
-		cmp.Styles.Position.X, _ = big.NewFloat(pos.X).Float64()
-		cmp.Styles.Position.Y, _ = big.NewFloat(pos.Y).Float64()
+	pos, err := utils.MarshalAndUnmarshal[interface{}, *position](extensionsMetadata["position"])
+	if err == nil && pos != nil {
+		if cmp.Styles == nil {
+			cmp.Styles = &core.ComponentStyles{}
+		}
+		if cmp.Styles.Position == nil {
+			cmp.Styles.Position = &struct {
+				X float64 `json:"x" yaml:"x"`
+				Y float64 `json:"y" yaml:"y"`
+			}{}
+		}
+		cmp.Styles.Position.X = pos.X
+		cmp.Styles.Position.Y = pos.Y
 	}
 
 	cmp.Metadata.AdditionalProperties = make(map[string]interface{}, 0)

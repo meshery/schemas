@@ -10,7 +10,9 @@ reuses its client-key authentication.
 ## Constructs
 
 - `schemas/constructs/v1beta1/usage/api.yml` - `LinkClickBatchPayload`,
-  `LinkClickCount`, `POST /api/usage/link-clicks` (`submitLinkClickCounts`).
+  `LinkClickCount`, `POST /api/usage/link-clicks` (`submitLinkClickCounts`),
+  and the totals read `GET /api/usage/link-clicks/totals`
+  (`getLinkClickTotals`) with `LinkClickTotals` and `LinkClickLinkTotal`.
 - `schemas/constructs/v1beta3/provider_capability/provider_capability.yaml` -
   `usageEndpoint` on the capabilities document.
 
@@ -69,6 +71,16 @@ body cap (a worst-case valid batch is about 13 KB).
   There is no opt-out variant of the batch: a client with the anonymous
   usage statistics setting off sends no batch at all.
 
+## Product management report
+
+Cloud's product management report, which reads these counts to show which
+links and features people use, also carries a Cloud-side daily count of
+failure reports whose `failure.context` does not fit their surface (see
+[Surfaces, context and repeats](diagnostics-support-contract.md#surfaces-context-and-repeats)).
+It is read beside the link counts as a measure of user frustration and
+feature value. It adds no field to `LinkClickBatchPayload`, and the
+failure reports it counts are never joined to a link count.
+
 ## Authentication on POST /api/usage/link-clicks
 
 `security` lists one alternative: the `X-Client-Key` pre-shared key (per
@@ -115,8 +127,37 @@ new fields arrive with a new `contractVersion`: a provider that advertises
 `diagnosticsEndpoint` and `supportEndpoint` are served under contract 1.2
 and are declared beside `usageEndpoint`, because the document is closed.
 
+## Reading totals: GET /api/usage/link-clicks/totals
+
+`getLinkClickTotals` lets maintainers read what the counts add up to.
+
+- Security is the bearer token (`jwt`) alone. Only a provider administrator
+  may read it; every other caller, signed in or not, gets a 404 identical to
+  an unknown route, so the route's existence is not disclosed. A request with
+  no valid token is a 401.
+- Optional query `from` and `to` are UTC days (`YYYY-MM-DD`, inclusive). An
+  absent `from` starts at the earliest stored day, an absent `to` ends at
+  today (UTC). A malformed day, or `from` later than `to`, is a 400.
+- The 200 body is `LinkClickTotals`: `{from, to, clicks, computers, links}`.
+  `from` and `to` echo the range the server resolved. `links` holds one
+  `{linkId, clicks, computers}` per link with a click in the range.
+- Overall `computers` is `COUNT(DISTINCT install_id)` over the whole range and
+  every link. It is not the sum of the per-link `computers`: an install that
+  opened two links is one computer overall and one in each link. A consumer
+  never adds the per-link figures to get it.
+- The read returns no install id, organization or account, and the schema is
+  closed so none can be added silently.
+
+| Code | Meaning |
+| --- | --- |
+| 200 | `LinkClickTotals` |
+| 400 | MeshKit error: a malformed day, or `from` later than `to` |
+| 401 | No valid bearer token |
+| 404 | Not found, including a caller who is not a provider administrator |
+| 500 | MeshKit error |
+
 ## Serving status
 
-The schema is declared first. Cloud serves the route in a later step, and
+The schema is declared first. Cloud serves both routes in a later step, and
 the desktop client sends counts after that; both build against this
 contract.

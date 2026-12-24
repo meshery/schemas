@@ -226,8 +226,9 @@ post:
 A *server-generated* field (`id`, `createdAt`) is one the server fills in. A
 *server-owned* field is stronger: one the client must not be able to influence at
 all, because the value carries authority. `Environment.purpose` is the worked
-example - its privileged values designate an environment administrative, and
-resolvers of organization-level configuration trust that designation. Its
+example - its privileged values, `administrative` and `model-provider`, mark an
+environment the platform provisioned to hold organization-level configuration,
+and resolvers trust that designation. Its
 non-privileged value, `user`, is client-settable.
 
 Express it two ways, because each covers a different surface:
@@ -704,6 +705,9 @@ Notes:
   the schema name is too generic once un-scoped: Go names are qualified by their construct
   package (`connection.CoreKind`) but the TypeScript names are exported from the
   `@meshery/schemas` root, where `CoreKind` alone would not say what it is a kind *of*.
+- `x-enumTitles`, a name in human terms for each value, is emitted as a second constant,
+  `<TypeName>Titles`, when the enum also has `x-ts-const`. Generation fails when a value has no
+  title or a title has no value. `ModelProviderKind` (v1beta3 `model_provider`) uses it.
 - Output lands in `typescript/constants/`, **not** `typescript/generated/`.
   `build/generate-schema-dts.js` copies everything under `typescript/generated/` verbatim into
   `dist/` as `.d.ts`, which is only valid for type-only files. These files declare runtime

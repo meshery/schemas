@@ -1,10 +1,10 @@
 $schema: http://json-schema.org/draft-07/schema#
 title: Metric Daily Schema
 description: |
-  A subject's account figures for one day. Stored in `metric_daily`, keyed by (`organizationId`,
-  `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure: the keys it carries
-  are set and the others are kept. A write whose `readAt` is older than the row's only adds keys the row
-  lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.
+  A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by
+  (`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure
+  and by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older
+  than the row's only adds keys the row lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.
 type: object
 additionalProperties: false
 required:
@@ -121,3 +121,20 @@ properties:
     x-oapi-codegen-extra-tags:
       db: updated_at
     x-order: 10
+  topLists:
+    type: object
+    maxProperties: 10
+    x-go-type-skip-optional-pointer: true
+    x-go-type: core.Map
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    additionalProperties:
+      $ref: ../metric_definition/api.yml#/components/schemas/MetricTopList
+    description: >-
+      The day's ranked lists, keyed by the catalog's `key` of a `topList` figure.
+      A list that was not reported is absent.
+    x-oapi-codegen-extra-tags:
+      db: top_lists
+      json: "topLists,omitempty"
+    x-order: 11

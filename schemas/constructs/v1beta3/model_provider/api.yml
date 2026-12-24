@@ -1,0 +1,1187 @@
+openapi: 3.0.0
+info:
+  title: ModelProvider
+  description: >-
+    OpenAPI schema for bring-your-own-model. An organization registers its own
+    account with an AI model provider, and members generate text through it
+    without seeing the credential. The connections are kept on a
+    per-organization model-provider environment. The contract is
+    docs/model-provider-connection-contract.md.
+  version: v1beta3
+  contact:
+    name: Meshery Maintainers
+    email: maintainers@meshery.io
+    url: https://meshery.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+security:
+  - jwt: []
+
+tags:
+  - name: ModelProviders
+    description: Operations on an organization's own model-provider connections.
+
+paths:
+  /api/orgs/{orgId}/environments/model-provider:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - ModelProviders
+      operationId: getModelProviderEnvironment
+      summary: Get the model-provider environment
+      description: >-
+        Returns the organization's `model-provider` environment. A `404` is the
+        ordinary answer for an organization that has not set one up.
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+      responses:
+        "200":
+          description: The organization's model-provider environment.
+          content:
+            application/json:
+              schema:
+                $ref: ../environment/api.yml#/components/schemas/Environment
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/MeshkitError404"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - ModelProviders
+      operationId: createModelProviderEnvironment
+      summary: Create the model-provider environment
+      description: >-
+        Creates the environment that holds the organization's model-provider
+        connections, or returns the live one. The server sets its `purpose` to
+        `model-provider`; the request has no body, so a caller cannot choose it.
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+      responses:
+        "200":
+          description: The existing environment, when one has already been created.
+          content:
+            application/json:
+              schema:
+                $ref: ../environment/api.yml#/components/schemas/Environment
+        "201":
+          description: The created environment.
+          content:
+            application/json:
+              schema:
+                $ref: ../environment/api.yml#/components/schemas/Environment
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/MeshkitError404"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+    delete:
+      x-internal: ["cloud"]
+      tags:
+        - ModelProviders
+      operationId: deleteModelProviderEnvironment
+      summary: Delete the model-provider environment
+      description: >-
+        Deletes the environment together with every connection on it and their
+        stored credentials. The organization's identity providers and mail relay
+        are kept elsewhere and are not touched. Deleting when there is no
+        environment also answers `204`.
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+      responses:
+        "204":
+          description: The organization has no model-provider environment.
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/MeshkitError404"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+  /api/orgs/{orgId}/environments/model-provider/connections:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - ModelProviders
+      operationId: listModelProviderConnections
+      summary: List model-provider connections
+      description: >-
+        Returns every live connection of the organization, without credentials.
+        The list is not paged. It is empty when there is no environment.
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+      responses:
+        "200":
+          description: The organization's model-provider connections.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelProviderConnectionList"
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/MeshkitError404"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - ModelProviders
+      operationId: createModelProviderConnection
+      summary: Create a model-provider connection
+      description: >-
+        Stores a connection and its credential, creating the environment when the
+        organization has none. The provider is not called: the new connection is
+        `registered` until it is verified. An organization may have several
+        connections, also of the same kind; only the name must be unique.
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+      requestBody:
+        $ref: "#/components/requestBodies/modelProviderConnectionPayload"
+      responses:
+        "201":
+          description: The created connection.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelProviderConnection"
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/MeshkitError404"
+        "409":
+          $ref: "#/components/responses/NameConflict409"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+  /api/orgs/{orgId}/environments/model-provider/connections/{connectionId}:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - ModelProviders
+      operationId: getModelProviderConnection
+      summary: Get a model-provider connection
+      description: >-
+        Returns the connection with the result of its last verification, without
+        the credential.
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/connectionId"
+      responses:
+        "200":
+          description: The connection.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelProviderConnection"
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/MeshkitError404"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+    put:
+      x-internal: ["cloud"]
+      tags:
+        - ModelProviders
+      operationId: updateModelProviderConnection
+      summary: Update a model-provider connection
+      description: >-
+        Replaces the name, default model and base URL. An omitted `secret` keeps
+        the stored credential, except that a changed `baseUrl` requires `secret`
+        in the same request: without it the server answers `400` and changes
+        nothing, so that a stored credential is never sent to a new host.
+        Changing the base URL or the secret returns the connection to
+        `registered` and clears its last verification.
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/connectionId"
+      requestBody:
+        $ref: "#/components/requestBodies/modelProviderConnectionUpdatePayload"
+      responses:
+        "200":
+          description: The updated connection.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelProviderConnection"
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/MeshkitError404"
+        "409":
+          $ref: "#/components/responses/NameConflict409"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+    delete:
+      x-internal: ["cloud"]
+      tags:
+        - ModelProviders
+      operationId: deleteModelProviderConnection
+      summary: Delete a model-provider connection
+      description: >-
+        Deletes the connection and its stored credential. Its name can be used
+        again.
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/connectionId"
+      responses:
+        "204":
+          description: The connection was deleted.
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/MeshkitError404"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+  /api/orgs/{orgId}/environments/model-provider/connections/{connectionId}/verify:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - ModelProviders
+      operationId: verifyModelProviderConnection
+      summary: Verify a model-provider connection
+      description: >-
+        Calls the provider with the stored credential, records the result on the
+        connection and returns it. A provider that refuses the credential or
+        cannot be reached is a result, not an error: it answers `200` with a
+        `status` of `disconnected` and a `failure`. No text is generated.
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/connectionId"
+      responses:
+        "200":
+          description: The result of the verification.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelProviderVerification"
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/MeshkitError404"
+        "429":
+          $ref: "#/components/responses/RateLimited429"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+  /api/orgs/{orgId}/environments/model-provider/connections/{connectionId}/models:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - ModelProviders
+      operationId: listModelProviderConnectionModels
+      summary: List the models a connection offers
+      description: >-
+        Asks the provider which models the credential may use. The list is
+        advisory: a model that is not in it can still be saved as a default or
+        named in a generate call.
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/connectionId"
+      responses:
+        "200":
+          description: The models the provider listed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelProviderModelList"
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/MeshkitError404"
+        "429":
+          $ref: "#/components/responses/RateLimited429"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+        "502":
+          $ref: "#/components/responses/ModelProviderFailure502"
+  /api/orgs/{orgId}/environments/model-provider/generate:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - ModelProviders
+      operationId: generateModelProviderCompletion
+      summary: Generate text with a model-provider connection
+      description: >-
+        Sends the messages to the provider of the named connection and returns the
+        generated text in one response; nothing is streamed. It spends the
+        organization's own provider capacity, and it is not idempotent: sending
+        the request again spends again.
+
+        The server may retry a transient failure a bounded number of times on the
+        same connection. It never falls back to another connection, provider or
+        model: when the call fails, the caller gets the failure.
+
+        A `connectionId` that is not a live connection of this organization
+        answers `404`, whether or not it exists elsewhere.
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+      requestBody:
+        $ref: "#/components/requestBodies/modelProviderGeneratePayload"
+      responses:
+        "200":
+          description: The generated text.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelProviderGenerateResult"
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/MeshkitError404"
+        "413":
+          $ref: "#/components/responses/MeshkitError413"
+        "429":
+          $ref: "#/components/responses/RateLimited429"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+        "502":
+          $ref: "#/components/responses/ModelProviderFailure502"
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    MeshkitError400:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError400
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
+    MeshkitError403:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError403
+    MeshkitError404:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError404
+    MeshkitError500:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError500
+    NameConflict409:
+      description: >-
+        A live connection of the organization already has this name, compared
+        without case and without surrounding whitespace. Nothing was stored.
+      content:
+        application/json:
+          schema:
+            $ref: ../../v1beta2/core/api.yml#/components/schemas/MeshkitError
+    MeshkitError413:
+      description: The request body is larger than the server accepts. The provider was not called.
+      content:
+        application/json:
+          schema:
+            $ref: ../../v1beta2/core/api.yml#/components/schemas/MeshkitError
+    RateLimited429:
+      description: >-
+        The organization reached the server's own rate or concurrency limit for
+        these operations. The provider was not called. A provider's throttling
+        is never a `429`: it is the failure `rate_limited`.
+      headers:
+        Retry-After:
+          description: Number of seconds the caller must wait before retrying.
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            $ref: ../../v1beta2/core/api.yml#/components/schemas/MeshkitError
+    ModelProviderFailure502:
+      description: >-
+        The provider refused the call, failed or could not be reached. The body
+        says which in `failure`.
+      headers:
+        Retry-After:
+          description: >-
+            Number of seconds the provider asked to wait. Sent only when
+            `failure` is `rate_limited` and the provider gave a time. Never
+            sent with `quota_exceeded`.
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ModelProviderCallError"
+
+  parameters:
+    orgId:
+      name: orgId
+      in: path
+      description: Organization ID
+      required: true
+      schema:
+        $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    connectionId:
+      name: connectionId
+      in: path
+      description: >-
+        ID of the model-provider connection. An ID that is not a live
+        connection of this organization answers `404`, whether or not it exists
+        elsewhere.
+      required: true
+      schema:
+        $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+
+  requestBodies:
+    modelProviderConnectionPayload:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ModelProviderConnectionPayload"
+    modelProviderConnectionUpdatePayload:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ModelProviderConnectionUpdatePayload"
+    modelProviderGeneratePayload:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ModelProviderGeneratePayload"
+
+  schemas:
+    ModelProviderConnection:
+      $ref: "./model_provider.yaml"
+
+    ModelProviderKind:
+      type: string
+      description: >-
+        Which model provider a connection calls. `xai` is the one kind for xAI,
+        Grok and Cursor used through the same account; there is no `grok` or
+        `cursor` kind. `openai-compatible` is any public https endpoint that
+        speaks the OpenAI API, and is the only kind with a `baseUrl`.
+        `x-enumTitles` holds the name to show a person, and `x-auth-methods`
+        the credentials each kind supports.
+      enum:
+        - openai
+        - anthropic
+        - gemini
+        - xai
+        - meta
+        - openai-compatible
+      x-ts-const: ModelProviderKinds
+      x-enum-varnames:
+        - ModelProviderKindOpenai
+        - ModelProviderKindAnthropic
+        - ModelProviderKindGemini
+        - ModelProviderKindXai
+        - ModelProviderKindMeta
+        - ModelProviderKindOpenaiCompatible
+      x-enumTitles:
+        openai: OpenAI
+        anthropic: Anthropic
+        gemini: Google Gemini
+        xai: xAI (Grok, Cursor)
+        meta: Meta
+        openai-compatible: OpenAI-compatible endpoint
+      x-auth-methods:
+        openai: [api_key]
+        anthropic: [api_key]
+        gemini: [api_key, oauth]
+        xai: [api_key, oauth]
+        meta: [api_key]
+        openai-compatible: [api_key]
+
+    ModelProviderAuthMethod:
+      type: string
+      description: >-
+        Kind of credential a connection holds. `api_key` is a key the provider
+        issued, whether it draws on a subscription or is paid by use. `oauth`
+        is a sign-in to the provider account; it is reserved, and no operation
+        creates such a connection yet.
+      enum:
+        - api_key
+        - oauth
+      x-ts-const: ModelProviderAuthMethods
+      x-enum-varnames:
+        - ModelProviderAuthMethodAPIKey
+        - ModelProviderAuthMethodOauth
+
+    ModelProviderConnectionStatus:
+      type: string
+      description: >-
+        `registered` means never verified since the credential or base URL was
+        last set. `connected` means the last verification succeeded, and
+        `disconnected` that it did not. It describes that one verification; it
+        does not stop generate calls.
+      enum:
+        - registered
+        - connected
+        - disconnected
+      x-ts-const: ModelProviderConnectionStatuses
+      x-enum-varnames:
+        - ModelProviderConnectionStatusRegistered
+        - ModelProviderConnectionStatusConnected
+        - ModelProviderConnectionStatusDisconnected
+
+    ModelProviderVerificationStatus:
+      type: string
+      description: Result of one verification.
+      enum:
+        - connected
+        - disconnected
+      x-enum-varnames:
+        - ModelProviderVerificationStatusConnected
+        - ModelProviderVerificationStatusDisconnected
+
+    ModelProviderFailure:
+      type: string
+      description: >-
+        Why a call to the provider failed. Only `rate_limited`,
+        `provider_unavailable`, `timeout` and `network_error` are worth
+        retrying unchanged. `rate_limited` is short-window throttling;
+        `quota_exceeded` is no capacity left until someone acts or the quota
+        period ends, and never comes with a `Retry-After`.
+      enum:
+        - auth_invalid
+        - credential_expired
+        - credential_revoked
+        - permission_denied
+        - rate_limited
+        - quota_exceeded
+        - model_not_found
+        - invalid_request
+        - content_filtered
+        - context_length_exceeded
+        - provider_unavailable
+        - timeout
+        - network_error
+        - unknown
+      x-ts-const: ModelProviderFailures
+      x-enum-varnames:
+        - ModelProviderFailureAuthInvalid
+        - ModelProviderFailureCredentialExpired
+        - ModelProviderFailureCredentialRevoked
+        - ModelProviderFailurePermissionDenied
+        - ModelProviderFailureRateLimited
+        - ModelProviderFailureQuotaExceeded
+        - ModelProviderFailureModelNotFound
+        - ModelProviderFailureInvalidRequest
+        - ModelProviderFailureContentFiltered
+        - ModelProviderFailureContextLengthExceeded
+        - ModelProviderFailureProviderUnavailable
+        - ModelProviderFailureTimeout
+        - ModelProviderFailureNetworkError
+        - ModelProviderFailureUnknown
+      x-enumDescriptions:
+        auth_invalid: The provider does not accept the credential and does not say that it expired or was revoked.
+        credential_expired: The credential is past its lifetime, by the provider's answer or by `credentialExpiresAt`.
+        credential_revoked: The key, team or account is blocked, disabled or deleted.
+        permission_denied: The credential is valid but may not do this, such as use this model.
+        rate_limited: Too many requests or tokens in a short window. Retryable.
+        quota_exceeded: No capacity left, such as a spend cap, a billing stop or no credits.
+        model_not_found: The provider has no such model for this credential.
+        invalid_request: The provider refused the request as malformed or unsupported.
+        content_filtered: The provider's content policy stopped the request or the answer.
+        context_length_exceeded: The messages are longer than the model accepts.
+        provider_unavailable: The provider answered with a server error or said it is overloaded. Retryable.
+        timeout: The provider did not answer in time. Retryable.
+        network_error: The provider could not be reached. Retryable.
+        unknown: A failure that fits no other value.
+
+    ModelProviderCredentialState:
+      type: string
+      description: >-
+        What is known about the credential's lifetime. `unknown` means the
+        connection has not been verified yet or the provider gave no way to
+        tell, and must never be shown or treated as valid.
+      enum:
+        - valid
+        - expiring
+        - expired
+        - revoked
+        - unknown
+      x-ts-const: ModelProviderCredentialStates
+      x-enum-varnames:
+        - ModelProviderCredentialStateValid
+        - ModelProviderCredentialStateExpiring
+        - ModelProviderCredentialStateExpired
+        - ModelProviderCredentialStateRevoked
+        - ModelProviderCredentialStateUnknown
+
+    ModelProviderQuotaState:
+      type: string
+      description: >-
+        How much capacity is left. `exhausted` means any reported limit has
+        nothing left, even when another has capacity. Otherwise `low` means
+        less than 10% of the request limit or of the token limit remains.
+        `unknown` means the connection has not been verified yet or the
+        provider does not report it, and must never be shown or treated as
+        healthy.
+      enum:
+        - ok
+        - low
+        - exhausted
+        - unknown
+      x-ts-const: ModelProviderQuotaStates
+      x-enum-varnames:
+        - ModelProviderQuotaStateOk
+        - ModelProviderQuotaStateLow
+        - ModelProviderQuotaStateExhausted
+        - ModelProviderQuotaStateUnknown
+
+    ModelProviderQuotaSource:
+      type: string
+      description: >-
+        Where the quota was read: the provider's response headers, the
+        provider's error answer, or nowhere because the provider does not
+        expose it.
+      enum:
+        - provider_headers
+        - provider_error
+        - not_exposed
+      x-enum-varnames:
+        - ModelProviderQuotaSourceProviderHeaders
+        - ModelProviderQuotaSourceProviderError
+        - ModelProviderQuotaSourceNotExposed
+
+    ModelProviderQuota:
+      type: object
+      additionalProperties: false
+      description: >-
+        Capacity left with the provider. A figure the provider does not report
+        is omitted, never sent as zero. When the provider reports several
+        limits of one kind, the figures are those of the limit closest to
+        running out.
+      required:
+        - state
+        - source
+      properties:
+        state:
+          $ref: "#/components/schemas/ModelProviderQuotaState"
+          x-order: 1
+        source:
+          $ref: "#/components/schemas/ModelProviderQuotaSource"
+          x-order: 2
+        requestsRemaining:
+          type: integer
+          format: int64
+          description: Requests left in the current window.
+          minimum: 0
+          x-order: 3
+        requestsLimit:
+          type: integer
+          format: int64
+          description: Requests allowed in one window.
+          minimum: 0
+          x-order: 4
+        tokensRemaining:
+          type: integer
+          format: int64
+          description: Tokens left in the current window.
+          minimum: 0
+          x-order: 5
+        tokensLimit:
+          type: integer
+          format: int64
+          description: Tokens allowed in one window.
+          minimum: 0
+          x-order: 6
+        resetAt:
+          type: string
+          format: date-time
+          description: Time the capacity is next restored.
+          x-order: 7
+
+    ModelProviderWarningCode:
+      type: string
+      description: >-
+        What the warning is about. `quota_nearing_limit` is raised when the
+        quota `state` is `low` or `exhausted`, and `credential_expiring` when
+        the credential state is `expiring`. Later versions may add codes, so a
+        client ignores one it does not know.
+      enum:
+        - quota_nearing_limit
+        - credential_expiring
+      x-ts-const: ModelProviderWarningCodes
+      x-enum-varnames:
+        - ModelProviderWarningCodeQuotaNearingLimit
+        - ModelProviderWarningCodeCredentialExpiring
+
+    ModelProviderWarning:
+      type: object
+      additionalProperties: false
+      description: Something that stops the connection from working, now or soon. It never makes a call fail.
+      required:
+        - code
+      properties:
+        code:
+          $ref: "#/components/schemas/ModelProviderWarningCode"
+          x-order: 1
+
+    ModelProviderConnectionPayload:
+      type: object
+      additionalProperties: false
+      description: The client-settable fields of a new connection.
+      required:
+        - name
+        - kind
+        - defaultModel
+        - secret
+      properties:
+        name:
+          type: string
+          description: >-
+            Name of the connection. Surrounding whitespace is removed. It must
+            be unique among the organization's live connections, compared
+            without case.
+          minLength: 1
+          maxLength: 255
+          pattern: '\S'
+          x-order: 1
+        kind:
+          $ref: "#/components/schemas/ModelProviderKind"
+          x-order: 2
+        defaultModel:
+          type: string
+          description: >-
+            Model used when a generate call names none. Free-form: it is not
+            checked against the provider's list.
+          minLength: 1
+          maxLength: 255
+          pattern: '\S'
+          x-order: 3
+        baseUrl:
+          type: string
+          format: uri
+          description: >-
+            Base URL of the endpoint, `https` only and publicly reachable, with
+            no user name, query or fragment. Required when `kind` is
+            `openai-compatible` and refused with `400` for every other kind;
+            the server enforces this, the schema does not.
+          maxLength: 2048
+          pattern: '^https://[^/\s@?#]+(/[^\s?#]*)?$'
+          x-go-name: BaseURL
+          x-order: 4
+        secret:
+          type: string
+          description: >-
+            The API key. Write-only: no response carries it, masked or not. The
+            placeholder `***` is refused.
+          minLength: 1
+          maxLength: 4096
+          not:
+            enum: ["***"]
+          x-order: 5
+
+    ModelProviderConnectionUpdatePayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        The client-settable fields of an existing connection. It replaces them
+        all, except that an omitted `secret` keeps the stored one. `kind` is
+        absent because it cannot be changed.
+      required:
+        - name
+        - defaultModel
+      properties:
+        name:
+          type: string
+          description: >-
+            Name of the connection, under the same uniqueness rule as on
+            create.
+          minLength: 1
+          maxLength: 255
+          pattern: '\S'
+          x-order: 1
+        defaultModel:
+          type: string
+          description: Model used when a generate call names none.
+          minLength: 1
+          maxLength: 255
+          pattern: '\S'
+          x-order: 2
+        baseUrl:
+          type: string
+          format: uri
+          description: >-
+            Base URL of the endpoint, under the same rules as on create. It is
+            required for an `openai-compatible` connection even when it stays
+            the same. A value that differs from the stored one requires
+            `secret` in the same request; without it the server answers `400`.
+          maxLength: 2048
+          pattern: '^https://[^/\s@?#]+(/[^\s?#]*)?$'
+          x-go-name: BaseURL
+          x-order: 3
+        secret:
+          type: string
+          description: >-
+            A new API key. Omit it to keep the stored one, unless `baseUrl`
+            changes. The placeholder `***` is refused.
+          minLength: 1
+          maxLength: 4096
+          not:
+            enum: ["***"]
+          x-order: 4
+
+    ModelProviderConnectionList:
+      type: object
+      additionalProperties: false
+      description: The model-provider connections of one organization.
+      required:
+        - connections
+      properties:
+        connections:
+          type: array
+          description: The connections.
+          items:
+            $ref: "#/components/schemas/ModelProviderConnection"
+
+    ModelProviderVerification:
+      type: object
+      additionalProperties: false
+      description: Result of verifying a connection.
+      required:
+        - status
+        - verifiedAt
+        - credentialState
+        - warnings
+      properties:
+        status:
+          $ref: "#/components/schemas/ModelProviderVerificationStatus"
+          x-order: 1
+        verifiedAt:
+          type: string
+          format: date-time
+          description: Time of the verification.
+          x-order: 2
+        failure:
+          description: Why the verification failed. Present exactly when `status` is `disconnected`.
+          $ref: "#/components/schemas/ModelProviderFailure"
+          x-order: 3
+        credentialState:
+          $ref: "#/components/schemas/ModelProviderCredentialState"
+          x-order: 4
+        credentialExpiresAt:
+          type: string
+          format: date-time
+          description: >-
+            Time the credential expires. Omitted when the provider does not
+            report one, which does not mean that the credential never expires.
+          x-order: 5
+        quota:
+          description: Capacity left. Omitted means the same as a `state` of `unknown`.
+          $ref: "#/components/schemas/ModelProviderQuota"
+          x-order: 6
+        warnings:
+          type: array
+          description: What stops the connection from working, now or soon. Empty when nothing is known.
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/ModelProviderWarning"
+          x-order: 7
+
+    ModelProviderModel:
+      type: object
+      additionalProperties: false
+      description: One model the provider listed.
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          description: The provider's name for the model, as sent in `model` and `defaultModel`.
+          minLength: 1
+          maxLength: 255
+          x-id-format: external
+          x-go-name: ID
+          x-order: 1
+        displayName:
+          type: string
+          description: Name to show a person. Omitted when the provider gives none.
+          maxLength: 255
+          x-order: 2
+
+    ModelProviderModelList:
+      type: object
+      additionalProperties: false
+      description: The models a provider listed for one connection. Advisory, never a limit on what may be called.
+      required:
+        - models
+      properties:
+        models:
+          type: array
+          description: The models, in the provider's order.
+          items:
+            $ref: "#/components/schemas/ModelProviderModel"
+
+    ModelProviderMessageRole:
+      type: string
+      description: Who a message is from. `system` holds instructions to the model.
+      enum:
+        - system
+        - user
+        - assistant
+      x-enum-varnames:
+        - ModelProviderMessageRoleSystem
+        - ModelProviderMessageRoleUser
+        - ModelProviderMessageRoleAssistant
+
+    ModelProviderMessagePart:
+      type: object
+      additionalProperties: false
+      description: >-
+        One part of a message. A `text` part carries `text` only; an `image`
+        part carries `mediaType` and `data` only. The server refuses any other
+        combination with `400`; the schema does not enforce it.
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          description: What the part is.
+          enum:
+            - text
+            - image
+          x-enum-varnames:
+            - ModelProviderMessagePartTypeText
+            - ModelProviderMessagePartTypeImage
+          x-order: 1
+        text:
+          type: string
+          description: The text of a `text` part.
+          minLength: 1
+          maxLength: 1000000
+          x-order: 2
+        mediaType:
+          type: string
+          description: Media type of the image.
+          enum:
+            - image/png
+            - image/jpeg
+            - image/webp
+            - image/gif
+          x-enum-varnames:
+            - ModelProviderImageMediaTypePng
+            - ModelProviderImageMediaTypeJpeg
+            - ModelProviderImageMediaTypeWebp
+            - ModelProviderImageMediaTypeGif
+          x-order: 3
+        data:
+          type: string
+          format: byte
+          description: >-
+            The image itself, base64 encoded. An image is never given by URL,
+            so that neither the server nor the provider fetches an address the
+            caller chose.
+          minLength: 1
+          maxLength: 10485760
+          x-order: 4
+
+    ModelProviderMessage:
+      type: object
+      additionalProperties: false
+      description: One message of the conversation. Only a `user` message may have image parts.
+      required:
+        - role
+        - content
+      properties:
+        role:
+          $ref: "#/components/schemas/ModelProviderMessageRole"
+          x-order: 1
+        content:
+          type: array
+          description: The parts of the message, in order.
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/ModelProviderMessagePart"
+          x-order: 2
+
+    ModelProviderGeneratePayload:
+      type: object
+      additionalProperties: false
+      description: What to generate, and with which connection.
+      required:
+        - connectionId
+        - messages
+      properties:
+        connectionId:
+          description: ID of the connection to call. There is no default connection.
+          $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+          x-go-name: ConnectionID
+          x-order: 1
+        model:
+          type: string
+          description: Model to use instead of the connection's `defaultModel`. Free-form.
+          minLength: 1
+          maxLength: 255
+          pattern: '\S'
+          x-order: 2
+        messages:
+          type: array
+          description: The conversation, oldest message first.
+          minItems: 1
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/ModelProviderMessage"
+          x-order: 3
+        maxTokens:
+          type: integer
+          description: >-
+            Most tokens to generate. A value above the server's ceiling is
+            refused with `400`. When omitted, the server applies its ceiling.
+          minimum: 1
+          x-order: 4
+
+    ModelProviderFinishReason:
+      type: string
+      description: >-
+        Why the model stopped. `stop` means it finished, `length` that it
+        reached the token limit and the text is cut short, and `unknown` that
+        the provider gave no reason the contract names. An answer stopped by
+        the provider's content policy is the failure `content_filtered`.
+      enum:
+        - stop
+        - length
+        - unknown
+      x-enum-varnames:
+        - ModelProviderFinishReasonStop
+        - ModelProviderFinishReasonLength
+        - ModelProviderFinishReasonUnknown
+
+    ModelProviderGenerateResult:
+      type: object
+      additionalProperties: false
+      description: The generated text.
+      required:
+        - connectionId
+        - model
+        - text
+        - finishReason
+        - warnings
+      properties:
+        connectionId:
+          description: ID of the connection that was called, always the one requested.
+          $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+          x-go-name: ConnectionID
+          x-order: 1
+        model:
+          type: string
+          description: Model that was requested from the provider, either `model` or the connection's `defaultModel`.
+          minLength: 1
+          maxLength: 255
+          x-order: 2
+        text:
+          type: string
+          description: The generated text. It may be empty.
+          maxLength: 10485760
+          x-order: 3
+        finishReason:
+          $ref: "#/components/schemas/ModelProviderFinishReason"
+          x-order: 4
+        warnings:
+          type: array
+          description: What stops the connection from working, now or soon. Empty when nothing is known.
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/ModelProviderWarning"
+          x-order: 5
+
+    # MeshkitError forbids unknown properties, so it cannot carry `failure`.
+    # This is the same body plus that field, without `planRequirement`, which
+    # belongs to a plan refusal. Keep the shared fields in step with core.
+    ModelProviderCallError:
+      type: object
+      additionalProperties: false
+      description: >-
+        A MeshKit error body that also says why the provider call failed. It
+        never repeats the provider's own answer, which for a custom endpoint
+        is text from a host the server does not know.
+      required:
+        - error
+        - failure
+      properties:
+        error:
+          type: string
+          description: The sentence the caller is shown.
+          minLength: 1
+          maxLength: 1000
+          x-order: 1
+        failure:
+          $ref: "#/components/schemas/ModelProviderFailure"
+          x-order: 2
+        code:
+          type: string
+          description: MeshKit error code. It is not a stable part of this contract; use `failure`.
+          minLength: 1
+          maxLength: 255
+          x-order: 3
+        severity:
+          type: string
+          description: MeshKit severity name. Omitted when MeshKit reports none.
+          enum:
+            - emergency
+            - alert
+            - critical
+            - fatal
+          x-enum-varnames:
+            - ModelProviderCallErrorSeverityEmergency
+            - ModelProviderCallErrorSeverityAlert
+            - ModelProviderCallErrorSeverityCritical
+            - ModelProviderCallErrorSeverityFatal
+          x-order: 4
+        probableCause:
+          type: array
+          description: MeshKit's probable causes of the error.
+          items:
+            type: string
+          x-order: 5
+        suggestedRemediation:
+          type: array
+          description: MeshKit's suggested remediations for the error.
+          items:
+            type: string
+          x-order: 6

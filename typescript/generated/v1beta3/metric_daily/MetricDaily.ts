@@ -26,11 +26,12 @@ export interface paths {
         put?: never;
         /**
          * Write daily figures
-         * @description Upserts each row by (`subjectId`, `day`), merging by figure: a key the row
-         *     carries is set, others are kept, and a row with an older `readAt` than the
-         *     stored one only adds keys the stored row lacks. A key the catalog does not
-         *     list for the subject's platform and kind, at scope `account`, answers 400; a
-         *     subject that is not the organization's answers 404. All rows are written or
+         * @description Upserts each row by (`subjectId`, `day`), merging by figure and by top list:
+         *     a key the row carries is set, others are kept, and a row with an older `readAt`
+         *     than the stored one only adds keys the stored row lacks. A key the catalog does
+         *     not list for the subject's platform and kind, at scope `account`, answers 400,
+         *     as does a `topLists` key that is not a `topList` figure or a `values` key that
+         *     is not a `number` figure; a subject that is not the organization's answers 404. All rows are written or
          *     none; a row named twice in one batch answers 400. Authorization: a live
          *     member of the session organization, the rule of the ledger writes these
          *     replace.
@@ -48,10 +49,10 @@ export interface components {
     schemas: {
         /**
          * Metric Daily Schema
-         * @description A subject's account figures for one day. Stored in `metric_daily`, keyed by (`organizationId`,
-         *     `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure: the keys it carries
-         *     are set and the others are kept. A write whose `readAt` is older than the row's only adds keys the row
-         *     lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.
+         * @description A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by
+         *     (`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure
+         *     and by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older
+         *     than the row's only adds keys the row lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.
          */
         MetricDaily: {
             /**
@@ -100,6 +101,36 @@ export interface components {
              * @description Timestamp of the last write to the row.
              */
             updatedAt: string;
+            /** @description The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent. */
+            topLists?: {
+                [key: string]: {
+                    /**
+                     * Format: date
+                     * @description The first day the list covers.
+                     */
+                    windowStart: string;
+                    /**
+                     * Format: date
+                     * @description The last day the list covers.
+                     */
+                    windowEnd: string;
+                    /** @description The ranked entries, the largest `count` first; at most 10. */
+                    entries: {
+                        /** @description What is ranked, as the platform names it, such as a site or a path. */
+                        name: string;
+                        /**
+                         * Format: double
+                         * @description The entry's total over the window.
+                         */
+                        count: number;
+                        /**
+                         * Format: double
+                         * @description The entry's distinct count over the window, omitted when the platform reports none.
+                         */
+                        uniqueCount?: number;
+                    }[];
+                };
+            };
         };
         /** @description One subject's day to write, upserted by (`subjectId`, `day`). */
         MetricDailyPayload: {
@@ -116,6 +147,36 @@ export interface components {
             /** @description The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
             values: {
                 [key: string]: number;
+            };
+            /** @description The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent. */
+            topLists?: {
+                [key: string]: {
+                    /**
+                     * Format: date
+                     * @description The first day the list covers.
+                     */
+                    windowStart: string;
+                    /**
+                     * Format: date
+                     * @description The last day the list covers.
+                     */
+                    windowEnd: string;
+                    /** @description The ranked entries, the largest `count` first; at most 10. */
+                    entries: {
+                        /** @description What is ranked, as the platform names it, such as a site or a path. */
+                        name: string;
+                        /**
+                         * Format: double
+                         * @description The entry's total over the window.
+                         */
+                        count: number;
+                        /**
+                         * Format: double
+                         * @description The entry's distinct count over the window, omitted when the platform reports none.
+                         */
+                        uniqueCount?: number;
+                    }[];
+                };
             };
             /**
              * @description How the figures were obtained.
@@ -152,6 +213,36 @@ export interface components {
                 /** @description The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
                 values: {
                     [key: string]: number;
+                };
+                /** @description The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent. */
+                topLists?: {
+                    [key: string]: {
+                        /**
+                         * Format: date
+                         * @description The first day the list covers.
+                         */
+                        windowStart: string;
+                        /**
+                         * Format: date
+                         * @description The last day the list covers.
+                         */
+                        windowEnd: string;
+                        /** @description The ranked entries, the largest `count` first; at most 10. */
+                        entries: {
+                            /** @description What is ranked, as the platform names it, such as a site or a path. */
+                            name: string;
+                            /**
+                             * Format: double
+                             * @description The entry's total over the window.
+                             */
+                            count: number;
+                            /**
+                             * Format: double
+                             * @description The entry's distinct count over the window, omitted when the platform reports none.
+                             */
+                            uniqueCount?: number;
+                        }[];
+                    };
                 };
                 /**
                  * @description How the figures were obtained.
@@ -222,6 +313,36 @@ export interface components {
                  * @description Timestamp of the last write to the row.
                  */
                 updatedAt: string;
+                /** @description The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent. */
+                topLists?: {
+                    [key: string]: {
+                        /**
+                         * Format: date
+                         * @description The first day the list covers.
+                         */
+                        windowStart: string;
+                        /**
+                         * Format: date
+                         * @description The last day the list covers.
+                         */
+                        windowEnd: string;
+                        /** @description The ranked entries, the largest `count` first; at most 10. */
+                        entries: {
+                            /** @description What is ranked, as the platform names it, such as a site or a path. */
+                            name: string;
+                            /**
+                             * Format: double
+                             * @description The entry's total over the window.
+                             */
+                            count: number;
+                            /**
+                             * Format: double
+                             * @description The entry's distinct count over the window, omitted when the platform reports none.
+                             */
+                            uniqueCount?: number;
+                        }[];
+                    };
+                };
             }[];
         };
         /** @description One cursor page of daily rows. */
@@ -274,6 +395,36 @@ export interface components {
                  * @description Timestamp of the last write to the row.
                  */
                 updatedAt: string;
+                /** @description The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent. */
+                topLists?: {
+                    [key: string]: {
+                        /**
+                         * Format: date
+                         * @description The first day the list covers.
+                         */
+                        windowStart: string;
+                        /**
+                         * Format: date
+                         * @description The last day the list covers.
+                         */
+                        windowEnd: string;
+                        /** @description The ranked entries, the largest `count` first; at most 10. */
+                        entries: {
+                            /** @description What is ranked, as the platform names it, such as a site or a path. */
+                            name: string;
+                            /**
+                             * Format: double
+                             * @description The entry's total over the window.
+                             */
+                            count: number;
+                            /**
+                             * Format: double
+                             * @description The entry's distinct count over the window, omitted when the platform reports none.
+                             */
+                            uniqueCount?: number;
+                        }[];
+                    };
+                };
             }[];
             /** @description What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
             historyWindow: {
@@ -567,6 +718,36 @@ export interface operations {
                              * @description Timestamp of the last write to the row.
                              */
                             updatedAt: string;
+                            /** @description The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent. */
+                            topLists?: {
+                                [key: string]: {
+                                    /**
+                                     * Format: date
+                                     * @description The first day the list covers.
+                                     */
+                                    windowStart: string;
+                                    /**
+                                     * Format: date
+                                     * @description The last day the list covers.
+                                     */
+                                    windowEnd: string;
+                                    /** @description The ranked entries, the largest `count` first; at most 10. */
+                                    entries: {
+                                        /** @description What is ranked, as the platform names it, such as a site or a path. */
+                                        name: string;
+                                        /**
+                                         * Format: double
+                                         * @description The entry's total over the window.
+                                         */
+                                        count: number;
+                                        /**
+                                         * Format: double
+                                         * @description The entry's distinct count over the window, omitted when the platform reports none.
+                                         */
+                                        uniqueCount?: number;
+                                    }[];
+                                };
+                            };
                         }[];
                         /** @description What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
                         historyWindow: {
@@ -788,6 +969,36 @@ export interface operations {
                         values: {
                             [key: string]: number;
                         };
+                        /** @description The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent. */
+                        topLists?: {
+                            [key: string]: {
+                                /**
+                                 * Format: date
+                                 * @description The first day the list covers.
+                                 */
+                                windowStart: string;
+                                /**
+                                 * Format: date
+                                 * @description The last day the list covers.
+                                 */
+                                windowEnd: string;
+                                /** @description The ranked entries, the largest `count` first; at most 10. */
+                                entries: {
+                                    /** @description What is ranked, as the platform names it, such as a site or a path. */
+                                    name: string;
+                                    /**
+                                     * Format: double
+                                     * @description The entry's total over the window.
+                                     */
+                                    count: number;
+                                    /**
+                                     * Format: double
+                                     * @description The entry's distinct count over the window, omitted when the platform reports none.
+                                     */
+                                    uniqueCount?: number;
+                                }[];
+                            };
+                        };
                         /**
                          * @description How the figures were obtained.
                          * @enum {string}
@@ -865,6 +1076,36 @@ export interface operations {
                              * @description Timestamp of the last write to the row.
                              */
                             updatedAt: string;
+                            /** @description The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent. */
+                            topLists?: {
+                                [key: string]: {
+                                    /**
+                                     * Format: date
+                                     * @description The first day the list covers.
+                                     */
+                                    windowStart: string;
+                                    /**
+                                     * Format: date
+                                     * @description The last day the list covers.
+                                     */
+                                    windowEnd: string;
+                                    /** @description The ranked entries, the largest `count` first; at most 10. */
+                                    entries: {
+                                        /** @description What is ranked, as the platform names it, such as a site or a path. */
+                                        name: string;
+                                        /**
+                                         * Format: double
+                                         * @description The entry's total over the window.
+                                         */
+                                        count: number;
+                                        /**
+                                         * Format: double
+                                         * @description The entry's distinct count over the window, omitted when the platform reports none.
+                                         */
+                                        uniqueCount?: number;
+                                    }[];
+                                };
+                            };
                         }[];
                     };
                 };

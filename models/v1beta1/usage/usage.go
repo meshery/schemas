@@ -53,6 +53,42 @@ type LinkClickCount struct {
 	Surface string `json:"surface" yaml:"surface"`
 }
 
+// LinkClickLinkTotal Link click totals for one link over the range.
+type LinkClickLinkTotal struct {
+	// Clicks Clicks on this link over the range, across surfaces.
+	Clicks int `json:"clicks" yaml:"clicks"`
+
+	// Computers Distinct installs that clicked this link in the range.
+	Computers int `json:"computers" yaml:"computers"`
+
+	// LinkId Coarse id of the link, as in LinkClickCount.linkId.
+	LinkId string `json:"linkId" yaml:"linkId"`
+}
+
+// LinkClickTotals Link click counts summed over a range of UTC days. A response, not a request body: nothing in it is client-settable, and it carries no install id, organization or account.
+type LinkClickTotals struct {
+	// Clicks Total clicks over the range, across every link and surface.
+	Clicks int `json:"clicks" yaml:"clicks"`
+
+	// Computers Distinct installs that clicked anything in the range, that is COUNT(DISTINCT install_id) over all links. Not the sum of the per-link `computers` figures, which would count an install once per link it opened.
+	Computers int `json:"computers" yaml:"computers"`
+
+	// From The first UTC day the totals cover, inclusive, as resolved by the server.
+	From openapi_types.Date `json:"from" yaml:"from"`
+
+	// Links One entry per link with at least one click in the range.
+	Links []LinkClickLinkTotal `json:"links" yaml:"links"`
+
+	// To The last UTC day the totals cover, inclusive, as resolved by the server.
+	To openapi_types.Date `json:"to" yaml:"to"`
+}
+
+// LinkClickTotalsFrom defines model for linkClickTotalsFrom.
+type LinkClickTotalsFrom = openapi_types.Date
+
+// LinkClickTotalsTo defines model for linkClickTotalsTo.
+type LinkClickTotalsTo = openapi_types.Date
+
 // ClientKeyUnauthorized defines model for ClientKeyUnauthorized.
 type ClientKeyUnauthorized struct {
 	// Message The refusal, for example "Client key required for operation is invalid or missing".
@@ -61,6 +97,12 @@ type ClientKeyUnauthorized struct {
 
 // CoreMeshkitError400 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError400 = core.MeshkitError
+
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
+
+// CoreMeshkitError404 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError404 = core.MeshkitError
 
 // CoreMeshkitError500 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError500 = core.MeshkitError
