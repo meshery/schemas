@@ -242,7 +242,7 @@ parent has posted, so it needs them.
 - **No list filter.** `listContentItems` takes no `threadId` parameter. A
   client reads a thread by listing and grouping on the three fields. A filter
   can be added later without breaking a client; it needs the server's index
-  and a decision on its ordering, so it is not part of this change.
+  and a decision on its ordering, so it is not in the contract.
 
 ## Not in the contract: per-item rules of engagement
 
