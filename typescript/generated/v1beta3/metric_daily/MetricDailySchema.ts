@@ -863,7 +863,7 @@ const MetricDailySchema: Record<string, unknown> = {
         ],
         "summary": "Write daily figures",
         "operationId": "upsertMetricDaily",
-        "description": "Upserts each row by (`subjectId`, `day`), merging by figure and by top list:\na key the row carries is set, others are kept, and a row with an older `readAt`\nthan the stored one only adds keys the stored row lacks. A key the catalog does\nnot list for the subject's platform and kind, at scope `account`, answers 400,\nas does a `topLists` key that is not a `topList` figure or a `values` key that\nis not a `number` figure; a subject that is not the organization's answers 404. All rows are written or\nnone; a row named twice in one batch answers 400. Authorization: a live\nmember of the session organization, the rule of the ledger writes these\nreplace.\n",
+        "description": "Upserts each row by (`subjectId`, `day`), merging by figure and by top list:\na key the row carries is set, others are kept, and a row with an older `readAt`\nthan the stored one only adds keys the stored row lacks. A key the catalog does\nnot list for the subject's platform and kind, at scope `account`, answers 400,\nas does a `topLists` key that is not a `topList` figure or a `values` key that\nis not a `number` figure; a subject that is not the organization's answers 404. The\n400 names each refused key, the document it sat in and why. All rows are written or\nnone; a row named twice in one batch answers 400. Authorization: a live\nmember of the session organization, the rule of the ledger writes these\nreplace.\n",
         "parameters": [
           {
             "name": "X-Current-Orgid",

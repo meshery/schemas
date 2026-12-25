@@ -850,7 +850,7 @@ const MetricRollupSchema: Record<string, unknown> = {
         ],
         "summary": "Write rollups",
         "operationId": "upsertMetricRollups",
-        "description": "Upserts each row by (`subjectId`, `grain`, `periodStart`, `origin`,\n`windowDays`, `revision`), replacing its figures. A write that changes a\nclosed revision answers 409; write the next revision. A key the catalog\ndoes not list for the subject answers 400. All rows are written or none; a\nrow named twice in one batch answers 400. Authorization: a live member of\nthe session organization, the rule of the ledger writes these replace.\n",
+        "description": "Upserts each row by (`subjectId`, `grain`, `periodStart`, `origin`,\n`windowDays`, `revision`), replacing its figures. A write that changes a\nclosed revision answers 409; write the next revision. A key the catalog\ndoes not list for the subject's platform and kind, at scope `account`,\nanswers 400, as does a `topList` figure's key, since a rollup carries no\ntop lists; the 400 names each refused key. All rows are written or none; a\nrow named twice in one batch answers 400. Authorization: a live member of\nthe session organization, the rule of the ledger writes these replace.\n",
         "parameters": [
           {
             "name": "X-Current-Orgid",
