@@ -1,6 +1,7 @@
 package pattern
 
 import (
+	"maps"
 	"reflect"
 	"strings"
 
@@ -209,7 +210,7 @@ func (p *PatternFile) convertToTraits(service *v1alpha2.Service, component *comp
 		"fieldRefData":       component.Metadata.AdditionalProperties["fieldRefData"],
 	}
 
-	serviceDependencies, err := utils.Cast[[]string](component.Metadata.AdditionalProperties["dependsOn"])
+	serviceDependencies, err := toStringSlice(component.Metadata.AdditionalProperties["dependsOn"])
 	if err != nil {
 		// this error can be ignored IMO
 		return errors.Wrapf(err, "unable to extract dependOn (service.dependsOn)")
@@ -252,7 +253,7 @@ func (p *PatternFile) convertFromSettings(component *component.ComponentDefiniti
 func (p *PatternFile) convertToSettings(service *v1alpha2.Service, component *component.ComponentDefinition) error {
 	configurationMetadata := component.Configuration["metadata"]
 
-	_configurationMetadata, err := utils.Cast[map[string]interface{}](configurationMetadata)
+	_configurationMetadata, err := castIfPresent[map[string]interface{}](configurationMetadata)
 	if err != nil {
 		// if errors occurs exit the conversion, do not perform partial conversion
 		// Eventually ask the user whether partial conversion is ok or not and do accordingly
@@ -260,13 +261,13 @@ func (p *PatternFile) convertToSettings(service *v1alpha2.Service, component *co
 	}
 
 	labels := _configurationMetadata["labels"]
-	_labels, err := utils.Cast[map[string]string](labels)
+	_labels, err := toStringMap(labels)
 	if err != nil {
 		return errors.Wrapf(err, "unable to extract metdata.labels")
 	}
 
 	annotations := _configurationMetadata["annotations"]
-	_annotations, err := utils.Cast[map[string]string](annotations)
+	_annotations, err := toStringMap(annotations)
 	if err != nil {
 		return errors.Wrapf(err, "unable to extract metdata.annotations")
 	}
@@ -274,17 +275,77 @@ func (p *PatternFile) convertToSettings(service *v1alpha2.Service, component *co
 	service.Labels = _labels
 	service.Annotations = _annotations
 
-	service.Namespace, err = utils.Cast[string](_configurationMetadata["namespace"])
+	service.Namespace, err = castIfPresent[string](_configurationMetadata["namespace"])
 	if err != nil {
 		// assign "default" namespace if conversion fails, log it the err rand continue?
 		return errors.Wrapf(err, "unable to extract metdata.namespace")
 	}
 
-	delete(_configurationMetadata, "labels")
-	delete(_configurationMetadata, "annotations")
-	delete(_configurationMetadata, "namespace")
-
-	component.Configuration["metadata"] = _configurationMetadata // is this reassignment needed, map are references, check once.
-	service.Settings = component.Configuration
+	// Labels, annotations and namespace move to their own Service fields. Strip
+	// them from copies so that the source design is left untouched and can be
+	// converted again.
+	settings := maps.Clone(component.Configuration)
+	if _configurationMetadata != nil {
+		metadata := maps.Clone(_configurationMetadata)
+		delete(metadata, "labels")
+		delete(metadata, "annotations")
+		delete(metadata, "namespace")
+		settings["metadata"] = metadata
+	}
+	service.Settings = settings
 	return nil
+}
+
+// castIfPresent casts value to T. An absent (nil) value yields the zero value of
+// T; a value of any other type is still an error.
+//
+// Values that already have type T are returned directly, because utils.Cast
+// rejects empty ones such as "" and nil slices.
+func castIfPresent[T any](value interface{}) (T, error) {
+	if value == nil {
+		var zero T
+		return zero, nil
+	}
+	if typed, ok := value.(T); ok {
+		return typed, nil
+	}
+	return utils.Cast[T](value)
+}
+
+// toStringMap converts value to a map[string]string. It also accepts the
+// map[string]interface{} produced by decoding JSON, provided every value is a
+// string. An absent (nil) value yields a nil map.
+func toStringMap(value interface{}) (map[string]string, error) {
+	generic, ok := value.(map[string]interface{})
+	if !ok {
+		return castIfPresent[map[string]string](value)
+	}
+	result := make(map[string]string, len(generic))
+	for key, item := range generic {
+		str, ok := item.(string)
+		if !ok {
+			return nil, errors.Errorf("value of %q is not a string", key)
+		}
+		result[key] = str
+	}
+	return result, nil
+}
+
+// toStringSlice converts value to a []string. It also accepts the []interface{}
+// produced by decoding JSON, provided every element is a string. An absent (nil)
+// value yields a nil slice.
+func toStringSlice(value interface{}) ([]string, error) {
+	generic, ok := value.([]interface{})
+	if !ok {
+		return castIfPresent[[]string](value)
+	}
+	result := make([]string, 0, len(generic))
+	for index, item := range generic {
+		str, ok := item.(string)
+		if !ok {
+			return nil, errors.Errorf("element %d is not a string", index)
+		}
+		result = append(result, str)
+	}
+	return result, nil
 }
