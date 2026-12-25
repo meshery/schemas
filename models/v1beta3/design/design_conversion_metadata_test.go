@@ -122,6 +122,35 @@ func TestConvertToCopiesNestedConfiguration(t *testing.T) {
 	}
 }
 
+func TestConvertFromPreservesSettingsOnlyMetadata(t *testing.T) {
+	source := &v1alpha2.PatternFile{Services: map[string]*v1alpha2.Service{
+		"nginx": {
+			Settings: nestedConfiguration(),
+			Traits:   map[string]interface{}{"meshmap": map[string]interface{}{}},
+		},
+	}}
+	var dest PatternFile
+	if err := dest.ConvertFrom(source); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := dest.Components[0].Configuration, nestedConfiguration(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("configuration = %#v, want %#v", got, want)
+	}
+	service, err := convertDesign(t, &dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]string{"existing": "keep", "override": "settings"}; !reflect.DeepEqual(service.Labels, want) {
+		t.Errorf("labels = %v, want %v", service.Labels, want)
+	}
+	if want := map[string]string{"existing": "keep"}; !reflect.DeepEqual(service.Annotations, want) {
+		t.Errorf("annotations = %v, want %v", service.Annotations, want)
+	}
+	if service.Namespace != "old" {
+		t.Errorf("namespace = %q, want old", service.Namespace)
+	}
+}
+
 func TestConvertFromRejectsInvalidMetadata(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -131,19 +160,27 @@ func TestConvertFromRejectsInvalidMetadata(t *testing.T) {
 		{"non-map metadata", "invalid", "unable to extract service settings metadata"},
 		{"non-string label", map[string]interface{}{"labels": map[string]interface{}{"app": 1}}, "unable to extract service settings metadata.labels"},
 		{"non-string annotation", map[string]interface{}{"annotations": map[string]interface{}{"owner": nil}}, "unable to extract service settings metadata.annotations"},
+		{"non-map labels", map[string]interface{}{"labels": "invalid"}, "unable to extract service settings metadata.labels"},
+		{"non-map annotations", map[string]interface{}{"annotations": []string{"invalid"}}, "unable to extract service settings metadata.annotations"},
+		{"non-string namespace", map[string]interface{}{"namespace": 1}, "unable to extract service settings metadata.namespace"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			source := &v1alpha2.PatternFile{Services: map[string]*v1alpha2.Service{
-				"nginx": {
-					Settings:    map[string]interface{}{"metadata": tc.metadata},
+			for name, service := range map[string]v1alpha2.Service{
+				"settings only": {},
+				"legacy map overrides": {
 					Labels:      map[string]string{"app": "nginx"},
 					Annotations: map[string]string{"owner": "platform"},
-					Traits:      map[string]interface{}{"meshmap": map[string]interface{}{}},
 				},
-			}}
-			var dest PatternFile
-			if err := dest.ConvertFrom(source); err == nil || !strings.Contains(err.Error(), tc.wantErr) {
-				t.Fatalf("ConvertFrom error = %v, want %q", err, tc.wantErr)
+			} {
+				t.Run(name, func(t *testing.T) {
+					service.Settings = map[string]interface{}{"metadata": tc.metadata}
+					service.Traits = map[string]interface{}{"meshmap": map[string]interface{}{}}
+					source := &v1alpha2.PatternFile{Services: map[string]*v1alpha2.Service{"nginx": &service}}
+					var dest PatternFile
+					if err := dest.ConvertFrom(source); err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+						t.Fatalf("ConvertFrom error = %v, want %q", err, tc.wantErr)
+					}
+				})
 			}
 		})
 	}

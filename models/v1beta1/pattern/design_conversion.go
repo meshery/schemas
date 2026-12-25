@@ -274,12 +274,12 @@ func (p *PatternFile) convertFromSettings(component *component.ComponentDefiniti
 	// Legacy service fields override matching keys while retaining other
 	// configuration metadata. Keep merged maps in the JSON-decoded shape.
 	for key, values := range map[string]map[string]string{"labels": service.Labels, "annotations": service.Annotations} {
-		if values == nil {
-			continue
-		}
 		existing, err := toStringMap(metadata[key])
 		if err != nil {
 			return errors.Wrapf(err, "unable to extract service settings metadata.%s", key)
+		}
+		if values == nil {
+			continue
 		}
 		merged := make(map[string]interface{}, len(existing)+len(values))
 		for label, value := range existing {
@@ -292,6 +292,8 @@ func (p *PatternFile) convertFromSettings(component *component.ComponentDefiniti
 	}
 	if service.Namespace != "" {
 		metadata["namespace"] = service.Namespace
+	} else if _, err := castIfPresent[string](metadata["namespace"]); err != nil {
+		return errors.Wrap(err, "unable to extract service settings metadata.namespace")
 	}
 	configuration["metadata"] = metadata
 	component.Configuration = configuration
