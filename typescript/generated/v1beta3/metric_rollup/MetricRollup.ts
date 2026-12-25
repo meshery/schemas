@@ -33,7 +33,9 @@ export interface paths {
          * @description Upserts each row by (`subjectId`, `grain`, `periodStart`, `origin`,
          *     `windowDays`, `revision`), replacing its figures. A write that changes a
          *     closed revision answers 409; write the next revision. A key the catalog
-         *     does not list for the subject answers 400. All rows are written or none; a
+         *     does not list for the subject's platform and kind, at scope `account`,
+         *     answers 400, as does a `topList` figure's key, since a rollup carries no
+         *     top lists; the 400 names each refused key. All rows are written or none; a
          *     row named twice in one batch answers 400. Authorization: a live member of
          *     the session organization, the rule of the ledger writes these replace.
          */
