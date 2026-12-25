@@ -1,6 +1,7 @@
 package pattern
 
 import (
+	"maps"
 	"reflect"
 	"strings"
 
@@ -280,25 +281,33 @@ func (p *PatternFile) convertToSettings(service *v1alpha2.Service, component *co
 		return errors.Wrapf(err, "unable to extract metdata.namespace")
 	}
 
-	delete(_configurationMetadata, "labels")
-	delete(_configurationMetadata, "annotations")
-	delete(_configurationMetadata, "namespace")
-
-	// Writing to a nil Configuration would panic, and there is nothing to strip
-	// when the component carries no configuration metadata.
+	// Labels, annotations and namespace move to their own Service fields. Strip
+	// them from copies so that the source design is left untouched and can be
+	// converted again.
+	settings := maps.Clone(component.Configuration)
 	if _configurationMetadata != nil {
-		component.Configuration["metadata"] = _configurationMetadata
+		metadata := maps.Clone(_configurationMetadata)
+		delete(metadata, "labels")
+		delete(metadata, "annotations")
+		delete(metadata, "namespace")
+		settings["metadata"] = metadata
 	}
-	service.Settings = component.Configuration
+	service.Settings = settings
 	return nil
 }
 
 // castIfPresent casts value to T. An absent (nil) value yields the zero value of
 // T; a value of any other type is still an error.
+//
+// Values that already have type T are returned directly, because utils.Cast
+// rejects empty ones such as "" and nil slices.
 func castIfPresent[T any](value interface{}) (T, error) {
 	if value == nil {
 		var zero T
 		return zero, nil
+	}
+	if typed, ok := value.(T); ok {
+		return typed, nil
 	}
 	return utils.Cast[T](value)
 }
@@ -313,9 +322,9 @@ func toStringMap(value interface{}) (map[string]string, error) {
 	}
 	result := make(map[string]string, len(generic))
 	for key, item := range generic {
-		str, err := utils.Cast[string](item)
-		if err != nil {
-			return nil, errors.Wrapf(err, "value of %q is not a string", key)
+		str, ok := item.(string)
+		if !ok {
+			return nil, errors.Errorf("value of %q is not a string", key)
 		}
 		result[key] = str
 	}
@@ -332,9 +341,9 @@ func toStringSlice(value interface{}) ([]string, error) {
 	}
 	result := make([]string, 0, len(generic))
 	for index, item := range generic {
-		str, err := utils.Cast[string](item)
-		if err != nil {
-			return nil, errors.Wrapf(err, "element %d is not a string", index)
+		str, ok := item.(string)
+		if !ok {
+			return nil, errors.Errorf("element %d is not a string", index)
 		}
 		result = append(result, str)
 	}
