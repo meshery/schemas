@@ -274,21 +274,20 @@ func (p *PatternFile) convertToTraits(service *v1alpha2.Service, cmp *component.
 }
 
 func (p *PatternFile) convertFromSettings(cmp *component.ComponentDefinition, service *v1alpha2.Service) error {
-	configuration := maps.Clone(service.Settings)
+	configuration := conversion.CloneConfiguration(service.Settings)
 	if configuration == nil {
 		configuration = make(map[string]interface{})
 	}
-	originalMetadata, err := castIfPresent[map[string]interface{}](configuration["metadata"])
+	metadata, err := castIfPresent[map[string]interface{}](configuration["metadata"])
 	if err != nil {
 		return errors.Wrap(err, "unable to extract service settings metadata")
 	}
-	metadata := maps.Clone(originalMetadata)
 	if metadata == nil {
 		metadata = make(map[string]interface{})
 	}
 
 	// Legacy service fields override matching keys while retaining other
-	// configuration metadata. Copy maps before writing to preserve the source.
+	// configuration metadata. Keep merged maps in the JSON-decoded shape.
 	for key, values := range map[string]map[string]string{"labels": service.Labels, "annotations": service.Annotations} {
 		if values == nil {
 			continue
@@ -297,9 +296,13 @@ func (p *PatternFile) convertFromSettings(cmp *component.ComponentDefinition, se
 		if err != nil {
 			return errors.Wrapf(err, "unable to extract service settings metadata.%s", key)
 		}
-		merged := make(map[string]string, len(existing)+len(values))
-		maps.Copy(merged, existing)
-		maps.Copy(merged, values)
+		merged := make(map[string]interface{}, len(existing)+len(values))
+		for label, value := range existing {
+			merged[label] = value
+		}
+		for label, value := range values {
+			merged[label] = value
+		}
 		metadata[key] = merged
 	}
 	if service.Namespace != "" {
@@ -311,7 +314,8 @@ func (p *PatternFile) convertFromSettings(cmp *component.ComponentDefinition, se
 }
 
 func (p *PatternFile) convertToSettings(service *v1alpha2.Service, cmp *component.ComponentDefinition) error {
-	configurationMetadata := cmp.Configuration["metadata"]
+	settings := conversion.CloneConfiguration(cmp.Configuration)
+	configurationMetadata := settings["metadata"]
 
 	_configurationMetadata, err := castIfPresent[map[string]interface{}](configurationMetadata)
 	if err != nil {
@@ -342,15 +346,11 @@ func (p *PatternFile) convertToSettings(service *v1alpha2.Service, cmp *componen
 	}
 
 	// Labels, annotations and namespace move to their own Service fields. Strip
-	// them from copies so that the source design is left untouched and can be
-	// converted again.
-	settings := maps.Clone(cmp.Configuration)
+	// them from the copied metadata so the source design can be converted again.
 	if _configurationMetadata != nil {
-		metadata := maps.Clone(_configurationMetadata)
-		delete(metadata, "labels")
-		delete(metadata, "annotations")
-		delete(metadata, "namespace")
-		settings["metadata"] = metadata
+		delete(_configurationMetadata, "labels")
+		delete(_configurationMetadata, "annotations")
+		delete(_configurationMetadata, "namespace")
 	}
 	service.Settings = settings
 	return nil

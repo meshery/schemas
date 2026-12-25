@@ -3,10 +3,42 @@ package design
 import (
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/meshery/schemas/models/v1alpha2"
 )
+
+func nestedConfiguration() map[string]interface{} {
+	return map[string]interface{}{
+		"metadata": map[string]interface{}{
+			"name": "nginx", "finalizers": []interface{}{"example.com/cleanup"},
+			"namespace": "old", "labels": map[string]interface{}{"existing": "keep", "override": "settings"},
+			"annotations": map[string]string{"existing": "keep"},
+		},
+		"spec": map[string]interface{}{
+			"replicas": 2,
+			"containers": []map[string]interface{}{{
+				"ports": []int{80},
+				"env":   map[string]string{"name": "nginx"},
+			}},
+			"nilMap":     map[string]string(nil),
+			"nilSlice":   []string(nil),
+			"emptyMap":   map[string]string{},
+			"emptySlice": []string{},
+		},
+	}
+}
+
+func mutateNestedConfiguration(configuration map[string]interface{}) {
+	metadata := configuration["metadata"].(map[string]interface{})
+	metadata["finalizers"].([]interface{})[0] = "changed"
+	spec := configuration["spec"].(map[string]interface{})
+	spec["replicas"] = 3
+	container := spec["containers"].([]map[string]interface{})[0]
+	container["ports"].([]int)[0] = 443
+	container["env"].(map[string]string)["name"] = "changed"
+}
 
 func TestConvertFromPreservesExistingMetadata(t *testing.T) {
 	service := &v1alpha2.Service{
@@ -14,15 +46,8 @@ func TestConvertFromPreservesExistingMetadata(t *testing.T) {
 		Namespace:   "web",
 		Labels:      map[string]string{"app": "nginx", "override": "service"},
 		Annotations: map[string]string{"owner": "platform"},
-		Settings: map[string]interface{}{
-			"metadata": map[string]interface{}{
-				"name": "nginx", "finalizers": []interface{}{"example.com/cleanup"},
-				"namespace": "old", "labels": map[string]interface{}{"existing": "keep", "override": "settings"},
-				"annotations": map[string]string{"existing": "keep"},
-			},
-			"spec": map[string]interface{}{"replicas": 2},
-		},
-		Traits: map[string]interface{}{"meshmap": map[string]interface{}{"meshmodel-metadata": map[string]interface{}{"isNamespaced": true}}},
+		Settings:    nestedConfiguration(),
+		Traits:      map[string]interface{}{"meshmap": map[string]interface{}{"meshmodel-metadata": map[string]interface{}{"isNamespaced": true}}},
 	}
 	source := &v1alpha2.PatternFile{Services: map[string]*v1alpha2.Service{"nginx": service}}
 	before, err := json.Marshal(source)
@@ -37,11 +62,14 @@ func TestConvertFromPreservesExistingMetadata(t *testing.T) {
 		metadata := dest.Components[0].Configuration["metadata"].(map[string]interface{})
 		expected := map[string]interface{}{
 			"name": "nginx", "finalizers": []interface{}{"example.com/cleanup"}, "namespace": "web",
-			"labels":      map[string]string{"app": "nginx", "existing": "keep", "override": "service"},
-			"annotations": map[string]string{"owner": "platform", "existing": "keep"},
+			"labels":      map[string]interface{}{"app": "nginx", "existing": "keep", "override": "service"},
+			"annotations": map[string]interface{}{"owner": "platform", "existing": "keep"},
 		}
 		if !reflect.DeepEqual(metadata, expected) {
 			t.Fatalf("metadata = %#v, want %#v", metadata, expected)
+		}
+		if got, want := dest.Components[0].Configuration["spec"], nestedConfiguration()["spec"]; !reflect.DeepEqual(got, want) {
+			t.Fatalf("spec = %#v, want %#v", got, want)
 		}
 		if !dest.Components[0].Metadata.IsNamespaced {
 			t.Fatal("isNamespaced was lost")
@@ -57,7 +85,9 @@ func TestConvertFromPreservesExistingMetadata(t *testing.T) {
 			}
 		}
 		metadata["name"] = "changed"
-		metadata["labels"].(map[string]string)["app"] = "changed"
+		metadata["labels"].(map[string]interface{})["app"] = "changed"
+		metadata["annotations"].(map[string]interface{})["owner"] = "changed"
+		mutateNestedConfiguration(dest.Components[0].Configuration)
 		dest.Components[0].Configuration["spec"] = nil
 		after, err := json.Marshal(source)
 		if err != nil {
@@ -66,5 +96,55 @@ func TestConvertFromPreservesExistingMetadata(t *testing.T) {
 		if string(before) != string(after) {
 			t.Fatalf("source changed: before %s; after %s", before, after)
 		}
+	}
+}
+
+func TestConvertToCopiesNestedConfiguration(t *testing.T) {
+	source := decodeDesign(t, `{"components":[{}]}`)
+	source.Components[0].Configuration = nestedConfiguration()
+	service, err := convertDesign(t, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := nestedConfiguration()
+	metadata := want["metadata"].(map[string]interface{})
+	delete(metadata, "labels")
+	delete(metadata, "annotations")
+	delete(metadata, "namespace")
+	if !reflect.DeepEqual(service.Settings, want) {
+		t.Fatalf("settings = %#v, want %#v", service.Settings, want)
+	}
+	mutateNestedConfiguration(service.Settings)
+	service.Labels["existing"] = "changed"
+	service.Annotations["existing"] = "changed"
+	if got, want := source.Components[0].Configuration, nestedConfiguration(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("source configuration = %#v, want %#v", got, want)
+	}
+}
+
+func TestConvertFromRejectsInvalidMetadata(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		metadata interface{}
+		wantErr  string
+	}{
+		{"non-map metadata", "invalid", "unable to extract service settings metadata"},
+		{"non-string label", map[string]interface{}{"labels": map[string]interface{}{"app": 1}}, "unable to extract service settings metadata.labels"},
+		{"non-string annotation", map[string]interface{}{"annotations": map[string]interface{}{"owner": nil}}, "unable to extract service settings metadata.annotations"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := &v1alpha2.PatternFile{Services: map[string]*v1alpha2.Service{
+				"nginx": {
+					Settings:    map[string]interface{}{"metadata": tc.metadata},
+					Labels:      map[string]string{"app": "nginx"},
+					Annotations: map[string]string{"owner": "platform"},
+					Traits:      map[string]interface{}{"meshmap": map[string]interface{}{}},
+				},
+			}}
+			var dest PatternFile
+			if err := dest.ConvertFrom(source); err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("ConvertFrom error = %v, want %q", err, tc.wantErr)
+			}
+		})
 	}
 }

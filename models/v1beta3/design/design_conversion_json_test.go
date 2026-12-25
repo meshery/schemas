@@ -47,6 +47,7 @@ func TestConvertToDecodedJSON(t *testing.T) {
 	})
 
 	for name, body := range map[string]string{
+		"non-map metadata":      `{"components":[{"configuration":{"metadata":"invalid"}}]}`,
 		"non-string label":      `{"components":[{"configuration":{"metadata":{"labels":{"app":1}}}}]}`,
 		"null annotation":       `{"components":[{"configuration":{"metadata":{"annotations":{"team":null}}}}]}`,
 		"non-string dependency": `{"components":[{"metadata":{"dependsOn":["db",2]}}]}`,
