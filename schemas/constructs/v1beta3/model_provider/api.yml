@@ -103,7 +103,9 @@ paths:
         Send `environmentId`, the environment the person agreed to delete, so
         that a repeated request cannot delete one created since. When the
         organization's environment is another one, the answer is `409` and
-        nothing is deleted.
+        nothing is deleted. When there is no environment, the answer stays
+        `204` even with `environmentId`, so repeating a delete that already
+        succeeded remains idempotent.
       parameters:
         - $ref: "#/components/parameters/orgId"
         - $ref: "#/components/parameters/environmentId"
@@ -480,8 +482,9 @@ components:
       name: environmentId
       in: query
       description: >-
-        ID of the model-provider environment to delete. When it is not the
-        organization's live one, nothing is deleted.
+        ID of the model-provider environment to delete. When the organization's
+        live environment is another one, the answer is `409` and nothing is
+        deleted. When there is no live environment, the answer is `204`.
       required: false
       schema:
         $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid

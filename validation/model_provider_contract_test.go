@@ -105,6 +105,9 @@ func TestModelProviderEnvironmentDeleteCanNameItsEnvironment(t *testing.T) {
 	if param.Required {
 		t.Error("environmentId is required, want optional")
 	}
+	if param.Schema == nil || param.Schema.Value == nil {
+		t.Fatal("environmentId has no schema")
+	}
 	if param.Schema.Value.Format != "uuid" {
 		t.Errorf("environmentId format = %q, want uuid", param.Schema.Value.Format)
 	}

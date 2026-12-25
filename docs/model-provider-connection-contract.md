@@ -50,8 +50,12 @@ Deleting the environment deletes every connection and stored credential on it,
 so a client sends the optional `environmentId` query parameter with the ID it
 showed the person. If an earlier delete succeeded, its answer was lost and
 someone has since set up a new environment, the repeated request answers `409`
-and the new connections stay. Without the parameter the delete is not bound to
-one environment.
+and the new connections stay. When there is no environment, the answer is `204`
+with or without the parameter, so repeating a delete that succeeded is safe.
+Without the parameter the delete is not bound to one environment.
+
+Layer5 Cloud does not check `environmentId` yet and ignores it. A client must
+not rely on the binding until a Cloud release says that it does.
 
 ## Kinds and authentication methods
 
