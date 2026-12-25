@@ -542,7 +542,7 @@ components:
           type: string
           description:
             "Name of the invitation, which can be used to identify the invitation,
-            required and cant be empty string,"
+            required and cannot be an empty string,"
         description:
           type: string
           description:
