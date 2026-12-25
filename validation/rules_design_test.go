@@ -1773,3 +1773,88 @@ func TestCheckRule23_NotFoundStatus(t *testing.T) {
 		t.Errorf("with a 404 declared and the named 403 removed, got %v, want [%s]", got, want)
 	}
 }
+
+// ---------------------------------------------------------------------------
+// Rule 54: 4xx/5xx responses must use MeshkitError
+// ---------------------------------------------------------------------------
+
+// rule54Doc builds a spec with one GET operation that has a single response.
+func rule54Doc(code string, resp *openapi3.ResponseRef) *openapi3.T {
+	doc := &openapi3.T{
+		OpenAPI: "3.0.0",
+		Info:    &openapi3.Info{Title: "Test", Version: "v1"},
+		Paths:   openapi3.NewPaths(),
+	}
+	responses := openapi3.NewResponses()
+	responses.Set(code, resp)
+	doc.Paths.Set("/api/test", &openapi3.PathItem{
+		Get: &openapi3.Operation{Responses: responses},
+	})
+	return doc
+}
+
+// rule54Response builds a response with one body schema.
+func rule54Response(ref string, schema *openapi3.SchemaRef) *openapi3.ResponseRef {
+	desc := "Error"
+	return &openapi3.ResponseRef{
+		Ref: ref,
+		Value: &openapi3.Response{
+			Description: &desc,
+			Content: openapi3.Content{
+				"application/json": &openapi3.MediaType{Schema: schema},
+			},
+		},
+	}
+}
+
+func TestCheckRule54_PlainErrorFlagged(t *testing.T) {
+	plain := &openapi3.SchemaRef{Value: openapi3.NewStringSchema()}
+	doc := rule54Doc("404", rule54Response("", plain))
+
+	vs := checkRule54("api.yml", doc, AuditOptions{})
+	if len(vs) != 1 {
+		t.Fatalf("expected 1 violation, got %d", len(vs))
+	}
+	if vs[0].RuleNumber != 54 {
+		t.Errorf("expected rule number 54, got %d", vs[0].RuleNumber)
+	}
+}
+
+func TestCheckRule54_SharedMeshkitErrorResponseOK(t *testing.T) {
+	plain := &openapi3.SchemaRef{Value: openapi3.NewStringSchema()}
+	ref := "../core/api.yml#/components/responses/MeshkitError404"
+	doc := rule54Doc("404", rule54Response(ref, plain))
+
+	if vs := checkRule54("api.yml", doc, AuditOptions{}); len(vs) != 0 {
+		t.Fatalf("expected 0 violations, got %d", len(vs))
+	}
+}
+
+func TestCheckRule54_MeshkitErrorBodyOK(t *testing.T) {
+	body := &openapi3.SchemaRef{Ref: "#/components/schemas/MeshkitError"}
+	doc := rule54Doc("404", rule54Response("#/components/responses/404", body))
+
+	if vs := checkRule54("api.yml", doc, AuditOptions{}); len(vs) != 0 {
+		t.Fatalf("expected 0 violations, got %d", len(vs))
+	}
+}
+
+func TestCheckRule54_SchemaExtendingMeshkitErrorOK(t *testing.T) {
+	extended := &openapi3.SchemaRef{Value: &openapi3.Schema{
+		AllOf: openapi3.SchemaRefs{{Ref: "../core/api.yml#/components/schemas/MeshkitError"}},
+	}}
+	doc := rule54Doc("409", rule54Response("", extended))
+
+	if vs := checkRule54("api.yml", doc, AuditOptions{}); len(vs) != 0 {
+		t.Fatalf("expected 0 violations, got %d", len(vs))
+	}
+}
+
+func TestCheckRule54_SuccessResponseIgnored(t *testing.T) {
+	plain := &openapi3.SchemaRef{Value: openapi3.NewStringSchema()}
+	doc := rule54Doc("200", rule54Response("", plain))
+
+	if vs := checkRule54("api.yml", doc, AuditOptions{}); len(vs) != 0 {
+		t.Fatalf("expected 0 violations, got %d", len(vs))
+	}
+}
