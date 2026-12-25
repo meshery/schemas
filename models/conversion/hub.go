@@ -6,6 +6,5 @@ type Hub interface {
 
 type Convertible interface {
 	ConvertTo(dst Hub) error
-	ConvertFrom(src Hub) error 
+	ConvertFrom(src Hub) error
 }
-
