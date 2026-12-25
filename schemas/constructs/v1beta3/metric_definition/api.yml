@@ -4,8 +4,9 @@ info:
   description: |
     The catalog of figures a platform can report, the same for every
     organization and seeded from catalog.json in this construct. It also
-    defines the value types the analytics history constructs share. See
-    docs/analytics-history-contract.md.
+    defines the value types the analytics history constructs share, and
+    write_examples.json in this construct holds worked writes of the figures.
+    See docs/analytics-history-contract.md.
   version: v1beta3
   contact:
     name: Meshery Maintainers

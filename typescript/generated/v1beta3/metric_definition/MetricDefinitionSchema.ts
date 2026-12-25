@@ -7,7 +7,7 @@ const MetricDefinitionSchema: Record<string, unknown> = {
   "openapi": "3.0.0",
   "info": {
     "title": "Metric Definition",
-    "description": "The catalog of figures a platform can report, the same for every\norganization and seeded from catalog.json in this construct. It also\ndefines the value types the analytics history constructs share. See\ndocs/analytics-history-contract.md.\n",
+    "description": "The catalog of figures a platform can report, the same for every\norganization and seeded from catalog.json in this construct. It also\ndefines the value types the analytics history constructs share, and\nwrite_examples.json in this construct holds worked writes of the figures.\nSee docs/analytics-history-contract.md.\n",
     "version": "v1beta3",
     "contact": {
       "name": "Meshery Maintainers",

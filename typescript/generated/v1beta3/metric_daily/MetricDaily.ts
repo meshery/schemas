@@ -31,7 +31,8 @@ export interface paths {
          *     than the stored one only adds keys the stored row lacks. A key the catalog does
          *     not list for the subject's platform and kind, at scope `account`, answers 400,
          *     as does a `topLists` key that is not a `topList` figure or a `values` key that
-         *     is not a `number` figure; a subject that is not the organization's answers 404. All rows are written or
+         *     is not a `number` figure; a subject that is not the organization's answers 404. The
+         *     400 names each refused key, the document it sat in and why. All rows are written or
          *     none; a row named twice in one batch answers 400. Authorization: a live
          *     member of the session organization, the rule of the ledger writes these
          *     replace.
