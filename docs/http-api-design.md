@@ -93,7 +93,7 @@ the `400`, `404` and `500` bodies of `deleteInvitation`, the `400`, `404` and `5
 Cloud's RTK clients JSON-parse error bodies, so a `text/plain` refusal surfaced as a
 `PARSING_ERROR`. The rest were new responses: the connection `409`, the `getEventsAggregate` `403`,
 the `deleteInvitation` `403`, the `assignBadges` `403` and `409`, and the MeshKit refusals of the new `v1beta3/github` operations.
-Every other error response keeps its plain-text body. Descriptions
+Every other existing error response kept its plain-text body in that migration; see Rule 54 below for the policy on new and migrated error responses. Descriptions
 name a MeshKit refusal by its meaning, never by its numeric `code`: codes
 are the emitting service's internal allocation and are renumbered.
 

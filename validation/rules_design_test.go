@@ -1821,12 +1821,26 @@ func TestCheckRule54_PlainErrorFlagged(t *testing.T) {
 }
 
 func TestCheckRule54_SharedMeshkitErrorResponseOK(t *testing.T) {
+	body := &openapi3.SchemaRef{Ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"}
+	ref := "../core/api.yml#/components/responses/MeshkitError404"
+	doc := rule54Doc("404", rule54Response(ref, body))
+
+	if vs := checkRule54("api.yml", doc, AuditOptions{}); len(vs) != 0 {
+		t.Fatalf("expected 0 violations, got %d", len(vs))
+	}
+}
+
+func TestCheckRule54_MeshkitErrorRefNameWithPlainBodyFlagged(t *testing.T) {
 	plain := &openapi3.SchemaRef{Value: openapi3.NewStringSchema()}
 	ref := "../core/api.yml#/components/responses/MeshkitError404"
 	doc := rule54Doc("404", rule54Response(ref, plain))
 
-	if vs := checkRule54("api.yml", doc, AuditOptions{}); len(vs) != 0 {
-		t.Fatalf("expected 0 violations, got %d", len(vs))
+	vs := checkRule54("api.yml", doc, AuditOptions{})
+	if len(vs) != 1 {
+		t.Fatalf("expected 1 violation, got %d", len(vs))
+	}
+	if vs[0].RuleNumber != 54 {
+		t.Errorf("expected rule number 54, got %d", vs[0].RuleNumber)
 	}
 }
 

@@ -929,12 +929,9 @@ func isMeshkitErrorSchema(s *openapi3.SchemaRef) bool {
 	return false
 }
 
-// usesMeshkitError reports whether an error response is one of the shared
-// MeshkitError<status> responses, or has a body schema that is MeshkitError.
+// usesMeshkitError reports whether an error response has a body schema that is
+// MeshkitError.
 func usesMeshkitError(r *openapi3.ResponseRef) bool {
-	if strings.Contains(r.Ref, "/responses/MeshkitError") {
-		return true
-	}
 	if r.Value == nil {
 		return false
 	}
