@@ -64,11 +64,23 @@ single-use state bound to user, organization and host; sealed same-site
   again restores them. It deletes the credential even when LinkedIn cannot be
   reached, and answers `404` for any connection that is not the caller's own
   `oauth` `linkedin` connection (`400` for a `connectionId` that is not a UUID).
+- `deleteConnection` never deletes a `connected` `oauth` connection from under
+  its sign-in. It first does what `disconnectLinkedIn` does (asks LinkedIn to
+  revoke the token, deletes the credential without waiting on LinkedIn), then
+  deletes the connection and answers `204`. Without this the row would go while
+  the token stayed stored and the grant stayed live at LinkedIn, with no
+  connection left to disconnect. A `disconnected` connection and the
+  `registered` placeholder hold no credential and are deleted as any other.
+  Cloud owes this with the sign-in operations (layer5io/meshery-cloud#6862).
 
 ## What consumers must enforce
 
 - Never log or store the access token outside the credential.
 - Treat `metadata.expiresAt` in the past as disconnected for posting.
 - Never replace or delete a `linkedin` connection whose sub-type is not `oauth`.
+- On `deleteConnection` of a `connected` `oauth` connection, revoke and delete
+  the credential before the connection, as `disconnectLinkedIn` does. A client
+  that wants to keep the connection and its profile links calls
+  `disconnectLinkedIn` instead.
 
-Pinned by `validation/linkedin_connection_contract_test.go`.
+Pinned by `validation/linkedin_connection_contract_test.go` and, for the `deleteConnection` rule, `validation/connection_delete_contract_test.go`.
