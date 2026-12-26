@@ -4,9 +4,12 @@
 package activity
 
 import (
+	"encoding/json"
+
 	core "github.com/meshery/schemas/models/core"
 	metric_definitionv1beta3 "github.com/meshery/schemas/models/v1beta3/metric_definition"
 	platformv1beta3 "github.com/meshery/schemas/models/v1beta3/platform"
+	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
@@ -223,6 +226,11 @@ type SubjectId = []core.Uuid
 // Until defines model for until.
 type Until = openapi_types.Date
 
+// ActivityWriteConflict defines model for ActivityWriteConflict.
+type ActivityWriteConflict struct {
+	union json.RawMessage
+}
+
 // CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError401 = core.MeshkitError
 
@@ -231,3 +239,65 @@ type CoreMeshkitError429 = core.MeshkitError
 
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
 type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError
+
+// AsExternalRef0OrganizationSelectionRequiredError returns the union data inside the ActivityWriteConflict as a core.OrganizationSelectionRequiredError
+func (t ActivityWriteConflict) AsExternalRef0OrganizationSelectionRequiredError() (core.OrganizationSelectionRequiredError, error) {
+	var body core.OrganizationSelectionRequiredError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExternalRef0OrganizationSelectionRequiredError overwrites any union data inside the ActivityWriteConflict as the provided core.OrganizationSelectionRequiredError
+func (t *ActivityWriteConflict) FromExternalRef0OrganizationSelectionRequiredError(v core.OrganizationSelectionRequiredError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExternalRef0OrganizationSelectionRequiredError performs a merge with any union data inside the ActivityWriteConflict, using the provided core.OrganizationSelectionRequiredError
+func (t *ActivityWriteConflict) MergeExternalRef0OrganizationSelectionRequiredError(v core.OrganizationSelectionRequiredError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsExternalRef0MeshkitError returns the union data inside the ActivityWriteConflict as a core.MeshkitError
+func (t ActivityWriteConflict) AsExternalRef0MeshkitError() (core.MeshkitError, error) {
+	var body core.MeshkitError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExternalRef0MeshkitError overwrites any union data inside the ActivityWriteConflict as the provided core.MeshkitError
+func (t *ActivityWriteConflict) FromExternalRef0MeshkitError(v core.MeshkitError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExternalRef0MeshkitError performs a merge with any union data inside the ActivityWriteConflict, using the provided core.MeshkitError
+func (t *ActivityWriteConflict) MergeExternalRef0MeshkitError(v core.MeshkitError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ActivityWriteConflict) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ActivityWriteConflict) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}

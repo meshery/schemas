@@ -127,7 +127,7 @@ paths:
         "404":
           $ref: "#/components/responses/404"
         "409":
-          $ref: "#/components/responses/OrganizationSelectionRequired"
+          $ref: "#/components/responses/ActivityWriteConflict"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -151,6 +151,19 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/404"
     OrganizationSelectionRequired:
       $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
+    ActivityWriteConflict:
+      description: >-
+        Conflict - either the call needs an organization and none was named
+        (`organization_selection_required`, as `OrganizationSelectionRequired`),
+        or a row's `platformRef` and `platformRefAliases` match two stored
+        activities of the subject, or name its own `platformRef` among its
+        aliases, a MeshKit error naming the row. Nothing is written.
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: "../../v1beta2/core/api.yml#/components/schemas/OrganizationSelectionRequiredError"
+              - $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
     MeshkitError429:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
     500:
