@@ -30,6 +30,13 @@ followed by `memberId`, the form `DestinationConnectionMetadata.userId` takes fo
 LinkedIn), the name, expiry and scopes so a client can name the account and warn before the
 token lapses without holding the token.
 
+The credential's `type` is `linkedin-oauth`, a `ManagedCredentialType`, so it is a
+[managed credential](credential-contract.md#managed-credentials): the generic
+credential operations refuse to save, update, delete or transfer it and list it
+without its secret, and only the callback and `disconnectLinkedIn` write it.
+Meshery Cloud does not apply those rules to `linkedin-oauth` yet
+(layer5io/meshery-cloud#6856).
+
 LinkedIn offers no refresh token and no PKCE to this application. The token lasts
 about 60 days; after `expiresAt` the person connects again. A client that needs a
 token past `expiresAt` must not fall back to another route on its own: it asks
