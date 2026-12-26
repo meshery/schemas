@@ -1383,7 +1383,9 @@ paths:
         The server always requests `openid` and `profile`, and adds the
         permissions of each grant in `grants` (`LinkedInGrant`): the union of
         the named grants' permissions, never more. A call with no `grants`
-        names `posting`, which is what this operation requested before grants
+        names the grants the connection named by `connectionId` holds
+        (`metadata.grants`), so a reconnect never drops one, and otherwise
+        `posting`, which is what this operation requested before grants
         existed. A `grants` value that is empty or names anything but a
         `LinkedInGrant` is reported as `linkedinError=grants-invalid` and
         nothing is requested. The server picks the LinkedIn application whose
@@ -1480,7 +1482,9 @@ paths:
         different member, nothing is stored and the reason is
         `account-identity`: a connection never changes member within one
         application. A credential from the other application, or none, is
-        replaced. The
+        replaced; the server then asks the replaced credential's LinkedIn
+        application to revoke its access token, as `disconnectLinkedIn` does,
+        without waiting on LinkedIn. The
         stored credential records the application that issued it (`app`),
         and the connection's `metadata.userId` follows the member id of the
         newest credential. It never touches a `linkedin`
@@ -1504,8 +1508,10 @@ paths:
         `figures-access-not-granted`. When some but not all requested grants
         are held, the connection is stored with those and
         `metadata.needsReconnect` is true with `reconnectReason`
-        `grant-missing`; a callback that holds every requested grant clears
-        both.
+        `grant-missing`; a callback that holds every requested grant, and
+        every grant the connection held before, clears both. When a grant the
+        connection held before is not among those the new credential holds, it
+        is stored the same way with `needsReconnect` true and `grant-missing`.
 
 
         The return path is the one `startLinkedInAuthorization` sealed in the
@@ -1728,7 +1734,7 @@ components:
         The grants to request, a comma separated list of `LinkedInGrant`
         values, each at most once (`grants=posting,ownFigures`). The request
         asks LinkedIn for the union of their permissions and nothing else.
-        When absent it is `posting`. An empty list, a repeated value or an
+        When absent it is the grants the connection named by `connectionId` holds, else `posting`. An empty list, a repeated value or an
         unknown value is reported as `linkedinError=grants-invalid`.
       style: form
       explode: false

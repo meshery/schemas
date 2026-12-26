@@ -36,7 +36,8 @@ grants. `openid` and `profile` are always requested and belong to none.
 
 `startLinkedInAuthorization` takes `grants`, a comma separated list
 (`grants=posting,ownFigures`), and asks LinkedIn for the union of their
-permissions and nothing more. Without `grants` it asks for `posting`, as it did
+permissions and nothing more. Without `grants` it asks for the grants the connection named by `connectionId`
+holds, so a reconnect never drops one, and otherwise for `posting`, as it did
 before grants existed. An empty, repeated or unknown value redirects with
 `linkedinError=grants-invalid` and asks LinkedIn for nothing. The server picks
 the LinkedIn application that carries the permissions: the posting application
@@ -50,7 +51,8 @@ whether a figures or pages read is allowed. When no requested grant is held
 nothing is stored and the reason is `posting-access-not-granted` when
 `posting` was requested, else `figures-access-not-granted`. When only some are
 held the connection is stored with those, `needsReconnect` is true and
-`reconnectReason` is `grant-missing`.
+`reconnectReason` is `grant-missing`; so it is when a grant the connection held
+before is not among those the new token holds.
 
 ## The credential
 
@@ -132,7 +134,8 @@ single-use state bound to user, organization and host; sealed same-site
   Within one application a connection never changes member: a sign-in whose
   `app` equals the stored credential's (`posting` when absent) and whose member
   differs stores nothing and reports `account-identity`. Only the other
-  application's credential, or none, is replaced.
+  application's credential, or none, is replaced, and the server asks the replaced
+  credential's application to revoke its access token, without waiting on LinkedIn.
   `registerConnection` refuses (`409`) a registration naming `linkedin` with
   sub-type `oauth` unless it is the `registered` placeholder above, and `updateConnection` refuses (`409`) an edit that would
   give a connection that kind and sub-type or change the kind, sub-type or

@@ -1772,7 +1772,7 @@ const MetricDefinitionSchema: Record<string, unknown> = {
       },
       "StorageLimitData": {
         "type": "string",
-        "description": "What a storage limit bounds: the numbers of `metric_daily`, `activities`, `activity_readings` and `metric_rollups` of the subject, so the sums computed from them go with them (`figures`), or the text of a post kept in an activity's `title` (`postText`). A rollup or an activity's `latestValues` carries no source column, so it counts as read from a source when any row it is computed from carries it; the daily deletion recomputes it from the rows that remain.",
+        "description": "What a storage limit bounds: the numbers of `metric_daily`, `activities`, `activity_readings` and `metric_rollups` of the subject, so the sums computed from them go with them (`figures`), or the text of a post kept in an activity's `title` (`postText`). A rollup or an activity's `latestValues` carries no source column, so it counts as read from a source when any row it is computed from carries it; the deletion recomputes it from the rows that remain.",
         "enum": [
           "figures",
           "postText"

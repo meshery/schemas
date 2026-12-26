@@ -321,7 +321,7 @@ components:
         a post kept in an activity's `title` (`postText`).
         A rollup or an activity's `latestValues` carries no source column, so it
         counts as read from a source when any row it is computed from carries it;
-        the daily deletion recomputes it from the rows that remain.
+        the deletion recomputes it from the rows that remain.
       enum: [figures, postText]
       x-enum-varnames: [StorageLimitDataFigures, StorageLimitDataPostText]
 

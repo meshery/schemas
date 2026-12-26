@@ -323,11 +323,14 @@ obtained (`api`, `export` or `page`), and `amount` with `unit` (`hours`,
 `days`, `months`, `years`) say how long. `exportable` is false where the platform lets the data be shown only inside
 Blowhorn (see [Take-out](#take-out)), and `basis` says whether the limit is the
 platform's term or the owner's choice. `Cutoff(now)` is the instant before
-which a daily deletion removes the covered data; months and years are calendar
+which a deletion removes the covered data; a row is compared on its `readAt`, and
+a rollup or an activity's `latestValues` on the newest `readAt` of the rows it is
+computed from. The deletion runs at least once per unit of the limit, so an `hours`
+limit is deleted hourly and a `days` limit daily; months and years are calendar
 units. Where no row matches, no platform limit applies and the server's own
 rule on keeping does. `metric_rollups` and `activities` have no source column, so a
 rollup, or an activity's `latestValues`, counts as read from a source when any row it
-is computed from carries it: the daily deletion recomputes them from the rows that
+is computed from carries it: the deletion recomputes them from the rows that
 remain, and the take-out leaves such rows out.
 
 | Platform | Subject | Source | Data | Kept | Basis |
