@@ -1425,7 +1425,9 @@ components:
         session organization from it instead of the caller's selected
         organization, and runs its membership and permission checks there. A
         caller who is not a live member of the named organization receives
-        the same 404 as an unknown resource. Omitted, a path or query `orgId`
+        the same 404 as an unknown resource, except on `getWorkspaces` and
+        `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly
+        whether the organization exists or not. Omitted, a path or query `orgId`
         the operation takes names the organization when sent; otherwise the
         caller's selected organization applies when it is not nil; otherwise
         the server defaults among the caller's live organizations, using the

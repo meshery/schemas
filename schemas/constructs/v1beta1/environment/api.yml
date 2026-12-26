@@ -191,7 +191,13 @@ paths:
         - environments
       operationId: getEnvironments
       summary: Get all environments
-      description: Gets all environments
+      description: >-
+        Gets all environments for the organization named by `orgId`. Returns
+        403 (`MeshkitError403`) if the caller is not a live member of that
+        organization. Membership may be direct, through a live team, or through
+        the Provider Organization. Provider admins and the existing
+        all-organizations key path are exempt; the response is the same whether
+        the organization exists or not.
       parameters:
         - $ref: "#/components/parameters/search"
         - $ref: "#/components/parameters/order"
@@ -219,6 +225,14 @@ paths:
         - environments
       operationId: getEnvironmentById
       summary: Get environment by ID
+      description: >-
+        Gets an environment by its ID within the organization named by `orgId`.
+        Returns 403 (`MeshkitError403`) if the caller is not a live member of
+        that organization. Membership may be direct, through a live team, or
+        through the Provider Organization. Provider admins and the existing
+        all-organizations key path are exempt; the response is the same whether
+        the organization exists or not. For a live member, an environment
+        outside that organization answers the same 404 as an unknown one.
       parameters:
         - $ref: "#/components/parameters/environmentId"
         - $ref: "#/components/parameters/orgIdQuery"

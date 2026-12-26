@@ -106,6 +106,3 @@ type Pagesize = string
 
 // Search defines model for search.
 type Search = string
-
-// CoreMeshkitError403 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
-type CoreMeshkitError403 = core.MeshkitError

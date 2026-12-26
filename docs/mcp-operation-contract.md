@@ -577,7 +577,12 @@ An operation that names a resource in its path that belongs to one
 organization (a profile, a workspace, a content item, a request) acts in the
 organization the selector resolves, and a resource outside it answers the same
 `404` as an unknown one, never a `400`: a mismatch must not disclose that the
-resource exists in another organization.
+resource exists in another organization. On `getWorkspaceById`, a caller who is
+not a live member of the organization named by `X-Current-Orgid` receives `403`
+(`MeshkitError403`) uniformly whether the organization exists or not; for a
+live member, a workspace outside it still answers the same `404` as an unknown
+one, and the workspace sub-read `GET` operations keep their uniform `404`
+responses.
 
 A UUID-constrained parameter that is not a UUID answers `400` on every hosted
 read: `X-Current-Orgid` on every x-mcp read, `profileId`, `workspaceId`,
@@ -586,11 +591,19 @@ declares the `400`.
 
 This rule covers the operations that declare `X-Current-Orgid`, including the
 organization schedule pause and stop, which take the path `orgId` too and
-declare no `409`. An operation that takes an organization in its path and does
+declare no `409`. On `getWorkspaces` (a list read taking `X-Current-Orgid` or
+the `orgId` query, with no path resource), a caller who is not a live member of
+the supplied organization receives `403` (`MeshkitError403`) uniformly whether
+the organization exists or not. An operation that takes an organization in its path and does
 not declare the header checks instead that the caller is a live member of the
 organization in its path: a caller who is not receives `404`, the same answer
 as an unknown resource, and the operation's permission check runs in that
-organization.
+organization. Separately, `getEnvironments` and `getEnvironmentById` are not
+`x-mcp` operations and do not declare `X-Current-Orgid`; they accept the
+required `orgId` query parameter and answer `403` (`MeshkitError403`) uniformly
+when the caller is not a live member of the named organization (and for a live
+member, `getEnvironmentById` answers `404` for an environment outside it or an
+unknown one).
 
 ## `Idempotency-Key`
 
