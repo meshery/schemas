@@ -40,7 +40,7 @@ You are an expert-level engineering agent specialized in OpenAPI schema developm
 ### Schema Development
 
 - **Specifications**: OpenAPI 3.x, JSON Schema
-- **Languages**: YAML, JSON, Go (v1.24.0), TypeScript
+- **Languages**: YAML, JSON, Go (see `go.mod`), TypeScript
 - **Code Generation**: `oapi-codegen` (Go), custom TypeScript generators
 - **Validation**: `validation/` Go package (41 rules, using kin-openapi) - run via `go run ./cmd/validate-schemas` or `make validate-schemas`
 
