@@ -12,9 +12,9 @@ which keeps working and which nothing here reads, replaces or deletes.
 | Field | Value |
 | --- | --- |
 | `kind` | `youtube` (a `Platform` value) |
-| `subType` | `oauth`, the only thing that tells it from a `youtube` connection that uses a person-registered client |
+| `subType` | `oauth`, the only thing that tells it from a `youtube` connection of any other sub-type |
 | `credentialId` | the credential of type `youtube-oauth` holding a `HeldSignInCredential` |
-| `metadata` | `HeldSignInConnectionMetadata`: `accountId` (the channel id), `accountName`, `scopes`, `consentCheckedAt` |
+| `metadata` | `HeldSignInConnectionMetadata`: `accountId` (the channel id), `accountName`, `scopes`, `consentCheckedAt`, `disconnectedReason`; all server-written, so `updateConnection` can neither set nor erase them |
 | `status` | `connected`, or `disconnected` after `revokeYouTubeSignIn` or a lapsed consent; only the callback, the revoke and a consent check change it, never a heartbeat, silence or a `426` |
 
 ## Scopes are read-only
@@ -59,6 +59,25 @@ single-use state bound to user, organization and host; sealed same-site
 | `createYouTubeAccessToken` | `profileId` in, a short-lived `HeldSignInAccessToken` for that profile's channel out; `409` when the connection is disconnected or Google no longer honors the consent |
 | `revokeYouTubeSignIn` | revokes the grant at Google, deletes the credential even when Google cannot be reached, sets `disconnected`; the connection and its profile links stay |
 
+## Connecting without a browser session
+
+A desktop app or the command line, signed in with an API token, registers the
+connection with status `registered` and no credential. The `201` carries
+`metadata.connectUrl`, single-use and valid for about 60 seconds, which the
+client opens where the person is signed in to Google. See
+[`http-api-design.md`](http-api-design.md#connecting-youtube-from-a-client-with-no-browser-session).
+`registerConnection` refuses (`409`) any other registration naming `youtube`
+with sub-type `oauth`.
+
+## Disconnecting
+
+`revokeYouTubeSignIn` and a lapsed consent (found by a consent check or by a
+token request) delete the credential and set `status` `disconnected` and
+`metadata.disconnectedReason` (`revoked` or `consent-lapsed`). `scopes` and
+`consentCheckedAt` are removed; `accountId` and `accountName` stay, so
+connecting again finds the same connection for that channel and its profile
+links. The callback removes `disconnectedReason`.
+
 A `connectionId` that is not the caller's own `youtube` connection of sub-type
 `oauth` answers `404` on the three reads and writes keyed by it.
 
@@ -67,6 +86,6 @@ A `connectionId` that is not the caller's own `youtube` connection of sub-type
 - Never log or store an access token beyond its `expiresAt`; never ask for a refresh token.
 - Treat `disconnected`, or an `expiresAt` in the past, as no access: connect again.
 - Never replace or delete a `youtube` connection whose sub-type is not `oauth`.
-- Reuse the `HeldSignIn` shapes for the next platform sign-in held this way, with its own paths and scope enum.
+- Reuse the `HeldSignIn` shapes for the next platform sign-in held this way, with its own paths and its own scope enum. The shapes type scopes as plain strings, so a new platform's scopes need no change to them.
 
 Pinned by `validation/youtube_connection_contract_test.go`.
