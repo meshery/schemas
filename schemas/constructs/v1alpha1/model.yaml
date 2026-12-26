@@ -14,7 +14,7 @@ properties:
     description: The name for the model.
     default: untitled-model
   displayName:
-    $ref: core/api.yml#/components/schemas/inputString
+    $ref: core/api.yml#/components/schemas/displayNameString
     description: The display name for the model.
     default: Untitled Model
   status:

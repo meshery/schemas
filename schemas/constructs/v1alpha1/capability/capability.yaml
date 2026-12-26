@@ -24,7 +24,7 @@ properties:
     $ref: ../core/api.yml#/components/schemas/semverString
     description: Version of the capability definition.
   displayName:
-    $ref: ../core/api.yml#/components/schemas/inputString
+    $ref: ../core/api.yml#/components/schemas/displayNameString
     description: Name of the capability in human-readible format.
   description:
     type: string

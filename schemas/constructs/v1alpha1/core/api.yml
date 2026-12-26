@@ -17,7 +17,12 @@ components:
     inputString:
       type: string
       pattern: "^[a-zA-Z_][a-zA-Z0-9_-]*[a-zA-Z0-9_]$"
-      description: A string starting with an alphanumeric character. Spaces and hyphens allowed.
+      description: A string of letters, digits, underscores, and hyphens, starting with a letter or underscore and ending with a letter, digit, or underscore.
+
+    displayNameString:
+      type: string
+      pattern: "^[a-zA-Z0-9_]([a-zA-Z0-9_ -]*[a-zA-Z0-9_])?$"
+      description: A human-readable string starting and ending with an alphanumeric character or underscore. Spaces and hyphens allowed.
 
     versionString:
       type: string
