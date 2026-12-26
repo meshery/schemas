@@ -98,8 +98,9 @@ func TestYouTubeScopesAreReadOnly(t *testing.T) {
 }
 
 // The refresh token and the client secret appear in no response. Walks every
-// schema reachable from a YouTube operation's responses (and the Connection
-// metadata projection) and fails on a property that names a secret other than
+// schema reachable from the 200 response of the state, access-token and
+// revoke operations (revoke answers a Connection, so its metadata projection
+// is a root too) and the callback landing, and fails on a property that names a secret other than
 // the short-lived accessToken that createYouTubeAccessToken exists to hand out.
 func TestYouTubeResponsesCarryNoRefreshTokenOrClientSecret(t *testing.T) {
 	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
@@ -109,6 +110,7 @@ func TestYouTubeResponsesCarryNoRefreshTokenOrClientSecret(t *testing.T) {
 	for _, p := range []struct{ path, method string }{
 		{"/api/integrations/youtube/{connectionId}", "get"},
 		{"/api/integrations/youtube/{connectionId}/access-token", "post"},
+		{"/api/integrations/youtube/{connectionId}/revoke", "post"},
 	} {
 		ref := mustLookup(t, doc, "paths", p.path, p.method, "responses", "200", "content", "application/json", "schema", "$ref").(string)
 		roots = append(roots, strings.TrimPrefix(ref, "#/components/schemas/"))
@@ -172,14 +174,35 @@ func TestYouTubeCredentialShape(t *testing.T) {
 
 	// The credential type is managed, so the generic credential writes refuse it.
 	credDoc := loadYAMLMap(t, "schemas/constructs/v1beta2/credential/api.yml")
-	if got := enumStrings(t, mustLookup(t, credDoc, "components", "schemas", "ManagedCredentialType"), "ManagedCredentialType"); !reflect.DeepEqual(got, []string{"gdrive-oauth", "youtube-oauth"}) {
-		t.Errorf("ManagedCredentialType = %v, want gdrive-oauth and youtube-oauth", got)
+	managed := enumStrings(t, mustLookup(t, credDoc, "components", "schemas", "ManagedCredentialType"), "ManagedCredentialType")
+	if !containsString(managed, "youtube-oauth") {
+		t.Errorf("ManagedCredentialType = %v, want it to list youtube-oauth", managed)
 	}
 
 	// The projection a client may read mirrors the credential minus the token.
-	wantMeta := []string{"accountId", "accountName", "consentCheckedAt", "scopes"}
+	wantMeta := []string{"accountId", "accountName", "consentCheckedAt", "disconnectedReason", "scopes"}
 	if got := sortedMappingKeys(mustLookup(t, schemas, "HeldSignInConnectionMetadata", "properties")); !reflect.DeepEqual(got, wantMeta) {
 		t.Errorf("HeldSignInConnectionMetadata properties = %v, want %v", got, wantMeta)
+	}
+}
+
+// Scopes are plain strings in every generic shape, so the next platform's
+// scopes need no change to them; the YouTube enum is named by the YouTube
+// operations only.
+func TestHeldSignInShapesTypeScopesAsStrings(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	schemas := mustLookup(t, doc, "components", "schemas")
+	for _, name := range []string{"HeldSignInCredential", "HeldSignInConnectionMetadata", "HeldSignInState", "HeldSignInAccessToken"} {
+		items := mustLookup(t, schemas, name, "properties", "scopes", "items")
+		if got := mustValue(items, "type"); got != "string" {
+			t.Errorf("%s scopes items type = %v, want string", name, got)
+		}
+		if _, ok := mappingValue(items, "$ref"); ok {
+			t.Errorf("%s scopes items reference a platform enum; they must be plain strings", name)
+		}
+		if strings.Contains(mustValue(mustLookup(t, schemas, name), "description").(string), "YouTube operations") {
+			t.Errorf("%s description names the YouTube operations only", name)
+		}
 	}
 }
 
@@ -241,13 +264,19 @@ func TestYouTubeProseContracts(t *testing.T) {
 	}{
 		{"registerConnection", []string{"paths", "/api/integrations/connections", "post", "description"}, []string{
 			"A `youtube` connection of sub-type `oauth` gets its credential only from `handleYouTubeCallback`",
+			"the `201` connection carries `metadata.connectUrl`",
+			"never stores or returns it from a read",
+			"Any other registration naming that kind and sub-type, with another status or with a credential, is refused with a `409` MeshKit error",
 		}},
 		{"updateConnection", []string{"paths", "/api/integrations/connections/{connectionId}", "put", "description"}, []string{
-			"`accountId`, `accountName`, `scopes` and `consentCheckedAt`",
+			"`accountId`, `accountName`, `scopes`, `consentCheckedAt` and `disconnectedReason`",
 			"only `revokeYouTubeSignIn` and a consent check change its status",
 		}},
 		{"recordConnectionHeartbeat", []string{"paths", "/api/integrations/connections/{connectionId}/heartbeat", "post", "description"}, []string{
 			"A connection of kind `youtube` and sub-type `oauth` is the same exception",
+		}},
+		{"handleYouTubeCallback", []string{"paths", "/api/integrations/youtube/callback", "get", "description"}, []string{
+			"An attempt started from a connect address is the exception to this return path",
 		}},
 		{"startYouTubeAuthorization", []string{"paths", "/api/integrations/youtube/authorize", "get", "description"}, []string{
 			"Uploads stay on a Google client the person registered themselves",

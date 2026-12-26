@@ -17822,21 +17822,18 @@ export type GetYouTubeSignInApiResponse = /** status 200 The connection's sign-i
   status: "connected" | "disconnected";
   /** Present only when `status` is `disconnected`. */
   disconnectedReason?: "revoked" | "consent-lapsed";
-  /** The channel the sign-in covers. Absent once the sign-in is `disconnected`. */
+  /** The account the sign-in covers. Absent once the sign-in is `disconnected`. */
   account?: {
     /** The provider's durable identifier for the account (a YouTube channel id). */
     id: string;
     /** The account's name as the provider gave it at connection time (a channel title). */
     name: string;
   };
-  /** The scopes Google granted. Empty once the sign-in is `disconnected`. */
-  scopes?: (
-    | "https://www.googleapis.com/auth/youtube.readonly"
-    | "https://www.googleapis.com/auth/yt-analytics.readonly"
-  )[];
+  /** The scopes the provider granted. Empty once the sign-in is `disconnected`. */
+  scopes?: string[];
   /** When the person gave consent. Absent once the sign-in is `disconnected`. */
   grantedAt?: string;
-  /** When the server last checked with Google that the consent still holds. Absent once the sign-in is `disconnected`. */
+  /** When the server last checked with the provider that the consent still holds. Absent once the sign-in is `disconnected`. */
   consentCheckedAt?: string;
 };
 export type GetYouTubeSignInApiArg = {
@@ -17849,12 +17846,9 @@ export type CreateYouTubeAccessTokenApiResponse =
     accessToken: string;
     /** When `accessToken` stops working, at most one hour after it was issued. */
     expiresAt: string;
-    /** The scopes the token carries, only the read-only scopes. */
-    scopes: (
-      | "https://www.googleapis.com/auth/youtube.readonly"
-      | "https://www.googleapis.com/auth/yt-analytics.readonly"
-    )[];
-    /** The provider account a held sign-in covers: for YouTube, the channel the person chose at consent. */
+    /** The scopes the token carries, never more than the sign-in was granted. */
+    scopes: string[];
+    /** The provider account a held sign-in covers (for YouTube, the channel the person chose at consent). */
     account: {
       /** The provider's durable identifier for the account (a YouTube channel id). */
       id: string;
@@ -17866,7 +17860,7 @@ export type CreateYouTubeAccessTokenApiArg = {
   /** Connection ID */
   connectionId: string;
   body: {
-    /** The profile whose channel the token is for. It must be a live profile of the acting organization linked to the connection. */
+    /** The profile whose account the token is for. It must be a live profile of the acting organization linked to the connection. */
     profileId: string;
   };
 };

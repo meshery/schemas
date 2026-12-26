@@ -1569,7 +1569,7 @@ const ConnectionSchema: Record<string, unknown> = {
         ],
         "operationId": "registerConnection",
         "summary": "Register a new connection",
-        "description": "Register a new connection with credentials. Meshery Cloud reserves the GitHub App connection's identity (name `GitHub App`, sub_type `git`): only its GitHub authorization flow creates that connection, so a request naming it is refused with a `409` MeshKit error that names the reserved GitHub App connection identity.\n\nA `linkedin` connection of sub-type `oauth` gets its credential only from `handleLinkedInCallback`. A client with no browser session at Cloud, such as a desktop app that signs in with an API token, registers one with status `registered`, no credential and no `credentialId`, and the `201` connection carries `metadata.connectUrl`: a single-use Cloud address, valid for about 60 seconds and bound to the user and the organization, that it opens in the browser where the person is signed in to LinkedIn. Cloud returns it only in that answer and never stores or returns it from a read. Any other registration naming that kind and sub-type, with another status or with a credential, is refused with a `409` MeshKit error. See \"Connecting LinkedIn from a client with no browser session\" in `docs/http-api-design.md`. Registering a `linkedin` connection of any other sub-type is unchanged.\n\nA `youtube` connection of sub-type `oauth` gets its credential only from `handleYouTubeCallback`: a registration naming that kind and sub-type is refused with a `409` MeshKit error. A `youtube` connection of any other sub-type, such as the one a person-registered Google client uses, is unchanged.\n\nEvery connection belongs to exactly one organization. The server assigns `organizationId` from the session (`X-Current-Orgid`, then the caller's selected organization) and does not accept it in the body. When the session names none, the server may use the caller's only organization (Meshery Cloud: the only live organization the caller belongs to, else the only one of those the caller owns); it must not guess between several, and answers 400 instead.\n\nDesktop registration uses this shared operation, but kind `desktop` is implemented by Cloud: a server that does not support it rejects a `desktop` body with `400`. The heartbeat and deregistration routes are Cloud-only. A client desktop app install registers itself on every connect to Cloud, sign-in included, with kind `desktop`, type `platform`, sub_type `management`, status `connected`, and `metadata` matching `DesktopConnectionMetadata`. Servers implementing this contract must take the organization from the `X-Current-Orgid` header, refuse a `desktop` registration without it with `400`, and refuse a caller who is not a live member of that organization with `403`. They must deduplicate on (organization, owner, `metadata.installationId`): registering the same install again updates that connection and returns `200`, while a new connection returns `201`. A repeat registration carries the stored `metadata.platformSessions`, `metadata.platformSessionsReportedAt`, `metadata.chromeProfileMappings` and `metadata.chromeProfileMappingsReportedAt` forward from the stored row: it can neither set nor erase them. A `desktop` body whose metadata lacks `installationId` is refused with `400`. Installs on one computer share `metadata.computerId`, so a server can group them by computer. The kind names the connection type, never the product that runs on the machine.\n\nA `desktop` registration whose `metadata.clientName` and `metadata.appVersion` fall below the server's minimum version for that client is refused with `426` and a `ClientUpgradeRequiredError` body; the connection, when it exists, is set to `maintenance`. Servers must link the API token that authenticated the registration to the connection (`metadata.tokenId`, server-written) and revoke that token when the connection is deregistered or deleted. When a later registration of the same connection authenticates with a different token, the server revokes the token previously linked to it. One sign-in can back one install's connections in several organizations, so a token is revoked only once no live connection of the same owner still links it: removing or superseding one organization's connection must not sign the install out of another. Registrations beyond the organization's device limit are accepted; the organization is flagged through the capabilities document's `session.deviceUsage` instead.\n",
+        "description": "Register a new connection with credentials. Meshery Cloud reserves the GitHub App connection's identity (name `GitHub App`, sub_type `git`): only its GitHub authorization flow creates that connection, so a request naming it is refused with a `409` MeshKit error that names the reserved GitHub App connection identity.\n\nA `linkedin` connection of sub-type `oauth` gets its credential only from `handleLinkedInCallback`. A client with no browser session at Cloud, such as a desktop app that signs in with an API token, registers one with status `registered`, no credential and no `credentialId`, and the `201` connection carries `metadata.connectUrl`: a single-use Cloud address, valid for about 60 seconds and bound to the user and the organization, that it opens in the browser where the person is signed in to LinkedIn. Cloud returns it only in that answer and never stores or returns it from a read. Any other registration naming that kind and sub-type, with another status or with a credential, is refused with a `409` MeshKit error. See \"Connecting LinkedIn from a client with no browser session\" in `docs/http-api-design.md`. Registering a `linkedin` connection of any other sub-type is unchanged.\n\nA `youtube` connection of sub-type `oauth` gets its credential only from `handleYouTubeCallback`. A client with no browser session at Cloud, such as a desktop app or the command line signed in with an API token, registers one with status `registered`, no credential and no `credentialId`, and the `201` connection carries `metadata.connectUrl`: a single-use Cloud address, valid for about 60 seconds and bound to the user and the organization, that it opens in the browser where the person is signed in to Google. Cloud returns it only in that answer and never stores or returns it from a read. Any other registration naming that kind and sub-type, with another status or with a credential, is refused with a `409` MeshKit error. See \"Connecting YouTube from a client with no browser session\" in `docs/http-api-design.md`. Registering a `youtube` connection of any other sub-type is unchanged.\n\nEvery connection belongs to exactly one organization. The server assigns `organizationId` from the session (`X-Current-Orgid`, then the caller's selected organization) and does not accept it in the body. When the session names none, the server may use the caller's only organization (Meshery Cloud: the only live organization the caller belongs to, else the only one of those the caller owns); it must not guess between several, and answers 400 instead.\n\nDesktop registration uses this shared operation, but kind `desktop` is implemented by Cloud: a server that does not support it rejects a `desktop` body with `400`. The heartbeat and deregistration routes are Cloud-only. A client desktop app install registers itself on every connect to Cloud, sign-in included, with kind `desktop`, type `platform`, sub_type `management`, status `connected`, and `metadata` matching `DesktopConnectionMetadata`. Servers implementing this contract must take the organization from the `X-Current-Orgid` header, refuse a `desktop` registration without it with `400`, and refuse a caller who is not a live member of that organization with `403`. They must deduplicate on (organization, owner, `metadata.installationId`): registering the same install again updates that connection and returns `200`, while a new connection returns `201`. A repeat registration carries the stored `metadata.platformSessions`, `metadata.platformSessionsReportedAt`, `metadata.chromeProfileMappings` and `metadata.chromeProfileMappingsReportedAt` forward from the stored row: it can neither set nor erase them. A `desktop` body whose metadata lacks `installationId` is refused with `400`. Installs on one computer share `metadata.computerId`, so a server can group them by computer. The kind names the connection type, never the product that runs on the machine.\n\nA `desktop` registration whose `metadata.clientName` and `metadata.appVersion` fall below the server's minimum version for that client is refused with `426` and a `ClientUpgradeRequiredError` body; the connection, when it exists, is set to `maintenance`. Servers must link the API token that authenticated the registration to the connection (`metadata.tokenId`, server-written) and revoke that token when the connection is deregistered or deleted. When a later registration of the same connection authenticates with a different token, the server revokes the token previously linked to it. One sign-in can back one install's connections in several organizations, so a token is revoked only once no live connection of the same owner still links it: removing or superseding one organization's connection must not sign the install out of another. Registrations beyond the organization's device limit are accepted; the organization is flagged through the capabilities document's `session.deviceUsage` instead.\n",
         "parameters": [
           {
             "name": "X-Current-Orgid",
@@ -6258,7 +6258,7 @@ const ConnectionSchema: Record<string, unknown> = {
         ],
         "operationId": "updateConnection",
         "summary": "Update a connection",
-        "description": "Update an existing connection. Meshery Cloud refuses, with a `409` MeshKit error naming the reserved identity, an edit that would give a connection the GitHub App connection's identity (name `GitHub App`, sub_type `git`). On the GitHub App connection itself, the server-written metadata keys `installations`, `installationId` and `installationsVerifiedAt` are carried forward from the stored row: a client edit can neither set nor erase them (other metadata keys are written as sent). Their shape is `GithubConnectionMetadata` in the v1beta3 `github` construct. On a `desktop` connection the server-written metadata keys `tokenId`, `lastSeenAt`, `platformSessions`, `platformSessionsReportedAt`, `chromeProfileMappings` and `chromeProfileMappingsReportedAt` are likewise carried forward from the stored row: an edit can neither set nor erase them, so a report can only be written through `reportDesktopPlatformSessions` or `reportDesktopChromeProfileMappings`. On a `linkedin` connection of sub-type `oauth`, the server-written metadata keys `userId`, `memberName`, `expiresAt` and `scopes` (`LinkedInConnectionMetadata`) are likewise carried forward: an edit can neither set nor erase them. The connection's `status` is carried forward too, so only `handleLinkedInCallback` and `disconnectLinkedIn` change it. An edit that would give a connection kind `linkedin` with sub-type `oauth`, or change the kind, sub-type or `credentialId` of one that has them, is refused with a `409` MeshKit error: only `handleLinkedInCallback` gives it a credential or changes it, apart from the `registered` placeholder `registerConnection` accepts. The same holds for a `youtube` connection of sub-type `oauth`: its server-written metadata keys `accountId`, `accountName`, `scopes` and `consentCheckedAt` (`HeldSignInConnectionMetadata`) and its `status` are carried forward, and an edit that would give a connection that kind and sub-type, or change the kind, sub-type or `credentialId` of one that has them, is refused with a `409` MeshKit error. Only `handleYouTubeCallback` gives it a credential, and only `revokeYouTubeSignIn` and a consent check change its status. `organizationId` is not in the body. The server keeps the organization assigned at registration.\n",
+        "description": "Update an existing connection. Meshery Cloud refuses, with a `409` MeshKit error naming the reserved identity, an edit that would give a connection the GitHub App connection's identity (name `GitHub App`, sub_type `git`). On the GitHub App connection itself, the server-written metadata keys `installations`, `installationId` and `installationsVerifiedAt` are carried forward from the stored row: a client edit can neither set nor erase them (other metadata keys are written as sent). Their shape is `GithubConnectionMetadata` in the v1beta3 `github` construct. On a `desktop` connection the server-written metadata keys `tokenId`, `lastSeenAt`, `platformSessions`, `platformSessionsReportedAt`, `chromeProfileMappings` and `chromeProfileMappingsReportedAt` are likewise carried forward from the stored row: an edit can neither set nor erase them, so a report can only be written through `reportDesktopPlatformSessions` or `reportDesktopChromeProfileMappings`. On a `linkedin` connection of sub-type `oauth`, the server-written metadata keys `userId`, `memberName`, `expiresAt` and `scopes` (`LinkedInConnectionMetadata`) are likewise carried forward: an edit can neither set nor erase them. The connection's `status` is carried forward too, so only `handleLinkedInCallback` and `disconnectLinkedIn` change it. An edit that would give a connection kind `linkedin` with sub-type `oauth`, or change the kind, sub-type or `credentialId` of one that has them, is refused with a `409` MeshKit error: only `handleLinkedInCallback` gives it a credential or changes it, apart from the `registered` placeholder `registerConnection` accepts. The same holds for a `youtube` connection of sub-type `oauth`: its server-written metadata keys `accountId`, `accountName`, `scopes`, `consentCheckedAt` and `disconnectedReason` (`HeldSignInConnectionMetadata`) and its `status` are carried forward, and an edit that would give a connection that kind and sub-type, or change the kind, sub-type or `credentialId` of one that has them, is refused with a `409` MeshKit error. Only `handleYouTubeCallback` gives it a credential, apart from the `registered` placeholder `registerConnection` accepts, and only `revokeYouTubeSignIn` and a consent check change its status. `organizationId` is not in the body. The server keeps the organization assigned at registration.\n",
         "parameters": [
           {
             "name": "connectionId",
@@ -19554,7 +19554,7 @@ const ConnectionSchema: Record<string, unknown> = {
         ],
         "summary": "Google's YouTube consent callback (browser navigation)",
         "operationId": "handleYouTubeCallback",
-        "description": "Browser navigation, not a data call. Google returns the browser here with the `state` issued by `startYouTubeAuthorization` and either a one-time `code` or Google's `error` query parameter (`error` keeps Google's name). Nothing is stored until that state is redeemed for this user, organization and host. A missing, expired, reused or foreign `state`, a `state` issued to another user or organization, or a `state` issued for another host, is refused (`signInError=authorization-stale`). The state is consumed on the first redemption attempt, including when the session belongs to a different user, so a later retry with the original user also answers `authorization-stale` and the flow must be started again.\n\nThe server then exchanges the code, using the same `redirect_uri` rule as `startYouTubeAuthorization`, reads the channel the consent covers (its id and title), and stores the sign-in as a `youtube-oauth` credential (`HeldSignInCredential`) on a `youtube` connection of sub-type `oauth`: the caller's existing one for that channel in the organization, else a new one. The refresh token and the client secret stay in the account service and appear in no response. The server records when it last checked with Google that the consent still holds (`consentCheckedAt`). It never touches a `youtube` connection of any other sub-type, such as a person-registered client's, and never replaces its credential.\n\nEvery outcome of the flow answers a `302` to the return path, adding `kind=youtube` and then `connectionId=<connectionId>&signInConnected=1` on success, else `signInError=<reason>`, `reason` one of `authorization-failed`, `authorization-stale`, `authorization-unavailable`, `account-identity`, `connection-failed`, `organization-unresolved`, `scopes-not-granted`. Google's `error` (a declined consent included) or a missing `code` is reported as `authorization-failed` after a valid state is redeemed. `account-identity` means the Google account has no YouTube channel. `scopes-not-granted` means Google did not grant both read-only scopes; nothing is stored then.\n\nThe return path is the one `startYouTubeAuthorization` sealed in the state, else `/spaces/integrations`. A callback that cannot redeem its state, or cannot name an organization, has no sealed path and returns to `/spaces/integrations`.\n\nAn unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`. An unexpected server error before any redirect is formed answers `500`.\n",
+        "description": "Browser navigation, not a data call. Google returns the browser here with the `state` issued by `startYouTubeAuthorization` and either a one-time `code` or Google's `error` query parameter (`error` keeps Google's name). Nothing is stored until that state is redeemed for this user, organization and host. A missing, expired, reused or foreign `state`, a `state` issued to another user or organization, or a `state` issued for another host, is refused (`signInError=authorization-stale`). The state is consumed on the first redemption attempt, including when the session belongs to a different user, so a later retry with the original user also answers `authorization-stale` and the flow must be started again.\n\nThe server then exchanges the code, using the same `redirect_uri` rule as `startYouTubeAuthorization`, reads the channel the consent covers (its id and title), and stores the sign-in as a `youtube-oauth` credential (`HeldSignInCredential`) on a `youtube` connection of sub-type `oauth`: the caller's existing one for that channel in the organization, else a new one. The refresh token and the client secret stay in the account service and appear in no response. The server records when it last checked with Google that the consent still holds (`consentCheckedAt`). It never touches a `youtube` connection of any other sub-type, and never replaces its credential.\n\nEvery outcome of the flow answers a `302` to the return path, adding `kind=youtube` and then `connectionId=<connectionId>&signInConnected=1` on success, else `signInError=<reason>`, `reason` one of `authorization-failed`, `authorization-stale`, `authorization-unavailable`, `account-identity`, `connection-failed`, `organization-unresolved`, `scopes-not-granted`. Google's `error` (a declined consent included) or a missing `code` is reported as `authorization-failed` after a valid state is redeemed. `account-identity` means the Google account has no YouTube channel. `scopes-not-granted` means Google did not grant both read-only scopes; nothing is stored then.\n\nThe return path is the one `startYouTubeAuthorization` sealed in the state, else `/spaces/integrations`. A callback that cannot redeem its state, or cannot name an organization, has no sealed path and returns to `/spaces/integrations`.\n\nAn attempt started from a connect address is the exception to this return path and to the `401` below: it needs no session and ends on Cloud's own result page. See \"Connecting YouTube from a client with no browser session\" in `docs/http-api-design.md`.\n\nAn unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`. An unexpected server error before any redirect is formed answers `500`.\n",
         "parameters": [
           {
             "name": "state",
@@ -19849,7 +19849,7 @@ const ConnectionSchema: Record<string, unknown> = {
         ],
         "summary": "Read a YouTube connection's state",
         "operationId": "getYouTubeSignIn",
-        "description": "Reads the state of the caller's own `youtube` connection of sub-type `oauth`: the channel it covers, the scopes Google granted, when the sign-in was granted and when the server last checked with Google that the consent still holds. It reads from what the account service holds and does not call Google; the answer carries no token of any kind. `status` is `disconnected` after `revokeYouTubeSignIn` and after a consent check finds the consent gone (`disconnectedReason` `consent-lapsed`), and the stored credential is deleted then.\n\nThe call reads no other connection: a `connectionId` that is not the caller's own `youtube` connection of sub-type `oauth`, including a person-registered client's connection, answers `404`. A `connectionId` that is not a UUID is refused with `400`. An unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`.\n",
+        "description": "Reads the state of the caller's own `youtube` connection of sub-type `oauth`: the channel it covers, the scopes Google granted, when the sign-in was granted and when the server last checked with Google that the consent still holds. It reads from what the account service holds and does not call Google; the answer carries no token of any kind. `status` is `disconnected` after `revokeYouTubeSignIn` and after a consent check finds the consent gone (`disconnectedReason` `consent-lapsed`), and the stored credential is deleted then. `disconnectedReason` is the connection's `metadata.disconnectedReason` (`HeldSignInConnectionMetadata`).\n\nThe call reads no other connection: a `connectionId` that is not the caller's own `youtube` connection of sub-type `oauth`, including a connection of another sub-type, answers `404`. A `connectionId` that is not a UUID is refused with `400`. An unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`.\n",
         "parameters": [
           {
             "name": "connectionId",
@@ -19870,7 +19870,7 @@ const ConnectionSchema: Record<string, unknown> = {
                 "schema": {
                   "type": "object",
                   "additionalProperties": false,
-                  "description": "The state of an account-held sign-in as `getYouTubeSignIn` reads it. It carries no token and no secret of any kind.",
+                  "description": "The state of an account-held sign-in as the platform's state read (`getYouTubeSignIn` for YouTube) returns it. It carries no token and no secret of any kind.",
                   "required": [
                     "connectionId",
                     "kind",
@@ -19953,7 +19953,7 @@ const ConnectionSchema: Record<string, unknown> = {
                       ]
                     },
                     "account": {
-                      "description": "The channel the sign-in covers. Absent once the sign-in is `disconnected`.",
+                      "description": "The account the sign-in covers. Absent once the sign-in is `disconnected`.",
                       "x-order": 5,
                       "type": "object",
                       "additionalProperties": false,
@@ -19982,18 +19982,10 @@ const ConnectionSchema: Record<string, unknown> = {
                     },
                     "scopes": {
                       "type": "array",
-                      "description": "The scopes Google granted. Empty once the sign-in is `disconnected`.",
+                      "description": "The scopes the provider granted. Empty once the sign-in is `disconnected`.",
                       "items": {
                         "type": "string",
-                        "description": "The only Google scopes the Blowhorn-owned application requests: `youtube.readonly` (channel and video figures) and `yt-analytics.readonly` (YouTube Analytics reports). Neither lets the application change anything on the channel, so uploads stay on a Google client the person registered themselves.",
-                        "enum": [
-                          "https://www.googleapis.com/auth/youtube.readonly",
-                          "https://www.googleapis.com/auth/yt-analytics.readonly"
-                        ],
-                        "x-enum-varnames": [
-                          "YouTubeReadOnlyScopeYouTubeReadonly",
-                          "YouTubeReadOnlyScopeYtAnalyticsReadonly"
-                        ]
+                        "minLength": 1
                       },
                       "x-go-type-skip-optional-pointer": true,
                       "x-order": 6
@@ -20007,7 +19999,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "consentCheckedAt": {
                       "type": "string",
                       "format": "date-time",
-                      "description": "When the server last checked with Google that the consent still holds. Absent once the sign-in is `disconnected`.",
+                      "description": "When the server last checked with the provider that the consent still holds. Absent once the sign-in is `disconnected`.",
                       "x-order": 8
                     }
                   }
@@ -20287,7 +20279,7 @@ const ConnectionSchema: Record<string, unknown> = {
         ],
         "summary": "Get a short-lived YouTube access token for a profile's channel",
         "operationId": "createYouTubeAccessToken",
-        "description": "Hands the caller a Google access token, valid for at most an hour, for the channel of the named profile, so a client reads that channel's figures itself without holding the refresh token. The account service spends the refresh token it holds and returns only the new access token; the refresh token and the client secret appear in no response. The token carries only the two read-only scopes and is never stored by the server beyond the call.\n\n`profileId` must name a live profile of the acting organization that is linked to this connection; the token is for that connection's channel. The caller must own the connection or be allowed to use it through the profile. Each call mints a new token, so the answer is marked `Cache-Control: no-store` and a client keeps the token in memory only until `expiresAt`.\n\nA connection that is `disconnected`, or whose consent Google reports gone, answers `409` (a MeshKit error) and sets the connection to `disconnected` with `disconnectedReason` `consent-lapsed`: the person connects again. A `connectionId` that is not the caller's own `youtube` connection of sub-type `oauth`, or a profile that is not linked to it, answers `404`. A body that is not valid, or a `connectionId` that is not a UUID, answers `400`. A guest session answers a MeshKit `403`. A rate limit answers `429`.\n",
+        "description": "Hands the caller a Google access token, valid for at most an hour, for the channel of the named profile, so a client reads that channel's figures itself without holding the refresh token. The account service spends the refresh token it holds and returns only the new access token; the refresh token and the client secret appear in no response. The token carries only the two read-only scopes and is never stored by the server beyond the call.\n\n`profileId` must name a live profile of the acting organization that is linked to this connection; the token is for that connection's channel. The caller must own the connection or be allowed to use it through the profile. Each call mints a new token, so the answer is marked `Cache-Control: no-store` and a client keeps the token in memory only until `expiresAt`.\n\nA connection that is `disconnected`, or whose consent Google reports gone, answers `409` (a MeshKit error) and sets the connection to `disconnected` with `metadata.disconnectedReason` `consent-lapsed`: the person connects again. A `connectionId` that is not the caller's own `youtube` connection of sub-type `oauth`, or a profile that is not linked to it, answers `404`. A body that is not valid, or a `connectionId` that is not a UUID, answers `400`. A guest session answers a MeshKit `403`. A rate limit answers `429`.\n",
         "parameters": [
           {
             "name": "connectionId",
@@ -20307,7 +20299,7 @@ const ConnectionSchema: Record<string, unknown> = {
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
-                "description": "The body of `createYouTubeAccessToken`.",
+                "description": "The body of an account-held sign-in's access-token operation (`createYouTubeAccessToken` for YouTube).",
                 "required": [
                   "profileId"
                 ],
@@ -20316,7 +20308,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "type": "string",
                     "format": "uuid",
                     "x-go-name": "ProfileID",
-                    "description": "The profile whose channel the token is for. It must be a live profile of the acting organization linked to the connection.",
+                    "description": "The profile whose account the token is for. It must be a live profile of the acting organization linked to the connection.",
                     "x-order": 1
                   }
                 }
@@ -20340,7 +20332,7 @@ const ConnectionSchema: Record<string, unknown> = {
                 "schema": {
                   "type": "object",
                   "additionalProperties": false,
-                  "description": "A short-lived access token for one profile's channel, handed to the caller by `createYouTubeAccessToken`. It is not the refresh token and no response carries the refresh token. Keep it in memory only and never log it.",
+                  "description": "A short-lived access token for one profile's account, handed to the caller by the platform's access-token operation (`createYouTubeAccessToken` for YouTube). It is not the refresh token and no response carries the refresh token. Keep it in memory only and never log it.",
                   "required": [
                     "accessToken",
                     "expiresAt",
@@ -20363,18 +20355,10 @@ const ConnectionSchema: Record<string, unknown> = {
                     "scopes": {
                       "type": "array",
                       "minItems": 1,
-                      "description": "The scopes the token carries, only the read-only scopes.",
+                      "description": "The scopes the token carries, never more than the sign-in was granted.",
                       "items": {
                         "type": "string",
-                        "description": "The only Google scopes the Blowhorn-owned application requests: `youtube.readonly` (channel and video figures) and `yt-analytics.readonly` (YouTube Analytics reports). Neither lets the application change anything on the channel, so uploads stay on a Google client the person registered themselves.",
-                        "enum": [
-                          "https://www.googleapis.com/auth/youtube.readonly",
-                          "https://www.googleapis.com/auth/yt-analytics.readonly"
-                        ],
-                        "x-enum-varnames": [
-                          "YouTubeReadOnlyScopeYouTubeReadonly",
-                          "YouTubeReadOnlyScopeYtAnalyticsReadonly"
-                        ]
+                        "minLength": 1
                       },
                       "x-go-type-skip-optional-pointer": true,
                       "x-order": 3
@@ -20383,7 +20367,7 @@ const ConnectionSchema: Record<string, unknown> = {
                       "x-order": 4,
                       "type": "object",
                       "additionalProperties": false,
-                      "description": "The provider account a held sign-in covers: for YouTube, the channel the person chose at consent.",
+                      "description": "The provider account a held sign-in covers (for YouTube, the channel the person chose at consent).",
                       "required": [
                         "id",
                         "name"
@@ -20922,7 +20906,7 @@ const ConnectionSchema: Record<string, unknown> = {
         ],
         "summary": "Revoke a YouTube connection",
         "operationId": "revokeYouTubeSignIn",
-        "description": "Ends the caller's own `youtube` connection of sub-type `oauth`: the server asks Google to revoke the grant, deletes the stored `youtube-oauth` credential, with its refresh token, and sets the connection's status to `disconnected` with `disconnectedReason` `revoked`. The connection and its links to profiles stay, so connecting again restores them. Removing the stored token does not wait on Google: when Google cannot be reached or refuses the revocation the credential is deleted anyway and the call still answers `200`. Revoking a connection that is already `disconnected` answers `200` and changes nothing. A person-registered Google client on a profile is not touched.\n\nThe call reads no other connection: a `connectionId` that is not the caller's own `youtube` connection of sub-type `oauth` answers `404`. A `connectionId` that is not a UUID is refused with `400`. An unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`.\n",
+        "description": "Ends the caller's own `youtube` connection of sub-type `oauth`: the server asks Google to revoke the grant, deletes the stored `youtube-oauth` credential, with its refresh token, and sets the connection's status to `disconnected` with `metadata.disconnectedReason` `revoked`, removes `metadata.scopes` and `metadata.consentCheckedAt` and keeps `metadata.accountId` and `metadata.accountName`. The connection and its links to profiles stay, so connecting again restores them. Removing the stored token does not wait on Google: when Google cannot be reached or refuses the revocation the credential is deleted anyway and the call still answers `200`. Revoking a connection that is already `disconnected` answers `200` and changes nothing. A person-registered Google client on a profile is not touched.\n\nThe call reads no other connection: a `connectionId` that is not the caller's own `youtube` connection of sub-type `oauth` answers `404`. A `connectionId` that is not a UUID is refused with `400`. An unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`.\n",
         "parameters": [
           {
             "name": "connectionId",
@@ -30581,7 +30565,7 @@ const ConnectionSchema: Record<string, unknown> = {
       "HeldSignInAccount": {
         "type": "object",
         "additionalProperties": false,
-        "description": "The provider account a held sign-in covers: for YouTube, the channel the person chose at consent.",
+        "description": "The provider account a held sign-in covers (for YouTube, the channel the person chose at consent).",
         "required": [
           "id",
           "name"
@@ -30608,7 +30592,7 @@ const ConnectionSchema: Record<string, unknown> = {
       "HeldSignInCredential": {
         "type": "object",
         "additionalProperties": false,
-        "description": "The secret of the credential an account-held sign-in stores, of type `youtube-oauth` (`ManagedCredentialType`). Only the account service reads or writes it. It is never part of a response: no operation returns it, `getCredentialById` answers `404` for it and the credential list omits its `secret`. The client secret of the Blowhorn-owned application is configuration of the account service and is not stored here either.",
+        "description": "The secret of the credential an account-held sign-in stores, of a managed credential type (`youtube-oauth` for YouTube, `ManagedCredentialType`). Only the account service reads or writes it. It is never part of a response: no operation returns it, `getCredentialById` answers `404` for it and the credential list omits its `secret`. The client secret of the Blowhorn-owned application is configuration of the account service and is not stored here either.",
         "required": [
           "refreshToken",
           "scopes",
@@ -30626,18 +30610,10 @@ const ConnectionSchema: Record<string, unknown> = {
           "scopes": {
             "type": "array",
             "minItems": 1,
-            "description": "The scopes the provider granted, which are both read-only scopes or the sign-in is not stored.",
+            "description": "The scopes the provider granted. A sign-in that lacks a scope its platform requires is not stored.",
             "items": {
               "type": "string",
-              "description": "The only Google scopes the Blowhorn-owned application requests: `youtube.readonly` (channel and video figures) and `yt-analytics.readonly` (YouTube Analytics reports). Neither lets the application change anything on the channel, so uploads stay on a Google client the person registered themselves.",
-              "enum": [
-                "https://www.googleapis.com/auth/youtube.readonly",
-                "https://www.googleapis.com/auth/yt-analytics.readonly"
-              ],
-              "x-enum-varnames": [
-                "YouTubeReadOnlyScopeYouTubeReadonly",
-                "YouTubeReadOnlyScopeYtAnalyticsReadonly"
-              ]
+              "minLength": 1
             },
             "x-go-type-skip-optional-pointer": true,
             "x-order": 2
@@ -30646,7 +30622,7 @@ const ConnectionSchema: Record<string, unknown> = {
             "x-order": 3,
             "type": "object",
             "additionalProperties": false,
-            "description": "The provider account a held sign-in covers: for YouTube, the channel the person chose at consent.",
+            "description": "The provider account a held sign-in covers (for YouTube, the channel the person chose at consent).",
             "required": [
               "id",
               "name"
@@ -30687,42 +30663,46 @@ const ConnectionSchema: Record<string, unknown> = {
       "HeldSignInConnectionMetadata": {
         "type": "object",
         "additionalProperties": true,
-        "description": "The known keys of `metadata` on a `youtube` connection of sub-type `oauth`, as Meshery Cloud writes them: the part of the sign-in a client may read without any token. `accountId`, `accountName`, `scopes` and `consentCheckedAt` are server-written: a connection edit can neither set nor erase them (see `updateConnection`). Never carries the refresh token, an access token or the client secret.",
+        "description": "The known keys of `metadata` on a `youtube` connection of sub-type `oauth`, as Meshery Cloud writes them: the part of the sign-in a client may read without any token. `accountId`, `accountName`, `scopes`, `consentCheckedAt` and `disconnectedReason` are server-written: a connection edit can neither set nor erase them (see `updateConnection`). `revokeYouTubeSignIn` and a lapsed consent delete the credential, remove `scopes` and `consentCheckedAt`, set `disconnectedReason`, and keep `accountId` and `accountName`, so connecting again finds the same connection for that account. `handleYouTubeCallback` removes `disconnectedReason` and writes the other keys. Never carries the refresh token, an access token, the client secret or the connect address (`connectUrl`), which only `registerConnection` returns and nothing stores.",
         "properties": {
           "accountId": {
             "type": "string",
             "minLength": 1,
             "maxLength": 255,
             "x-id-format": "external",
-            "description": "The credential's `account.id`, a YouTube channel id."
+            "description": "The credential's `account.id`, the provider's account identifier (a YouTube channel id)."
           },
           "accountName": {
             "type": "string",
             "minLength": 1,
             "maxLength": 255,
-            "description": "The credential's `account.name`, a channel title."
+            "description": "The credential's `account.name`, the account's name (a YouTube channel title)."
           },
           "scopes": {
             "type": "array",
             "minItems": 1,
-            "description": "The scopes Google granted.",
+            "description": "The scopes the provider granted.",
             "items": {
               "type": "string",
-              "description": "The only Google scopes the Blowhorn-owned application requests: `youtube.readonly` (channel and video figures) and `yt-analytics.readonly` (YouTube Analytics reports). Neither lets the application change anything on the channel, so uploads stay on a Google client the person registered themselves.",
-              "enum": [
-                "https://www.googleapis.com/auth/youtube.readonly",
-                "https://www.googleapis.com/auth/yt-analytics.readonly"
-              ],
-              "x-enum-varnames": [
-                "YouTubeReadOnlyScopeYouTubeReadonly",
-                "YouTubeReadOnlyScopeYtAnalyticsReadonly"
-              ]
+              "minLength": 1
             }
           },
           "consentCheckedAt": {
             "type": "string",
             "format": "date-time",
-            "description": "When the server last checked with Google that the consent still holds."
+            "description": "When the server last checked with the provider that the consent still holds. Absent while `disconnected`."
+          },
+          "disconnectedReason": {
+            "description": "Why the sign-in is `disconnected`. Absent while `connected`.",
+            "type": "string",
+            "enum": [
+              "revoked",
+              "consent-lapsed"
+            ],
+            "x-enum-varnames": [
+              "HeldSignInDisconnectedReasonRevoked",
+              "HeldSignInDisconnectedReasonConsentLapsed"
+            ]
           }
         }
       },
@@ -30741,7 +30721,7 @@ const ConnectionSchema: Record<string, unknown> = {
       "HeldSignInState": {
         "type": "object",
         "additionalProperties": false,
-        "description": "The state of an account-held sign-in as `getYouTubeSignIn` reads it. It carries no token and no secret of any kind.",
+        "description": "The state of an account-held sign-in as the platform's state read (`getYouTubeSignIn` for YouTube) returns it. It carries no token and no secret of any kind.",
         "required": [
           "connectionId",
           "kind",
@@ -30824,7 +30804,7 @@ const ConnectionSchema: Record<string, unknown> = {
             ]
           },
           "account": {
-            "description": "The channel the sign-in covers. Absent once the sign-in is `disconnected`.",
+            "description": "The account the sign-in covers. Absent once the sign-in is `disconnected`.",
             "x-order": 5,
             "type": "object",
             "additionalProperties": false,
@@ -30853,18 +30833,10 @@ const ConnectionSchema: Record<string, unknown> = {
           },
           "scopes": {
             "type": "array",
-            "description": "The scopes Google granted. Empty once the sign-in is `disconnected`.",
+            "description": "The scopes the provider granted. Empty once the sign-in is `disconnected`.",
             "items": {
               "type": "string",
-              "description": "The only Google scopes the Blowhorn-owned application requests: `youtube.readonly` (channel and video figures) and `yt-analytics.readonly` (YouTube Analytics reports). Neither lets the application change anything on the channel, so uploads stay on a Google client the person registered themselves.",
-              "enum": [
-                "https://www.googleapis.com/auth/youtube.readonly",
-                "https://www.googleapis.com/auth/yt-analytics.readonly"
-              ],
-              "x-enum-varnames": [
-                "YouTubeReadOnlyScopeYouTubeReadonly",
-                "YouTubeReadOnlyScopeYtAnalyticsReadonly"
-              ]
+              "minLength": 1
             },
             "x-go-type-skip-optional-pointer": true,
             "x-order": 6
@@ -30878,7 +30850,7 @@ const ConnectionSchema: Record<string, unknown> = {
           "consentCheckedAt": {
             "type": "string",
             "format": "date-time",
-            "description": "When the server last checked with Google that the consent still holds. Absent once the sign-in is `disconnected`.",
+            "description": "When the server last checked with the provider that the consent still holds. Absent once the sign-in is `disconnected`.",
             "x-order": 8
           }
         }
@@ -30886,7 +30858,7 @@ const ConnectionSchema: Record<string, unknown> = {
       "HeldSignInAccessTokenPayload": {
         "type": "object",
         "additionalProperties": false,
-        "description": "The body of `createYouTubeAccessToken`.",
+        "description": "The body of an account-held sign-in's access-token operation (`createYouTubeAccessToken` for YouTube).",
         "required": [
           "profileId"
         ],
@@ -30895,7 +30867,7 @@ const ConnectionSchema: Record<string, unknown> = {
             "type": "string",
             "format": "uuid",
             "x-go-name": "ProfileID",
-            "description": "The profile whose channel the token is for. It must be a live profile of the acting organization linked to the connection.",
+            "description": "The profile whose account the token is for. It must be a live profile of the acting organization linked to the connection.",
             "x-order": 1
           }
         }
@@ -30903,7 +30875,7 @@ const ConnectionSchema: Record<string, unknown> = {
       "HeldSignInAccessToken": {
         "type": "object",
         "additionalProperties": false,
-        "description": "A short-lived access token for one profile's channel, handed to the caller by `createYouTubeAccessToken`. It is not the refresh token and no response carries the refresh token. Keep it in memory only and never log it.",
+        "description": "A short-lived access token for one profile's account, handed to the caller by the platform's access-token operation (`createYouTubeAccessToken` for YouTube). It is not the refresh token and no response carries the refresh token. Keep it in memory only and never log it.",
         "required": [
           "accessToken",
           "expiresAt",
@@ -30926,18 +30898,10 @@ const ConnectionSchema: Record<string, unknown> = {
           "scopes": {
             "type": "array",
             "minItems": 1,
-            "description": "The scopes the token carries, only the read-only scopes.",
+            "description": "The scopes the token carries, never more than the sign-in was granted.",
             "items": {
               "type": "string",
-              "description": "The only Google scopes the Blowhorn-owned application requests: `youtube.readonly` (channel and video figures) and `yt-analytics.readonly` (YouTube Analytics reports). Neither lets the application change anything on the channel, so uploads stay on a Google client the person registered themselves.",
-              "enum": [
-                "https://www.googleapis.com/auth/youtube.readonly",
-                "https://www.googleapis.com/auth/yt-analytics.readonly"
-              ],
-              "x-enum-varnames": [
-                "YouTubeReadOnlyScopeYouTubeReadonly",
-                "YouTubeReadOnlyScopeYtAnalyticsReadonly"
-              ]
+              "minLength": 1
             },
             "x-go-type-skip-optional-pointer": true,
             "x-order": 3
@@ -30946,7 +30910,7 @@ const ConnectionSchema: Record<string, unknown> = {
             "x-order": 4,
             "type": "object",
             "additionalProperties": false,
-            "description": "The provider account a held sign-in covers: for YouTube, the channel the person chose at consent.",
+            "description": "The provider account a held sign-in covers (for YouTube, the channel the person chose at consent).",
             "required": [
               "id",
               "name"

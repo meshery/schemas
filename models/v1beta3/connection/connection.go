@@ -767,7 +767,7 @@ type GDriveCallbackLandingKind string
 // GDriveCallbackLandingGdriveConnected Set to `1` when a Google Drive connection was stored.
 type GDriveCallbackLandingGdriveConnected string
 
-// HeldSignInAccessToken A short-lived access token for one profile's channel, handed to the caller by `createYouTubeAccessToken`. It is not the refresh token and no response carries the refresh token. Keep it in memory only and never log it.
+// HeldSignInAccessToken A short-lived access token for one profile's account, handed to the caller by the platform's access-token operation (`createYouTubeAccessToken` for YouTube). It is not the refresh token and no response carries the refresh token. Keep it in memory only and never log it.
 type HeldSignInAccessToken struct {
 	// AccessToken The bearer access token. A secret; never log, show or store it.
 	AccessToken string `json:"accessToken" yaml:"accessToken"`
@@ -775,20 +775,20 @@ type HeldSignInAccessToken struct {
 	// ExpiresAt When `accessToken` stops working, at most one hour after it was issued.
 	ExpiresAt time.Time `json:"expiresAt" yaml:"expiresAt"`
 
-	// Scopes The scopes the token carries, only the read-only scopes.
-	Scopes []YouTubeReadOnlyScope `json:"scopes" yaml:"scopes"`
+	// Scopes The scopes the token carries, never more than the sign-in was granted.
+	Scopes []string `json:"scopes" yaml:"scopes"`
 
-	// Account The provider account a held sign-in covers: for YouTube, the channel the person chose at consent.
+	// Account The provider account a held sign-in covers (for YouTube, the channel the person chose at consent).
 	Account HeldSignInAccount `json:"account" yaml:"account"`
 }
 
-// HeldSignInAccessTokenPayload The body of `createYouTubeAccessToken`.
+// HeldSignInAccessTokenPayload The body of an account-held sign-in's access-token operation (`createYouTubeAccessToken` for YouTube).
 type HeldSignInAccessTokenPayload struct {
-	// ProfileID The profile whose channel the token is for. It must be a live profile of the acting organization linked to the connection.
+	// ProfileID The profile whose account the token is for. It must be a live profile of the acting organization linked to the connection.
 	ProfileID uuid.UUID `json:"profileId" yaml:"profileId"`
 }
 
-// HeldSignInAccount The provider account a held sign-in covers: for YouTube, the channel the person chose at consent.
+// HeldSignInAccount The provider account a held sign-in covers (for YouTube, the channel the person chose at consent).
 type HeldSignInAccount struct {
 	// ID The provider's durable identifier for the account (a YouTube channel id).
 	ID string `json:"id" yaml:"id"`
@@ -828,31 +828,34 @@ type HeldSignInCallbackLanding struct {
 // HeldSignInCallbackLandingSignInConnected Set to `1` when the sign-in was stored.
 type HeldSignInCallbackLandingSignInConnected string
 
-// HeldSignInConnectionMetadata The known keys of `metadata` on a `youtube` connection of sub-type `oauth`, as Meshery Cloud writes them: the part of the sign-in a client may read without any token. `accountId`, `accountName`, `scopes` and `consentCheckedAt` are server-written: a connection edit can neither set nor erase them (see `updateConnection`). Never carries the refresh token, an access token or the client secret.
+// HeldSignInConnectionMetadata The known keys of `metadata` on a `youtube` connection of sub-type `oauth`, as Meshery Cloud writes them: the part of the sign-in a client may read without any token. `accountId`, `accountName`, `scopes`, `consentCheckedAt` and `disconnectedReason` are server-written: a connection edit can neither set nor erase them (see `updateConnection`). `revokeYouTubeSignIn` and a lapsed consent delete the credential, remove `scopes` and `consentCheckedAt`, set `disconnectedReason`, and keep `accountId` and `accountName`, so connecting again finds the same connection for that account. `handleYouTubeCallback` removes `disconnectedReason` and writes the other keys. Never carries the refresh token, an access token, the client secret or the connect address (`connectUrl`), which only `registerConnection` returns and nothing stores.
 type HeldSignInConnectionMetadata struct {
-	// AccountId The credential's `account.id`, a YouTube channel id.
+	// AccountId The credential's `account.id`, the provider's account identifier (a YouTube channel id).
 	AccountId *string `json:"accountId,omitempty" yaml:"accountId,omitempty"`
 
-	// AccountName The credential's `account.name`, a channel title.
+	// AccountName The credential's `account.name`, the account's name (a YouTube channel title).
 	AccountName *string `json:"accountName,omitempty" yaml:"accountName,omitempty"`
 
-	// ConsentCheckedAt When the server last checked with Google that the consent still holds.
+	// ConsentCheckedAt When the server last checked with the provider that the consent still holds. Absent while `disconnected`.
 	ConsentCheckedAt *time.Time `json:"consentCheckedAt,omitempty" yaml:"consentCheckedAt,omitempty"`
 
-	// Scopes The scopes Google granted.
-	Scopes               *[]YouTubeReadOnlyScope `json:"scopes,omitempty" yaml:"scopes,omitempty"`
-	AdditionalProperties map[string]interface{}  `json:"-" yaml:",inline"`
+	// DisconnectedReason Why an account-held sign-in is `disconnected`: `revoked` when the person revoked it, `consent-lapsed` when a consent check or a token request found the provider no longer honors it.
+	DisconnectedReason *HeldSignInDisconnectedReason `json:"disconnectedReason,omitempty" yaml:"disconnectedReason,omitempty"`
+
+	// Scopes The scopes the provider granted.
+	Scopes               *[]string              `json:"scopes,omitempty" yaml:"scopes,omitempty"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
-// HeldSignInCredential The secret of the credential an account-held sign-in stores, of type `youtube-oauth` (`ManagedCredentialType`). Only the account service reads or writes it. It is never part of a response: no operation returns it, `getCredentialById` answers `404` for it and the credential list omits its `secret`. The client secret of the Blowhorn-owned application is configuration of the account service and is not stored here either.
+// HeldSignInCredential The secret of the credential an account-held sign-in stores, of a managed credential type (`youtube-oauth` for YouTube, `ManagedCredentialType`). Only the account service reads or writes it. It is never part of a response: no operation returns it, `getCredentialById` answers `404` for it and the credential list omits its `secret`. The client secret of the Blowhorn-owned application is configuration of the account service and is not stored here either.
 type HeldSignInCredential struct {
 	// RefreshToken The provider's refresh token. A secret; it never leaves the account service.
 	RefreshToken string `json:"refreshToken" yaml:"refreshToken"`
 
-	// Scopes The scopes the provider granted, which are both read-only scopes or the sign-in is not stored.
-	Scopes []YouTubeReadOnlyScope `json:"scopes" yaml:"scopes"`
+	// Scopes The scopes the provider granted. A sign-in that lacks a scope its platform requires is not stored.
+	Scopes []string `json:"scopes" yaml:"scopes"`
 
-	// Account The provider account a held sign-in covers: for YouTube, the channel the person chose at consent.
+	// Account The provider account a held sign-in covers (for YouTube, the channel the person chose at consent).
 	Account HeldSignInAccount `json:"account" yaml:"account"`
 
 	// GrantedAt When the person gave consent.
@@ -865,7 +868,7 @@ type HeldSignInCredential struct {
 // HeldSignInDisconnectedReason Why an account-held sign-in is `disconnected`: `revoked` when the person revoked it, `consent-lapsed` when a consent check or a token request found the provider no longer honors it.
 type HeldSignInDisconnectedReason string
 
-// HeldSignInState The state of an account-held sign-in as `getYouTubeSignIn` reads it. It carries no token and no secret of any kind.
+// HeldSignInState The state of an account-held sign-in as the platform's state read (`getYouTubeSignIn` for YouTube) returns it. It carries no token and no secret of any kind.
 type HeldSignInState struct {
 	// ConnectionID The connection the sign-in belongs to.
 	ConnectionID uuid.UUID `json:"connectionId" yaml:"connectionId"`
@@ -889,16 +892,16 @@ type HeldSignInState struct {
 	// DisconnectedReason Why an account-held sign-in is `disconnected`: `revoked` when the person revoked it, `consent-lapsed` when a consent check or a token request found the provider no longer honors it.
 	DisconnectedReason *HeldSignInDisconnectedReason `json:"disconnectedReason,omitempty" yaml:"disconnectedReason,omitempty"`
 
-	// Account The provider account a held sign-in covers: for YouTube, the channel the person chose at consent.
+	// Account The provider account a held sign-in covers (for YouTube, the channel the person chose at consent).
 	Account *HeldSignInAccount `json:"account,omitempty" yaml:"account,omitempty"`
 
-	// Scopes The scopes Google granted. Empty once the sign-in is `disconnected`.
-	Scopes []YouTubeReadOnlyScope `json:"scopes,omitempty" yaml:"scopes,omitempty"`
+	// Scopes The scopes the provider granted. Empty once the sign-in is `disconnected`.
+	Scopes []string `json:"scopes,omitempty" yaml:"scopes,omitempty"`
 
 	// GrantedAt When the person gave consent. Absent once the sign-in is `disconnected`.
 	GrantedAt *time.Time `json:"grantedAt,omitempty" yaml:"grantedAt,omitempty"`
 
-	// ConsentCheckedAt When the server last checked with Google that the consent still holds. Absent once the sign-in is `disconnected`.
+	// ConsentCheckedAt When the server last checked with the provider that the consent still holds. Absent once the sign-in is `disconnected`.
 	ConsentCheckedAt *time.Time `json:"consentCheckedAt,omitempty" yaml:"consentCheckedAt,omitempty"`
 }
 
@@ -1433,6 +1436,14 @@ func (a *HeldSignInConnectionMetadata) UnmarshalJSON(b []byte) error {
 		delete(object, "consentCheckedAt")
 	}
 
+	if raw, found := object["disconnectedReason"]; found {
+		err = json.Unmarshal(raw, &a.DisconnectedReason)
+		if err != nil {
+			return fmt.Errorf("error reading 'disconnectedReason': %w", err)
+		}
+		delete(object, "disconnectedReason")
+	}
+
 	if raw, found := object["scopes"]; found {
 		err = json.Unmarshal(raw, &a.Scopes)
 		if err != nil {
@@ -1478,6 +1489,13 @@ func (a HeldSignInConnectionMetadata) MarshalJSON() ([]byte, error) {
 		object["consentCheckedAt"], err = json.Marshal(a.ConsentCheckedAt)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'consentCheckedAt': %w", err)
+		}
+	}
+
+	if a.DisconnectedReason != nil {
+		object["disconnectedReason"], err = json.Marshal(a.DisconnectedReason)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'disconnectedReason': %w", err)
 		}
 	}
 
