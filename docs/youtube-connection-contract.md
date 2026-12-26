@@ -82,6 +82,10 @@ token request) delete the credential and set `status` `disconnected` and
 connecting again finds the same connection for that channel and its profile
 links. The callback removes `disconnectedReason`.
 
+Deleting a `connected` `youtube` `oauth` connection with `deleteConnection`
+ends the sign-in first, as `revokeYouTubeSignIn` does, then removes the
+connection and the credential together (`204`).
+
 A `connectionId` that is not the caller's own `youtube` connection of sub-type
 `oauth` answers `404` on the three reads and writes keyed by it.
 

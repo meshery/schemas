@@ -417,8 +417,8 @@ paths:
         token and no grant at the provider is left without a connection to
         end it through. This covers a connection whose `credentialId` names a
         managed credential (`ManagedCredentialType` in the v1beta2
-        `credential` construct) and a `linkedin` connection of sub-type
-        `oauth`.
+        `credential` construct), a `linkedin` connection of sub-type
+        `oauth` and a `youtube` connection of sub-type `oauth`.
 
 
         Deleting a `gdrive` connection that holds a `gdrive-oauth` credential
@@ -440,6 +440,15 @@ paths:
         credential and is deleted as any other connection. Meshery Cloud
         does not serve the LinkedIn sign-in operations yet; this rule is part
         of serving them (layer5io/meshery-cloud#6862).
+
+
+        Deleting a `youtube` connection of sub-type `oauth` whose status is
+        `connected` does what `revokeYouTubeSignIn` does before the row goes:
+        the server asks Google to revoke the grant and deletes the stored
+        `youtube-oauth` credential, with its refresh token, without waiting on
+        Google, then deletes the connection and answers `204`. One that is
+        `disconnected`, or the `registered` placeholder `registerConnection`
+        accepts, holds no credential and is deleted as any other connection.
       parameters:
         - $ref: "#/components/parameters/connectionId"
       responses:
