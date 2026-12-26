@@ -66,6 +66,9 @@ type Activity struct {
 	// PlatformRef The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`.
 	PlatformRef string `db:"platform_ref" json:"platformRef" yaml:"platformRef"`
 
+	// PlatformRefAliases Other identifiers of the same post on its platform, each in the form of `platformRef`, so a post one platform names two ways is one row found by either. A LinkedIn post holds its `urn:li:activity:<id>` address as `platformRef` and its `urn:li:share:<id>` or `urn:li:ugcPost:<id>` address here. Never repeats `platformRef`. Empty when the post has no other address.
+	PlatformRefAliases []string `db:"platform_ref_aliases" json:"platformRefAliases,omitempty" yaml:"platformRefAliases,omitempty"`
+
 	// Kind What the activity is. A message is a `post`; a published release of a repository is a `release`.
 	Kind ActivityKind `db:"kind" json:"kind" yaml:"kind"`
 
@@ -126,7 +129,7 @@ type ActivityPage struct {
 	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
 }
 
-// ActivityPayload One activity to write, upserted by (`subjectId`, `platformRef`). Its latest figures come from its readings and are not client-settable.
+// ActivityPayload One activity to write, upserted by (`subjectId`, `platformRef`), or by any `platformRefAliases` address the subject's stored activity holds, so the write that names a post by its other address updates the same row. Its latest figures come from its readings and are not client-settable.
 type ActivityPayload struct {
 	// Audience The audience the activity was shown to, as named by the platform or export; omitted or null keeps the stored value.
 	Audience *string `db:"audience" json:"audience,omitempty" yaml:"audience,omitempty"`
@@ -151,6 +154,9 @@ type ActivityPayload struct {
 
 	// PlatformRef The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`.
 	PlatformRef string `db:"platform_ref" json:"platformRef" yaml:"platformRef"`
+
+	// PlatformRefAliases Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps every alias it has and gains those the write carries, so a write cannot remove one.
+	PlatformRefAliases *[]string `db:"platform_ref_aliases" json:"platformRefAliases,omitempty" yaml:"platformRefAliases,omitempty"`
 
 	// PostType The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value.
 	PostType *string `db:"post_type" json:"postType,omitempty" yaml:"postType,omitempty"`

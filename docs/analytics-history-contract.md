@@ -79,6 +79,14 @@ The figures of a GitHub repository, profile and comment, a GitHub release, a Hac
 | Bluesky post (`bluesky`, both subject kinds, `activity`) | `views` (cumulative), which Bluesky calls approximate |
 | Instagram account (`instagram`, both subject kinds, `account`) | `followers` (stock), `views` and `totalInteractions` (flow), `reach` and `accountsEngaged` (window) |
 | Instagram media (`instagram`, both subject kinds, `activity`) | `reach` (window), `views`, `likes`, `comments`, `shares`, `bookmarks` (Instagram's saves), `totalInteractions` (cumulative) |
+| LinkedIn page, added figures (`linkedin`, `page`, `account`) | `pageViews` (flow), `uniqueVisitors` (window, the distinct members who viewed the page, a key GitHub also uses for its own rows), `premiumButtonClicks` (flow) |
+| LinkedIn profile, added figure (`linkedin`, `profile`, `account`) | `profileViewsFromPosts` (flow) |
+| LinkedIn page post, added figure (`linkedin`, `page`, `activity`) | `uniqueImpressions` (window, the key the page's own rows already use) |
+
+LinkedIn's other rows for a page and a profile, at account and activity scope,
+are the ones the catalog already held (followers, impressions, clicks,
+reactions, comments, reposts, engagement rates, `reach`, `bookmarks` and the
+rest); the figures above are what its API reports beyond them.
 
 Each platform keeps its own figure: `stars`, `karma` and `members` never share the
 `followers` key, so a chart never mixes a level of stars with a count of
@@ -194,6 +202,16 @@ The organization always comes from the session.
 | Instagram | `instagram:media:<id>` |
 | GitHub comment | `github:comment:<repository id>:<comment id>`, kind `comment` |
 
+A post a platform names more than one way is one row. `platformRefAliases` on
+an activity holds the post's other addresses, in the same forms, and a read by
+`platformRef` finds the row by its `platformRef` or any alias. A LinkedIn post
+holds its `urn:li:activity:<id>` address as `platformRef` and its
+`urn:li:share:<id>` or `urn:li:ugcPost:<id>` address as an alias, so a collector
+that knows the post by either address writes and reads the same row. The
+addresses of a post only accumulate: a write adds the aliases it carries and
+removes none, and a write whose addresses match two stored activities of the
+subject answers `409`. The field is generic and no platform needs it.
+
 `<repository id>`, `<release id>` and `<comment id>` are GitHub's numeric IDs, which survive a
 rename or a transfer of the repository, and `<id>` is the media's Instagram ID. A
 `<comment id>` is the ID of the comment on an issue or pull request that Blowhorn posted.
@@ -291,6 +309,32 @@ not a snapshot: its order follows figures that readings change, so a row whose
 figure changes between two pages can be skipped or read twice. A client that
 needs a stable list reads the unranked order or takes the top rows from one
 page.
+
+## Storage limits
+
+A platform can limit how long what it reported may be kept, and that limit is
+data, not a table. `schemas/constructs/v1beta3/metric_definition/storage_limits.json`,
+embedded in the Go module and read with `metric_definition.StorageLimits()`,
+holds one `StorageLimit` per (`platform`, `subjectKind`, `source`, `data`):
+`data` is `figures` (the numbers of the daily rows, activities and readings) or
+`postText` (the text kept in an activity's `title`), `source` is how it was
+obtained (`api`, `export` or `page`), and `amount` with `unit` (`hours`,
+`days`, `months`, `years`) say how long. `basis` says whether the limit is the
+platform's term or the owner's choice. `Cutoff(now)` is the instant before
+which a daily deletion removes the covered data; months and years are calendar
+units. Where no row matches, no platform limit applies and the server's own
+rule on keeping does.
+
+| Platform | Subject | Source | Data | Kept | Basis |
+| --- | --- | --- | --- | --- | --- |
+| `linkedin` | `page` | `api` | `figures` | 1 year | LinkedIn's page reporting terms |
+| `linkedin` | `page` | `api` | `postText` | 6 months | LinkedIn's terms for page post text |
+| `linkedin` | `profile` | `api` | `figures` | 48 hours | LinkedIn's member social activity terms; the owner chose 48 hours and a read on each run |
+
+A person's own LinkedIn figures from the API are therefore not kept as history:
+the server reads them again on each run. A limit of the API does not cover a
+file the person exported, and the plan window below governs what is shown, not
+what is kept.
 
 ## The plan window
 

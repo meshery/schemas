@@ -35,7 +35,12 @@ export interface paths {
         /**
          * Create or update activities
          * @description Upserts each activity by (`subjectId`, `platformRef`) and answers the stored
-         *     rows in request order, with their IDs. An omitted optional field keeps its
+         *     rows in request order, with their IDs. A row is the stored activity of the
+         *     subject whose `platformRef` or any alias equals the write's `platformRef`
+         *     or any of its `platformRefAliases`; the stored row keeps its
+         *     `platformRef`, and gains the addresses the write adds. A write whose
+         *     addresses match two stored activities answers `409`, and so does one that
+         *     names a `platformRef` among its own `platformRefAliases`. An omitted optional field keeps its
          *     stored value. A subject or content item that is not the organization's
          *     answers 404. All rows are written or none; a row named twice in one batch
          *     answers 400. Authorization: a live member of the session organization, the
@@ -77,6 +82,8 @@ export interface components {
             subjectId: string;
             /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
             platformRef: string;
+            /** @description Other identifiers of the same post on its platform, each in the form of `platformRef`, so a post one platform names two ways is one row found by either. A LinkedIn post holds its `urn:li:activity:<id>` address as `platformRef` and its `urn:li:share:<id>` or `urn:li:ugcPost:<id>` address here. Never repeats `platformRef`. Empty when the post has no other address. */
+            platformRefAliases?: string[];
             /**
              * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
              * @enum {string}
@@ -130,7 +137,7 @@ export interface components {
              */
             updatedAt: string;
         };
-        /** @description One activity to write, upserted by (`subjectId`, `platformRef`). Its latest figures come from its readings and are not client-settable. */
+        /** @description One activity to write, upserted by (`subjectId`, `platformRef`), or by any `platformRefAliases` address the subject's stored activity holds, so the write that names a post by its other address updates the same row. Its latest figures come from its readings and are not client-settable. */
         ActivityPayload: {
             /**
              * Format: uuid
@@ -139,6 +146,8 @@ export interface components {
             subjectId: string;
             /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
             platformRef: string;
+            /** @description Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps every alias it has and gains those the write carries, so a write cannot remove one. */
+            platformRefAliases?: string[];
             /**
              * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
              * @enum {string}
@@ -184,6 +193,8 @@ export interface components {
                 subjectId: string;
                 /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
                 platformRef: string;
+                /** @description Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps every alias it has and gains those the write carries, so a write cannot remove one. */
+                platformRefAliases?: string[];
                 /**
                  * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
                  * @enum {string}
@@ -240,6 +251,8 @@ export interface components {
                 subjectId: string;
                 /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
                 platformRef: string;
+                /** @description Other identifiers of the same post on its platform, each in the form of `platformRef`, so a post one platform names two ways is one row found by either. A LinkedIn post holds its `urn:li:activity:<id>` address as `platformRef` and its `urn:li:share:<id>` or `urn:li:ugcPost:<id>` address here. Never repeats `platformRef`. Empty when the post has no other address. */
+                platformRefAliases?: string[];
                 /**
                  * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
                  * @enum {string}
@@ -315,6 +328,8 @@ export interface components {
                 subjectId: string;
                 /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
                 platformRef: string;
+                /** @description Other identifiers of the same post on its platform, each in the form of `platformRef`, so a post one platform names two ways is one row found by either. A LinkedIn post holds its `urn:li:activity:<id>` address as `platformRef` and its `urn:li:share:<id>` or `urn:li:ugcPost:<id>` address here. Never repeats `platformRef`. Empty when the post has no other address. */
+                platformRefAliases?: string[];
                 /**
                  * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
                  * @enum {string}
@@ -577,7 +592,7 @@ export interface components {
         kind: "post" | "video" | "submission" | "comment" | "release";
         /** @description Only activities this content item posted. */
         contentItemId: string;
-        /** @description Only the activity with this identifier on its platform. */
+        /** @description Only the activity with this identifier on its platform: the one whose `platformRef` or one of whose `platformRefAliases` it is. */
         platformRef: string;
         /** @description Order by this figure of `latestValues` (a catalog key) instead of by `publishedAt`. Requires `since`. A ranked read is not a snapshot: a row whose figure changes between two pages can be skipped or read twice. */
         rankBy: string;
@@ -599,7 +614,7 @@ export interface operations {
                 kind?: "post" | "video" | "submission" | "comment" | "release";
                 /** @description Only activities this content item posted. */
                 contentItemId?: string;
-                /** @description Only the activity with this identifier on its platform. */
+                /** @description Only the activity with this identifier on its platform: the one whose `platformRef` or one of whose `platformRefAliases` it is. */
                 platformRef?: string;
                 /** @description Only rows published on or after this day (inclusive); a day is a UTC calendar day. */
                 since?: string;
@@ -647,6 +662,8 @@ export interface operations {
                             subjectId: string;
                             /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
                             platformRef: string;
+                            /** @description Other identifiers of the same post on its platform, each in the form of `platformRef`, so a post one platform names two ways is one row found by either. A LinkedIn post holds its `urn:li:activity:<id>` address as `platformRef` and its `urn:li:share:<id>` or `urn:li:ugcPost:<id>` address here. Never repeats `platformRef`. Empty when the post has no other address. */
+                            platformRefAliases?: string[];
                             /**
                              * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
                              * @enum {string}
@@ -913,6 +930,8 @@ export interface operations {
                         subjectId: string;
                         /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
                         platformRef: string;
+                        /** @description Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps every alias it has and gains those the write carries, so a write cannot remove one. */
+                        platformRefAliases?: string[];
                         /**
                          * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
                          * @enum {string}
@@ -977,6 +996,8 @@ export interface operations {
                             subjectId: string;
                             /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
                             platformRef: string;
+                            /** @description Other identifiers of the same post on its platform, each in the form of `platformRef`, so a post one platform names two ways is one row found by either. A LinkedIn post holds its `urn:li:activity:<id>` address as `platformRef` and its `urn:li:share:<id>` or `urn:li:ugcPost:<id>` address here. Never repeats `platformRef`. Empty when the post has no other address. */
+                            platformRefAliases?: string[];
                             /**
                              * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
                              * @enum {string}

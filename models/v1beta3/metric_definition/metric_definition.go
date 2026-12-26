@@ -55,6 +55,20 @@ const (
 	MetricSubjectKindProfile MetricSubjectKind = "profile"
 )
 
+// Defines values for StorageLimitData.
+const (
+	StorageLimitDataFigures  StorageLimitData = "figures"
+	StorageLimitDataPostText StorageLimitData = "postText"
+)
+
+// Defines values for StorageLimitUnit.
+const (
+	StorageLimitUnitDays   StorageLimitUnit = "days"
+	StorageLimitUnitHours  StorageLimitUnit = "hours"
+	StorageLimitUnitMonths StorageLimitUnit = "months"
+	StorageLimitUnitYears  StorageLimitUnit = "years"
+)
+
 // Defines values for Scope.
 const (
 	ScopeAccount  Scope = "account"
@@ -176,6 +190,46 @@ type MetricTopListEntry struct {
 	// UniqueCount The entry's distinct count over the window, omitted when the platform reports none.
 	UniqueCount *float64 `json:"uniqueCount,omitempty" yaml:"uniqueCount,omitempty"`
 }
+
+// StorageLimit How long a platform lets Blowhorn keep what it read, one row of `storage_limits.json` in this construct. The key is (`platform`, `subjectKind`, `source`, `data`). A server deletes what is older than the limit; where no row matches, no platform limit applies and the server's own rule on keeping applies. It is data, never a table: no route writes it. See docs/analytics-history-contract.md.
+type StorageLimit struct {
+	// Amount How many `unit`s the data may be kept.
+	Amount int `json:"amount" yaml:"amount"`
+
+	// Basis Where the limit comes from, in the platform's words or the owner's recorded choice, so a reader can tell a term from a decision.
+	Basis string `json:"basis" yaml:"basis"`
+
+	// Data What a storage limit bounds: the numbers of `metric_daily`, `activities` and `activity_readings` (`figures`), or the text of a post kept in an activity's `title` (`postText`).
+	Data StorageLimitData `json:"data" yaml:"data"`
+
+	// Platform The canonical name of a platform that content is published to, read
+	// from or scheduled on, lower case, spelled one way. The
+	// destination connection kind, the entitlement platforms and the mention alias
+	// platform are this value itself. Every
+	// other platform list names a subset of these values plus only the extras
+	// its own description names: `twitter` on a content item is read as `x`,
+	// `hacker-news` on an event is `hn`, a schedule's `all`
+	// means every platform, and a social link's `company` and `personal` are
+	// websites, not platforms. validation/platform_contract_test.go fails when
+	// any of those lists gains a value that is neither a Platform value nor a
+	// listed extra, so a new platform is added here first.
+	Platform platformv1beta3.Platform `json:"platform" yaml:"platform"`
+
+	// Source How figures were obtained: an export file, the platform's API, or the platform's page in a browser.
+	Source MetricSource `json:"source" yaml:"source"`
+
+	// SubjectKind Whether a subject is a page (a page, channel, workspace or repository) or a person's profile.
+	SubjectKind MetricSubjectKind `json:"subjectKind" yaml:"subjectKind"`
+
+	// Unit The unit of a storage limit's `amount`. `hours` and `days` are exact; `months` and `years` are calendar months and years counted back from the day a deletion runs.
+	Unit StorageLimitUnit `json:"unit" yaml:"unit"`
+}
+
+// StorageLimitData What a storage limit bounds: the numbers of `metric_daily`, `activities` and `activity_readings` (`figures`), or the text of a post kept in an activity's `title` (`postText`).
+type StorageLimitData string
+
+// StorageLimitUnit The unit of a storage limit's `amount`. `hours` and `days` are exact; `months` and `years` are calendar months and years counted back from the day a deletion runs.
+type StorageLimitUnit string
 
 // CurrentOrgId defines model for currentOrgId.
 type CurrentOrgId = string

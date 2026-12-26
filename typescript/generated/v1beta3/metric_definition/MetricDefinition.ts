@@ -215,6 +215,49 @@ export interface components {
              */
             followersAtStart: number | null;
         };
+        /**
+         * @description What a storage limit bounds: the numbers of `metric_daily`, `activities` and `activity_readings` (`figures`), or the text of a post kept in an activity's `title` (`postText`).
+         * @enum {string}
+         */
+        StorageLimitData: "figures" | "postText";
+        /**
+         * @description The unit of a storage limit's `amount`. `hours` and `days` are exact; `months` and `years` are calendar months and years counted back from the day a deletion runs.
+         * @enum {string}
+         */
+        StorageLimitUnit: "hours" | "days" | "months" | "years";
+        /** @description How long a platform lets Blowhorn keep what it read, one row of `storage_limits.json` in this construct. The key is (`platform`, `subjectKind`, `source`, `data`). A server deletes what is older than the limit; where no row matches, no platform limit applies and the server's own rule on keeping applies. It is data, never a table: no route writes it. See docs/analytics-history-contract.md. */
+        StorageLimit: {
+            /**
+             * Platform Schema
+             * @description The platform whose terms set the limit.
+             * @enum {string}
+             */
+            platform: "linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog" | "youtube" | "tiktok" | "instagram" | "facebook" | "whatsapp" | "layer5" | "meshery";
+            /**
+             * @description Whether a subject is a page (a page, channel, workspace or repository) or a person's profile.
+             * @enum {string}
+             */
+            subjectKind: "page" | "profile";
+            /**
+             * @description How the covered data was obtained. A limit of the platform's API does not cover an export file the person downloaded.
+             * @enum {string}
+             */
+            source: "export" | "api" | "page";
+            /**
+             * @description What the limit bounds.
+             * @enum {string}
+             */
+            data: "figures" | "postText";
+            /** @description How many `unit`s the data may be kept. */
+            amount: number;
+            /**
+             * @description The unit of `amount`.
+             * @enum {string}
+             */
+            unit: "hours" | "days" | "months" | "years";
+            /** @description Where the limit comes from, in the platform's words or the owner's recorded choice, so a reader can tell a term from a decision. */
+            basis: string;
+        };
     };
     responses: {
         /** @description Invalid request body or request param */

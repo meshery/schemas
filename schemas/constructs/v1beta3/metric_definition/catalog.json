@@ -182,5 +182,10 @@
   {"platform": "instagram", "subjectKind": "profile", "scope": "activity", "key": "comments", "kind": "cumulative", "unit": "count", "platformName": "Comments", "description": "Comments on the media."},
   {"platform": "instagram", "subjectKind": "profile", "scope": "activity", "key": "shares", "kind": "cumulative", "unit": "count", "platformName": "Shares", "description": "Shares of the media."},
   {"platform": "instagram", "subjectKind": "profile", "scope": "activity", "key": "bookmarks", "kind": "cumulative", "unit": "count", "platformName": "Saves", "description": "Saves of the media."},
-  {"platform": "instagram", "subjectKind": "profile", "scope": "activity", "key": "totalInteractions", "kind": "cumulative", "unit": "count", "platformName": "Total interactions", "description": "Interactions with the media."}
+  {"platform": "instagram", "subjectKind": "profile", "scope": "activity", "key": "totalInteractions", "kind": "cumulative", "unit": "count", "platformName": "Total interactions", "description": "Interactions with the media."},
+  {"platform": "linkedin", "subjectKind": "page", "scope": "account", "key": "pageViews", "kind": "flow", "unit": "count", "platformName": "Page views", "description": "Views of the page, all of its sections, in the day."},
+  {"platform": "linkedin", "subjectKind": "page", "scope": "account", "key": "uniqueVisitors", "kind": "window", "unit": "count", "platformName": "Unique page views", "description": "Distinct members who viewed the page in the day; it never adds across days."},
+  {"platform": "linkedin", "subjectKind": "page", "scope": "account", "key": "premiumButtonClicks", "kind": "flow", "unit": "count", "platformName": "Premium button clicks", "description": "Clicks on the page premium custom button in the day."},
+  {"platform": "linkedin", "subjectKind": "profile", "scope": "account", "key": "profileViewsFromPosts", "kind": "flow", "unit": "count", "platformName": "Profile views from posts", "description": "Views of the member profile that came from the member posts in the day."},
+  {"platform": "linkedin", "subjectKind": "page", "scope": "activity", "key": "uniqueImpressions", "kind": "window", "unit": "count", "platformName": "Unique impressions", "description": "Distinct members who saw the post since it was posted; it never adds across readings."}
 ]

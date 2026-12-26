@@ -1,7 +1,10 @@
 # LinkedIn connection contract
 
 `v1beta3/connection` declares a LinkedIn connection that signs in with LinkedIn
-OAuth. It is an additional way to act as a LinkedIn member. The existing
+OAuth. It is an additional way to act as a LinkedIn member. The one connection
+and its one token serve posting, a member's own figures and the figures of the
+pages the member administers; there is no second LinkedIn connection kind for
+figures or pages. The existing
 `linkedin` connection, which holds a browser session, is unchanged: nothing here
 reads, replaces or deletes it.
 
@@ -12,19 +15,52 @@ reads, replaces or deletes it.
 | `kind` | `linkedin` (a `Platform` value, as for any publishing destination) |
 | `subType` | `oauth`, the only thing that tells it from a browser-session `linkedin` connection |
 | `credentialId` | the credential holding a `LinkedInCredential` |
-| `metadata` | `LinkedInConnectionMetadata`: `userId`, `memberName`, `expiresAt`, `scopes`, `credentialFingerprint` |
+| `metadata` | `LinkedInConnectionMetadata`: `userId`, `memberName`, `expiresAt`, `scopes`, `credentialFingerprint`, `app`, `grants`, `needsReconnect`, `reconnectReason` |
 | `status` | `connected` while the token is stored, `disconnected` after `disconnectLinkedIn`; `updateConnection` carries it forward, so only the callback and disconnect change it, and `recordConnectionHeartbeat` leaves it unchanged: it is not set back to `connected`, silence does not make it read `disconnected`, and a `426` does not set `maintenance` |
 
 A consumer that reads destinations by platform kind gets both connections for one
 LinkedIn account and must pick by `subType`. The browser-session connection
 records its own form of the account id, so never match the two by `userId`.
 
+## Grants
+
+A profile turns on what it wants from LinkedIn, and each choice is a named
+grant, the set of LinkedIn permissions it owns. No permission belongs to two
+grants. `openid` and `profile` are always requested and belong to none.
+
+| Grant | LinkedIn permissions | What it allows |
+| --- | --- | --- |
+| `posting` | `w_member_social` | Post as the member |
+| `ownFigures` | `r_member_postAnalytics`, `r_member_profileAnalytics` | Read the member's own post and profile figures |
+| `pages` | `r_organization_admin`, `r_organization_social`, `r_organization_followers` | Read the figures, posts and followers of the pages the member administers |
+
+`startLinkedInAuthorization` takes `grants`, a comma separated list
+(`grants=posting,ownFigures`), and asks LinkedIn for the union of their
+permissions and nothing more. Without `grants` it asks for `posting`, as it did
+before grants existed. An empty, repeated or unknown value redirects with
+`linkedinError=grants-invalid` and asks LinkedIn for nothing. The server picks
+the LinkedIn application that carries the permissions: the posting application
+for `posting` alone, the Community Management application for `ownFigures` or
+`pages`. `connectionId` names the caller's own `oauth` connection that the
+sign-in is for, to reconnect it or widen its grants.
+
+`metadata.grants` lists the grants the stored token holds: the requested ones
+whose every permission LinkedIn granted. Read it, never `scopes`, to decide
+whether a figures or pages read is allowed. When no requested grant is held
+nothing is stored and the reason is `posting-access-not-granted` when
+`posting` was requested, else `figures-access-not-granted`. When only some are
+held the connection is stored with those, `needsReconnect` is true and
+`reconnectReason` is `grant-missing`.
+
 ## The credential
 
 `LinkedInCredential` is the secret of the credential: `accessToken`, `expiresAt`,
 `scopes` (what LinkedIn granted), `memberId` (the OpenID `sub`, the part of the
-member URN after `urn:li:person:`) and `memberName`. A signed-in client reads it
-with `getCredentialById` under that route's own rules. The token appears nowhere
+member URN after `urn:li:person:`), `memberName` and `app`, the Blowhorn LinkedIn
+application that issued the token (`posting` or `community`; none on a
+credential stored before the field existed, which means `posting`). A
+signed-in client reads it with `getCredentialById` under that route's own
+rules. The token appears nowhere
 else: `LinkedInConnectionMetadata` carries the member URN as `userId` (`urn:li:person:`
 followed by `memberId`, the form `DestinationConnectionMetadata.userId` takes for
 LinkedIn), the name, expiry and scopes so a client can name the account and warn before the
@@ -33,10 +69,33 @@ the credential's `fingerprint` (see
 [`credential-contract.md`](credential-contract.md#the-fields)): an opaque marker
 of the sign-in the connection holds, which gives no access to the token.
 
-LinkedIn offers no refresh token and no PKCE to this application. The token lasts
-about 60 days; after `expiresAt` the person connects again. A client that needs a
-token past `expiresAt` must not fall back to another route on its own: it asks
-the person to reconnect.
+LinkedIn offers no PKCE. When it issues a refresh token the credential also
+keeps `refreshToken` and `refreshTokenExpiresAt`; the server alone uses them
+and no read returns either, `getCredentialById` included, and no other schema
+declares them. The access token lasts about 60 days. After `expiresAt` the
+server refreshes it when it holds a usable refresh token; otherwise, or when
+LinkedIn refuses it, the person connects again. A client that needs a token
+past `expiresAt` must not fall back to another route on its own: it asks the
+person to reconnect.
+
+LinkedIn names the same member differently for each application, so `memberId`
+only matches a `memberId` from the same `app`.
+
+### Needs reconnect
+
+`metadata.needsReconnect` is true when the person must connect again before
+the grants can be used, and `metadata.reconnectReason` says why:
+
+| Reason | Meaning |
+| --- | --- |
+| `token-expired` | The access token passed `expiresAt` and no refresh token could replace it |
+| `refresh-failed` | LinkedIn refused the refresh token, or it passed `refreshTokenExpiresAt` |
+| `token-revoked` | LinkedIn reports the token revoked, for example the person removed the application |
+| `grant-missing` | LinkedIn granted fewer grants than were requested |
+
+`status` does not change with this state, so a connection that needs
+reconnecting still reads `connected`. A successful callback that holds every
+requested grant clears both keys; `disconnectLinkedIn` removes them.
 
 ## The operations
 
@@ -46,17 +105,25 @@ single-use state bound to user, organization and host; sealed same-site
 `returnTo` (default `/spaces/integrations`); a `302` carrying
 `LinkedInCallbackLanding`. Differences:
 
-- Cloud requests `openid profile w_member_social` and holds the client secret.
+- Cloud requests `openid profile` and the permissions of the requested grants,
+  and holds the client secret of each of its two LinkedIn applications.
 - Failure reasons are those of `LinkedInCallbackError`. `posting-access-not-granted`
   replaces Drive's `drive-access-not-granted`: LinkedIn did not grant
-  `w_member_social`, and nothing is stored.
+  `w_member_social`, and nothing is stored. `figures-access-not-granted` is the
+  same for a request that did not name `posting` and got none of its grants.
 - A client with no browser session at Cloud reaches the flow through a connect
   address: it registers an `oauth` connection with status `registered` and no
   credential, and the `201` carries `metadata.connectUrl` (single-use, about
-  60 seconds, never stored or returned by a read). See
+  60 seconds, never stored or returned by a read). The placeholder may carry
+  `metadata.grants`; the connect address requests exactly those, or `posting`
+  when it carries none. See
   [`http-api-design.md`](http-api-design.md#connecting-linkedin-from-a-client-with-no-browser-session).
-- The callback stores the credential on the caller's existing `oauth` connection
-  for that LinkedIn member in the organization, else creates one.
+- The callback stores the credential on the connection the state names as
+  `connectionId`, else on the caller's existing `oauth` connection for that
+  LinkedIn member in the organization, else creates one. A person who widens
+  their grants signs in again with the connection's id, so LinkedIn naming
+  them differently under the second application does not make a second
+  connection; `metadata.userId` follows the newest credential's `memberId`.
   `registerConnection` refuses (`409`) a registration naming `linkedin` with
   sub-type `oauth` unless it is the `registered` placeholder above, and `updateConnection` refuses (`409`) an edit that would
   give a connection that kind and sub-type or change the kind, sub-type or
@@ -110,7 +177,12 @@ Meshery Cloud does not serve the scoped call yet (tracking: meshery/schemas#1607
 ## What consumers must enforce
 
 - Never log or store the access token outside the credential.
-- Treat `metadata.expiresAt` in the past as disconnected for posting.
+- Treat `metadata.expiresAt` in the past as disconnected for posting, unless
+  the server holds a refresh token it can use.
+- Never return, log or copy `refreshToken` or `refreshTokenExpiresAt`.
+- Request only the permissions of the grants a profile turned on.
+- Pick a stored connection by `subType`, then match a member only within one
+  `app`.
 - Never replace or delete a `linkedin` connection whose sub-type is not `oauth`.
 - On `deleteConnection` of a `connected` `oauth` connection, revoke and delete
   the credential before the connection, as `disconnectLinkedIn` does. A client

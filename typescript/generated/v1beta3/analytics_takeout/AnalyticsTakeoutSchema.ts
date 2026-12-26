@@ -662,6 +662,22 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             },
                             "x-order": 4
                           },
+                          "platformRefAliases": {
+                            "type": "array",
+                            "maxItems": 8,
+                            "uniqueItems": true,
+                            "description": "Other identifiers of the same post on its platform, each in the form of `platformRef`, so a post one platform names two ways is one row found by either. A LinkedIn post holds its `urn:li:activity:<id>` address as `platformRef` and its `urn:li:share:<id>` or `urn:li:ugcPost:<id>` address here. Never repeats `platformRef`. Empty when the post has no other address.",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 512
+                            },
+                            "x-go-type-skip-optional-pointer": true,
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "platform_ref_aliases"
+                            },
+                            "x-order": 5
+                          },
                           "kind": {
                             "type": "string",
                             "enum": [
@@ -675,7 +691,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "kind"
                             },
-                            "x-order": 5
+                            "x-order": 6
                           },
                           "publishedAt": {
                             "type": "string",
@@ -690,7 +706,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "published_at"
                             },
-                            "x-order": 6
+                            "x-order": 7
                           },
                           "contentItemId": {
                             "description": "The organization's content item that posted it (`content_items.id`); omitted for an activity made outside the queue.",
@@ -699,7 +715,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                               "db": "content_item_id",
                               "json": "contentItemId,omitempty"
                             },
-                            "x-order": 7,
+                            "x-order": 8,
                             "type": "string",
                             "format": "uuid",
                             "x-go-type": "uuid.UUID",
@@ -715,7 +731,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                               "db": "title",
                               "json": "title,omitempty"
                             },
-                            "x-order": 8
+                            "x-order": 9
                           },
                           "link": {
                             "type": "string",
@@ -725,7 +741,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                               "db": "link",
                               "json": "link,omitempty"
                             },
-                            "x-order": 9
+                            "x-order": 10
                           },
                           "postType": {
                             "type": "string",
@@ -735,7 +751,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "post_type"
                             },
-                            "x-order": 10
+                            "x-order": 11
                           },
                           "postedBy": {
                             "type": "string",
@@ -745,7 +761,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "posted_by"
                             },
-                            "x-order": 11
+                            "x-order": 12
                           },
                           "audience": {
                             "type": "string",
@@ -755,7 +771,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "audience"
                             },
-                            "x-order": 12
+                            "x-order": 13
                           },
                           "contentType": {
                             "type": "string",
@@ -765,7 +781,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "content_type"
                             },
-                            "x-order": 13
+                            "x-order": 14
                           },
                           "contentRow": {
                             "type": "integer",
@@ -775,7 +791,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "content_row"
                             },
-                            "x-order": 14
+                            "x-order": 15
                           },
                           "contentProfile": {
                             "type": "string",
@@ -785,7 +801,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "content_profile"
                             },
-                            "x-order": 15
+                            "x-order": 16
                           },
                           "sourceFile": {
                             "type": "string",
@@ -795,7 +811,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                               "db": "source_file",
                               "json": "sourceFile,omitempty"
                             },
-                            "x-order": 16
+                            "x-order": 17
                           },
                           "latestValues": {
                             "type": "object",
@@ -814,7 +830,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "latest_values"
                             },
-                            "x-order": 17
+                            "x-order": 18
                           },
                           "latestReadingDate": {
                             "type": "string",
@@ -829,14 +845,14 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "latest_reading_date"
                             },
-                            "x-order": 18
+                            "x-order": 19
                           },
                           "createdAt": {
                             "description": "Timestamp of row creation.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "created_at"
                             },
-                            "x-order": 19,
+                            "x-order": 20,
                             "type": "string",
                             "format": "date-time",
                             "x-go-type-skip-optional-pointer": true
@@ -846,7 +862,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "updated_at"
                             },
-                            "x-order": 20,
+                            "x-order": 21,
                             "type": "string",
                             "format": "date-time",
                             "x-go-type-skip-optional-pointer": true
@@ -2562,6 +2578,22 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   },
                   "x-order": 4
                 },
+                "platformRefAliases": {
+                  "type": "array",
+                  "maxItems": 8,
+                  "uniqueItems": true,
+                  "description": "Other identifiers of the same post on its platform, each in the form of `platformRef`, so a post one platform names two ways is one row found by either. A LinkedIn post holds its `urn:li:activity:<id>` address as `platformRef` and its `urn:li:share:<id>` or `urn:li:ugcPost:<id>` address here. Never repeats `platformRef`. Empty when the post has no other address.",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "x-go-type-skip-optional-pointer": true,
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "platform_ref_aliases"
+                  },
+                  "x-order": 5
+                },
                 "kind": {
                   "type": "string",
                   "enum": [
@@ -2575,7 +2607,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "kind"
                   },
-                  "x-order": 5
+                  "x-order": 6
                 },
                 "publishedAt": {
                   "type": "string",
@@ -2590,7 +2622,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "published_at"
                   },
-                  "x-order": 6
+                  "x-order": 7
                 },
                 "contentItemId": {
                   "description": "The organization's content item that posted it (`content_items.id`); omitted for an activity made outside the queue.",
@@ -2599,7 +2631,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                     "db": "content_item_id",
                     "json": "contentItemId,omitempty"
                   },
-                  "x-order": 7,
+                  "x-order": 8,
                   "type": "string",
                   "format": "uuid",
                   "x-go-type": "uuid.UUID",
@@ -2615,7 +2647,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                     "db": "title",
                     "json": "title,omitempty"
                   },
-                  "x-order": 8
+                  "x-order": 9
                 },
                 "link": {
                   "type": "string",
@@ -2625,7 +2657,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                     "db": "link",
                     "json": "link,omitempty"
                   },
-                  "x-order": 9
+                  "x-order": 10
                 },
                 "postType": {
                   "type": "string",
@@ -2635,7 +2667,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "post_type"
                   },
-                  "x-order": 10
+                  "x-order": 11
                 },
                 "postedBy": {
                   "type": "string",
@@ -2645,7 +2677,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "posted_by"
                   },
-                  "x-order": 11
+                  "x-order": 12
                 },
                 "audience": {
                   "type": "string",
@@ -2655,7 +2687,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "audience"
                   },
-                  "x-order": 12
+                  "x-order": 13
                 },
                 "contentType": {
                   "type": "string",
@@ -2665,7 +2697,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "content_type"
                   },
-                  "x-order": 13
+                  "x-order": 14
                 },
                 "contentRow": {
                   "type": "integer",
@@ -2675,7 +2707,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "content_row"
                   },
-                  "x-order": 14
+                  "x-order": 15
                 },
                 "contentProfile": {
                   "type": "string",
@@ -2685,7 +2717,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "content_profile"
                   },
-                  "x-order": 15
+                  "x-order": 16
                 },
                 "sourceFile": {
                   "type": "string",
@@ -2695,7 +2727,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                     "db": "source_file",
                     "json": "sourceFile,omitempty"
                   },
-                  "x-order": 16
+                  "x-order": 17
                 },
                 "latestValues": {
                   "type": "object",
@@ -2714,7 +2746,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "latest_values"
                   },
-                  "x-order": 17
+                  "x-order": 18
                 },
                 "latestReadingDate": {
                   "type": "string",
@@ -2729,14 +2761,14 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "latest_reading_date"
                   },
-                  "x-order": 18
+                  "x-order": 19
                 },
                 "createdAt": {
                   "description": "Timestamp of row creation.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "created_at"
                   },
-                  "x-order": 19,
+                  "x-order": 20,
                   "type": "string",
                   "format": "date-time",
                   "x-go-type-skip-optional-pointer": true
@@ -2746,7 +2778,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "updated_at"
                   },
-                  "x-order": 20,
+                  "x-order": 21,
                   "type": "string",
                   "format": "date-time",
                   "x-go-type-skip-optional-pointer": true

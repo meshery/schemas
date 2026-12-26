@@ -1769,6 +1769,161 @@ const MetricDefinitionSchema: Record<string, unknown> = {
             "description": "The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one."
           }
         }
+      },
+      "StorageLimitData": {
+        "type": "string",
+        "description": "What a storage limit bounds: the numbers of `metric_daily`, `activities` and `activity_readings` (`figures`), or the text of a post kept in an activity's `title` (`postText`).",
+        "enum": [
+          "figures",
+          "postText"
+        ],
+        "x-enum-varnames": [
+          "StorageLimitDataFigures",
+          "StorageLimitDataPostText"
+        ]
+      },
+      "StorageLimitUnit": {
+        "type": "string",
+        "description": "The unit of a storage limit's `amount`. `hours` and `days` are exact; `months` and `years` are calendar months and years counted back from the day a deletion runs.",
+        "enum": [
+          "hours",
+          "days",
+          "months",
+          "years"
+        ],
+        "x-enum-varnames": [
+          "StorageLimitUnitHours",
+          "StorageLimitUnitDays",
+          "StorageLimitUnitMonths",
+          "StorageLimitUnitYears"
+        ]
+      },
+      "StorageLimit": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "How long a platform lets Blowhorn keep what it read, one row of `storage_limits.json` in this construct. The key is (`platform`, `subjectKind`, `source`, `data`). A server deletes what is older than the limit; where no row matches, no platform limit applies and the server's own rule on keeping applies. It is data, never a table: no route writes it. See docs/analytics-history-contract.md.",
+        "required": [
+          "platform",
+          "subjectKind",
+          "source",
+          "data",
+          "amount",
+          "unit",
+          "basis"
+        ],
+        "properties": {
+          "platform": {
+            "x-go-type": "platformv1beta3.Platform",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/v1beta3/platform",
+              "name": "platformv1beta3"
+            },
+            "description": "The platform whose terms set the limit.",
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "title": "Platform Schema",
+            "type": "string",
+            "enum": [
+              "linkedin",
+              "x",
+              "reddit",
+              "hn",
+              "slack",
+              "bluesky",
+              "github",
+              "blog",
+              "youtube",
+              "tiktok",
+              "instagram",
+              "facebook",
+              "whatsapp",
+              "layer5",
+              "meshery"
+            ],
+            "x-ts-const": "Platforms",
+            "x-enum-varnames": [
+              "PlatformLinkedin",
+              "PlatformX",
+              "PlatformReddit",
+              "PlatformHn",
+              "PlatformSlack",
+              "PlatformBluesky",
+              "PlatformGithub",
+              "PlatformBlog",
+              "PlatformYoutube",
+              "PlatformTiktok",
+              "PlatformInstagram",
+              "PlatformFacebook",
+              "PlatformWhatsapp",
+              "PlatformLayer5",
+              "PlatformMeshery"
+            ]
+          },
+          "subjectKind": {
+            "type": "string",
+            "description": "Whether a subject is a page (a page, channel, workspace or repository) or a person's profile.",
+            "enum": [
+              "page",
+              "profile"
+            ],
+            "x-enum-varnames": [
+              "MetricSubjectKindPage",
+              "MetricSubjectKindProfile"
+            ]
+          },
+          "source": {
+            "description": "How the covered data was obtained. A limit of the platform's API does not cover an export file the person downloaded.",
+            "type": "string",
+            "enum": [
+              "export",
+              "api",
+              "page"
+            ],
+            "x-enum-varnames": [
+              "MetricSourceExport",
+              "MetricSourceApi",
+              "MetricSourcePage"
+            ]
+          },
+          "data": {
+            "description": "What the limit bounds.",
+            "type": "string",
+            "enum": [
+              "figures",
+              "postText"
+            ],
+            "x-enum-varnames": [
+              "StorageLimitDataFigures",
+              "StorageLimitDataPostText"
+            ]
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many `unit`s the data may be kept."
+          },
+          "unit": {
+            "description": "The unit of `amount`.",
+            "type": "string",
+            "enum": [
+              "hours",
+              "days",
+              "months",
+              "years"
+            ],
+            "x-enum-varnames": [
+              "StorageLimitUnitHours",
+              "StorageLimitUnitDays",
+              "StorageLimitUnitMonths",
+              "StorageLimitUnitYears"
+            ]
+          },
+          "basis": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "Where the limit comes from, in the platform's words or the owner's recorded choice, so a reader can tell a term from a decision."
+          }
+        }
       }
     }
   }

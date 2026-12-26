@@ -311,3 +311,75 @@ components:
             `followers` reading on or before `earliestShown` (a level adds at one
             moment); a subject with no such reading adds nothing, and the figure is null
             when none has one.
+
+    StorageLimitData:
+      type: string
+      description: >-
+        What a storage limit bounds: the numbers of `metric_daily`, `activities`
+        and `activity_readings` (`figures`), or the text of a post kept in an
+        activity's `title` (`postText`).
+      enum: [figures, postText]
+      x-enum-varnames: [StorageLimitDataFigures, StorageLimitDataPostText]
+
+    StorageLimitUnit:
+      type: string
+      description: >-
+        The unit of a storage limit's `amount`. `hours` and `days` are exact;
+        `months` and `years` are calendar months and years counted back from the
+        day a deletion runs.
+      enum: [hours, days, months, years]
+      x-enum-varnames: [StorageLimitUnitHours, StorageLimitUnitDays, StorageLimitUnitMonths, StorageLimitUnitYears]
+
+    StorageLimit:
+      type: object
+      additionalProperties: false
+      description: >-
+        How long a platform lets Blowhorn keep what it read, one row of
+        `storage_limits.json` in this construct. The key is (`platform`,
+        `subjectKind`, `source`, `data`). A server deletes what is older than the
+        limit; where no row matches, no platform limit applies and the server's
+        own rule on keeping applies. It is data, never a table: no route writes
+        it. See docs/analytics-history-contract.md.
+      required:
+        - platform
+        - subjectKind
+        - source
+        - data
+        - amount
+        - unit
+        - basis
+      properties:
+        platform:
+          $ref: ../platform/api.yml#/components/schemas/Platform
+          x-go-type: "platformv1beta3.Platform"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/platform
+            name: platformv1beta3
+          description: >-
+            The platform whose terms set the limit.
+        subjectKind:
+          $ref: "#/components/schemas/MetricSubjectKind"
+          description: >-
+            The kind of subject the limit covers.
+        source:
+          $ref: "#/components/schemas/MetricSource"
+          description: >-
+            How the covered data was obtained. A limit of the platform's API does
+            not cover an export file the person downloaded.
+        data:
+          $ref: "#/components/schemas/StorageLimitData"
+          description: What the limit bounds.
+        amount:
+          type: integer
+          minimum: 1
+          description: How many `unit`s the data may be kept.
+        unit:
+          $ref: "#/components/schemas/StorageLimitUnit"
+          description: The unit of `amount`.
+        basis:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: >-
+            Where the limit comes from, in the platform's words or the owner's
+            recorded choice, so a reader can tell a term from a decision.

@@ -1488,6 +1488,8 @@ const injectedRtkApi = api
           url: `/api/integrations/linkedin/authorize`,
           params: {
             returnTo: queryArg?.returnTo,
+            grants: queryArg?.grants,
+            connectionId: queryArg?.connectionId,
           },
         }),
         providesTags: ["Connection_API_linkedin"],
@@ -12347,6 +12349,8 @@ export type ListActivitiesApiResponse = /** status 200 A page of activities */ {
     subjectId: string;
     /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
     platformRef: string;
+    /** Other identifiers of the same post on its platform, each in the form of `platformRef`, so a post one platform names two ways is one row found by either. A LinkedIn post holds its `urn:li:activity:<id>` address as `platformRef` and its `urn:li:share:<id>` or `urn:li:ugcPost:<id>` address here. Never repeats `platformRef`. Empty when the post has no other address. */
+    platformRefAliases?: string[];
     /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
     kind: "post" | "video" | "submission" | "comment" | "release";
     /** When the activity was published; null when the source does not say. */
@@ -12422,7 +12426,7 @@ export type ListActivitiesApiArg = {
   kind?: "post" | "video" | "submission" | "comment" | "release";
   /** Only activities this content item posted. */
   contentItemId?: string;
-  /** Only the activity with this identifier on its platform. */
+  /** Only the activity with this identifier on its platform: the one whose `platformRef` or one of whose `platformRefAliases` it is. */
   platformRef?: string;
   /** Only rows published on or after this day (inclusive); a day is a UTC calendar day. */
   since?: string;
@@ -12448,6 +12452,8 @@ export type UpsertActivitiesApiResponse = /** status 200 The stored activities *
     subjectId: string;
     /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
     platformRef: string;
+    /** Other identifiers of the same post on its platform, each in the form of `platformRef`, so a post one platform names two ways is one row found by either. A LinkedIn post holds its `urn:li:activity:<id>` address as `platformRef` and its `urn:li:share:<id>` or `urn:li:ugcPost:<id>` address here. Never repeats `platformRef`. Empty when the post has no other address. */
+    platformRefAliases?: string[];
     /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
     kind: "post" | "video" | "submission" | "comment" | "release";
     /** When the activity was published; null when the source does not say. */
@@ -12494,6 +12500,8 @@ export type UpsertActivitiesApiArg = {
       subjectId: string;
       /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
       platformRef: string;
+      /** Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps every alias it has and gains those the write carries, so a write cannot remove one. */
+      platformRefAliases?: string[];
       /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
       kind: "post" | "video" | "submission" | "comment" | "release";
       /** When the activity was published; null when the source does not say. */
@@ -13106,6 +13114,8 @@ export type ListAnalyticsTakeOutApiResponse = /** status 200 A page of one table
     subjectId: string;
     /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
     platformRef: string;
+    /** Other identifiers of the same post on its platform, each in the form of `platformRef`, so a post one platform names two ways is one row found by either. A LinkedIn post holds its `urn:li:activity:<id>` address as `platformRef` and its `urn:li:share:<id>` or `urn:li:ugcPost:<id>` address here. Never repeats `platformRef`. Empty when the post has no other address. */
+    platformRefAliases?: string[];
     /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
     kind: "post" | "video" | "submission" | "comment" | "release";
     /** When the activity was published; null when the source does not say. */
@@ -17456,6 +17466,10 @@ export type StartLinkedInAuthorizationApiResponse = unknown;
 export type StartLinkedInAuthorizationApiArg = {
   /** Same-site path, with any query of its own, that the browser returns to with the outcome. When it is absent, or the server refuses it as unsafe (for example another site, a sign-in page or a static image), the browser returns to `/spaces/integrations`. */
   returnTo?: string;
+  /** The grants to request, a comma separated list of `LinkedInGrant` values, each at most once (`grants=posting,ownFigures`). The request asks LinkedIn for the union of their permissions and nothing else. When absent it is `posting`. An empty list, a repeated value or an unknown value is reported as `linkedinError=grants-invalid`. */
+  grants?: ("posting" | "ownFigures" | "pages")[];
+  /** The caller's own `linkedin` connection of sub-type `oauth` this authorization is for, so the callback stores the new credential on it and the person keeps one connection. Absent for a first connection. */
+  connectionId?: string;
 };
 export type HandleLinkedInCallbackApiResponse = unknown;
 export type HandleLinkedInCallbackApiArg = {
