@@ -56,7 +56,7 @@ paths:
         "204":
           description: No content
         "400":
-          $ref: "#/components/responses/400"
+          $ref: "#/components/responses/MeshkitError400"
         "401":
           $ref: "#/components/responses/MeshkitError401"
         "403":
@@ -639,6 +639,8 @@ components:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/404"
     500:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/500"
+    MeshkitError400:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError400
     MeshkitError401:
       $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
 
