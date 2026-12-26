@@ -203,18 +203,35 @@ func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, serv
 	return nil
 }
 
-func (p *PatternFile) convertToTraits(service *v1alpha2.Service, component *component.ComponentDefinition) error {
-	extensionsMetadata := make(map[string]interface{}, 0)
-	extensionsMetadata["meshmap"] = map[string]interface{}{
-		"id":                 component.ID,
-		"meshmodel-data":     component.Model,
-		"meshmodel-metadata": component.Metadata,
-		"position":           component.Metadata.AdditionalProperties["position"],
-		"whiteboardData":     component.Metadata.AdditionalProperties["whiteboardData"],
-		"fieldRefData":       component.Metadata.AdditionalProperties["fieldRefData"],
+func (p *PatternFile) convertToTraits(service *v1alpha2.Service, cmp *component.ComponentDefinition) error {
+	// ConvertFrom reads traits.meshmap in its decoded-JSON shape, so write it that
+	// way: the output must be usable without being serialized first.
+	metadata, err := utils.MarshalAndUnmarshal[component.ComponentDefinition_Metadata, map[string]interface{}](cmp.Metadata)
+	if err != nil {
+		return errors.Wrapf(err, "unable to extract component metadata")
 	}
 
-	serviceDependencies, err := toStringSlice(component.Metadata.AdditionalProperties["dependsOn"])
+	// Styles holds the position ConvertFrom populates; fall back to the metadata
+	// property for designs that only carry it there.
+	nodePosition := cmp.Metadata.AdditionalProperties["position"]
+	if cmp.Styles != nil && cmp.Styles.Position != nil {
+		nodePosition = map[string]interface{}{
+			"posX": cmp.Styles.Position.X,
+			"posY": cmp.Styles.Position.Y,
+		}
+	}
+
+	extensionsMetadata := make(map[string]interface{}, 0)
+	extensionsMetadata["meshmap"] = map[string]interface{}{
+		"id":                 cmp.ID.String(),
+		"meshmodel-data":     cmp.Model,
+		"meshmodel-metadata": metadata,
+		"position":           nodePosition,
+		"whiteboardData":     cmp.Metadata.AdditionalProperties["whiteboardData"],
+		"fieldRefData":       cmp.Metadata.AdditionalProperties["fieldRefData"],
+	}
+
+	serviceDependencies, err := toStringSlice(cmp.Metadata.AdditionalProperties["dependsOn"])
 	if err != nil {
 		// this error can be ignored IMO
 		return errors.Wrapf(err, "unable to extract dependOn (service.dependsOn)")

@@ -179,8 +179,8 @@ func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, serv
 	cmp.Metadata = _compMetadata
 	cmp.Metadata.IsNamespaced = isNamespaced
 
-	pos, err := utils.MarshalAndUnmarshal[interface{}, position](extensionsMetadata["position"])
-	if err == nil {
+	pos, err := utils.MarshalAndUnmarshal[interface{}, *position](extensionsMetadata["position"])
+	if err == nil && pos != nil {
 		// Styles is *core.ComponentStyles on v1beta2 component; allocate it
 		// if absent so the position write does not panic (the v1beta1
 		// PatternFile.ConvertFrom this was ported from would nil-deref here
@@ -215,12 +215,29 @@ func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, serv
 }
 
 func (p *PatternFile) convertToTraits(service *v1alpha2.Service, cmp *component.ComponentDefinition) error {
+	// ConvertFrom reads traits.meshmap in its decoded-JSON shape, so write it that
+	// way: the output must be usable without being serialized first.
+	metadata, err := utils.MarshalAndUnmarshal[component.ComponentDefinition_Metadata, map[string]interface{}](cmp.Metadata)
+	if err != nil {
+		return errors.Wrapf(err, "unable to extract component metadata")
+	}
+
+	// Styles holds the position ConvertFrom populates; fall back to the metadata
+	// property for designs that only carry it there.
+	nodePosition := cmp.Metadata.AdditionalProperties["position"]
+	if cmp.Styles != nil && cmp.Styles.Position != nil {
+		nodePosition = map[string]interface{}{
+			"posX": cmp.Styles.Position.X,
+			"posY": cmp.Styles.Position.Y,
+		}
+	}
+
 	extensionsMetadata := make(map[string]interface{}, 0)
 	extensionsMetadata["meshmap"] = map[string]interface{}{
-		"id":                 cmp.ID,
+		"id":                 cmp.ID.String(),
 		"meshmodel-data":     cmp.Model,
-		"meshmodel-metadata": cmp.Metadata,
-		"position":           cmp.Metadata.AdditionalProperties["position"],
+		"meshmodel-metadata": metadata,
+		"position":           nodePosition,
 		"whiteboardData":     cmp.Metadata.AdditionalProperties["whiteboardData"],
 		"fieldRefData":       cmp.Metadata.AdditionalProperties["fieldRefData"],
 	}
