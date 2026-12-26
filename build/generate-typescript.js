@@ -40,6 +40,7 @@
  */
 
 const fs = require("fs");
+const { pathToFileURL } = require("node:url");
 const logger = require("./lib/logger");
 const config = require("./lib/config");
 const paths = require("./lib/paths");
@@ -94,6 +95,8 @@ async function renderTypescriptTypes(pkg) {
   const spec = await bundleConstructSpec(paths.fromRoot(config.getInputSchemaPath(pkg)), pkg);
   const { spec: typesSpec, marked } = markRequestDefaults(spec);
   const ast = await openapiTS(typesSpec, {
+    // A literal percent in the checkout path is not a URL escape.
+    cwd: pathToFileURL(process.cwd() + "/"),
     transformProperty: optionalRequestDefault,
   });
   return { source: `${COMMENT_HEADER}${astToString(ast)}`, marked };

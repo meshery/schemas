@@ -30,7 +30,7 @@ const fs = require("fs");
 const path = require("path");
 const $RefParser = require("@apidevtools/json-schema-ref-parser");
 const yaml = require("js-yaml");
-const { execSync } = require("child_process");
+const { execFileSync } = require("child_process");
 const logger = require("./lib/logger");
 const config = require("./lib/config");
 const paths = require("./lib/paths");
@@ -510,14 +510,12 @@ async function filterByTag(tag, outputFile, baseSpec) {
   // Use the existing filterOpenapiByTag.js script
   const filterScript = paths.fromRoot("build/filterOpenapiByTag.js");
 
-  const args = ['"' + filterScript + '"', '"' + inputPath + '"', '"' + outputPath + '"', '"' + tag + '"'];
+  const args = [filterScript, inputPath, outputPath, tag];
   if (baseSpecPath) {
-    args.push(`"${baseSpecPath}"`);
+    args.push(baseSpecPath);
   }
 
-  execSync(`node ${args.join(" ")}`, {
-    stdio: "inherit",
-  });
+  execFileSync(process.execPath, args, { stdio: "inherit" });
 }
 
 /**

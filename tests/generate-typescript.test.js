@@ -1,5 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const ts = require("typescript");
 
 const config = require("../build/lib/config");
@@ -119,10 +122,26 @@ test("a field required above an inline allOf member stays required inside it", a
 
   const { default: openapiTS, astToString } = await import("openapi-typescript");
   const { spec: marked } = markRequestDefaults(spec);
-  const source = astToString(await openapiTS(marked, { transformProperty: optionalRequestDefault }));
+  const source = astToString(await openapiTS(marked, {
+    cwd: pathToFileURL(process.cwd() + "/"),
+    transformProperty: optionalRequestDefault,
+  }));
   const widget = optionality(source, "WidgetPayload");
 
   assert.equal(widget.get("enabled"), false, "enabled is in the enclosing required list");
   assert.equal(widget.get("name"), false);
   assert.equal(widget.get("maxRetries"), true, "maxRetries has a default and is required nowhere");
+});
+
+test("construct types render from a working directory with literal percent signs", async () => {
+  const original = process.cwd();
+  const dir = fs.mkdtempSync(path.join(__dirname, "types $HOME %OS%-"));
+  try {
+    process.chdir(dir);
+    const { source } = await renderTypescriptTypes(findPackage("v1beta3", "tenant_email_template"));
+    assert.equal(optionality(source, "TenantEmailTemplateVariable").get("required"), true);
+  } finally {
+    process.chdir(original);
+    fs.rmdirSync(dir);
+  }
 });

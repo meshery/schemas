@@ -49,7 +49,9 @@
     "access": "public"
   },
   "scripts": {
-    "build": "NODE_OPTIONS=--max-old-space-size=8192 tsup && node ./build/generate-schema-dts.js",
+    "build": "npm run build:bundle && npm run build:rtk && npm run build:dist",
+    "build:dist": "NODE_OPTIONS=--max-old-space-size=8192 tsup && node ./build/generate-schema-dts.js",
+    "prepack": "node --test tests/rtk-package.test.js && tsc --noEmit --strict --skipLibCheck --module node16 --target es2022 tests/rtk-package.types.ts",
     "build:bundle": "node ./build/bundle-openapi.js",
     "build:golang": "node ./build/generate-golang.js",
     "build:rtk": "node ./build/generate-rtk.js",
@@ -81,7 +83,10 @@
     "json-schema-faker": "^0.6.2",
     "json-schema-to-typescript": "^15.0.4",
     "lodash.merge": "^4.6.2",
+    "oazapfts": "^6.4.0",
     "openapi-typescript": "^7.13.0",
+    "react": "^19.2.6",
+    "react-redux": "^9.3.0",
     "ts-node": "^10.9.2",
     "tsup": "^8.5.1",
     "typescript": "^5.9.3"

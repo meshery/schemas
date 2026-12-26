@@ -8,8 +8,10 @@ const ts = require("typescript");
 
 const {
   encodePathParams,
+  endpointAuthRequirements,
   findOptionalRequestBodyOperations,
   findUnguardedQueryParamAccesses,
+  generateRtkClient,
   guardOptionalQueryParams,
   markOptionalRequestBodies,
 } = require("../build/generate-rtk");
@@ -153,4 +155,72 @@ test("markOptionalRequestBodies fails loudly when the expected ApiArg type is mi
     () => markOptionalRequestBodies(generatedArgs, ["addTeamToOrg"]),
     /AddTeamToOrgApiArg type literal not found/,
   );
+});
+
+test("RTK codegen preserves spaces and literal shell variables in the config path", async (t) => {
+  const dir = fs.mkdtempSync(path.join(__dirname, "rtk $HOME %OS%-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const operation = (operationId, security) => ({
+    operationId, security, responses: { 200: { description: "OK" } },
+  });
+  const spec = {
+    openapi: "3.0.0",
+    info: { title: "Test", version: "1" },
+    security: [{ jwt: [] }],
+    components: { securitySchemes: { jwt: { type: "http", scheme: "bearer" } } },
+    paths: {
+      "/profile": { parameters: [], get: operation("getProfile"), post: operation("saveProfile", []) },
+      "/guest": { get: operation("getGuest", [{ jwt: [] }, {}]) },
+      "/events": { get: operation(undefined, [{ jwt: [] }]) },
+    },
+  };
+  fs.writeFileSync(path.join(dir, "spec.json"), JSON.stringify(spec));
+  fs.writeFileSync(path.join(dir, "config.json"), JSON.stringify({
+    schemaFile: "./spec.json", apiFile: "./api.ts", outputFile: "./client.ts", exportName: "client",
+  }));
+  const relative = path.relative(path.resolve(__dirname, ".."), dir);
+  await generateRtkClient({
+    name: "test", configFile: path.join(relative, "config.json"),
+    requiredSpec: path.join(relative, "spec.json"), outputFile: path.join(relative, "client.ts"),
+    outputDescription: "test client",
+  }, []);
+  const source = fs.readFileSync(path.join(dir, "client.ts"), "utf8");
+  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } });
+  fs.writeFileSync(path.join(dir, "client.js"), outputText);
+  fs.writeFileSync(path.join(dir, "api.js"), `
+    const { createApi, fakeBaseQuery } = require("@reduxjs/toolkit/query");
+    exports.api = createApi({ baseQuery: fakeBaseQuery(), endpoints: () => ({}) });
+  `);
+  const result = require(path.join(dir, "client.js"));
+  assert.deepEqual(result.endpointAuthRequirements, {
+    getProfile: true, saveProfile: false, getGuest: false, getEvents: true,
+  });
+  assert.deepEqual(Object.keys(result.endpointAuthRequirements).sort(), Object.keys(result.client.endpoints).sort());
+});
+
+test("RTK uses only the owning construct's security for filtered operations", () => {
+  const jwt = [{ jwt: [] }];
+  const owner = { operationId: "listThings", "x-supersedes": "v1beta2" };
+  const current = { security: jwt, paths: {
+    "/things": { get: owner, post: { operationId: "createThing", security: [] } },
+    "/other": { get: { operationId: "filteredOut" } },
+  } };
+  const old = { security: [], paths: { "/things": { get: { operationId: "listThings" } } } };
+  const spec = { paths: {
+    "/things": { get: { ...owner }, post: { ...current.paths["/things"].post } },
+    "/public": { get: { operationId: "publicInfo" } },
+  } };
+  for (const docs of [[current, old], [old, current]]) {
+    assert.deepEqual(endpointAuthRequirements(spec, docs), {
+      listThings: true, createThing: false, publicInfo: false,
+    });
+  }
+});
+
+test("RTK rejects duplicate endpoint names before conflicting security can overwrite a requirement", () => {
+  const spec = { paths: {
+    "/public": { get: { operationId: "listThings", security: [] } },
+    "/private": { post: { operationId: "listThings", security: [{ jwt: [] }] } },
+  } };
+  assert.throws(() => endpointAuthRequirements(spec, []), /listThings.*GET \/public.*POST \/private/);
 });

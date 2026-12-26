@@ -15,6 +15,7 @@ const logger = require("./logger");
  * @param {Object} [options] - Spawn options
  * @param {boolean} [options.silent] - Suppress output
  * @param {string} [options.cwd] - Working directory
+ * @param {boolean} [options.shell=true] - Run through a shell or pass arguments directly
  * @returns {Promise<{stdout: string, stderr: string, code: number}>}
  */
 function exec(command, args = [], options = {}) {
@@ -23,7 +24,7 @@ function exec(command, args = [], options = {}) {
 
     const proc = spawn(command, args, {
       cwd,
-      shell: true,
+      shell: options.shell ?? true,
       stdio: silent ? "pipe" : "inherit",
     });
 
