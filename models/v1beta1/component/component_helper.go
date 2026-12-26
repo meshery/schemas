@@ -107,6 +107,9 @@ func (c ComponentDefinition) WriteComponentDefinition(componentDirPath string, f
 }
 
 func (c *ComponentDefinition) ReplaceSVGData(baseDir string) error {
+	if c.Styles == nil {
+		return nil
+	}
 
 	compStyle := c.Styles
 	if compStyle.SvgColor != "" {
