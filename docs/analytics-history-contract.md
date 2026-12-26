@@ -48,7 +48,8 @@ it back with `listMetricDefinitions`. No route writes it.
 
 A write is validated against the catalog for the subject's platform and kind:
 `metric_daily` and `metric_rollups` take `account` keys, `activity_readings`
-takes `activity` keys, and an unlisted key answers 400. A figure that was not
+takes `activity` keys, and an unlisted key answers 400
+([The catalog-key check](#the-catalog-key-check)). A figure that was not
 reported is absent from `values`, never zero.
 
 `kind` says how a figure combines over time:
@@ -196,6 +197,71 @@ The organization always comes from the session.
 `<repository id>`, `<release id>` and `<comment id>` are GitHub's numeric IDs, which survive a
 rename or a transfer of the repository, and `<id>` is the media's Instagram ID. A
 `<comment id>` is the ID of the comment on an issue or pull request that Blowhorn posted.
+
+### The catalog-key check
+
+Each typed write that carries figures checks every key of every row before it
+stores anything, against the catalog rows of the subject's `platform` and
+`kind`:
+
+| Write | Scope | `values` keys | `topLists` keys |
+| --- | --- | --- | --- |
+| `upsertMetricDaily` | `account` | `number` figures | `topList` figures |
+| `upsertActivityReadings` | `activity`, for the activity's subject | `number` figures | none: the payload has no `topLists` |
+| `upsertMetricRollups` | `account` | `number` figures | none: a rollup carries no top lists |
+
+A refused key answers 400 and nothing of the batch is written. The 400 names
+each refused key, the document it sat in (`values` or `topLists`) and one of
+three reasons:
+
+| Reason | Meaning |
+| --- | --- |
+| `unlisted` | No catalog row has the key for that platform, subject kind and scope. A key of another platform, of the other subject kind or of the other scope is unlisted. |
+| `notANumber` | The key sat in `values` and its row is a `topList`. |
+| `notATopList` | The key sat in `topLists` and its row is a `number`. |
+
+The check is in the Go module, so a server does not write its own:
+`metric_definition.EmbeddedCatalogIndex()` indexes this release's catalog
+(`metric_definition.NewCatalogIndex(rows)` indexes the rows a store reads back
+from `metric_definitions`), and `CheckKeys` on `MetricDailyPayload`,
+`ActivityReadingPayload` and `MetricRollupPayload` checks a row at its write's
+scope. It returns nil or a `*metric_definition.KeysRefusedError` whose
+`Refused` lists every refused key, `values` first, then by key; the server
+answers that error as the 400, with its message as the text. The server finds
+the platform and kind from the row's subject, or from the subject of a
+reading's activity.
+
+A collector built against a newer catalog than the server's is refused for the
+keys the server does not have yet, so the server takes a schemas release
+before a collector sends that release's new keys.
+
+### Which write carries each figure
+
+No ledger carries the figures added for GitHub, Hacker News, Slack, Bluesky
+post views and Instagram: the typed writes are their only path. A collector
+sends, in order, the subject, then its day, then its activities and their
+readings:
+
+| Figure | Subject row (`upsertMetricSubjects`) | Figure row |
+| --- | --- | --- |
+| A GitHub repository's counts, traffic, `referrers` and `popularPaths` | `github` / `page`, `externalRef` `github:repo:<repository id>` | One `upsertMetricDaily` row a day: numbers in `values`, the two lists in `topLists` |
+| A GitHub release's `downloads` | The repository's subject | `upsertActivities` with `kind` `release`, then an `upsertActivityReadings` row a day read |
+| A GitHub comment's `reactions` | The repository's subject, or the `github` / `profile` subject that posted it | `upsertActivities` with `kind` `comment`, then a reading |
+| A GitHub profile's repositories, contributions and sponsors | `github` / `profile` | One `upsertMetricDaily` row a day |
+| A Hacker News user's `karma` | `hn` / `profile` | One `upsertMetricDaily` row a day |
+| A Slack channel's `members` | `slack` / `page`, `externalRef` `slack:channel:<team>:<channel>` | One `upsertMetricDaily` row a day |
+| An Instagram account's figures | `instagram` / `page` or `profile` | One `upsertMetricDaily` row a day |
+| An Instagram media's figures | The account's subject | `upsertActivities` with `kind` `post`, then a reading |
+| A Bluesky post's `views` | `bluesky` / `page` or `profile` | `upsertActivities` with `kind` `post`, then a reading |
+
+`schemas/constructs/v1beta3/metric_definition/write_examples.json`, embedded in
+the Go module and read with `metric_definition.WriteExamples()`, holds
+worked writes that cover every line above, one per subject: the subject row,
+its daily rows, and its activities with their readings. `subjectId` and
+`activityId` there stand for the ids the subject and activity writes answer.
+Together the examples carry every key of the figure table in
+[The figure catalog](#the-figure-catalog). A server's tests replay them to
+prove that its writes accept each key, and change one key to prove the 400.
 
 ## Reads
 
