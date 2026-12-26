@@ -24,6 +24,7 @@ func TestLinkedInAuthorizationOperationsContract(t *testing.T) {
 		operationID   string
 		tags          []string
 		params        []string
+		body          string
 		responseCodes []string
 	}{
 		{
@@ -50,7 +51,8 @@ func TestLinkedInAuthorizationOperationsContract(t *testing.T) {
 			// list and reads after a disconnect.
 			tags:          []string{"Connections", "linkedin"},
 			params:        []string{"connectionId"},
-			responseCodes: []string{"200", "400", "401", "403", "404", "500"},
+			body:          "LinkedInDisconnectPayload",
+			responseCodes: []string{"200", "400", "401", "403", "404", "409", "500"},
 		},
 	}
 
@@ -79,8 +81,17 @@ func TestLinkedInAuthorizationOperationsContract(t *testing.T) {
 			if !reflect.DeepEqual(params, op.params) {
 				t.Errorf("parameters = %v, want %v", params, op.params)
 			}
-			if _, hasBody := mappingValue(operation, "requestBody"); hasBody {
-				t.Errorf("declares a requestBody; it takes none")
+			if _, hasBody := mappingValue(operation, "requestBody"); hasBody != (op.body != "") {
+				t.Errorf("declares a requestBody = %v, want %v", hasBody, op.body != "")
+			}
+			if op.body != "" {
+				body := mustValue(operation, "requestBody")
+				if required, _ := mappingValue(body, "required"); required != false {
+					t.Errorf("requestBody required = %v, want false: a call with no body stays valid", required)
+				}
+				if ref := mustLookup(t, body, "content", "application/json", "schema", "$ref"); ref != "#/components/schemas/"+op.body {
+					t.Errorf("requestBody schema = %v, want %s", ref, op.body)
+				}
 			}
 
 			responses := mustValue(operation, "responses")
@@ -194,7 +205,7 @@ func TestLinkedInCredentialShape(t *testing.T) {
 
 	// The readable projection must never carry the token.
 	metadata := mustLookup(t, schemas, "LinkedInConnectionMetadata", "properties")
-	wantMeta := []string{"expiresAt", "memberName", "scopes", "userId"}
+	wantMeta := []string{"credentialFingerprint", "expiresAt", "memberName", "scopes", "userId"}
 	if got := sortedMappingKeys(metadata); !reflect.DeepEqual(got, wantMeta) {
 		t.Errorf("LinkedInConnectionMetadata properties = %v, want %v", got, wantMeta)
 	}
@@ -340,5 +351,64 @@ func TestLinkedInHeartbeatLeavesStatusUnchanged(t *testing.T) {
 		if !strings.Contains(desc, sentence) {
 			t.Errorf("recordConnectionHeartbeat description lacks %q", sentence)
 		}
+	}
+}
+
+// A disconnect names the sign-in it ends by the credential fingerprint the
+// caller read from the connection, so the two sides must accept the same
+// values as Credential.fingerprint, which the server copies into the metadata.
+func TestLinkedInDisconnectIsScopedToItsSignIn(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	schemas := mustLookup(t, doc, "components", "schemas")
+
+	payload := mustLookup(t, schemas, "LinkedInDisconnectPayload")
+	if got := mustValue(payload, "additionalProperties"); got != false {
+		t.Errorf("LinkedInDisconnectPayload additionalProperties = %v, want false", got)
+	}
+	if got := sortedMappingKeys(mustValue(payload, "properties")); !reflect.DeepEqual(got, []string{"expectedFingerprint"}) {
+		t.Errorf("LinkedInDisconnectPayload properties = %v, want [expectedFingerprint]", got)
+	}
+	if _, required := mappingValue(payload, "required"); required {
+		t.Error("LinkedInDisconnectPayload must require nothing: omitting expectedFingerprint keeps the unscoped disconnect")
+	}
+
+	credential := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), "schemas/constructs/v1beta2/credential/api.yml"))
+	fingerprint := mustLookup(t, credential, "components", "schemas", "Credential", "properties", "fingerprint")
+	for name, path := range map[string][]string{
+		"LinkedInConnectionMetadata.credentialFingerprint": {"LinkedInConnectionMetadata", "properties", "credentialFingerprint"},
+		"LinkedInDisconnectPayload.expectedFingerprint":    {"LinkedInDisconnectPayload", "properties", "expectedFingerprint"},
+	} {
+		field := mustLookup(t, schemas, path...)
+		for _, key := range []string{"type", "minLength", "maxLength"} {
+			if got, want := mustValue(field, key), mustValue(fingerprint, key); got != want {
+				t.Errorf("%s %s = %v, want Credential.fingerprint's %v", name, key, got, want)
+			}
+		}
+	}
+
+	disconnect := mustLookup(t, doc, "paths", "/api/integrations/linkedin/{connectionId}/disconnect", "post")
+	if ref := mustLookup(t, disconnect, "responses", "409", "$ref"); ref != "#/components/responses/MeshkitError409" {
+		t.Errorf("disconnectLinkedIn 409 = %v, want #/components/responses/MeshkitError409", ref)
+	}
+
+	// The response codes do not say when each applies; docs/schema-review-checklist.md
+	// item 33 pins description contracts with strings.Contains.
+	desc, _ := mustValue(disconnect, "description").(string)
+	desc = strings.Join(strings.Fields(desc), " ")
+	for _, sentence := range []string{
+		"when the connection is `connected` and its stored credential's fingerprint differs, the person connected again after the caller read it, so the call is refused with a 409 MeshKit error and changes nothing: no revocation is asked of LinkedIn, the credential is kept and the status stays `connected`",
+		"finds the connection `disconnected` and answers `200`, whatever fingerprint it carries",
+		"Without `expectedFingerprint`, or with no body, the call ends whatever sign-in the connection holds when it arrives",
+		"A body that is not a valid `LinkedInDisconnectPayload` (an empty or over-long `expectedFingerprint`, or an unknown key) is refused with `400` and changes nothing: it is never read as a call that omitted the field",
+		"Meshery Cloud does not serve the scoped call yet",
+	} {
+		if !strings.Contains(desc, sentence) {
+			t.Errorf("disconnectLinkedIn description lacks %q", sentence)
+		}
+	}
+
+	metadata, _ := mustLookup(t, schemas, "LinkedInConnectionMetadata", "description").(string)
+	if !strings.Contains(strings.Join(strings.Fields(metadata), " "), "`disconnectLinkedIn` removes `expiresAt`, `scopes` and `credentialFingerprint`") {
+		t.Error("LinkedInConnectionMetadata must say disconnect removes credentialFingerprint, so a disconnected connection names no sign-in")
 	}
 }

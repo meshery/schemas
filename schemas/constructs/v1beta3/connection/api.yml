@@ -335,8 +335,9 @@ paths:
         `reportDesktopPlatformSessions` or
         `reportDesktopChromeProfileMappings`. On a `linkedin` connection of
         sub-type `oauth`, the server-written metadata keys `userId`,
-        `memberName`, `expiresAt` and `scopes` (`LinkedInConnectionMetadata`)
-        are likewise carried forward: an edit can neither set nor erase them.
+        `memberName`, `expiresAt`, `scopes` and `credentialFingerprint`
+        (`LinkedInConnectionMetadata`) are likewise carried forward: an edit
+        can neither set nor erase them.
         The connection's `status` is carried forward too, so only
         `handleLinkedInCallback` and `disconnectLinkedIn` change it.
         An edit that would give a connection kind `linkedin` with sub-type
@@ -1509,14 +1510,40 @@ paths:
         `disconnected` answers `200` and changes nothing.
 
 
+        A caller scopes the call to one sign-in by sending
+        `expectedFingerprint`, the `metadata.credentialFingerprint` it read
+        from the connection (see `LinkedInDisconnectPayload`). The call then
+        ends only that sign-in: when the connection is `connected` and its
+        stored credential's fingerprint differs, the person connected again
+        after the caller read it, so the call is refused with a 409 MeshKit
+        error and changes nothing: no revocation is asked of LinkedIn, the
+        credential is kept and the status stays `connected`. A repeat of a
+        scoped call that already took effect finds the connection
+        `disconnected` and answers `200`, whatever fingerprint it carries, so
+        a caller that lost the first reply can retry safely. Without
+        `expectedFingerprint`, or with no body, the call ends whatever sign-in
+        the connection holds when it arrives. Meshery Cloud does not serve the
+        scoped call yet (tracking: meshery/schemas#1607).
+
+
         The call reads no other connection: a `connectionId` that is not the
         caller's own `linkedin` connection of sub-type `oauth`, including a
         `linkedin` connection that holds a browser session, answers `404`.
         A `connectionId` that is not a UUID is refused with `400`.
+        A body that is not a valid `LinkedInDisconnectPayload` (an empty or
+        over-long `expectedFingerprint`, or an unknown key) is refused with
+        `400` and changes nothing: it is never read as a call that omitted
+        the field.
         An unauthenticated caller is refused with `401`. A guest (anonymous)
         session is refused with a MeshKit `403`.
       parameters:
         - $ref: "#/components/parameters/connectionId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LinkedInDisconnectPayload"
       responses:
         "200":
           description: The connection after it was disconnected.
@@ -1532,6 +1559,8 @@ paths:
           $ref: "#/components/responses/MeshkitError403"
         "404":
           $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/MeshkitError409"
         "500":
           $ref: "#/components/responses/500"
 
@@ -3659,8 +3688,10 @@ components:
         before the token lapses. `userId`, `memberName`, `expiresAt` and
         `scopes` are server-written: `userId` is the URN of the credential's
         `memberId`, the others equal the credential's; a connection edit can neither
-        set nor erase them (see `updateConnection`). `disconnectLinkedIn`
-        removes `expiresAt` and `scopes`. Never carries the access token.
+        set nor erase them (see `updateConnection`). `credentialFingerprint`
+        is server-written too and names the sign-in the connection holds.
+        `disconnectLinkedIn` removes `expiresAt`, `scopes` and
+        `credentialFingerprint`. Never carries the access token.
       properties:
         userId:
           type: string
@@ -3689,3 +3720,37 @@ components:
           items:
             type: string
             minLength: 1
+        credentialFingerprint:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: >-
+            The `fingerprint` of the stored credential (see
+            `Credential.fingerprint`): an opaque marker of the sign-in the
+            connection holds, changed every time `handleLinkedInCallback`
+            stores a token and absent while the connection is `disconnected`.
+            Send it back as `expectedFingerprint` on `disconnectLinkedIn` so
+            the call ends this sign-in and no later one. Clients compare it
+            for equality only and never interpret it. Not a secret: it gives
+            no access to the token.
+    LinkedInDisconnectPayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        The optional body of `disconnectLinkedIn`. It names the sign-in the
+        caller means to end, so a call that arrives late, such as a retry
+        after a lost reply, cannot end a sign-in the person made since.
+      properties:
+        expectedFingerprint:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: >-
+            The `metadata.credentialFingerprint` of the connection as the
+            caller last read it. When supplied, the disconnect applies only
+            while the stored credential's fingerprint still matches; a
+            `connected` connection whose fingerprint differs is refused with
+            a 409 and nothing changes. A connection that is already
+            `disconnected` answers `200` whatever the value. Omit it to end
+            whatever sign-in the connection holds.
+          x-order: 1
