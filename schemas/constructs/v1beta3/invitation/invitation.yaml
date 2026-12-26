@@ -52,6 +52,13 @@ properties:
     description: Description of the invitation, which can be used to provide additional
       context. Null or empty string means the invitation does not have a description.
     maxLength: 5000
+  message:
+    type: string
+    description: "A note from the inviter to the people invited, in plain text. Leave it empty for none. Unlike description, which is an internal note, it is written for the people invited."
+    maxLength: 1000
+    x-oapi-codegen-extra-tags:
+      db: message
+      json: "message,omitempty"
   emails:
     type: array
     nullable: true
