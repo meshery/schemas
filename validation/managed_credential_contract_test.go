@@ -229,13 +229,33 @@ func readDoc(t *testing.T, path string) string {
 }
 
 // hasHeadingAnchor reports whether a Markdown heading renders to anchor on
-// GitHub: lower case, spaces to hyphens, other punctuation dropped.
+// GitHub: lower case, spaces to hyphens, other punctuation dropped. Only ATX
+// headings outside fenced code blocks count, so a shell or YAML comment such
+// as "# Managed credentials" inside a fence cannot stand in for a renamed
+// heading.
 func hasHeadingAnchor(markdown, anchor string) bool {
+	fence := ""
 	for _, line := range strings.Split(markdown, "\n") {
-		if !strings.HasPrefix(line, "#") {
+		trimmed := strings.TrimLeft(line, " ")
+		if fence != "" {
+			if strings.HasPrefix(trimmed, fence) {
+				fence = ""
+			}
 			continue
 		}
-		title := strings.TrimSpace(strings.TrimLeft(line, "#"))
+		if strings.HasPrefix(trimmed, "```") {
+			fence = "```"
+			continue
+		}
+		if strings.HasPrefix(trimmed, "~~~") {
+			fence = "~~~"
+			continue
+		}
+		level := len(line) - len(strings.TrimLeft(line, "#"))
+		if level < 1 || level > 6 || !strings.HasPrefix(line[level:], " ") {
+			continue
+		}
+		title := strings.TrimSpace(line[level:])
 		var slug strings.Builder
 		for _, r := range strings.ToLower(title) {
 			switch {
