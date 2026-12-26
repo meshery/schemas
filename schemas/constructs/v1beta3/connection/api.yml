@@ -123,10 +123,17 @@ paths:
         address, valid for about 60 seconds and bound to the user and the
         organization, that it opens in the browser where the person is signed
         in to LinkedIn. Cloud returns it only in that answer and never stores or
-        returns it from a read. The registration may carry `metadata.grants`
-        (`LinkedInGrant` values) and the connect address requests exactly those,
-        or `posting` when it carries none; the sign-in then stores the grants it
-        got. Any other registration naming that kind and
+        returns it from a read. The registration may carry
+        `metadata.requestedGrants` (`LinkedInGrant` values), which the connect
+        address requests exactly, or `posting` when it carries none, and
+        `metadata.connectionId`, the caller's own `oauth` `linkedin`
+        connection that the sign-in is for, which the connect address seals as
+        `startLinkedInAuthorization`'s `connectionId` does, so a client with no
+        browser session widens the grants of a connection without making a
+        second. A `connectionId` that is not the caller's own such connection
+        is refused with a `409` MeshKit error. The placeholder's
+        `requestedGrants` stay apart from `metadata.grants`, the grants a
+        stored token holds, which the sign-in then writes. Any other registration naming that kind and
         sub-type, with another status or with a credential, is refused with a
         `409` MeshKit error. See "Connecting LinkedIn from a client with no
         browser session" in `docs/http-api-design.md`. Registering a `linkedin`
@@ -1393,9 +1400,12 @@ paths:
         `connectionId` names the caller's own `linkedin` connection of
         sub-type `oauth` that this authorization is for: a reconnect, or a
         widening of its grants. The server seals it in the state, and the
-        callback stores the new credential on that connection even when
-        LinkedIn names the member differently, which it does for each of two
-        LinkedIn applications. A `connectionId` that is not the caller's own
+        callback stores the new credential on that connection when it was
+        issued by the other LinkedIn application, which names the member
+        differently, or when the connection holds no credential; a sign-in
+        through the same application as the stored credential under another
+        LinkedIn member is refused (see `handleLinkedInCallback`). A
+        `connectionId` that is not the caller's own
         `oauth` `linkedin` connection is reported as
         `linkedinError=connection-failed`.
 
@@ -1464,7 +1474,13 @@ paths:
         member in the organization, else a new one. LinkedIn names a member
         differently for each of two applications, so a state that names no
         connection can match only a connection the same application issued;
-        a person always keeps one connection when the sign-in names it. The
+        a person always keeps one connection when the sign-in names it. When
+        the state names a connection whose stored credential came from the
+        same application (`app`, `posting` when absent) and LinkedIn names a
+        different member, nothing is stored and the reason is
+        `account-identity`: a connection never changes member within one
+        application. A credential from the other application, or none, is
+        replaced. The
         stored credential records the application that issued it (`app`),
         and the connection's `metadata.userId` follows the member id of the
         newest credential. It never touches a `linkedin`
@@ -3768,10 +3784,10 @@ components:
         The secret of the credential a `linkedin` connection of sub-type
         `oauth` references through `credentialId`: what `handleLinkedInCallback`
         stores and what a signed-in client reads with `getCredentialById`
-        under that route's own rules. LinkedIn issues no refresh token to this
-        application, so the token lasts until `expiresAt` (about 60 days) and
-        the person connects again after it. `disconnectLinkedIn` deletes the
-        credential. The access token never appears in the connection's
+        under that route's own rules. The access token lasts until `expiresAt`
+        (about 60 days); the server then refreshes it when it holds a usable
+        refresh token, and otherwise the person connects again.
+        `disconnectLinkedIn` deletes the credential. The access token never appears in the connection's
         `metadata` (see `LinkedInConnectionMetadata`) or in any other response.
         `refreshToken` and `refreshTokenExpiresAt` are stored here only when
         LinkedIn issues a refresh token, and the server alone uses them: the
@@ -3829,6 +3845,7 @@ components:
           description: >-
             LinkedIn's refresh token, present only when LinkedIn issued one. A
             secret the server alone reads; no read returns it.
+          writeOnly: true
           x-order: 7
         refreshTokenExpiresAt:
           type: string
@@ -3836,6 +3853,7 @@ components:
           description: >-
             When `refreshToken` stops working, present only with it. No read
             returns it.
+          writeOnly: true
           x-order: 8
     LinkedInConnectionMetadata:
       type: object
@@ -3844,12 +3862,14 @@ components:
         The known keys of `metadata` on a `linkedin` connection of sub-type
         `oauth`, as Meshery Cloud writes them: the part of the credential a
         client may read without the token, so it can name the account and warn
-        before the token lapses. `userId`, `memberName`, `expiresAt` and
-        `scopes` are server-written: `userId` is the URN of the credential's
-        `memberId`, the others equal the credential's; a connection edit can neither
-        set nor erase them (see `updateConnection`). `credentialFingerprint`
-        is server-written too and names the sign-in the connection holds.
-        `disconnectLinkedIn` removes `expiresAt`, `scopes`,
+        before the token lapses. `userId`, `memberName`, `expiresAt`, `scopes`,
+        `app`, `grants`, `needsReconnect` and `reconnectReason` are
+        server-written: `userId` is the URN of the credential's `memberId`,
+        `memberName`, `expiresAt`, `scopes` and `app` equal the credential's,
+        and `grants` and the reconnect state are the server's reading of it; a
+        connection edit can neither set nor erase them (see `updateConnection`).
+        `credentialFingerprint` is server-written too and names the sign-in the
+        connection holds. `disconnectLinkedIn` removes `expiresAt`, `scopes`,
         `credentialFingerprint`, `grants`, `needsReconnect` and
         `reconnectReason`. Never carries the access token or the refresh
         token.

@@ -420,9 +420,9 @@ connection. This is Meshery Cloud behavior.
 `disconnectLinkedIn`. The authorize and callback operations behave as the Drive
 ones do: a single-use state bound to the user, organization and host, a sealed
 same-site `returnTo`, and a `302` to the return path with the
-`LinkedInCallbackLanding` keys. LinkedIn issues no refresh token and no PKCE to
-this application, so Cloud holds the client secret and exchanges the code
-itself. A client with no browser session uses a connect address, as below.
+`LinkedInCallbackLanding` keys. LinkedIn offers no PKCE, so Cloud holds the
+client secret and exchanges the code itself, and keeps any refresh token LinkedIn
+issues. A client with no browser session uses a connect address, as below.
 `disconnectLinkedIn` takes an optional `expectedFingerprint` so a retried call
 cannot end a sign-in made after it. See
 [`linkedin-connection-contract.md`](linkedin-connection-contract.md#disconnecting-one-sign-in).

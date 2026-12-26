@@ -359,6 +359,8 @@
         "day": "2026-12-22",
         "values": {
           "profileViewsFromPosts": 12,
+          "sends": 3,
+          "clicks": 41,
           "impressions": 530,
           "reach": 401
         },

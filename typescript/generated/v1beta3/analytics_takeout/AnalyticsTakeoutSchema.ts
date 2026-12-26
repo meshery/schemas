@@ -41,7 +41,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
         ],
         "summary": "Take out the analytics history",
         "operationId": "listAnalyticsTakeOut",
-        "description": "Returns every row the organization keeps in one history table, raw and\nwhole, for taking the data away. It is never windowed: the plan's\n`BlowhornAnalyticsHistoryDays` does not apply and the answer carries no\n`historyWindow`, so a Free organization takes out the two years kept as\na Solo one does. `table` picks the table; the answer carries that\ntable's array and the others are absent. Rows come in the order of the\ntable's key, and `nextCursor` pages by that key (docs/http-api-design.md,\ncursor paging). `since` and `until` bound the table's dated column, both\ninclusive: `day` of `metricDaily`, `publishedAt` of `activities` (as UTC\ndays), `readingDate` of `activityReadings` and `periodStart` of\n`metricRollups`, which answers every revision. `metricSubjects` is not\ndated, and a range on it answers 400. The figure catalog is not\norganization data and is read with `listMetricDefinitions`. It is not an\nMCP tool. Authorization: View Ledger Entries (Workflow Management /\nLedgers) in the session organization.\n",
+        "description": "Returns every row the organization keeps in one history table, raw and\nwhole, for taking the data away. It is never windowed: the plan's\n`BlowhornAnalyticsHistoryDays` does not apply and the answer carries no\n`historyWindow`, so a Free organization takes out the two years kept as\na Solo one does. `table` picks the table; the answer carries that\ntable's array and the others are absent. Rows come in the order of the\ntable's key, and `nextCursor` pages by that key (docs/http-api-design.md,\ncursor paging). `since` and `until` bound the table's dated column, both\ninclusive: `day` of `metricDaily`, `publishedAt` of `activities` (as UTC\ndays), `readingDate` of `activityReadings` and `periodStart` of\n`metricRollups`, which answers every revision. `metricSubjects` is not\ndated, and a range on it answers 400. Rows the platform lets be shown\nonly inside Blowhorn are left out: a `StorageLimit` whose `exportable`\nis false (a person's own LinkedIn figures from the API) names the\nplatform, subject kind and source, and the take-out returns none of\nthat subject's rows of `metricDaily`, `activities`, `activityReadings`\nand `metricRollups` read from that source. The figure catalog is not\norganization data and is read with `listMetricDefinitions`. It is not an\nMCP tool. Authorization: View Ledger Entries (Workflow Management /\nLedgers) in the session organization.\n",
         "parameters": [
           {
             "name": "table",
@@ -671,6 +671,11 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 512
+                            },
+                            "x-go-type": "core.StringSlice",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/core",
+                              "name": "core"
                             },
                             "x-go-type-skip-optional-pointer": true,
                             "x-oapi-codegen-extra-tags": {
@@ -2587,6 +2592,11 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 512
+                  },
+                  "x-go-type": "core.StringSlice",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/core",
+                    "name": "core"
                   },
                   "x-go-type-skip-optional-pointer": true,
                   "x-oapi-codegen-extra-tags": {

@@ -328,6 +328,11 @@ const ActivitySchema: Record<string, unknown> = {
                               "minLength": 1,
                               "maxLength": 512
                             },
+                            "x-go-type": "core.StringSlice",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/core",
+                              "name": "core"
+                            },
                             "x-go-type-skip-optional-pointer": true,
                             "x-oapi-codegen-extra-tags": {
                               "db": "platform_ref_aliases"
@@ -1264,6 +1269,11 @@ const ActivitySchema: Record<string, unknown> = {
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 512
+                            },
+                            "x-go-type": "core.StringSlice",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/core",
+                              "name": "core"
                             },
                             "x-go-type-skip-optional-pointer": true,
                             "x-oapi-codegen-extra-tags": {
@@ -2432,6 +2442,11 @@ const ActivitySchema: Record<string, unknown> = {
               "minLength": 1,
               "maxLength": 512
             },
+            "x-go-type": "core.StringSlice",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/core",
+              "name": "core"
+            },
             "x-go-type-skip-optional-pointer": true,
             "x-oapi-codegen-extra-tags": {
               "db": "platform_ref_aliases"
@@ -3097,6 +3112,11 @@ const ActivitySchema: Record<string, unknown> = {
                     "minLength": 1,
                     "maxLength": 512
                   },
+                  "x-go-type": "core.StringSlice",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/core",
+                    "name": "core"
+                  },
                   "x-go-type-skip-optional-pointer": true,
                   "x-oapi-codegen-extra-tags": {
                     "db": "platform_ref_aliases"
@@ -3389,6 +3409,11 @@ const ActivitySchema: Record<string, unknown> = {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 512
+                  },
+                  "x-go-type": "core.StringSlice",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/core",
+                    "name": "core"
                   },
                   "x-go-type-skip-optional-pointer": true,
                   "x-oapi-codegen-extra-tags": {

@@ -80,7 +80,7 @@ The figures of a GitHub repository, profile and comment, a GitHub release, a Hac
 | Instagram account (`instagram`, both subject kinds, `account`) | `followers` (stock), `views` and `totalInteractions` (flow), `reach` and `accountsEngaged` (window) |
 | Instagram media (`instagram`, both subject kinds, `activity`) | `reach` (window), `views`, `likes`, `comments`, `shares`, `bookmarks` (Instagram's saves), `totalInteractions` (cumulative) |
 | LinkedIn page, added figures (`linkedin`, `page`, `account`) | `pageViews` (flow), `uniqueVisitors` (window, the distinct members who viewed the page, a key GitHub also uses for its own rows), `premiumButtonClicks` (flow) |
-| LinkedIn profile, added figure (`linkedin`, `profile`, `account`) | `profileViewsFromPosts` (flow) |
+| LinkedIn profile, added figures (`linkedin`, `profile`, `account`) | `profileViewsFromPosts`, `sends` and `clicks` (flow; `clicks` is the member's link clicks, the key a page's own rows use) |
 | LinkedIn page post, added figure (`linkedin`, `page`, `activity`) | `uniqueImpressions` (window, the key the page's own rows already use) |
 
 LinkedIn's other rows for a page and a profile, at account and activity scope,
@@ -316,10 +316,12 @@ A platform can limit how long what it reported may be kept, and that limit is
 data, not a table. `schemas/constructs/v1beta3/metric_definition/storage_limits.json`,
 embedded in the Go module and read with `metric_definition.StorageLimits()`,
 holds one `StorageLimit` per (`platform`, `subjectKind`, `source`, `data`):
-`data` is `figures` (the numbers of the daily rows, activities and readings) or
+`data` is `figures` (the numbers of the subject's daily rows, activities, readings and
+rollups, so a sum computed from them goes with them) or
 `postText` (the text kept in an activity's `title`), `source` is how it was
 obtained (`api`, `export` or `page`), and `amount` with `unit` (`hours`,
-`days`, `months`, `years`) say how long. `basis` says whether the limit is the
+`days`, `months`, `years`) say how long. `exportable` is false where the platform lets the data be shown only inside
+Blowhorn (see [Take-out](#take-out)), and `basis` says whether the limit is the
 platform's term or the owner's choice. `Cutoff(now)` is the instant before
 which a daily deletion removes the covered data; months and years are calendar
 units. Where no row matches, no platform limit applies and the server's own
@@ -331,8 +333,8 @@ rule on keeping does.
 | `linkedin` | `page` | `api` | `postText` | 6 months | LinkedIn's terms for page post text |
 | `linkedin` | `profile` | `api` | `figures` | 48 hours | LinkedIn's member social activity terms; the owner chose 48 hours and a read on each run |
 
-A person's own LinkedIn figures from the API are therefore not kept as history:
-the server reads them again on each run. A limit of the API does not cover a
+A person's own LinkedIn figures from the API are therefore not kept as history,
+in any table: the server reads them again on each run. A limit of the API does not cover a
 file the person exported, and the plan window below governs what is shown, not
 what is kept.
 
@@ -375,7 +377,11 @@ Rules:
 ## Take-out
 
 `listAnalyticsTakeOut` (`GET /api/analytics/take-out`) returns everything kept
-for the organization, raw, on every plan, never windowed. `table` (required)
+for the organization, raw, on every plan, never windowed, except what a platform
+lets be shown only inside Blowhorn: a `StorageLimit` with `exportable` false
+(today a person's own LinkedIn figures from the API) names a platform, subject
+kind and source, and the take-out returns none of that subject's rows read from
+that source. Reports leave them out too. `table` (required)
 picks one of `metricSubjects`, `metricDaily`, `activities`, `activityReadings`
 and `metricRollups`; the answer carries that table's array and the others are
 absent. Rows come in the order of the table's key and `nextCursor` pages by that

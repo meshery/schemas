@@ -1,8 +1,10 @@
 package validation
 
 import (
+	"fmt"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -330,7 +332,8 @@ func TestLinkedInConnectAddressSentences(t *testing.T) {
 	for _, sentence := range []string{
 		"the `201` connection carries `metadata.connectUrl`",
 		"never stores or returns it from a read",
-		"the connect address requests exactly those",
+		"which the connect address requests exactly",
+		"`metadata.connectionId`, the caller's own `oauth` `linkedin`",
 		"Any other registration naming that kind and sub-type, with another status or with a credential, is refused with a `409` MeshKit error",
 	} {
 		if !strings.Contains(desc, sentence) {
@@ -421,25 +424,15 @@ func TestLinkedInDisconnectIsScopedToItsSignIn(t *testing.T) {
 }
 
 // Intent: startLinkedInAuthorization requests the union of the grants a
-// profile turned on and never more, so each grant owns a fixed permission set
-// that the schema states and no two grants share a permission.
+// profile turned on and never more. The permission sets are checked in
+// models/v1beta3/connection (LinkedInPermissionsFor); here the operation takes
+// the grants as an optional, unique list of the three values.
 func TestLinkedInGrantsNamePermissions(t *testing.T) {
 	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
 	grant := mustLookup(t, doc, "components", "schemas", "LinkedInGrant")
 	if got := sequenceStrings(mustValue(grant, "enum")); !reflect.DeepEqual(got, []string{"posting", "ownFigures", "pages"}) {
 		t.Errorf("LinkedInGrant enum = %v, want [posting ownFigures pages]", got)
 	}
-	desc, _ := mustValue(grant, "description").(string)
-	for _, permission := range []string{
-		"`w_member_social`",
-		"`r_member_postAnalytics`", "`r_member_profileAnalytics`",
-		"`r_organization_admin`", "`r_organization_social`", "`r_organization_followers`",
-	} {
-		if strings.Count(desc, permission) != 1 {
-			t.Errorf("LinkedInGrant description names %s %d times, want once (each permission belongs to one grant)", permission, strings.Count(desc, permission))
-		}
-	}
-
 	params := mustLookup(t, doc, "components", "parameters", "linkedinGrants")
 	if got := mustValue(params, "name"); got != "grants" {
 		t.Errorf("linkedinGrants name = %v, want grants", got)
@@ -457,23 +450,44 @@ func TestLinkedInGrantsNamePermissions(t *testing.T) {
 }
 
 // Intent: a refresh token and its expiry are kept in the credential and no read
-// returns them, so no schema a client reads carries either name.
+// returns them. The reads are the v1beta2 credential routes, so the credential
+// type must be managed there, both fields are writeOnly, and no schema of
+// either construct beside the LinkedIn credential declares them.
 func TestLinkedInRefreshTokenAppearsOnlyInTheCredential(t *testing.T) {
-	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
-	schemas := mustLookup(t, doc, "components", "schemas")
-	for _, name := range sortedMappingKeys(schemas) {
-		if name == "LinkedInCredential" {
-			continue
-		}
-		props, ok := mappingValue(mustValue(schemas, name), "properties")
-		if !ok {
-			continue
-		}
-		for _, secret := range []string{"refreshToken", "refreshTokenExpiresAt"} {
-			if _, found := mappingValue(props, secret); found {
-				t.Errorf("schema %s declares %s; only LinkedInCredential may", name, secret)
+	for _, spec := range []string{connectionV1beta3GDriveSpec, credentialSpec} {
+		doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), spec))
+		schemas := mustLookup(t, doc, "components", "schemas")
+		for _, name := range sortedMappingKeys(schemas) {
+			if name == "LinkedInCredential" {
+				continue
+			}
+			props, ok := mappingValue(mustValue(schemas, name), "properties")
+			if !ok {
+				continue
+			}
+			for _, secret := range []string{"refreshToken", "refreshTokenExpiresAt"} {
+				if _, found := mappingValue(props, secret); found {
+					t.Errorf("%s schema %s declares %s; only LinkedInCredential may", spec, name, secret)
+				}
 			}
 		}
+	}
+
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	for _, field := range []string{"refreshToken", "refreshTokenExpiresAt"} {
+		if got := mustLookup(t, doc, "components", "schemas", "LinkedInCredential", "properties", field, "writeOnly"); got != true {
+			t.Errorf("%s writeOnly = %v, want true", field, got)
+		}
+	}
+
+	creds := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), credentialSpec))
+	managed := sequenceStrings(mustLookup(t, creds, "components", "schemas", "ManagedCredentialType", "enum"))
+	if !slices.Contains(managed, "linkedin-oauth") {
+		t.Errorf("ManagedCredentialType = %v, want it to list linkedin-oauth, the type of the LinkedIn credential", managed)
+	}
+	read := strings.Join(strings.Fields(fmt.Sprint(mustLookup(t, creds, "paths", "/api/integrations/credentials/{credentialId}", "get", "description"))), " ")
+	if !strings.Contains(read, "A `linkedin-oauth` credential is read without `refreshToken` and `refreshTokenExpiresAt`") {
+		t.Errorf("getCredentialById description does not say the refresh fields are not read: %q", read)
 	}
 }
 
@@ -517,9 +531,27 @@ func TestLinkedInCallbackKeepsOneConnectionPerProfile(t *testing.T) {
 		"the one `startLinkedInAuthorization` sealed as",
 		"LinkedIn names a member",
 		"differently for each of two applications",
+		"a connection never changes member within one application",
 	} {
 		if !strings.Contains(callback, sentence) {
 			t.Errorf("handleLinkedInCallback description lacks %q", sentence)
+		}
+	}
+}
+
+// Intent (the approved plan: LinkedIn lets a person's own figures be shown only
+// inside Blowhorn, so exports leave them out): the take-out says which rows it
+// leaves out and the storage limit carries the mark a server reads.
+func TestTakeOutLeavesOutWhatAPlatformLetsBeShownOnlyInside(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), "schemas/constructs/v1beta3/analytics_takeout/api.yml"))
+	desc := strings.Join(strings.Fields(fmt.Sprint(mustLookup(t, doc, "paths", "/api/analytics/take-out", "get", "description"))), " ")
+	for _, sentence := range []string{
+		"Rows the platform lets be shown only inside Blowhorn are left out",
+		"a `StorageLimit` whose `exportable` is false",
+		"a person's own LinkedIn figures from the API",
+	} {
+		if !strings.Contains(desc, sentence) {
+			t.Errorf("listAnalyticsTakeOut description lacks %q", sentence)
 		}
 	}
 }

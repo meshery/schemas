@@ -1772,7 +1772,7 @@ const MetricDefinitionSchema: Record<string, unknown> = {
       },
       "StorageLimitData": {
         "type": "string",
-        "description": "What a storage limit bounds: the numbers of `metric_daily`, `activities` and `activity_readings` (`figures`), or the text of a post kept in an activity's `title` (`postText`).",
+        "description": "What a storage limit bounds: the numbers of `metric_daily`, `activities`, `activity_readings` and `metric_rollups` of the subject, so the sums computed from them go with them (`figures`), or the text of a post kept in an activity's `title` (`postText`).",
         "enum": [
           "figures",
           "postText"
@@ -1809,6 +1809,7 @@ const MetricDefinitionSchema: Record<string, unknown> = {
           "data",
           "amount",
           "unit",
+          "exportable",
           "basis"
         ],
         "properties": {
@@ -1916,6 +1917,10 @@ const MetricDefinitionSchema: Record<string, unknown> = {
               "StorageLimitUnitMonths",
               "StorageLimitUnitYears"
             ]
+          },
+          "exportable": {
+            "type": "boolean",
+            "description": "Whether `listAnalyticsTakeOut` may return the covered rows. False where the platform lets the data be shown only inside Blowhorn: the take-out leaves out the rows of a subject, platform and source the limit names, and so do reports. See docs/analytics-history-contract.md."
           },
           "basis": {
             "type": "string",

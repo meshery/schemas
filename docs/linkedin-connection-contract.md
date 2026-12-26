@@ -115,8 +115,12 @@ single-use state bound to user, organization and host; sealed same-site
   address: it registers an `oauth` connection with status `registered` and no
   credential, and the `201` carries `metadata.connectUrl` (single-use, about
   60 seconds, never stored or returned by a read). The placeholder may carry
-  `metadata.grants`; the connect address requests exactly those, or `posting`
-  when it carries none. See
+  `metadata.requestedGrants`, which the connect address requests exactly (else
+  `posting`), and `metadata.connectionId`, the caller's own `oauth` connection
+  that the sign-in is for: a client with no browser session widens grants on
+  the connection it has instead of making a second. A `connectionId` that is not
+  the caller's own such connection is refused with `409`. `requestedGrants`
+  never reads as `metadata.grants`, which is what the stored token holds. See
   [`http-api-design.md`](http-api-design.md#connecting-linkedin-from-a-client-with-no-browser-session).
 - The callback stores the credential on the connection the state names as
   `connectionId`, else on the caller's existing `oauth` connection for that
@@ -124,6 +128,10 @@ single-use state bound to user, organization and host; sealed same-site
   their grants signs in again with the connection's id, so LinkedIn naming
   them differently under the second application does not make a second
   connection; `metadata.userId` follows the newest credential's `memberId`.
+  Within one application a connection never changes member: a sign-in whose
+  `app` equals the stored credential's (`posting` when absent) and whose member
+  differs stores nothing and reports `account-identity`. Only the other
+  application's credential, or none, is replaced.
   `registerConnection` refuses (`409`) a registration naming `linkedin` with
   sub-type `oauth` unless it is the `registered` placeholder above, and `updateConnection` refuses (`409`) an edit that would
   give a connection that kind and sub-type or change the kind, sub-type or

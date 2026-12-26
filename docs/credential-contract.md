@@ -49,7 +49,10 @@ step 2 only narrows the window for a wasted exchange; it does not remove it.
 A managed credential is one Meshery Cloud writes itself when a person signs in
 to a provider through a connection kind's own flow. Its `type` is a value of
 `ManagedCredentialType`. Today that is `gdrive-oauth`, the Google Drive tokens
-of a `gdrive` connection. A connection kind whose sign-in flow stores a
+of a `gdrive` connection, and `linkedin-oauth`, the `LinkedInCredential` of a
+LinkedIn `oauth` connection. A `linkedin-oauth` credential is read without its
+`refreshToken` and `refreshTokenExpiresAt` by every read, `getCredentialById`
+included; only the server uses them. A connection kind whose sign-in flow stores a
 credential adds its type to that enum in the change that declares the flow.
 
 The connection's operations keep the connection, its account details and its

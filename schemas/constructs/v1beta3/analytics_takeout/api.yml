@@ -41,7 +41,12 @@ paths:
         inclusive: `day` of `metricDaily`, `publishedAt` of `activities` (as UTC
         days), `readingDate` of `activityReadings` and `periodStart` of
         `metricRollups`, which answers every revision. `metricSubjects` is not
-        dated, and a range on it answers 400. The figure catalog is not
+        dated, and a range on it answers 400. Rows the platform lets be shown
+        only inside Blowhorn are left out: a `StorageLimit` whose `exportable`
+        is false (a person's own LinkedIn figures from the API) names the
+        platform, subject kind and source, and the take-out returns none of
+        that subject's rows of `metricDaily`, `activities`, `activityReadings`
+        and `metricRollups` read from that source. The figure catalog is not
         organization data and is read with `listMetricDefinitions`. It is not an
         MCP tool. Authorization: View Ledger Entries (Workflow Management /
         Ledgers) in the session organization.

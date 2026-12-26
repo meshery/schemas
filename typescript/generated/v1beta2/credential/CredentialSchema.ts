@@ -206,7 +206,7 @@ const CredentialSchema: Record<string, unknown> = {
                           },
                           "secret": {
                             "type": "object",
-                            "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
+                            "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken` and `refreshTokenExpiresAt` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
                             "x-order": 6,
                             "x-go-type": "core.Map",
                             "x-go-type-import": {
@@ -680,7 +680,7 @@ const CredentialSchema: Record<string, unknown> = {
                     },
                     "secret": {
                       "type": "object",
-                      "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
+                      "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken` and `refreshTokenExpiresAt` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
                       "x-order": 6,
                       "x-go-type": "core.Map",
                       "x-go-type-import": {
@@ -1169,7 +1169,7 @@ const CredentialSchema: Record<string, unknown> = {
                     },
                     "secret": {
                       "type": "object",
-                      "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
+                      "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken` and `refreshTokenExpiresAt` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
                       "x-order": 6,
                       "x-go-type": "core.Map",
                       "x-go-type-import": {
@@ -1800,7 +1800,7 @@ const CredentialSchema: Record<string, unknown> = {
         ],
         "summary": "Get credential by ID",
         "operationId": "getCredentialById",
-        "description": "Retrieves a specific credential by its ID.",
+        "description": "Retrieves a specific credential by its ID. A `linkedin-oauth` credential is read without `refreshToken` and `refreshTokenExpiresAt`, which the server keeps for itself.",
         "parameters": [
           {
             "name": "credentialId",
@@ -1897,7 +1897,7 @@ const CredentialSchema: Record<string, unknown> = {
                     },
                     "secret": {
                       "type": "object",
-                      "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
+                      "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken` and `refreshTokenExpiresAt` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
                       "x-order": 6,
                       "x-go-type": "core.Map",
                       "x-go-type-import": {
@@ -2229,7 +2229,7 @@ const CredentialSchema: Record<string, unknown> = {
                     },
                     "secret": {
                       "type": "object",
-                      "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
+                      "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken` and `refreshTokenExpiresAt` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
                       "x-order": 6,
                       "x-go-type": "core.Map",
                       "x-go-type-import": {
@@ -3094,7 +3094,7 @@ const CredentialSchema: Record<string, unknown> = {
           },
           "secret": {
             "type": "object",
-            "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
+            "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken` and `refreshTokenExpiresAt` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
             "x-order": 6,
             "x-go-type": "core.Map",
             "x-go-type-import": {
@@ -3155,12 +3155,14 @@ const CredentialSchema: Record<string, unknown> = {
       },
       "ManagedCredentialType": {
         "type": "string",
-        "description": "The credential types Meshery Cloud reserves for credentials it writes itself through a connection kind's sign-in flow. A credential of one of these types is a managed credential: `saveUserCredential`, `updateUserCredential` and `deleteUserCredential` refuse it with a 409. Planned and not yet served (layer5io/meshery-cloud#6856): `transferCredentialOwnership` refuses it with a 409 and `getUserCredentials` returns it without its `secret`. `gdrive-oauth` holds the Google Drive tokens of a `gdrive` connection. A connection kind whose sign-in flow stores a credential adds its type here.",
+        "description": "The credential types Meshery Cloud reserves for credentials it writes itself through a connection kind's sign-in flow. A credential of one of these types is a managed credential: `saveUserCredential`, `updateUserCredential` and `deleteUserCredential` refuse it with a 409. Planned and not yet served (layer5io/meshery-cloud#6856): `transferCredentialOwnership` refuses it with a 409 and `getUserCredentials` returns it without its `secret`. `gdrive-oauth` holds the Google Drive tokens of a `gdrive` connection. `linkedin-oauth` holds the `LinkedInCredential` of a `linkedin` connection of sub-type `oauth`; its `refreshToken` and `refreshTokenExpiresAt` are kept for the server and no read of `getCredentialById` or `getUserCredentials` returns them. A connection kind whose sign-in flow stores a credential adds its type here.",
         "enum": [
-          "gdrive-oauth"
+          "gdrive-oauth",
+          "linkedin-oauth"
         ],
         "x-enum-varnames": [
-          "ManagedCredentialTypeGDriveOAuth"
+          "ManagedCredentialTypeGDriveOAuth",
+          "ManagedCredentialTypeLinkedInOAuth"
         ]
       },
       "CredentialPayload": {
@@ -3330,7 +3332,7 @@ const CredentialSchema: Record<string, unknown> = {
                 },
                 "secret": {
                   "type": "object",
-                  "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
+                  "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken` and `refreshTokenExpiresAt` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
                   "x-order": 6,
                   "x-go-type": "core.Map",
                   "x-go-type-import": {
