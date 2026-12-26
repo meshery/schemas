@@ -12,7 +12,7 @@ reads, replaces or deletes it.
 | `kind` | `linkedin` (a `Platform` value, as for any publishing destination) |
 | `subType` | `oauth`, the only thing that tells it from a browser-session `linkedin` connection |
 | `credentialId` | the credential holding a `LinkedInCredential` |
-| `metadata` | `LinkedInConnectionMetadata`: `userId`, `memberName`, `expiresAt`, `scopes` |
+| `metadata` | `LinkedInConnectionMetadata`: `userId`, `memberName`, `expiresAt`, `scopes`, `credentialFingerprint` |
 | `status` | `connected` while the token is stored, `disconnected` after `disconnectLinkedIn`; `updateConnection` carries it forward, so only the callback and disconnect change it, and `recordConnectionHeartbeat` leaves it unchanged: it is not set back to `connected`, silence does not make it read `disconnected`, and a `426` does not set `maintenance` |
 
 A consumer that reads destinations by platform kind gets both connections for one
@@ -28,7 +28,10 @@ with `getCredentialById` under that route's own rules. The token appears nowhere
 else: `LinkedInConnectionMetadata` carries the member URN as `userId` (`urn:li:person:`
 followed by `memberId`, the form `DestinationConnectionMetadata.userId` takes for
 LinkedIn), the name, expiry and scopes so a client can name the account and warn before the
-token lapses without holding the token.
+token lapses without holding the token. It also carries `credentialFingerprint`,
+the credential's `fingerprint` (see
+[`credential-contract.md`](credential-contract.md#the-fields)): an opaque marker
+of the sign-in the connection holds, which gives no access to the token.
 
 LinkedIn offers no refresh token and no PKCE to this application. The token lasts
 about 60 days; after `expiresAt` the person connects again. A client that needs a
@@ -73,6 +76,36 @@ single-use state bound to user, organization and host; sealed same-site
   `registered` placeholder hold no credential and are deleted as any other.
   Cloud owes this with the sign-in operations (layer5io/meshery-cloud#6862).
 
+## Disconnecting one sign-in
+
+A disconnect that names only the connection ends whatever sign-in the connection
+holds when the call arrives. That is wrong for a late call: the reply to a
+disconnect is lost, the person connects again, and the client's retry ends the
+new sign-in. A caller prevents it by saying which sign-in it means.
+
+| Field | Where | Meaning |
+| --- | --- | --- |
+| `LinkedInConnectionMetadata.credentialFingerprint` | every read of the connection | The stored credential's `fingerprint`. Server-written; `handleLinkedInCallback` changes it every time it stores a token, `disconnectLinkedIn` removes it, and `updateConnection` can neither set nor erase it. Compare for equality only. |
+| `LinkedInDisconnectPayload.expectedFingerprint` | optional `disconnectLinkedIn` body | The `credentialFingerprint` the caller last read. |
+
+What `disconnectLinkedIn` answers:
+
+| Connection | `expectedFingerprint` | Answer |
+| --- | --- | --- |
+| `connected` | matches the stored credential | `200`; the sign-in is ended |
+| `connected` | differs | `409` (MeshKit error); nothing changes: no revocation, the credential and the status stay |
+| `disconnected` | any value | `200`; nothing changes, so a retry of a call that took effect is safe |
+| either | omitted, or no body | `200`; ends whatever sign-in is held, as before the field existed |
+
+On `409` the caller reads the connection again: it holds a sign-in the caller
+has not seen, and ending it is a new decision for the person, not a retry.
+
+A client reads the connection, keeps `metadata.credentialFingerprint`, and sends
+it on the disconnect and on every retry of that disconnect. It never reads a
+fresh value for a retry: that would name the new sign-in.
+
+Meshery Cloud does not serve the scoped call yet (tracking: meshery/schemas#1607).
+
 ## What consumers must enforce
 
 - Never log or store the access token outside the credential.
@@ -82,5 +115,11 @@ single-use state bound to user, organization and host; sealed same-site
   the credential before the connection, as `disconnectLinkedIn` does. A client
   that wants to keep the connection and its profile links calls
   `disconnectLinkedIn` instead.
+- Meshery Cloud writes `credentialFingerprint` in the callback and compares
+  `expectedFingerprint` with the stored credential in the same transaction that
+  deletes the credential, so a sign-in that lands between the comparison and
+  the delete cannot be ended.
+- A client that retries a disconnect sends the `expectedFingerprint` of its
+  first attempt.
 
 Pinned by `validation/linkedin_connection_contract_test.go` and, for the `deleteConnection` rule, `validation/connection_delete_contract_test.go`.

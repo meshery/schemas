@@ -422,8 +422,10 @@ ones do: a single-use state bound to the user, organization and host, a sealed
 same-site `returnTo`, and a `302` to the return path with the
 `LinkedInCallbackLanding` keys. LinkedIn issues no refresh token and no PKCE to
 this application, so Cloud holds the client secret and exchanges the code
-itself. A client with no browser session uses a connect address, as below. See
-[`linkedin-connection-contract.md`](linkedin-connection-contract.md).
+itself. A client with no browser session uses a connect address, as below.
+`disconnectLinkedIn` takes an optional `expectedFingerprint` so a retried call
+cannot end a sign-in made after it. See
+[`linkedin-connection-contract.md`](linkedin-connection-contract.md#disconnecting-one-sign-in).
 
 ### Connecting LinkedIn from a client with no browser session
 

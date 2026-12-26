@@ -1507,6 +1507,7 @@ const injectedRtkApi = api
         query: (queryArg) => ({
           url: `/api/integrations/linkedin/${queryArg.connectionId}/disconnect`,
           method: "POST",
+          body: queryArg.body,
         }),
         invalidatesTags: ["Connection_API_Connections", "Connection_API_linkedin"],
       }),
@@ -17746,6 +17747,10 @@ export type DisconnectLinkedInApiResponse = /** status 200 The connection after 
 export type DisconnectLinkedInApiArg = {
   /** Connection ID */
   connectionId: string;
+  body?: {
+    /** The `metadata.credentialFingerprint` of the connection as the caller last read it. When supplied, the disconnect applies only while the stored credential's fingerprint still matches; a `connected` connection whose fingerprint differs is refused with a 409 and nothing changes. A connection that is already `disconnected` answers `200` whatever the value. Omit it to end whatever sign-in the connection holds. */
+    expectedFingerprint?: string;
+  };
 };
 export type ListContentItemsApiResponse = /** status 200 Content item page */ {
   /** Current page number of the result set. */
