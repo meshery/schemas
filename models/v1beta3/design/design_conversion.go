@@ -201,7 +201,9 @@ func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, serv
 		cmp.Styles.Position.Y, _ = big.NewFloat(pos.Y).Float64()
 	}
 
-	cmp.Metadata.AdditionalProperties = make(map[string]interface{}, 0)
+	if cmp.Metadata.AdditionalProperties == nil {
+		cmp.Metadata.AdditionalProperties = make(map[string]interface{})
+	}
 	// Handle position properties: service.dependsOn/
 	cmp.Metadata.AdditionalProperties["dependsOn"] = service.DependsOn
 

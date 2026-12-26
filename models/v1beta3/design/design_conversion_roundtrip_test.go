@@ -54,6 +54,7 @@ func TestConvertToConvertFromRoundTrip(t *testing.T) {
 					t.Fatalf("ConvertFrom: %v", err)
 				}
 
+				original.Components[0].Metadata.AdditionalProperties["customKey"] = "value"
 				legacy := &v1alpha2.PatternFile{Services: map[string]*v1alpha2.Service{}}
 				if err := original.ConvertTo(legacy); err != nil {
 					t.Fatalf("ConvertTo: %v", err)
@@ -72,6 +73,9 @@ func TestConvertToConvertFromRoundTrip(t *testing.T) {
 				}
 				if !cmp.Metadata.IsNamespaced || !cmp.Metadata.IsAnnotation || cmp.Metadata.Genealogy != "parent" {
 					t.Errorf("metadata lost: %+v", cmp.Metadata)
+				}
+				if got := cmp.Metadata.AdditionalProperties["customKey"]; got != "value" {
+					t.Errorf("custom metadata = %v, want value", got)
 				}
 				if pos.raw == nil {
 					if cmp.Styles != nil {
