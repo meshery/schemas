@@ -67,6 +67,7 @@ var additionalPropertiesTypes = map[string]func() any{
 	"v1beta3/activity_result.ActivityMetrics":          func() any { return new(activityresultv1beta3.ActivityMetrics) },
 	"v1beta3/component.ComponentDefinition_Metadata":   func() any { return new(componentv1beta3.ComponentDefinition_Metadata) },
 	"v1beta3/connection.DestinationConnectionMetadata": func() any { return new(connectionv1beta3.DestinationConnectionMetadata) },
+	"v1beta3/connection.LinkedInConnectionMetadata":    func() any { return new(connectionv1beta3.LinkedInConnectionMetadata) },
 	"v1beta3/content_item.ContentItemData":             func() any { return new(contentitemv1beta3.ContentItemData) },
 	"v1beta3/content_item.ContentItemDataExtra":        func() any { return new(contentitemv1beta3.ContentItemDataExtra) },
 	"v1beta3/design.CatalogContentClass":               func() any { return new(designv1beta3.CatalogContentClass) },

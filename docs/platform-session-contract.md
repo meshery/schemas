@@ -80,8 +80,9 @@ The meaning is declared once, as the `SignInExpiresAt` component in
 `schemas/constructs/v1beta3/connection/api.yml`, and every `expiresAt` for a
 sign-in references it: `PlatformSession.expiresAt`,
 `DestinationConnectionMetadata.expiresAt` and the Blowhorn desktop account
-projection (`BlowhornDesktopAccountMetadata.expiresAt`) do, and an OAuth
-connection's metadata, whose sign-in ends when its access token does, can too.
+projection (`BlowhornDesktopAccountMetadata.expiresAt`) do, and so does the
+LinkedIn sign-in connection's metadata (`LinkedInConnectionMetadata.expiresAt`),
+whose sign-in ends when its access token does.
 `validation/platform_session_contract_test.go` and
 `validation/blowhorn_upstream_gaps_contract_test.go` check the references and
 that a value that is not an RFC 3339 date-time is refused.
