@@ -1,0 +1,72 @@
+# YouTube connection contract
+
+`v1beta3/connection` declares a YouTube connection that signs in through one
+Google application Blowhorn owns and that the account service (Meshery Cloud)
+holds. It replaces the five steps a person took in their own Google Cloud
+project with one Google consent. It is an additional way to read a YouTube
+channel's figures: a profile may still hold a person-registered Google client,
+which keeps working and which nothing here reads, replaces or deletes.
+
+## The connection
+
+| Field | Value |
+| --- | --- |
+| `kind` | `youtube` (a `Platform` value) |
+| `subType` | `oauth`, the only thing that tells it from a `youtube` connection that uses a person-registered client |
+| `credentialId` | the credential of type `youtube-oauth` holding a `HeldSignInCredential` |
+| `metadata` | `HeldSignInConnectionMetadata`: `accountId` (the channel id), `accountName`, `scopes`, `consentCheckedAt` |
+| `status` | `connected`, or `disconnected` after `revokeYouTubeSignIn` or a lapsed consent; only the callback, the revoke and a consent check change it, never a heartbeat, silence or a `426` |
+
+## Scopes are read-only
+
+The server requests `youtube.readonly` and `yt-analytics.readonly`
+(`YouTubeReadOnlyScope`) and no other. The connection reads channel and video
+figures and YouTube Analytics reports. It cannot upload, edit or delete.
+
+Uploads stay on the person's own Google client. Google's pages, read on
+December 26, 2026, answer whether uploads from an unaudited project are
+locked private: Google's revision history (`developers.google.com/youtube/v3/revision_history`,
+entry of November 2, 2026) says videos uploaded through `videos.insert` from
+unverified API projects are no longer restricted to private viewing mode,
+reversing the July 28, 2020 policy, and the upload guide says an API compliance
+audit is not needed to upload public or unlisted videos. So that lock is not a
+reason to move uploads; the read-only scopes and the person's own client remain
+the design.
+
+## What never leaves the account service
+
+The refresh token and the client secret of the Blowhorn-owned application.
+`HeldSignInCredential` is the shape of the stored secret and appears in no
+response. `getCredentialById` answers `404` for a `youtube-oauth` credential,
+`getUserCredentials` lists it without its `secret`, and the generic credential
+writes refuse it (`ManagedCredentialType`). A client holds only what
+`createYouTubeAccessToken` returns: an access token for at most an hour, in
+memory, never logged.
+
+## The operations
+
+All five are Cloud-only. Start and callback follow the Google Drive flow (see
+[`http-api-design.md`](http-api-design.md#account-held-sign-in-connections-youtube)):
+single-use state bound to user, organization and host; sealed same-site
+`returnTo`; a `302` carrying `HeldSignInCallbackLanding`
+(`kind=youtube&connectionId=...&signInConnected=1`, or `signInError=<reason>`).
+
+| Operation | Does |
+| --- | --- |
+| `startYouTubeAuthorization` | redirects to Google's consent for the two read-only scopes with offline access |
+| `handleYouTubeCallback` | exchanges the code, reads the chosen channel, stores the sign-in, records `consentCheckedAt`; `account-identity` when the Google account has no channel, `scopes-not-granted` when either scope is missing (nothing is stored) |
+| `getYouTubeSignIn` | the state: channel, scopes granted, `grantedAt`, `consentCheckedAt`, and `disconnectedReason` (`revoked` or `consent-lapsed`) when disconnected; it does not call Google |
+| `createYouTubeAccessToken` | `profileId` in, a short-lived `HeldSignInAccessToken` for that profile's channel out; `409` when the connection is disconnected or Google no longer honors the consent |
+| `revokeYouTubeSignIn` | revokes the grant at Google, deletes the credential even when Google cannot be reached, sets `disconnected`; the connection and its profile links stay |
+
+A `connectionId` that is not the caller's own `youtube` connection of sub-type
+`oauth` answers `404` on the three reads and writes keyed by it.
+
+## What consumers must enforce
+
+- Never log or store an access token beyond its `expiresAt`; never ask for a refresh token.
+- Treat `disconnected`, or an `expiresAt` in the past, as no access: connect again.
+- Never replace or delete a `youtube` connection whose sub-type is not `oauth`.
+- Reuse the `HeldSignIn` shapes for the next platform sign-in held this way, with its own paths and scope enum.
+
+Pinned by `validation/youtube_connection_contract_test.go`.

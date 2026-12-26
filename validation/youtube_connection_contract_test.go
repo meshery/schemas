@@ -1,0 +1,272 @@
+package validation
+
+import (
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	connectionv1beta3 "github.com/meshery/schemas/models/v1beta3/connection"
+)
+
+// The YouTube connection contract (the Blowhorn request: connect YouTube
+// through one Blowhorn-owned Google app, read-only scopes, the refresh token
+// and client secret never leave the account service). Reuses the helpers and
+// spec path of gdrive_authorization_contract_test.go.
+
+func TestYouTubeOperationsContract(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+
+	ops := []struct {
+		path          string
+		method        string
+		operationID   string
+		tags          []string
+		params        []string
+		body          string
+		okSchema      string
+		responseCodes []string
+	}{
+		{"/api/integrations/youtube/authorize", "get", "startYouTubeAuthorization", []string{"youtube"}, []string{"signInReturnTo"}, "", "", []string{"302", "401", "403", "500"}},
+		{"/api/integrations/youtube/callback", "get", "handleYouTubeCallback", []string{"youtube"}, []string{"signInState", "signInCode", "signInProviderError"}, "", "", []string{"302", "401", "403", "500"}},
+		{"/api/integrations/youtube/{connectionId}", "get", "getYouTubeSignIn", []string{"Connections", "youtube"}, []string{"connectionId"}, "", "HeldSignInState", []string{"200", "400", "401", "403", "404", "500"}},
+		{"/api/integrations/youtube/{connectionId}/access-token", "post", "createYouTubeAccessToken", []string{"Connections", "youtube"}, []string{"connectionId"}, "HeldSignInAccessTokenPayload", "HeldSignInAccessToken", []string{"200", "400", "401", "403", "404", "409", "429", "500"}},
+		{"/api/integrations/youtube/{connectionId}/revoke", "post", "revokeYouTubeSignIn", []string{"Connections", "youtube"}, []string{"connectionId"}, "", "Connection", []string{"200", "400", "401", "403", "404", "500"}},
+	}
+
+	for _, op := range ops {
+		op := op
+		t.Run(op.operationID, func(t *testing.T) {
+			operation := mustLookup(t, doc, "paths", op.path, op.method)
+			if got := mustValue(operation, "operationId"); got != op.operationID {
+				t.Errorf("operationId = %v, want %q", got, op.operationID)
+			}
+			if got := sequenceStrings(mustValue(operation, "x-internal")); !reflect.DeepEqual(got, []string{"cloud"}) {
+				t.Errorf("x-internal = %v, want [cloud]", got)
+			}
+			if got := sequenceStrings(mustValue(operation, "tags")); !reflect.DeepEqual(got, op.tags) {
+				t.Errorf("tags = %v, want %v", got, op.tags)
+			}
+			var params []string
+			if raw, ok := mappingValue(operation, "parameters"); ok {
+				for _, p := range raw.([]any) {
+					ref, _ := mappingValue(p, "$ref")
+					params = append(params, strings.TrimPrefix(ref.(string), "#/components/parameters/"))
+				}
+			}
+			if !reflect.DeepEqual(params, op.params) {
+				t.Errorf("parameters = %v, want %v", params, op.params)
+			}
+			_, hasBody := mappingValue(operation, "requestBody")
+			if hasBody != (op.body != "") {
+				t.Errorf("requestBody present = %v, want %v", hasBody, op.body != "")
+			}
+			if op.body != "" {
+				if ref := mustLookup(t, operation, "requestBody", "content", "application/json", "schema", "$ref"); ref != "#/components/schemas/"+op.body {
+					t.Errorf("requestBody schema = %v, want %s", ref, op.body)
+				}
+			}
+			responses := mustValue(operation, "responses")
+			if got := sortedMappingKeys(responses); !reflect.DeepEqual(got, op.responseCodes) {
+				t.Errorf("responses = %v, want %v", got, op.responseCodes)
+			}
+			if op.method == "get" && op.okSchema == "" {
+				if got := mustLookup(t, responses, "302", "headers", "Location", "required"); got != true {
+					t.Errorf("302 Location.required = %v, want true", got)
+				}
+				if _, hasContent := mappingValue(mustValue(responses, "302"), "content"); hasContent {
+					t.Errorf("302 declares a body; it answers none")
+				}
+			} else if ref := mustLookup(t, responses, "200", "content", "application/json", "schema", "$ref"); ref != "#/components/schemas/"+op.okSchema {
+				t.Errorf("200 schema = %v, want %s", ref, op.okSchema)
+			}
+		})
+	}
+}
+
+// The two scopes the request names, and no write scope.
+func TestYouTubeScopesAreReadOnly(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	got := sequenceStrings(mustLookup(t, doc, "components", "schemas", "YouTubeReadOnlyScope", "enum"))
+	want := []string{
+		"https://www.googleapis.com/auth/youtube.readonly",
+		"https://www.googleapis.com/auth/yt-analytics.readonly",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("YouTubeReadOnlyScope enum = %v, want %v", got, want)
+	}
+}
+
+// The refresh token and the client secret appear in no response. Walks every
+// schema reachable from a YouTube operation's responses (and the Connection
+// metadata projection) and fails on a property that names a secret other than
+// the short-lived accessToken that createYouTubeAccessToken exists to hand out.
+func TestYouTubeResponsesCarryNoRefreshTokenOrClientSecret(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	schemas := mustLookup(t, doc, "components", "schemas")
+
+	var roots []string
+	for _, p := range []struct{ path, method string }{
+		{"/api/integrations/youtube/{connectionId}", "get"},
+		{"/api/integrations/youtube/{connectionId}/access-token", "post"},
+	} {
+		ref := mustLookup(t, doc, "paths", p.path, p.method, "responses", "200", "content", "application/json", "schema", "$ref").(string)
+		roots = append(roots, strings.TrimPrefix(ref, "#/components/schemas/"))
+	}
+	roots = append(roots, "HeldSignInConnectionMetadata", "HeldSignInCallbackLanding")
+
+	seen := map[string]bool{}
+	var walk func(name string)
+	walk = func(name string) {
+		if seen[name] {
+			return
+		}
+		seen[name] = true
+		props, ok := mappingValue(mustLookup(t, schemas, name), "properties")
+		if !ok {
+			return
+		}
+		for _, key := range sortedMappingKeys(props) {
+			lower := strings.ToLower(key)
+			if strings.Contains(lower, "refresh") || strings.Contains(lower, "clientsecret") || strings.Contains(lower, "secret") {
+				t.Errorf("%s.%s: a YouTube response must not name a refresh token or client secret", name, key)
+			}
+			prop := mustValue(props, key)
+			if ref, ok := mappingValue(prop, "$ref"); ok {
+				if r := strings.TrimPrefix(ref.(string), "#/components/schemas/"); r != ref {
+					walk(r)
+				}
+			}
+			if items, ok := mappingValue(prop, "items"); ok {
+				if ref, ok := mappingValue(items, "$ref"); ok {
+					if r := strings.TrimPrefix(ref.(string), "#/components/schemas/"); r != ref {
+						walk(r)
+					}
+				}
+			}
+		}
+	}
+	for _, root := range roots {
+		walk(root)
+	}
+	if !seen["HeldSignInAccessToken"] || !seen["HeldSignInState"] || !seen["HeldSignInAccount"] {
+		t.Errorf("the walk missed a response schema: %v", seen)
+	}
+}
+
+func TestYouTubeCredentialShape(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	schemas := mustLookup(t, doc, "components", "schemas")
+
+	credential := mustLookup(t, schemas, "HeldSignInCredential")
+	wantProps := []string{"account", "consentCheckedAt", "grantedAt", "refreshToken", "scopes"}
+	if got := sortedMappingKeys(mustLookup(t, credential, "properties")); !reflect.DeepEqual(got, wantProps) {
+		t.Errorf("HeldSignInCredential properties = %v, want %v", got, wantProps)
+	}
+	if got := sortedStrings(sequenceStrings(mustValue(credential, "required"))); !reflect.DeepEqual(got, wantProps) {
+		t.Errorf("HeldSignInCredential required = %v, want %v", got, wantProps)
+	}
+	if got := mustValue(credential, "additionalProperties"); got != false {
+		t.Errorf("HeldSignInCredential additionalProperties = %v, want false", got)
+	}
+
+	// The credential type is managed, so the generic credential writes refuse it.
+	credDoc := loadYAMLMap(t, "schemas/constructs/v1beta2/credential/api.yml")
+	if got := enumStrings(t, mustLookup(t, credDoc, "components", "schemas", "ManagedCredentialType"), "ManagedCredentialType"); !reflect.DeepEqual(got, []string{"gdrive-oauth", "youtube-oauth"}) {
+		t.Errorf("ManagedCredentialType = %v, want gdrive-oauth and youtube-oauth", got)
+	}
+
+	// The projection a client may read mirrors the credential minus the token.
+	wantMeta := []string{"accountId", "accountName", "consentCheckedAt", "scopes"}
+	if got := sortedMappingKeys(mustLookup(t, schemas, "HeldSignInConnectionMetadata", "properties")); !reflect.DeepEqual(got, wantMeta) {
+		t.Errorf("HeldSignInConnectionMetadata properties = %v, want %v", got, wantMeta)
+	}
+}
+
+func TestYouTubeCallbackLanding(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	want := []string{
+		"authorization-failed",
+		"authorization-stale",
+		"authorization-unavailable",
+		"account-identity",
+		"connection-failed",
+		"organization-unresolved",
+		"scopes-not-granted",
+	}
+	if got := sequenceStrings(mustLookup(t, doc, "components", "schemas", "HeldSignInCallbackError", "enum")); !reflect.DeepEqual(got, want) {
+		t.Errorf("HeldSignInCallbackError enum = %v, want %v", got, want)
+	}
+	landing := mustLookup(t, doc, "components", "schemas", "HeldSignInCallbackLanding", "properties")
+	wantKeys := []string{"connectionId", "kind", "signInConnected", "signInError"}
+	if got := sortedMappingKeys(landing); !reflect.DeepEqual(got, wantKeys) {
+		t.Errorf("HeldSignInCallbackLanding properties = %v, want %v", got, wantKeys)
+	}
+
+	// The published Drive and LinkedIn constants keep their names.
+	for _, c := range []struct{ got, want string }{
+		{string(connectionv1beta3.AccountIdentity), "account-identity"},
+		{string(connectionv1beta3.LinkedInCallbackErrorAccountIdentity), "account-identity"},
+		{string(connectionv1beta3.HeldSignInCallbackErrorAccountIdentity), "account-identity"},
+		{string(connectionv1beta3.HeldSignInCallbackErrorScopesNotGranted), "scopes-not-granted"},
+	} {
+		if c.got != c.want {
+			t.Errorf("constant value = %q, want %q", c.got, c.want)
+		}
+	}
+}
+
+func TestYouTubeConnectionKindIsAPlatform(t *testing.T) {
+	for _, v := range enumStrings(t, loadYAMLMap(t, "schemas/constructs/v1beta3/platform/platform.yaml"), "Platform") {
+		if v == "youtube" {
+			return
+		}
+	}
+	t.Error("Platform must include youtube, the kind of a YouTube connection")
+}
+
+// The behaviors below are prose contracts on operations declared before the
+// YouTube connection; docs/schema-review-checklist.md item 33 pins them with
+// strings.Contains.
+func TestYouTubeProseContracts(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	flat := func(path ...string) string {
+		s, _ := mustLookup(t, doc, path...).(string)
+		return strings.Join(strings.Fields(s), " ")
+	}
+	for _, c := range []struct {
+		desc      string
+		path      []string
+		sentences []string
+	}{
+		{"registerConnection", []string{"paths", "/api/integrations/connections", "post", "description"}, []string{
+			"A `youtube` connection of sub-type `oauth` gets its credential only from `handleYouTubeCallback`",
+		}},
+		{"updateConnection", []string{"paths", "/api/integrations/connections/{connectionId}", "put", "description"}, []string{
+			"`accountId`, `accountName`, `scopes` and `consentCheckedAt`",
+			"only `revokeYouTubeSignIn` and a consent check change its status",
+		}},
+		{"recordConnectionHeartbeat", []string{"paths", "/api/integrations/connections/{connectionId}/heartbeat", "post", "description"}, []string{
+			"A connection of kind `youtube` and sub-type `oauth` is the same exception",
+		}},
+		{"startYouTubeAuthorization", []string{"paths", "/api/integrations/youtube/authorize", "get", "description"}, []string{
+			"Uploads stay on a Google client the person registered themselves",
+			"A profile may still hold such a person-registered client, which keeps working",
+			"the client gets neither the client secret nor the refresh token",
+		}},
+		{"createYouTubeAccessToken", []string{"paths", "/api/integrations/youtube/{connectionId}/access-token", "post", "description"}, []string{
+			"the refresh token and the client secret appear in no response",
+			"valid for at most an hour",
+		}},
+		{"revokeYouTubeSignIn", []string{"paths", "/api/integrations/youtube/{connectionId}/revoke", "post", "description"}, []string{
+			"the credential is deleted anyway and the call still answers `200`",
+		}},
+	} {
+		desc := flat(c.path...)
+		for _, sentence := range c.sentences {
+			if !strings.Contains(desc, sentence) {
+				t.Errorf("%s description lacks %q", c.desc, sentence)
+			}
+		}
+	}
+}

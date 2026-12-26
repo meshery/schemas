@@ -53,6 +53,7 @@ to a provider through a connection kind's own flow. Its `type` is a value of
 | Type | Credential | Connection | Cloud refuses it on save, update and delete |
 | --- | --- | --- | --- |
 | `gdrive-oauth` | The Google Drive tokens | `gdrive` | Yes |
+| `youtube-oauth` | `HeldSignInCredential` ([YouTube connection contract](youtube-connection-contract.md)) | `youtube`, sub-type `oauth` | Yes on save, update and delete; the list and transfer rows are not yet (layer5io/meshery-cloud#6856) |
 | `linkedin-oauth` | `LinkedInCredential` ([LinkedIn connection contract](linkedin-connection-contract.md)) | `linkedin`, sub-type `oauth` | Not yet (layer5io/meshery-cloud#6856) |
 
 A connection kind whose sign-in flow stores a credential adds its type to that
@@ -90,7 +91,10 @@ any credential, managed or not, so the right to transfer a credential never
 reads it.
 
 `getCredentialById` is unchanged: it returns the secret to a caller who may
-read the credential, managed or not.
+read the credential, managed or not, with one exception: a credential of type
+`youtube-oauth` (the [YouTube connection](youtube-connection-contract.md))
+holds a refresh token that never leaves the account service, so the call
+answers `404` for it.
 
 A credential that is not managed is unchanged by all of this: it is saved,
 updated, listed with its secret and deleted as before, whether or not a
