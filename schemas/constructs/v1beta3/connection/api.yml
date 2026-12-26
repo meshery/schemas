@@ -1530,6 +1530,10 @@ paths:
         caller's own `linkedin` connection of sub-type `oauth`, including a
         `linkedin` connection that holds a browser session, answers `404`.
         A `connectionId` that is not a UUID is refused with `400`.
+        A body that is not a valid `LinkedInDisconnectPayload` (an empty or
+        over-long `expectedFingerprint`, or an unknown key) is refused with
+        `400` and changes nothing: it is never read as a call that omitted
+        the field.
         An unauthenticated caller is refused with `401`. A guest (anonymous)
         session is refused with a MeshKit `403`.
       parameters:

@@ -96,6 +96,7 @@ What `disconnectLinkedIn` answers:
 | `connected` | differs | `409` (MeshKit error); nothing changes: no revocation, the credential and the status stay |
 | `disconnected` | any value | `200`; nothing changes, so a retry of a call that took effect is safe |
 | either | omitted, or no body | `200`; ends whatever sign-in is held, as before the field existed |
+| either | a body that is not a valid `LinkedInDisconnectPayload`: empty or over 255 characters, or an unknown key | `400`; nothing changes. It is never read as an omitted field, which would make the call unscoped |
 
 On `409` the caller reads the connection again: it holds a sign-in the caller
 has not seen, and ending it is a new decision for the person, not a retry.

@@ -400,6 +400,7 @@ func TestLinkedInDisconnectIsScopedToItsSignIn(t *testing.T) {
 		"the call is refused with a 409 MeshKit error and changes nothing: no revocation is asked of LinkedIn, the credential is kept and the status stays `connected`",
 		"finds the connection `disconnected` and answers `200`, whatever fingerprint it carries",
 		"Without `expectedFingerprint`, or with no body, the call ends whatever sign-in the connection holds when it arrives",
+		"A body that is not a valid `LinkedInDisconnectPayload` (an empty or over-long `expectedFingerprint`, or an unknown key) is refused with `400` and changes nothing: it is never read as a call that omitted the field",
 		"Meshery Cloud does not serve the scoped call yet",
 	} {
 		if !strings.Contains(desc, sentence) {
