@@ -115,6 +115,21 @@ paths:
         reserved GitHub App connection identity.
 
 
+        A `linkedin` connection of sub-type `oauth` gets its credential only
+        from `handleLinkedInCallback`. A client with no browser session at
+        Cloud, such as a desktop app that signs in with an API token, registers
+        one with status `registered`, no credential and no `credentialId`, and
+        the `201` connection carries `metadata.connectUrl`: a single-use Cloud
+        address, valid for about 60 seconds and bound to the user and the
+        organization, that it opens in the browser where the person is signed
+        in to LinkedIn. Cloud returns it only in that answer and never stores or
+        returns it from a read. Any other registration naming that kind and
+        sub-type, with another status or with a credential, is refused with a
+        `409` MeshKit error. See "Connecting LinkedIn from a client with no
+        browser session" in `docs/http-api-design.md`. Registering a `linkedin`
+        connection of any other sub-type is unchanged.
+
+
         Every connection belongs to exactly one organization. The server assigns
         `organizationId` from the session (`X-Current-Orgid`, then the caller's
         selected organization) and does not accept it in the body. When the
@@ -318,7 +333,18 @@ paths:
         likewise carried forward from the stored row: an edit can neither set
         nor erase them, so a report can only be written through
         `reportDesktopPlatformSessions` or
-        `reportDesktopChromeProfileMappings`.
+        `reportDesktopChromeProfileMappings`. On a `linkedin` connection of
+        sub-type `oauth`, the server-written metadata keys `userId`,
+        `memberName`, `expiresAt`, `scopes` and `credentialFingerprint`
+        (`LinkedInConnectionMetadata`) are likewise carried forward: an edit
+        can neither set nor erase them.
+        The connection's `status` is carried forward too, so only
+        `handleLinkedInCallback` and `disconnectLinkedIn` change it.
+        An edit that would give a connection kind `linkedin` with sub-type
+        `oauth`, or change the kind, sub-type or `credentialId` of one that
+        has them, is refused with a `409` MeshKit error: only
+        `handleLinkedInCallback` gives it a credential or changes it, apart
+        from the `registered` placeholder `registerConnection` accepts.
         `organizationId` is not in the body. The server keeps the organization
         assigned at registration.
       parameters:
@@ -353,7 +379,41 @@ paths:
         - Connections
       operationId: deleteConnection
       summary: Delete a connection
-      description: Delete a specific connection. Deleting a connection that has a `metadata.tokenId` revokes that token, unless another live connection of the same owner still links it.
+      description: >
+        Delete a specific connection. Deleting a connection that has a
+        `metadata.tokenId` revokes that token, unless another live connection
+        of the same owner still links it.
+
+
+        A connection whose sign-in flow stored its credential is never
+        deleted from under that sign-in: the delete first ends the sign-in,
+        then removes the connection and its credential together, so no stored
+        token and no grant at the provider is left without a connection to
+        end it through. This covers a connection whose `credentialId` names a
+        managed credential (`ManagedCredentialType` in the v1beta2
+        `credential` construct) and a `linkedin` connection of sub-type
+        `oauth`.
+
+
+        Deleting a `gdrive` connection that holds a `gdrive-oauth` credential
+        asks Google to revoke the grant when no other live connection holds
+        that Google account, then deletes the connection and the credential.
+        When Google cannot be reached, or answers anything other than success
+        or a token it has already forgotten, the call answers a `502` MeshKit
+        error and the connection and its credential stay, so the delete can
+        be repeated. Meshery Server does not relay that `502` yet: through it
+        the refusal reads as a `500` (meshery/meshery#27043).
+
+
+        Deleting a `linkedin` connection of sub-type `oauth` whose status is
+        `connected` does what `disconnectLinkedIn` does before the row goes:
+        the server asks LinkedIn to revoke the access token and deletes the
+        stored `LinkedInCredential` without waiting on LinkedIn, then deletes
+        the connection and answers `204`. One that is `disconnected`, or the
+        `registered` placeholder `registerConnection` accepts, holds no
+        credential and is deleted as any other connection. Meshery Cloud
+        does not serve the LinkedIn sign-in operations yet; this rule is part
+        of serving them (layer5io/meshery-cloud#6862).
       parameters:
         - $ref: "#/components/parameters/connectionId"
       responses:
@@ -365,6 +425,8 @@ paths:
           $ref: "#/components/responses/404"
         "500":
           $ref: "#/components/responses/500"
+        "502":
+          $ref: "#/components/responses/MeshkitError502"
 
   /api/integrations/connections/{connectionId}/actions:
     post:
@@ -924,7 +986,12 @@ paths:
         every connect makes before its first heartbeat), fall below the
         server's minimum version for that client, servers must answer `426` with a
         `ClientUpgradeRequiredError` body and set the connection to
-        `maintenance` instead of recording the heartbeat.
+        `maintenance` instead of recording the heartbeat. A connection of kind
+        `linkedin` and sub-type `oauth` is the exception to all three status
+        rules: its `status` is written only by `handleLinkedInCallback` and
+        `disconnectLinkedIn`, so a heartbeat does not set it back to
+        `connected`, silence does not make it read `disconnected`, and a `426`
+        is still answered without setting `maintenance`.
       parameters:
         - $ref: "#/components/parameters/connectionId"
       responses:
@@ -1284,6 +1351,219 @@ paths:
         "403":
           $ref: "#/components/responses/MeshkitError403"
 
+  /api/integrations/linkedin/authorize:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - linkedin
+      summary: Start a LinkedIn connection (browser navigation)
+      operationId: startLinkedInAuthorization
+      description: >
+        Browser navigation, not a data call. Issues a single-use state bound
+        to the signed-in user, the acting organization and the request host,
+        then redirects to LinkedIn's authorization page. The UI never links to
+        LinkedIn directly. Meshery Cloud holds the LinkedIn application's
+        client secret and exchanges the code itself: LinkedIn offers no PKCE
+        or refresh token to this application, so the client gets neither.
+
+
+        The server always requests `openid`, `profile` and `w_member_social`
+        (Share on LinkedIn). The `redirect_uri` sent to LinkedIn is the request
+        host plus `/api/integrations/linkedin/callback` when that host is a
+        served Cloud host; otherwise it is the configured fallback redirect
+        URL. The later code exchange uses the same URI. Failures redirect to
+        the return path with `kind=linkedin&linkedinError=<reason>`, as the
+        callback does.
+
+
+        `returnTo` names the page the browser comes back to. The server seals
+        it in the state, so the callback cannot be steered elsewhere.
+
+
+        An unauthenticated caller is refused with `401`. A guest (anonymous)
+        session is refused with a MeshKit `403`. An unexpected server error
+        before any redirect is formed answers `500`.
+      parameters:
+        - $ref: "#/components/parameters/linkedinReturnTo"
+      responses:
+        "302":
+          description: >
+            Redirect to LinkedIn's authorization page, or to the return path
+            with a `linkedinError` reason when the trip cannot be started.
+          headers:
+            Location:
+              required: true
+              description: >
+                On success, LinkedIn's authorization URL
+                (`https://www.linkedin.com/oauth/v2/authorization`) whose query
+                includes `response_type=code`, `client_id`, `redirect_uri` (as
+                described), `state` and `scope` (`openid profile
+                w_member_social`). On failure, the return path, with the
+                LinkedInCallbackLanding keys added to its query.
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/integrations/linkedin/callback:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - linkedin
+      summary: LinkedIn's authorization callback (browser navigation)
+      operationId: handleLinkedInCallback
+      description: >
+        Browser navigation, not a data call. LinkedIn returns the browser here
+        with the `state` issued by `startLinkedInAuthorization` and either a
+        one-time `code` or LinkedIn's `error` query parameter (`error` keeps
+        LinkedIn's name). Nothing is stored until that state is redeemed for
+        this user, organization and host. A missing, expired, reused or
+        foreign `state`, a `state` issued to another user or organization,
+        or a `state` issued for another host, is refused
+        (`linkedinError=authorization-stale`). The state is consumed on the
+        first redemption attempt, including when the session belongs to a
+        different user, so a later retry with the original user also answers
+        `authorization-stale` and the flow must be started again.
+
+
+        The server then exchanges the code, using the same `redirect_uri` rule
+        as `startLinkedInAuthorization`, reads the member's id and name from
+        LinkedIn, and stores a `LinkedInCredential` on a `linkedin` connection
+        of sub-type `oauth`: the caller's existing one for that LinkedIn member
+        in the organization, else a new one. It never touches a `linkedin`
+        connection of any other sub-type, such as the one that holds a browser
+        session, and never replaces its credential. Every outcome of the flow
+        answers a `302` to the return path, adding `kind=linkedin` and then
+        `connectionId=<connectionId>&linkedinConnected=1` on success, else
+        `linkedinError=<reason>`, `reason` one of `authorization-failed`,
+        `authorization-stale`, `authorization-unavailable`,
+        `account-identity`, `connection-failed`, `organization-unresolved`,
+        `posting-access-not-granted`. LinkedIn's `error` (a declined
+        authorization included) or a missing `code` is reported as
+        `authorization-failed` after a valid state is redeemed.
+        `posting-access-not-granted` means LinkedIn did not grant
+        `w_member_social`; nothing is stored then.
+
+
+        The return path is the one `startLinkedInAuthorization` sealed in the
+        state, else `/spaces/integrations`. A callback that cannot redeem its
+        state, or cannot name an organization, has no sealed path and returns
+        to `/spaces/integrations`.
+
+
+        An attempt started from a connect address is the exception to this
+        return path and to the `401` below: it needs no session and ends on
+        Cloud's own result page. See "Connecting LinkedIn from a client with no
+        browser session" in `docs/http-api-design.md`.
+
+
+        An unauthenticated caller is refused with `401`. A guest (anonymous)
+        session is refused with a MeshKit `403`. An unexpected server error
+        before any redirect is formed answers `500`.
+      parameters:
+        - $ref: "#/components/parameters/linkedinState"
+        - $ref: "#/components/parameters/linkedinCode"
+        - $ref: "#/components/parameters/linkedinProviderError"
+      responses:
+        "302":
+          description: >
+            Redirect to the return path with the LinkedInCallbackLanding keys
+            added to its query.
+          headers:
+            Location:
+              required: true
+              description: >
+                The return path with
+                `kind=linkedin&connectionId=<connectionId>&linkedinConnected=1`
+                on success, or `kind=linkedin&linkedinError=<reason>` on
+                failure.
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/integrations/linkedin/{connectionId}/disconnect:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - Connections
+        - linkedin
+      summary: Disconnect a LinkedIn connection
+      operationId: disconnectLinkedIn
+      description: >
+        Ends the caller's own `linkedin` connection of sub-type `oauth`: the
+        server asks LinkedIn to revoke the access token, deletes the stored
+        `LinkedInCredential` and sets the connection's status to
+        `disconnected`. The connection and its links to profiles stay, so
+        connecting again restores them. Removing the stored token does not
+        wait on LinkedIn: when LinkedIn cannot be reached or refuses the
+        revocation the credential is deleted anyway and the call still
+        answers `200`. Disconnecting a connection that is already
+        `disconnected` answers `200` and changes nothing.
+
+
+        A caller scopes the call to one sign-in by sending
+        `expectedFingerprint`, the `metadata.credentialFingerprint` it read
+        from the connection (see `LinkedInDisconnectPayload`). The call then
+        ends only that sign-in: when the connection is `connected` and its
+        stored credential's fingerprint differs, the person connected again
+        after the caller read it, so the call is refused with a 409 MeshKit
+        error and changes nothing: no revocation is asked of LinkedIn, the
+        credential is kept and the status stays `connected`. A repeat of a
+        scoped call that already took effect finds the connection
+        `disconnected` and answers `200`, whatever fingerprint it carries, so
+        a caller that lost the first reply can retry safely. Without
+        `expectedFingerprint`, or with no body, the call ends whatever sign-in
+        the connection holds when it arrives. Meshery Cloud does not serve the
+        scoped call yet (tracking: meshery/schemas#1607).
+
+
+        The call reads no other connection: a `connectionId` that is not the
+        caller's own `linkedin` connection of sub-type `oauth`, including a
+        `linkedin` connection that holds a browser session, answers `404`.
+        A `connectionId` that is not a UUID is refused with `400`.
+        A body that is not a valid `LinkedInDisconnectPayload` (an empty or
+        over-long `expectedFingerprint`, or an unknown key) is refused with
+        `400` and changes nothing: it is never read as a call that omitted
+        the field.
+        An unauthenticated caller is refused with `401`. A guest (anonymous)
+        session is refused with a MeshKit `403`.
+      parameters:
+        - $ref: "#/components/parameters/connectionId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LinkedInDisconnectPayload"
+      responses:
+        "200":
+          description: The connection after it was disconnected.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Connection"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/MeshkitError409"
+        "500":
+          $ref: "#/components/responses/500"
+
 components:
   responses:
     OrganizationSelectionRequired:
@@ -1304,6 +1584,8 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
     MeshkitError409:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError409"
+    MeshkitError502:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError502"
 
   securitySchemes:
     jwt:
@@ -1364,6 +1646,43 @@ components:
         Google's error query parameter (Google's parameter name) when
         authorization is not granted. After a valid state is redeemed this is
         reported as `gdriveError=authorization-failed`.
+      schema:
+        type: string
+
+    linkedinReturnTo:
+      name: returnTo
+      in: query
+      required: false
+      description: >-
+        Same-site path, with any query of its own, that the browser returns to
+        with the outcome. When it is absent, or the server refuses it as
+        unsafe (for example another site, a sign-in page or a static image),
+        the browser returns to `/spaces/integrations`.
+      schema:
+        type: string
+    linkedinState:
+      name: state
+      in: query
+      required: true
+      description: The single-use state `startLinkedInAuthorization` issued.
+      schema:
+        type: string
+    linkedinCode:
+      name: code
+      in: query
+      required: false
+      description: LinkedIn's one-time authorization code. Absent when `error` is set.
+      schema:
+        type: string
+    linkedinProviderError:
+      name: error
+      in: query
+      required: false
+      description: >-
+        LinkedIn's error query parameter (LinkedIn's parameter name) when
+        authorization is not granted, for example `user_cancelled_authorize`.
+        After a valid state is redeemed this is reported as
+        `linkedinError=authorization-failed`.
       schema:
         type: string
 
@@ -3252,3 +3571,186 @@ components:
         gdriveError:
           $ref: "#/components/schemas/GDriveCallbackError"
           x-order: 4
+
+    LinkedInCallbackError:
+      type: string
+      description: >-
+        The `linkedinError` reason on the return path when a LinkedIn
+        authorization attempt does not store a connection.
+      enum:
+        - authorization-failed
+        - authorization-stale
+        - authorization-unavailable
+        - account-identity
+        - connection-failed
+        - organization-unresolved
+        - posting-access-not-granted
+      # Without explicit varnames the values it shares with GDriveCallbackError
+      # make oapi-codegen prefix, and so rename, the published Drive constants.
+      x-enum-varnames:
+        - LinkedInCallbackErrorAuthorizationFailed
+        - LinkedInCallbackErrorAuthorizationStale
+        - LinkedInCallbackErrorAuthorizationUnavailable
+        - LinkedInCallbackErrorAccountIdentity
+        - LinkedInCallbackErrorConnectionFailed
+        - LinkedInCallbackErrorOrganizationUnresolved
+        - LinkedInCallbackErrorPostingAccessNotGranted
+    LinkedInCallbackLanding:
+      type: object
+      description: >-
+        Query keys that `startLinkedInAuthorization` and `handleLinkedInCallback`
+        add to the return path. The path keeps its own query, except that
+        these outcome keys are replaced. Every outcome sets `kind`. Success
+        also sets `connectionId` and `linkedinConnected=1`. Failure also sets
+        `linkedinError`.
+      properties:
+        kind:
+          type: string
+          description: Always `linkedin`, the connection kind the outcome belongs to.
+          enum:
+            - linkedin
+          x-order: 1
+        connectionId:
+          type: string
+          format: uuid
+          description: The stored connection id. Present only with `linkedinConnected=1`.
+          x-go-name: ConnectionID
+          x-order: 2
+        linkedinConnected:
+          type: string
+          description: Set to `1` when a LinkedIn connection was stored.
+          enum:
+            - "1"
+          x-enum-varnames:
+            - LinkedInCallbackLandingConnectedTrue
+          x-order: 3
+        linkedinError:
+          $ref: "#/components/schemas/LinkedInCallbackError"
+          x-order: 4
+    LinkedInCredential:
+      type: object
+      additionalProperties: false
+      description: >-
+        The secret of the credential a `linkedin` connection of sub-type
+        `oauth` references through `credentialId`: what `handleLinkedInCallback`
+        stores and what a signed-in client reads with `getCredentialById`
+        under that route's own rules. LinkedIn issues no refresh token to this
+        application, so the token lasts until `expiresAt` (about 60 days) and
+        the person connects again after it. `disconnectLinkedIn` deletes the
+        credential. The token never appears in the connection's `metadata`
+        (see `LinkedInConnectionMetadata`) or in any other response.
+      required:
+        - accessToken
+        - expiresAt
+        - scopes
+        - memberId
+        - memberName
+      properties:
+        accessToken:
+          type: string
+          minLength: 1
+          description: LinkedIn's bearer access token for the member. A secret; never log, show or store it outside the credential.
+          x-order: 1
+        expiresAt:
+          type: string
+          format: date-time
+          description: When `accessToken` stops working, LinkedIn's `expires_in` added to the time it was issued.
+          x-order: 2
+        scopes:
+          type: array
+          minItems: 1
+          description: The scopes LinkedIn granted, which may be fewer than were requested. Posting needs `w_member_social`.
+          items:
+            type: string
+            minLength: 1
+          x-go-type-skip-optional-pointer: true
+          x-order: 3
+        memberId:
+          type: string
+          minLength: 1
+          maxLength: 498
+          x-id-format: external
+          description: LinkedIn's durable identifier for the member (the OpenID `sub`), the part of the member URN after `urn:li:person:`.
+          x-order: 4
+        memberName:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: The member's name as LinkedIn gave it at connection time.
+          x-order: 5
+    LinkedInConnectionMetadata:
+      type: object
+      additionalProperties: true
+      description: >-
+        The known keys of `metadata` on a `linkedin` connection of sub-type
+        `oauth`, as Meshery Cloud writes them: the part of the credential a
+        client may read without the token, so it can name the account and warn
+        before the token lapses. `userId`, `memberName`, `expiresAt` and
+        `scopes` are server-written: `userId` is the URN of the credential's
+        `memberId`, the others equal the credential's; a connection edit can neither
+        set nor erase them (see `updateConnection`). `credentialFingerprint`
+        is server-written too and names the sign-in the connection holds.
+        `disconnectLinkedIn` removes `expiresAt`, `scopes` and
+        `credentialFingerprint`. Never carries the access token.
+      properties:
+        userId:
+          type: string
+          minLength: 1
+          maxLength: 512
+          x-id-format: external
+          pattern: "^urn:li:person:.+$"
+          description: >-
+            The member URN, `urn:li:person:` followed by the credential's
+            `memberId`, the form `DestinationConnectionMetadata.userId` takes
+            for LinkedIn. The browser-session `linkedin` connection records
+            its own form of the account id, so a consumer must not match the
+            two connections by `userId`.
+        memberName:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: The member's name as LinkedIn gave it.
+        expiresAt:
+          $ref: "#/components/schemas/SignInExpiresAt"
+          description: When the stored access token stops working.
+        scopes:
+          type: array
+          minItems: 1
+          description: The scopes LinkedIn granted.
+          items:
+            type: string
+            minLength: 1
+        credentialFingerprint:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: >-
+            The `fingerprint` of the stored credential (see
+            `Credential.fingerprint`): an opaque marker of the sign-in the
+            connection holds, changed every time `handleLinkedInCallback`
+            stores a token and absent while the connection is `disconnected`.
+            Send it back as `expectedFingerprint` on `disconnectLinkedIn` so
+            the call ends this sign-in and no later one. Clients compare it
+            for equality only and never interpret it. Not a secret: it gives
+            no access to the token.
+    LinkedInDisconnectPayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        The optional body of `disconnectLinkedIn`. It names the sign-in the
+        caller means to end, so a call that arrives late, such as a retry
+        after a lost reply, cannot end a sign-in the person made since.
+      properties:
+        expectedFingerprint:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: >-
+            The `metadata.credentialFingerprint` of the connection as the
+            caller last read it. When supplied, the disconnect applies only
+            while the stored credential's fingerprint still matches; a
+            `connected` connection whose fingerprint differs is refused with
+            a 409 and nothing changes. A connection that is already
+            `disconnected` answers `200` whatever the value. Omit it to end
+            whatever sign-in the connection holds.
+          x-order: 1

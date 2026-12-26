@@ -101,6 +101,27 @@ const (
 	N1 GDriveCallbackLandingGdriveConnected = "1"
 )
 
+// Defines values for LinkedInCallbackError.
+const (
+	LinkedInCallbackErrorAccountIdentity          LinkedInCallbackError = "account-identity"
+	LinkedInCallbackErrorAuthorizationFailed      LinkedInCallbackError = "authorization-failed"
+	LinkedInCallbackErrorAuthorizationStale       LinkedInCallbackError = "authorization-stale"
+	LinkedInCallbackErrorAuthorizationUnavailable LinkedInCallbackError = "authorization-unavailable"
+	LinkedInCallbackErrorConnectionFailed         LinkedInCallbackError = "connection-failed"
+	LinkedInCallbackErrorOrganizationUnresolved   LinkedInCallbackError = "organization-unresolved"
+	LinkedInCallbackErrorPostingAccessNotGranted  LinkedInCallbackError = "posting-access-not-granted"
+)
+
+// Defines values for LinkedInCallbackLandingKind.
+const (
+	Linkedin LinkedInCallbackLandingKind = "linkedin"
+)
+
+// Defines values for LinkedInCallbackLandingLinkedinConnected.
+const (
+	LinkedInCallbackLandingConnectedTrue LinkedInCallbackLandingLinkedinConnected = "1"
+)
+
 // Defines values for PlatformSessionIdentity.
 const (
 	PlatformSessionIdentityDrift   PlatformSessionIdentity = "drift"
@@ -774,6 +795,73 @@ type K8sContextPage struct {
 	TotalCount int `json:"totalCount" yaml:"totalCount"`
 }
 
+// LinkedInCallbackError The `linkedinError` reason on the return path when a LinkedIn authorization attempt does not store a connection.
+type LinkedInCallbackError string
+
+// LinkedInCallbackLanding Query keys that `startLinkedInAuthorization` and `handleLinkedInCallback` add to the return path. The path keeps its own query, except that these outcome keys are replaced. Every outcome sets `kind`. Success also sets `connectionId` and `linkedinConnected=1`. Failure also sets `linkedinError`.
+type LinkedInCallbackLanding struct {
+	// Kind Always `linkedin`, the connection kind the outcome belongs to.
+	Kind *LinkedInCallbackLandingKind `json:"kind,omitempty" yaml:"kind,omitempty"`
+
+	// ConnectionID The stored connection id. Present only with `linkedinConnected=1`.
+	ConnectionID *uuid.UUID `json:"connectionId,omitempty" yaml:"connectionId,omitempty"`
+
+	// LinkedinConnected Set to `1` when a LinkedIn connection was stored.
+	LinkedinConnected *LinkedInCallbackLandingLinkedinConnected `json:"linkedinConnected,omitempty" yaml:"linkedinConnected,omitempty"`
+
+	// LinkedinError The `linkedinError` reason on the return path when a LinkedIn authorization attempt does not store a connection.
+	LinkedinError *LinkedInCallbackError `json:"linkedinError,omitempty" yaml:"linkedinError,omitempty"`
+}
+
+// LinkedInCallbackLandingKind Always `linkedin`, the connection kind the outcome belongs to.
+type LinkedInCallbackLandingKind string
+
+// LinkedInCallbackLandingLinkedinConnected Set to `1` when a LinkedIn connection was stored.
+type LinkedInCallbackLandingLinkedinConnected string
+
+// LinkedInConnectionMetadata The known keys of `metadata` on a `linkedin` connection of sub-type `oauth`, as Meshery Cloud writes them: the part of the credential a client may read without the token, so it can name the account and warn before the token lapses. `userId`, `memberName`, `expiresAt` and `scopes` are server-written: `userId` is the URN of the credential's `memberId`, the others equal the credential's; a connection edit can neither set nor erase them (see `updateConnection`). `credentialFingerprint` is server-written too and names the sign-in the connection holds. `disconnectLinkedIn` removes `expiresAt`, `scopes` and `credentialFingerprint`. Never carries the access token.
+type LinkedInConnectionMetadata struct {
+	// CredentialFingerprint The `fingerprint` of the stored credential (see `Credential.fingerprint`): an opaque marker of the sign-in the connection holds, changed every time `handleLinkedInCallback` stores a token and absent while the connection is `disconnected`. Send it back as `expectedFingerprint` on `disconnectLinkedIn` so the call ends this sign-in and no later one. Clients compare it for equality only and never interpret it. Not a secret: it gives no access to the token.
+	CredentialFingerprint *string `json:"credentialFingerprint,omitempty" yaml:"credentialFingerprint,omitempty"`
+
+	// ExpiresAt When the sign-in a connection holds ends, as the client that recorded it last read it. For an OAuth sign-in it is the access token's expiry; for a browser session it is the earliest expiry among the login cookies in the Chrome profile that holds the session. A property of this type is absent when the expiry is unknown. A time in the past means the sign-in has ended and the account is signed out; a reader that needs the current state reads the sign-in again.
+	ExpiresAt *SignInExpiresAt `json:"expiresAt,omitempty" yaml:"expiresAt,omitempty"`
+
+	// MemberName The member's name as LinkedIn gave it.
+	MemberName *string `json:"memberName,omitempty" yaml:"memberName,omitempty"`
+
+	// Scopes The scopes LinkedIn granted.
+	Scopes *[]string `json:"scopes,omitempty" yaml:"scopes,omitempty"`
+
+	// UserId The member URN, `urn:li:person:` followed by the credential's `memberId`, the form `DestinationConnectionMetadata.userId` takes for LinkedIn. The browser-session `linkedin` connection records its own form of the account id, so a consumer must not match the two connections by `userId`.
+	UserId               *string                `json:"userId,omitempty" yaml:"userId,omitempty"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
+}
+
+// LinkedInCredential The secret of the credential a `linkedin` connection of sub-type `oauth` references through `credentialId`: what `handleLinkedInCallback` stores and what a signed-in client reads with `getCredentialById` under that route's own rules. LinkedIn issues no refresh token to this application, so the token lasts until `expiresAt` (about 60 days) and the person connects again after it. `disconnectLinkedIn` deletes the credential. The token never appears in the connection's `metadata` (see `LinkedInConnectionMetadata`) or in any other response.
+type LinkedInCredential struct {
+	// AccessToken LinkedIn's bearer access token for the member. A secret; never log, show or store it outside the credential.
+	AccessToken string `json:"accessToken" yaml:"accessToken"`
+
+	// ExpiresAt When `accessToken` stops working, LinkedIn's `expires_in` added to the time it was issued.
+	ExpiresAt time.Time `json:"expiresAt" yaml:"expiresAt"`
+
+	// Scopes The scopes LinkedIn granted, which may be fewer than were requested. Posting needs `w_member_social`.
+	Scopes []string `json:"scopes" yaml:"scopes"`
+
+	// MemberId LinkedIn's durable identifier for the member (the OpenID `sub`), the part of the member URN after `urn:li:person:`.
+	MemberId string `json:"memberId" yaml:"memberId"`
+
+	// MemberName The member's name as LinkedIn gave it at connection time.
+	MemberName string `json:"memberName" yaml:"memberName"`
+}
+
+// LinkedInDisconnectPayload The optional body of `disconnectLinkedIn`. It names the sign-in the caller means to end, so a call that arrives late, such as a retry after a lost reply, cannot end a sign-in the person made since.
+type LinkedInDisconnectPayload struct {
+	// ExpectedFingerprint The `metadata.credentialFingerprint` of the connection as the caller last read it. When supplied, the disconnect applies only while the stored credential's fingerprint still matches; a `connected` connection whose fingerprint differs is refused with a 409 and nothing changes. A connection that is already `disconnected` answers `200` whatever the value. Omit it to end whatever sign-in the connection holds.
+	ExpectedFingerprint *string `json:"expectedFingerprint,omitempty" yaml:"expectedFingerprint,omitempty"`
+}
+
 // MesheryCompatibility Meshery version compatibility check
 type MesheryCompatibility struct {
 	// CheckCompatibility Whether to check compatibility
@@ -974,6 +1062,18 @@ type InstallationId = DesktopInstallationId
 // Limit defines model for limit.
 type Limit = int
 
+// LinkedinCode defines model for linkedinCode.
+type LinkedinCode = string
+
+// LinkedinProviderError defines model for linkedinProviderError.
+type LinkedinProviderError = string
+
+// LinkedinReturnTo defines model for linkedinReturnTo.
+type LinkedinReturnTo = string
+
+// LinkedinState defines model for linkedinState.
+type LinkedinState = string
+
 // MesheryServerId defines model for mesheryServerId.
 type MesheryServerId = uuid.UUID
 
@@ -1003,6 +1103,9 @@ type CoreMeshkitError409 = core.MeshkitError
 
 // CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError429 = core.MeshkitError
+
+// CoreMeshkitError502 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError502 = core.MeshkitError
 
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
 type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError
@@ -1105,8 +1208,142 @@ func (a DestinationConnectionMetadata) MarshalJSON() ([]byte, error) {
 	return json.Marshal(object)
 }
 
+// Getter for additional properties for LinkedInConnectionMetadata. Returns the specified
+// element and whether it was found
+func (a LinkedInConnectionMetadata) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for LinkedInConnectionMetadata
+func (a *LinkedInConnectionMetadata) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for LinkedInConnectionMetadata to handle AdditionalProperties
+func (a *LinkedInConnectionMetadata) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["credentialFingerprint"]; found {
+		err = json.Unmarshal(raw, &a.CredentialFingerprint)
+		if err != nil {
+			return fmt.Errorf("error reading 'credentialFingerprint': %w", err)
+		}
+		delete(object, "credentialFingerprint")
+	}
+
+	if raw, found := object["expiresAt"]; found {
+		err = json.Unmarshal(raw, &a.ExpiresAt)
+		if err != nil {
+			return fmt.Errorf("error reading 'expiresAt': %w", err)
+		}
+		delete(object, "expiresAt")
+	}
+
+	if raw, found := object["memberName"]; found {
+		err = json.Unmarshal(raw, &a.MemberName)
+		if err != nil {
+			return fmt.Errorf("error reading 'memberName': %w", err)
+		}
+		delete(object, "memberName")
+	}
+
+	if raw, found := object["scopes"]; found {
+		err = json.Unmarshal(raw, &a.Scopes)
+		if err != nil {
+			return fmt.Errorf("error reading 'scopes': %w", err)
+		}
+		delete(object, "scopes")
+	}
+
+	if raw, found := object["userId"]; found {
+		err = json.Unmarshal(raw, &a.UserId)
+		if err != nil {
+			return fmt.Errorf("error reading 'userId': %w", err)
+		}
+		delete(object, "userId")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for LinkedInConnectionMetadata to handle AdditionalProperties
+func (a LinkedInConnectionMetadata) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.CredentialFingerprint != nil {
+		object["credentialFingerprint"], err = json.Marshal(a.CredentialFingerprint)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'credentialFingerprint': %w", err)
+		}
+	}
+
+	if a.ExpiresAt != nil {
+		object["expiresAt"], err = json.Marshal(a.ExpiresAt)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'expiresAt': %w", err)
+		}
+	}
+
+	if a.MemberName != nil {
+		object["memberName"], err = json.Marshal(a.MemberName)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'memberName': %w", err)
+		}
+	}
+
+	if a.Scopes != nil {
+		object["scopes"], err = json.Marshal(a.Scopes)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'scopes': %w", err)
+		}
+	}
+
+	if a.UserId != nil {
+		object["userId"], err = json.Marshal(a.UserId)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'userId': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a DestinationConnectionMetadata) MarshalYAML() (interface{}, error) {
 	type yamlFields DestinationConnectionMetadata
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a LinkedInConnectionMetadata) MarshalYAML() (interface{}, error) {
+	type yamlFields LinkedInConnectionMetadata
 	return additionalprops.MarshalYAML(yamlFields(a))
 }
