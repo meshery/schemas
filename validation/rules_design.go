@@ -1088,4 +1088,3 @@ func (c *paramDescriptionCheck) check(ref *openapi3.ParameterRef, label string) 
 	c.out = append(c.out, Violation{File: c.filePath, Message: msg,
 		Severity: classifyDesignIssue(c.opts), RuleNumber: 51})
 }
-

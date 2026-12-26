@@ -97,7 +97,7 @@ Every other existing error response kept its plain-text body in that migration; 
 name a MeshKit refusal by its meaning, never by its numeric `code`: codes
 are the emitting service's internal allocation and are renumbered.
 
-Rule 54 of `make audit-schemas-gate` reports a `4xx` or `5xx` response that does not use `MeshkitError`. The response must be one of the shared `MeshkitError<status>` responses, or declare a body schema that is `MeshkitError` or extends it with `allOf`. The rule is advisory. The error responses that still answer with a plain-text body or another shape are listed in the [advisory baseline](schema-tooling.md#advisory-baseline), so a new response that does not use `MeshkitError` is what fails the gate. Move a construct's responses to `MeshkitError` in a small pull request and remove its entries from the baseline.
+Rule 54 of `make audit-schemas-gate` reports a `4xx` or `5xx` response that does not use `MeshkitError`. The response must declare a body schema that is `MeshkitError` or extends it with `allOf` (for example, by referencing one of the shared `MeshkitError<status>` responses); the `$ref` name alone is not enough. The rule is advisory (blocking under `--strict-consistency`). The error responses that still answer with a plain-text body or another shape are listed in the [advisory baseline](schema-tooling.md#advisory-baseline), so a new response that does not use `MeshkitError` is what fails the gate. Move a construct's responses to `MeshkitError` in a small pull request and remove its entries from the baseline.
 
 The `401` of a Meshery Cloud operation follows the server, not the construct. Cloud's
 authentication middleware answers a missing or refused sign-in with the MeshKit body, so an
