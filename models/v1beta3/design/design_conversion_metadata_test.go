@@ -78,7 +78,19 @@ func TestConvertFromPreservesExistingMetadata(t *testing.T) {
 		if err := dest.ConvertTo(legacy); err != nil {
 			t.Fatal(err)
 		}
+		if len(legacy.Services) != 1 {
+			t.Fatalf("exported %d services, want 1", len(legacy.Services))
+		}
 		for _, converted := range legacy.Services {
+			if converted.Name != "nginx" || converted.Namespace != "web" {
+				t.Fatalf("exported name and namespace = %q, %q, want nginx, web", converted.Name, converted.Namespace)
+			}
+			if want := map[string]string{"app": "nginx", "existing": "keep", "override": "service"}; !reflect.DeepEqual(converted.Labels, want) {
+				t.Errorf("exported labels = %#v, want %#v", converted.Labels, want)
+			}
+			if want := map[string]string{"owner": "platform", "existing": "keep"}; !reflect.DeepEqual(converted.Annotations, want) {
+				t.Errorf("exported annotations = %#v, want %#v", converted.Annotations, want)
+			}
 			wantMetadata := map[string]interface{}{"name": "nginx", "finalizers": []interface{}{"example.com/cleanup"}}
 			if !reflect.DeepEqual(converted.Settings["metadata"], wantMetadata) {
 				t.Fatalf("round-trip metadata = %#v, want %#v", converted.Settings["metadata"], wantMetadata)
@@ -151,6 +163,34 @@ func TestConvertFromPreservesSettingsOnlyMetadata(t *testing.T) {
 	}
 }
 
+func TestConvertFromValidatesMergedMetadata(t *testing.T) {
+	source := &v1alpha2.PatternFile{Services: map[string]*v1alpha2.Service{
+		"nginx": {
+			Namespace:   "web",
+			Labels:      map[string]string{"app": "nginx"},
+			Annotations: map[string]string{"owner": "platform"},
+			Settings: map[string]interface{}{"metadata": map[string]interface{}{
+				"labels":      map[string]interface{}{"app": 1, "tier": "frontend"},
+				"annotations": map[string]interface{}{"owner": nil, "team": "infra"},
+				"namespace":   1,
+			}},
+			Traits: map[string]interface{}{"meshmap": map[string]interface{}{}},
+		},
+	}}
+	var dest PatternFile
+	if err := dest.ConvertFrom(source); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]interface{}{
+		"labels":      map[string]interface{}{"app": "nginx", "tier": "frontend"},
+		"annotations": map[string]interface{}{"owner": "platform", "team": "infra"},
+		"namespace":   "web",
+	}
+	if got := dest.Components[0].Configuration["metadata"]; !reflect.DeepEqual(got, want) {
+		t.Fatalf("merged metadata = %#v, want %#v", got, want)
+	}
+}
+
 func TestConvertFromRejectsInvalidMetadata(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -158,8 +198,8 @@ func TestConvertFromRejectsInvalidMetadata(t *testing.T) {
 		wantErr  string
 	}{
 		{"non-map metadata", "invalid", "unable to extract service settings metadata"},
-		{"non-string label", map[string]interface{}{"labels": map[string]interface{}{"app": 1}}, "unable to extract service settings metadata.labels"},
-		{"non-string annotation", map[string]interface{}{"annotations": map[string]interface{}{"owner": nil}}, "unable to extract service settings metadata.annotations"},
+		{"retained non-string label", map[string]interface{}{"labels": map[string]interface{}{"app": 1, "tier": 2}}, "unable to extract service settings metadata.labels"},
+		{"retained non-string annotation", map[string]interface{}{"annotations": map[string]interface{}{"owner": nil, "team": nil}}, "unable to extract service settings metadata.annotations"},
 		{"non-map labels", map[string]interface{}{"labels": "invalid"}, "unable to extract service settings metadata.labels"},
 		{"non-map annotations", map[string]interface{}{"annotations": []string{"invalid"}}, "unable to extract service settings metadata.annotations"},
 		{"non-string namespace", map[string]interface{}{"namespace": 1}, "unable to extract service settings metadata.namespace"},

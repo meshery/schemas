@@ -289,7 +289,7 @@ func (p *PatternFile) convertFromSettings(cmp *component.ComponentDefinition, se
 	// Legacy service fields override matching keys while retaining other
 	// configuration metadata. Keep merged maps in the JSON-decoded shape.
 	for key, values := range map[string]map[string]string{"labels": service.Labels, "annotations": service.Annotations} {
-		existing, err := toStringMap(metadata[key])
+		existing, err := toStringMap(metadata[key], values)
 		if err != nil {
 			return errors.Wrapf(err, "unable to extract service settings metadata.%s", key)
 		}
@@ -327,13 +327,13 @@ func (p *PatternFile) convertToSettings(service *v1alpha2.Service, cmp *componen
 	}
 
 	labels := _configurationMetadata["labels"]
-	_labels, err := toStringMap(labels)
+	_labels, err := toStringMap(labels, nil)
 	if err != nil {
 		return errors.Wrapf(err, "unable to extract metdata.labels")
 	}
 
 	annotations := _configurationMetadata["annotations"]
-	_annotations, err := toStringMap(annotations)
+	_annotations, err := toStringMap(annotations, nil)
 	if err != nil {
 		return errors.Wrapf(err, "unable to extract metdata.annotations")
 	}
@@ -374,16 +374,17 @@ func castIfPresent[T any](value interface{}) (T, error) {
 	return utils.Cast[T](value)
 }
 
-// toStringMap converts value to a map[string]string. It also accepts the
-// map[string]interface{} produced by decoding JSON, provided every value is a
-// string. An absent (nil) value yields a nil map.
-func toStringMap(value interface{}) (map[string]string, error) {
+// toStringMap reads typed and decoded maps. An absent value yields a nil map.
+func toStringMap(value interface{}, overrides map[string]string) (map[string]string, error) {
 	generic, ok := value.(map[string]interface{})
 	if !ok {
 		return castIfPresent[map[string]string](value)
 	}
 	result := make(map[string]string, len(generic))
 	for key, item := range generic {
+		if _, replaced := overrides[key]; replaced {
+			continue
+		}
 		str, ok := item.(string)
 		if !ok {
 			return nil, errors.Errorf("value of %q is not a string", key)
