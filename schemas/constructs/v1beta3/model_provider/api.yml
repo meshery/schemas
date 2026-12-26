@@ -99,8 +99,16 @@ paths:
         stored credentials. The organization's identity providers and mail relay
         are kept elsewhere and are not touched. Deleting when there is no
         environment also answers `204`.
+
+        Send `environmentId`, the environment the person agreed to delete, so
+        that a repeated request cannot delete one created since. When the
+        organization's environment is another one, the answer is `409` and
+        nothing is deleted. When there is no environment, the answer stays
+        `204` even with `environmentId`, so repeating a delete that already
+        succeeded remains idempotent.
       parameters:
         - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/environmentId"
       responses:
         "204":
           description: The organization has no model-provider environment.
@@ -112,6 +120,8 @@ paths:
           $ref: "#/components/responses/MeshkitError403"
         "404":
           $ref: "#/components/responses/MeshkitError404"
+        "409":
+          $ref: "#/components/responses/EnvironmentChanged409"
         "500":
           $ref: "#/components/responses/MeshkitError500"
   /api/orgs/{orgId}/environments/model-provider/connections:
@@ -403,6 +413,14 @@ components:
       $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError404
     MeshkitError500:
       $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError500
+    EnvironmentChanged409:
+      description: >-
+        The organization's model-provider environment is not the one named in
+        `environmentId`. Nothing was deleted.
+      content:
+        application/json:
+          schema:
+            $ref: ../../v1beta2/core/api.yml#/components/schemas/MeshkitError
     NameConflict409:
       description: >-
         A live connection of the organization already has this name, compared
@@ -458,6 +476,16 @@ components:
       in: path
       description: Organization ID
       required: true
+      schema:
+        $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    environmentId:
+      name: environmentId
+      in: query
+      description: >-
+        ID of the model-provider environment to delete. When the organization's
+        live environment is another one, the answer is `409` and nothing is
+        deleted. When there is no live environment, the answer is `204`.
+      required: false
       schema:
         $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
     connectionId:
