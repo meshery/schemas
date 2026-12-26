@@ -1772,7 +1772,7 @@ const MetricDefinitionSchema: Record<string, unknown> = {
       },
       "StorageLimitData": {
         "type": "string",
-        "description": "What a storage limit bounds: the numbers of `metric_daily`, `activities`, `activity_readings` and `metric_rollups` of the subject, so the sums computed from them go with them (`figures`), or the text of a post kept in an activity's `title` (`postText`).",
+        "description": "What a storage limit bounds: the numbers of `metric_daily`, `activities`, `activity_readings` and `metric_rollups` of the subject, so the sums computed from them go with them (`figures`), or the text of a post kept in an activity's `title` (`postText`). A rollup or an activity's `latestValues` carries no source column, so it counts as read from a source when any row it is computed from carries it; the daily deletion recomputes it from the rows that remain.",
         "enum": [
           "figures",
           "postText"
@@ -1920,7 +1920,7 @@ const MetricDefinitionSchema: Record<string, unknown> = {
           },
           "exportable": {
             "type": "boolean",
-            "description": "Whether `listAnalyticsTakeOut` may return the covered rows. False where the platform lets the data be shown only inside Blowhorn: the take-out leaves out the rows of a subject, platform and source the limit names, and so do reports. See docs/analytics-history-contract.md."
+            "description": "Whether `listAnalyticsTakeOut` may return the covered rows. False where the platform lets the data be shown only inside Blowhorn: the take-out leaves out the rows of a subject, platform and source the limit names, and so do reports. A rollup or an activity's `latestValues` counts as read from that source when any row it is computed from carries it, so the exclusion reaches it. See docs/analytics-history-contract.md."
           },
           "basis": {
             "type": "string",

@@ -325,7 +325,10 @@ Blowhorn (see [Take-out](#take-out)), and `basis` says whether the limit is the
 platform's term or the owner's choice. `Cutoff(now)` is the instant before
 which a daily deletion removes the covered data; months and years are calendar
 units. Where no row matches, no platform limit applies and the server's own
-rule on keeping does.
+rule on keeping does. `metric_rollups` and `activities` have no source column, so a
+rollup, or an activity's `latestValues`, counts as read from a source when any row it
+is computed from carries it: the daily deletion recomputes them from the rows that
+remain, and the take-out leaves such rows out.
 
 | Platform | Subject | Source | Data | Kept | Basis |
 | --- | --- | --- | --- | --- | --- |
@@ -381,7 +384,8 @@ for the organization, raw, on every plan, never windowed, except what a platform
 lets be shown only inside Blowhorn: a `StorageLimit` with `exportable` false
 (today a person's own LinkedIn figures from the API) names a platform, subject
 kind and source, and the take-out returns none of that subject's rows read from
-that source. Reports leave them out too. `table` (required)
+that source. A rollup or an activity counts as read from a source when any row
+it is computed from carries it. Reports leave them out too. `table` (required)
 picks one of `metricSubjects`, `metricDaily`, `activities`, `activityReadings`
 and `metricRollups`; the answer carries that table's array and the others are
 absent. Rows come in the order of the table's key and `nextCursor` pages by that

@@ -29,7 +29,7 @@ export interface paths {
          *     is false (a person's own LinkedIn figures from the API) names the
          *     platform, subject kind and source, and the take-out returns none of
          *     that subject's rows of `metricDaily`, `activities`, `activityReadings`
-         *     and `metricRollups` read from that source. The figure catalog is not
+         *     and `metricRollups` read from that source. A rollup or an activity counts as read from a source when any row it is computed from carries it. The figure catalog is not
          *     organization data and is read with `listMetricDefinitions`. It is not an
          *     MCP tool. Authorization: View Ledger Entries (Workflow Management /
          *     Ledgers) in the session organization.
