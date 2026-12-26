@@ -350,7 +350,7 @@ const ViewSchema: Record<string, unknown> = {
         "$id": "https://schemas.meshery.io/view.yaml",
         "$schema": "http://json-schema.org/draft-07/schema#",
         "title": "MesheryView",
-        "description": "A saved view with filters and metadata that defines a customized perspective of Meshery resources. Learn more at https://docs.meshery.io/concepts/logical/views",
+        "description": "A saved view with filters and metadata that defines a customized perspective of Meshery resources. Learn more at https://docs.layer5.io/kanvas/operator/views/",
         "additionalProperties": false,
         "type": "object",
         "example": {
@@ -1714,7 +1714,7 @@ const ViewSchema: Record<string, unknown> = {
                   "$id": "https://schemas.meshery.io/view.yaml",
                   "$schema": "http://json-schema.org/draft-07/schema#",
                   "title": "MesheryView",
-                  "description": "A saved view with filters and metadata that defines a customized perspective of Meshery resources. Learn more at https://docs.meshery.io/concepts/logical/views",
+                  "description": "A saved view with filters and metadata that defines a customized perspective of Meshery resources. Learn more at https://docs.layer5.io/kanvas/operator/views/",
                   "additionalProperties": false,
                   "type": "object",
                   "example": {
@@ -2824,7 +2824,7 @@ const ViewSchema: Record<string, unknown> = {
                   "$id": "https://schemas.meshery.io/view.yaml",
                   "$schema": "http://json-schema.org/draft-07/schema#",
                   "title": "MesheryView",
-                  "description": "A saved view with filters and metadata that defines a customized perspective of Meshery resources. Learn more at https://docs.meshery.io/concepts/logical/views",
+                  "description": "A saved view with filters and metadata that defines a customized perspective of Meshery resources. Learn more at https://docs.layer5.io/kanvas/operator/views/",
                   "additionalProperties": false,
                   "type": "object",
                   "example": {
@@ -3330,7 +3330,7 @@ const ViewSchema: Record<string, unknown> = {
                   "$id": "https://schemas.meshery.io/view.yaml",
                   "$schema": "http://json-schema.org/draft-07/schema#",
                   "title": "MesheryView",
-                  "description": "A saved view with filters and metadata that defines a customized perspective of Meshery resources. Learn more at https://docs.meshery.io/concepts/logical/views",
+                  "description": "A saved view with filters and metadata that defines a customized perspective of Meshery resources. Learn more at https://docs.layer5.io/kanvas/operator/views/",
                   "additionalProperties": false,
                   "type": "object",
                   "example": {

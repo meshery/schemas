@@ -122,7 +122,7 @@ export interface components {
     schemas: {
         /**
          * PerformanceProfile
-         * @description A performance profile captures the configuration for a load test run by Meshery against one or more service-mesh endpoints. Profiles are owned by a user and can optionally be associated with a recurring schedule. Learn more at https://docs.meshery.io/tasks/performance-management
+         * @description A performance profile captures the configuration for a load test run by Meshery against one or more service-mesh endpoints. Profiles are owned by a user and can optionally be associated with a recurring schedule. Learn more at https://docs.meshery.io/guides/performance-management/
          */
         PerformanceProfile: {
             /**
