@@ -1,0 +1,70 @@
+package connection
+
+import (
+	"reflect"
+	"testing"
+)
+
+// Intent (the LinkedIn schemas goal): startLinkedInAuthorization requests the
+// union of the grants a profile turned on, never more. The permission sets are
+// typed here from LinkedIn's names, not read from the helper.
+func TestLinkedInPermissionsForIsTheUnionOfTheGrants(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		grants []LinkedInGrant
+		want   []string
+	}{
+		{"posting alone", []LinkedInGrant{LinkedInGrantPosting},
+			[]string{"openid", "profile", "w_member_social"}},
+		{"own figures alone adds no posting permission", []LinkedInGrant{LinkedInGrantOwnFigures},
+			[]string{"openid", "profile", "r_member_postAnalytics", "r_member_profileAnalytics"}},
+		{"pages alone", []LinkedInGrant{LinkedInGrantPages},
+			[]string{"openid", "profile", "r_organization_admin", "r_organization_followers", "r_organization_social"}},
+		{"posting and own figures", []LinkedInGrant{LinkedInGrantOwnFigures, LinkedInGrantPosting},
+			[]string{"openid", "profile", "r_member_postAnalytics", "r_member_profileAnalytics", "w_member_social"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := LinkedInPermissionsFor(c.grants)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, c.want) {
+				t.Errorf("permissions = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// The three refusals are the ones the operation reports as grants-invalid.
+func TestLinkedInPermissionsForRefusesInvalidGrantLists(t *testing.T) {
+	for name, grants := range map[string][]LinkedInGrant{
+		"empty":    nil,
+		"repeated": {LinkedInGrantPosting, LinkedInGrantPosting},
+		"unknown":  {LinkedInGrantPosting, "admin"},
+	} {
+		if got, err := LinkedInPermissionsFor(grants); err == nil {
+			t.Errorf("%s list was accepted: %v", name, got)
+		}
+	}
+}
+
+// No permission may belong to two grants, so a union never has to choose and a
+// grant never widens another.
+func TestLinkedInGrantsShareNoPermission(t *testing.T) {
+	owner := map[string]LinkedInGrant{}
+	for _, g := range []LinkedInGrant{LinkedInGrantPosting, LinkedInGrantOwnFigures, LinkedInGrantPages} {
+		permissions := g.Permissions()
+		if len(permissions) == 0 {
+			t.Errorf("grant %s owns no permission", g)
+		}
+		for _, p := range permissions {
+			if other, ok := owner[p]; ok {
+				t.Errorf("permission %s belongs to %s and %s", p, other, g)
+			}
+			owner[p] = g
+		}
+	}
+	if LinkedInGrant("admin").Permissions() != nil {
+		t.Error("a value that is not a grant must own no permission")
+	}
+}

@@ -19,13 +19,16 @@ func TestLinkedInStorageLimits(t *testing.T) {
 		source MetricSource
 		data   StorageLimitData
 	}
+	// A person's own LinkedIn figures may be shown only inside Blowhorn, so
+	// only that row is left out of the take-out.
 	want := map[key]struct {
-		amount int
-		unit   StorageLimitUnit
+		amount     int
+		unit       StorageLimitUnit
+		exportable bool
 	}{
-		{MetricSubjectKindPage, MetricSourceApi, StorageLimitDataFigures}:    {1, StorageLimitUnitYears},
-		{MetricSubjectKindPage, MetricSourceApi, StorageLimitDataPostText}:   {6, StorageLimitUnitMonths},
-		{MetricSubjectKindProfile, MetricSourceApi, StorageLimitDataFigures}: {48, StorageLimitUnitHours},
+		{MetricSubjectKindPage, MetricSourceApi, StorageLimitDataFigures}:    {1, StorageLimitUnitYears, true},
+		{MetricSubjectKindPage, MetricSourceApi, StorageLimitDataPostText}:   {6, StorageLimitUnitMonths, true},
+		{MetricSubjectKindProfile, MetricSourceApi, StorageLimitDataFigures}: {48, StorageLimitUnitHours, false},
 	}
 	got := map[key]StorageLimit{}
 	for _, l := range limits {
@@ -43,8 +46,8 @@ func TestLinkedInStorageLimits(t *testing.T) {
 			t.Errorf("no LinkedIn limit for %+v", k)
 			continue
 		}
-		if l.Amount != w.amount || l.Unit != w.unit {
-			t.Errorf("LinkedIn %+v limit = %d %s, want %d %s", k, l.Amount, l.Unit, w.amount, w.unit)
+		if l.Amount != w.amount || l.Unit != w.unit || l.Exportable != w.exportable {
+			t.Errorf("LinkedIn %+v limit = %d %s exportable %v, want %d %s exportable %v", k, l.Amount, l.Unit, l.Exportable, w.amount, w.unit, w.exportable)
 		}
 	}
 }

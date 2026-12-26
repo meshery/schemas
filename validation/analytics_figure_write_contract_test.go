@@ -179,7 +179,7 @@ func TestFigureWriteExamplesCarryEveryFigureAndPassTheCatalogCheck(t *testing.T)
 			daily:    []string{"followers", "impressions", "pageViews", "premiumButtonClicks", "uniqueVisitors"},
 			readings: []string{"clicks", "impressions", "likes", "uniqueImpressions"},
 		},
-		"linkedinProfile": {daily: []string{"impressions", "profileViewsFromPosts", "reach"}},
+		"linkedinProfile": {daily: []string{"clicks", "impressions", "profileViewsFromPosts", "reach", "sends"}},
 	}
 	bothKinds := map[string]bool{"instagramAccount": true, "blueskyPost": true}
 

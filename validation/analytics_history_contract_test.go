@@ -308,6 +308,42 @@ func TestMetricCatalogRowsAreValidAndUnique(t *testing.T) {
 	}
 }
 
+// Intent (review of the LinkedIn schemas change): a storage limit is data, so
+// each row must be a valid StorageLimit and the key must be unique, or an
+// unknown platform, source or unit decodes silently.
+func TestStorageLimitRowsAreValidAndUnique(t *testing.T) {
+	spec := mustLoadAPISpec(t, analyticsHistoryRoot+"/metric_definition/api.yml")
+	schema := spec.Components.Schemas["StorageLimit"].Value
+	rows, err := metric_definition.StorageLimits()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) == 0 {
+		t.Fatal("there are no storage limits")
+	}
+	seen := map[string]bool{}
+	for _, r := range rows {
+		id := strings.Join([]string{string(r.Platform), string(r.SubjectKind), string(r.Source), string(r.Data)}, "/")
+		if seen[id] {
+			t.Errorf("%s has two rows", id)
+		}
+		seen[id] = true
+		if err := schema.VisitJSON(encodeWithEachLibrary(t, r)); err != nil {
+			t.Errorf("%s: %v", id, err)
+		}
+	}
+	for name, bad := range map[string]map[string]any{
+		"an unknown source":  {"platform": "linkedin", "subjectKind": "page", "source": "scrape", "data": "figures", "amount": 1, "unit": "years", "exportable": true, "basis": "x"},
+		"an amount below 1":  {"platform": "linkedin", "subjectKind": "page", "source": "api", "data": "figures", "amount": 0, "unit": "years", "exportable": true, "basis": "x"},
+		"an unknown unit":    {"platform": "linkedin", "subjectKind": "page", "source": "api", "data": "figures", "amount": 1, "unit": "weeks", "exportable": true, "basis": "x"},
+		"no exportable mark": {"platform": "linkedin", "subjectKind": "page", "source": "api", "data": "figures", "amount": 1, "unit": "years", "basis": "x"},
+	} {
+		if err := schema.VisitJSON(bad); err == nil {
+			t.Errorf("the schema accepts a row with %s", name)
+		}
+	}
+}
+
 func snakeCase(name string) string {
 	var b strings.Builder
 	prev := rune(0)

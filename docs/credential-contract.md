@@ -59,6 +59,10 @@ to a provider through a connection kind's own flow. Its `type` is a value of
 A connection kind whose sign-in flow stores a credential adds its type to that
 enum in the change that declares the flow.
 
+A `linkedin-oauth` credential is read without its `refreshToken` and
+`refreshTokenExpiresAt` by every read, `getCredentialById` included; only the
+server uses them.
+
 The connection's operations keep the connection, its account details and its
 `credentialId` in step with the provider. The generic credential operations
 could change the credential behind them, so they leave a managed credential

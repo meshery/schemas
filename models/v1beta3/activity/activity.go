@@ -67,7 +67,7 @@ type Activity struct {
 	PlatformRef string `db:"platform_ref" json:"platformRef" yaml:"platformRef"`
 
 	// PlatformRefAliases Other identifiers of the same post on its platform, each in the form of `platformRef`, so a post one platform names two ways is one row found by either. A LinkedIn post holds its `urn:li:activity:<id>` address as `platformRef` and its `urn:li:share:<id>` or `urn:li:ugcPost:<id>` address here. Never repeats `platformRef`. Empty when the post has no other address.
-	PlatformRefAliases []string `db:"platform_ref_aliases" json:"platformRefAliases,omitempty" yaml:"platformRefAliases,omitempty"`
+	PlatformRefAliases core.StringSlice `db:"platform_ref_aliases" json:"platformRefAliases,omitempty" yaml:"platformRefAliases,omitempty"`
 
 	// Kind What the activity is. A message is a `post`; a published release of a repository is a `release`.
 	Kind ActivityKind `db:"kind" json:"kind" yaml:"kind"`

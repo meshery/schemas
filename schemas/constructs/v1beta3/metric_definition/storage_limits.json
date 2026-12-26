@@ -1,5 +1,5 @@
 [
-  {"platform": "linkedin", "subjectKind": "page", "source": "api", "data": "figures", "amount": 1, "unit": "years", "basis": "LinkedIn's Community Management API terms allow page reporting data to be kept for one year."},
-  {"platform": "linkedin", "subjectKind": "page", "source": "api", "data": "postText", "amount": 6, "unit": "months", "basis": "LinkedIn's Community Management API terms allow the text of page posts to be kept for six months."},
-  {"platform": "linkedin", "subjectKind": "profile", "source": "api", "data": "figures", "amount": 48, "unit": "hours", "basis": "LinkedIn's member social activity terms give 48 hours; the owner chose 48 hours and a read on each run, with no history of Blowhorn's own for people's LinkedIn figures."}
+  {"platform": "linkedin", "subjectKind": "page", "source": "api", "data": "figures", "exportable": true, "amount": 1, "unit": "years", "basis": "LinkedIn's Community Management API terms allow page reporting data to be kept for one year."},
+  {"platform": "linkedin", "subjectKind": "page", "source": "api", "data": "postText", "exportable": true, "amount": 6, "unit": "months", "basis": "LinkedIn's Community Management API terms allow the text of page posts to be kept for six months."},
+  {"platform": "linkedin", "subjectKind": "profile", "source": "api", "data": "figures", "exportable": false, "amount": 48, "unit": "hours", "basis": "LinkedIn's member social activity terms give 48 hours; the owner chose 48 hours and a read on each run, with no history of Blowhorn's own for people's LinkedIn figures."}
 ]
