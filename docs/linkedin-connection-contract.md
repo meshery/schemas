@@ -71,6 +71,7 @@ single-use state bound to user, organization and host; sealed same-site
   the token stayed stored and the grant stayed live at LinkedIn, with no
   connection left to disconnect. A `disconnected` connection and the
   `registered` placeholder hold no credential and are deleted as any other.
+  Cloud owes this with the sign-in operations (layer5io/meshery-cloud#6862).
 
 ## What consumers must enforce
 

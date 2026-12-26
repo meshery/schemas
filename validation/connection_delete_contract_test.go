@@ -27,6 +27,7 @@ func TestConnectionDeleteEndsTheSignInThatStoredItsCredential(t *testing.T) {
 		"A connection whose sign-in flow stored its credential is never deleted from under that sign-in",
 		"the delete first ends the sign-in, then removes the connection and its credential together",
 		"a connection whose `credentialId` names a managed credential (`ManagedCredentialType` in the v1beta2 `credential` construct) and a `linkedin` connection of sub-type `oauth`",
+		"Deleting a `gdrive` connection that holds a `gdrive-oauth` credential asks Google to revoke the grant when no other live connection holds that Google account, then deletes the connection and the credential",
 		"Deleting a `linkedin` connection of sub-type `oauth` whose status is `connected` does what `disconnectLinkedIn` does before the row goes",
 		"deletes the stored `LinkedInCredential` without waiting on LinkedIn, then deletes the connection and answers `204`",
 	} {

@@ -73,7 +73,7 @@ the connection and the credential together.
 | Connection | What `deleteConnection` does | Served by Cloud |
 | --- | --- | --- |
 | `gdrive` holding a `gdrive-oauth` credential | Asks Google to revoke the grant when no other live connection holds that Google account, then deletes the connection and the credential. This is how a Drive connection is disconnected. When Google cannot be reached or refuses, `502` (MeshKit error body) and both stay. | Yes |
-| `linkedin` of sub-type `oauth`, `connected` | Does what `disconnectLinkedIn` does (asks LinkedIn to revoke, deletes the credential without waiting on LinkedIn), then deletes the connection: `204`. | Not yet: Cloud does not serve the LinkedIn sign-in operations |
+| `linkedin` of sub-type `oauth`, `connected` | Does what `disconnectLinkedIn` does (asks LinkedIn to revoke, deletes the credential without waiting on LinkedIn), then deletes the connection: `204`. | Not yet: Cloud does not serve the LinkedIn sign-in operations (layer5io/meshery-cloud#6862) |
 | Any other connection | Deleted as before. A credential that is not managed stays, as it may serve other connections. | Yes |
 
 A connection kind whose sign-in flow stores a credential states its own row in
@@ -116,8 +116,10 @@ None of the consumers lives in this repository.
   above (layer5io/meshery-cloud#6856).
 - **Cloud server** ends the sign-in on `deleteConnection` as the table above
   says: it does so for Drive today and owes it for LinkedIn when it serves the
-  LinkedIn sign-in operations.
+  LinkedIn sign-in operations (layer5io/meshery-cloud#6862).
 - **Meshery server** also serves `deleteConnection` and must relay Cloud's
-  `502` for a Drive delete Google did not confirm, not map it to a `500`.
+  `502` for a Drive delete Google did not confirm. It does not yet: its delete
+  handler answers `500` for any provider refusal other than a `404`
+  (meshery/meshery#27043).
 - **Clients** read `ManagedCredentialType` to hide edit, delete and transfer
   for a managed credential and send the person to the connection instead.

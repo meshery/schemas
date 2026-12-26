@@ -400,7 +400,8 @@ paths:
         When Google cannot be reached, or answers anything other than success
         or a token it has already forgotten, the call answers a `502` MeshKit
         error and the connection and its credential stay, so the delete can
-        be repeated.
+        be repeated. Meshery Server does not relay that `502` yet: through it
+        the refusal reads as a `500` (meshery/meshery#27043).
 
 
         Deleting a `linkedin` connection of sub-type `oauth` whose status is
@@ -411,7 +412,7 @@ paths:
         `registered` placeholder `registerConnection` accepts, holds no
         credential and is deleted as any other connection. Meshery Cloud
         does not serve the LinkedIn sign-in operations yet; this rule is part
-        of serving them.
+        of serving them (layer5io/meshery-cloud#6862).
       parameters:
         - $ref: "#/components/parameters/connectionId"
       responses:
