@@ -274,7 +274,7 @@ func (p *PatternFile) convertFromSettings(component *component.ComponentDefiniti
 		metadata["namespace"] = service.Namespace
 	}
 
-	component.Configuration = service.Settings
+	component.Configuration = maps.Clone(service.Settings)
 	if component.Configuration == nil {
 		component.Configuration = make(map[string]interface{}, 0)
 	}

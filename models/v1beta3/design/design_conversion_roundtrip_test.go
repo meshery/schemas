@@ -198,3 +198,17 @@ func TestConvertFromLeavesSourceUnchanged(t *testing.T) {
 		}
 	}
 }
+
+func TestConvertFromLeavesSettingsUnchanged(t *testing.T) {
+	settings := map[string]interface{}{"metadata": map[string]interface{}{"name": "svc"}}
+	source := &v1alpha2.PatternFile{Services: map[string]*v1alpha2.Service{"svc": {Name: "svc", Settings: settings}}}
+
+	var got PatternFile
+	if err := got.ConvertFrom(source); err != nil {
+		t.Fatalf("ConvertFrom: %v", err)
+	}
+	metadata, ok := settings["metadata"].(map[string]interface{})
+	if !ok || metadata["name"] != "svc" {
+		t.Errorf("source settings changed: %#v", settings)
+	}
+}
