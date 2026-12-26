@@ -81,7 +81,16 @@ func (m *ComponentDefinition) UpdateStatus(db *database.Handler, status entity.E
 	return nil
 }
 
+// WriteComponentDefinition writes the component to componentDirPath as <Kind>.<fileType>.
+// It returns true, and writes nothing, when that file already exists.
+// `fileType` can be `yaml` or `json`; any other value returns an error.
 func (c ComponentDefinition) WriteComponentDefinition(componentDirPath string, fileType string) (bool, error) {
+	// Reject the format before touching the file system.
+	switch fileType {
+	case "json", "yaml":
+	default:
+		return false, fmt.Errorf("unsupported output format %q: expected \"json\" or \"yaml\"", fileType)
+	}
 	if c.Component.Kind == "" {
 		return false, nil
 	}
