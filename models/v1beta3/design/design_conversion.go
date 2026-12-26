@@ -32,6 +32,13 @@ type position struct {
 // ConvertTo converts the receiver PatternFile (v1beta3) into the legacy
 // v1alpha2 PatternFile wrapped by `pattern`. The receiver is the source and
 // `pattern` is the destination.
+// Its output can be passed to ConvertFrom directly or after JSON serialization.
+// Component metadata and model data are maps, the ID is a string, and integers
+// in those maps retain their precision on export. Position comes from styles,
+// falling back to additional metadata. Import preserves additional metadata and
+// leaves an absent position unset; it restores only the model name and does not
+// guarantee integer precision when decoding properties. These conversion rules
+// also apply to v1beta1 pattern.PatternFile.
 func (p *PatternFile) ConvertTo(pattern conversion.Hub) error {
 	patternFile, err := utils.Cast[*v1alpha2.PatternFile](pattern)
 	if err != nil {
@@ -78,7 +85,7 @@ func (p *PatternFile) ConvertTo(pattern conversion.Hub) error {
 
 // ConvertFrom converts the v1alpha2 PatternFile wrapped by `pattern` into
 // the receiver (v1beta3). `pattern` is the source and the receiver is the
-// destination.
+// destination. It does not mutate the source.
 func (p *PatternFile) ConvertFrom(pattern conversion.Hub) error {
 	patternFile, err := utils.Cast[*v1alpha2.PatternFile](pattern)
 	if err != nil {
@@ -186,10 +193,7 @@ func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, serv
 
 	pos, err := utils.MarshalAndUnmarshal[interface{}, *position](extensionsMetadata["position"])
 	if err == nil && pos != nil {
-		// Styles is *core.ComponentStyles on v1beta2 component; allocate it
-		// if absent so the position write does not panic (the v1beta1
-		// PatternFile.ConvertFrom this was ported from would nil-deref here
-		// when Styles was unset). Position is an anonymous struct within
+		// Position is an anonymous struct within
 		// core.ComponentStyles; we construct it with an identical field
 		// set (including struct tags) so the types match structurally.
 		if cmp.Styles == nil {
