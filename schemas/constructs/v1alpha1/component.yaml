@@ -1,6 +1,6 @@
 $id: ../component./definitions/json
 $schema: http://json-schema.org/draft-07/schema#
-description: Components are the atomic units for designing infrastructure. Learn more at https://docs.meshery.io/concepts/components
+description: Components are the atomic units for designing infrastructure. Learn more at https://docs.meshery.io/concepts/logical/components
 required:
   - apiVersion
   - kind
