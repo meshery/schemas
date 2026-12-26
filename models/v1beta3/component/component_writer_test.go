@@ -50,6 +50,10 @@ func TestWriteComponentDefinitionFormats(t *testing.T) {
 			if err := yaml.Unmarshal(data, &written); err != nil {
 				t.Fatal(err)
 			}
+			component, _ := written["component"].(map[string]any)
+			if component["kind"] != "Pod" {
+				t.Fatalf("component.kind = %v, want \"Pod\"", component["kind"])
+			}
 		})
 	}
 }
@@ -77,5 +81,30 @@ func TestWriteComponentDefinitionUnsupportedFormatWithExistingFile(t *testing.T)
 	}
 	if string(data) != "keep me" {
 		t.Fatalf("existing file was changed: %s", data)
+	}
+}
+
+// The format is validated before the empty Kind no-op, so a bad format is
+// reported even when there is nothing to write.
+func TestWriteComponentDefinitionEmptyKind(t *testing.T) {
+	for _, format := range []string{"json", "yaml", "yml"} {
+		t.Run(format, func(t *testing.T) {
+			dir := t.TempDir()
+
+			exists, err := ComponentDefinition{}.WriteComponentDefinition(dir, format)
+			if wantErr := format == "yml"; (err != nil) != wantErr {
+				t.Fatalf("error = %v, wantErr %v", err, wantErr)
+			}
+			if exists {
+				t.Error("exists = true for an empty Kind")
+			}
+			entries, err := os.ReadDir(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(entries) != 0 {
+				t.Fatalf("expected nothing to be written, got %d files", len(entries))
+			}
+		})
 	}
 }

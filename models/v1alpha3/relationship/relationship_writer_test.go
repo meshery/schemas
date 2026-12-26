@@ -50,6 +50,9 @@ func TestWriteRelationshipDefinitionFormats(t *testing.T) {
 			if err := yaml.Unmarshal(data, &written); err != nil {
 				t.Fatal(err)
 			}
+			if written["kind"] != "edge" {
+				t.Fatalf("kind = %v, want \"edge\"", written["kind"])
+			}
 		})
 	}
 }
