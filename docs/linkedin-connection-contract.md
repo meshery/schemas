@@ -83,4 +83,4 @@ single-use state bound to user, organization and host; sealed same-site
   that wants to keep the connection and its profile links calls
   `disconnectLinkedIn` instead.
 
-Pinned by `validation/linkedin_connection_contract_test.go`.
+Pinned by `validation/linkedin_connection_contract_test.go` and, for the `deleteConnection` rule, `validation/connection_delete_contract_test.go`.
