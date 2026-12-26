@@ -48,9 +48,15 @@ step 2 only narrows the window for a wasted exchange; it does not remove it.
 
 A managed credential is one Meshery Cloud writes itself when a person signs in
 to a provider through a connection kind's own flow. Its `type` is a value of
-`ManagedCredentialType`. Today that is `gdrive-oauth`, the Google Drive tokens
-of a `gdrive` connection. A connection kind whose sign-in flow stores a
-credential adds its type to that enum in the change that declares the flow.
+`ManagedCredentialType`:
+
+| Type | Credential | Connection | Cloud refuses it on save, update and delete |
+| --- | --- | --- | --- |
+| `gdrive-oauth` | The Google Drive tokens | `gdrive` | Yes |
+| `linkedin-oauth` | `LinkedInCredential` ([LinkedIn connection contract](linkedin-connection-contract.md)) | `linkedin`, sub-type `oauth` | Not yet (layer5io/meshery-cloud#6856) |
+
+A connection kind whose sign-in flow stores a credential adds its type to that
+enum in the change that declares the flow.
 
 The connection's operations keep the connection, its account details and its
 `credentialId` in step with the provider. The generic credential operations
@@ -59,9 +65,9 @@ alone:
 
 | Operation | What it does with a managed credential | Served by Cloud |
 | --- | --- | --- |
-| `saveUserCredential` | `409` (`ManagedCredentialConflict`) when the submitted `type` is managed; nothing is stored. | Yes |
-| `updateUserCredential` | `409` (`CredentialUpdateConflict`, MeshKit error body) when the stored or the submitted `type` is managed, with or without `expectedFingerprint`; nothing changes, so the secret cannot be replaced in place and no credential can be turned into a managed one. | Yes |
-| `deleteUserCredential` | `409` (`ManagedCredentialConflict`); the credential stays. Disconnecting the connection removes it, ends the grant at the provider and settles the connection's status. | Yes |
+| `saveUserCredential` | `409` (`ManagedCredentialConflict`) when the submitted `type` is managed; nothing is stored. | For `gdrive-oauth` |
+| `updateUserCredential` | `409` (`CredentialUpdateConflict`, MeshKit error body) when the stored or the submitted `type` is managed, with or without `expectedFingerprint`; nothing changes, so the secret cannot be replaced in place and no credential can be turned into a managed one. | For `gdrive-oauth` |
+| `deleteUserCredential` | `409` (`ManagedCredentialConflict`); the credential stays. Disconnecting the connection removes it, ends the grant at the provider and settles the connection's status. | For `gdrive-oauth` |
 | `getUserCredentials` | Lists the credential without its `secret`. | Not yet (layer5io/meshery-cloud#6856) |
 | `transferCredentialOwnership` | `409` (`ManagedCredentialConflict`); the owner stays the owner of the connection. | Not yet: Cloud does not serve this operation (layer5io/meshery-cloud#6856) |
 
@@ -97,8 +103,10 @@ None of the consumers lives in this repository.
   one. It does not yet: its save, update and delete handlers answer `500` for
   any refusal from the provider other than a `404`, so a managed refusal
   through Meshery server reads as a `500` until it does.
-- **Cloud server** refuses a managed credential on save, update and delete
-  with a MeshKit `409`, and owes the list omission and the transfer rules
-  above (layer5io/meshery-cloud#6856).
+- **Cloud server** refuses a `gdrive-oauth` credential on save, update and
+  delete with a MeshKit `409`, and owes the same refusals for `linkedin-oauth`,
+  the list omission and the transfer rules above
+  (layer5io/meshery-cloud#6856). Its LinkedIn sign-in, not yet built, must
+  store the credential under type `linkedin-oauth`.
 - **Clients** read `ManagedCredentialType` to hide edit, delete and transfer
   for a managed credential and send the person to the connection instead.

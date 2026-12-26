@@ -2,9 +2,11 @@ package validation
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode"
 )
 
 const credentialSpec = "schemas/constructs/v1beta2/credential/api.yml"
@@ -151,4 +153,94 @@ func TestManagedCredentialIsRefusedOnDelete(t *testing.T) {
 	if got := flatDescription(del); !strings.Contains(got, want) {
 		t.Errorf("deleteUserCredential must state %q; description is %q", want, got)
 	}
+}
+
+// linkedinCredentialType is the type Meshery Cloud's LinkedIn sign-in must
+// store its LinkedInCredential under.
+const linkedinCredentialType = "linkedin-oauth"
+
+// Intent: the LinkedIn sign-in credential is a managed credential, so the
+// managed credential rules cover it and the LinkedIn contract points at them.
+func TestLinkedInCredentialIsManaged(t *testing.T) {
+	root := repoRootDir(t)
+	doc := loadOpenAPIDocument(t, filepath.Join(root, credentialSpec))
+	managed := mustLookup(t, doc, "components", "schemas", "ManagedCredentialType")
+	values, _ := mustValue(managed, "enum").([]any)
+	names, _ := mustValue(managed, "x-enum-varnames").([]any)
+	if len(names) != len(values) {
+		t.Fatalf("ManagedCredentialType has %d values and %d x-enum-varnames", len(values), len(names))
+	}
+	index := -1
+	for i, v := range values {
+		if v == linkedinCredentialType {
+			index = i
+		}
+	}
+	if index < 0 {
+		t.Fatalf("ManagedCredentialType enum = %v, want it to list %q", values, linkedinCredentialType)
+	}
+	// Downstream Go reads the value through this constant name.
+	if names[index] != "ManagedCredentialTypeLinkedInOAuth" {
+		t.Errorf("x-enum-varnames for %q = %v, want ManagedCredentialTypeLinkedInOAuth", linkedinCredentialType, names[index])
+	}
+	// Cloud's refusal checks only the Drive type today
+	// (docs/schema-review-checklist.md, common mistake 33).
+	wantServed := "Meshery Cloud refuses only `gdrive-oauth` on save, update and delete today; refusing `linkedin-oauth` there is planned and not yet served (layer5io/meshery-cloud#6856)."
+	if got := flatDescription(managed); !strings.Contains(got, wantServed) {
+		t.Errorf("ManagedCredentialType must state %q; description is %q", wantServed, got)
+	}
+
+	connection := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta3/connection/api.yml"))
+	credential := mustLookup(t, connection, "components", "schemas", "LinkedInCredential")
+	wantType := "The credential's `type` is `" + linkedinCredentialType + "`, a v1beta2 `ManagedCredentialType`"
+	if got := flatDescription(credential); !strings.Contains(got, wantType) {
+		t.Errorf("LinkedInCredential must state %q; description is %q", wantType, got)
+	}
+
+	linkedinDoc := readDoc(t, filepath.Join(root, "docs/linkedin-connection-contract.md"))
+	link := "](credential-contract.md#managed-credentials)"
+	if !strings.Contains(linkedinDoc, link) {
+		t.Errorf("docs/linkedin-connection-contract.md must link the managed rules with %q", link)
+	}
+	wantDocType := "The credential's `type` is `" + linkedinCredentialType + "`, a `ManagedCredentialType`"
+	if !strings.Contains(strings.Join(strings.Fields(linkedinDoc), " "), wantDocType) {
+		t.Errorf("docs/linkedin-connection-contract.md must state %q", wantDocType)
+	}
+	credentialDoc := readDoc(t, filepath.Join(root, "docs/credential-contract.md"))
+	if !hasHeadingAnchor(credentialDoc, "managed-credentials") {
+		t.Error("docs/credential-contract.md has no heading with anchor managed-credentials, so the LinkedIn contract's link is broken")
+	}
+}
+
+func readDoc(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+	return string(b)
+}
+
+// hasHeadingAnchor reports whether a Markdown heading renders to anchor on
+// GitHub: lower case, spaces to hyphens, other punctuation dropped.
+func hasHeadingAnchor(markdown, anchor string) bool {
+	for _, line := range strings.Split(markdown, "\n") {
+		if !strings.HasPrefix(line, "#") {
+			continue
+		}
+		title := strings.TrimSpace(strings.TrimLeft(line, "#"))
+		var slug strings.Builder
+		for _, r := range strings.ToLower(title) {
+			switch {
+			case r == ' ' || r == '-':
+				slug.WriteRune('-')
+			case r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r):
+				slug.WriteRune(r)
+			}
+		}
+		if slug.String() == anchor {
+			return true
+		}
+	}
+	return false
 }
