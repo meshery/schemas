@@ -72,7 +72,8 @@ of the sign-in the connection holds, which gives no access to the token.
 LinkedIn offers no PKCE. When it issues a refresh token the credential also
 keeps `refreshToken` and `refreshTokenExpiresAt`; the server alone uses them
 and no read returns either, `getCredentialById` included, and no other schema
-declares them. The access token lasts about 60 days. After `expiresAt` the
+declares them. A refresh rewrites the credential, so its `fingerprint` changes and the
+server writes the new value to `metadata.credentialFingerprint` in the same step. The access token lasts about 60 days. After `expiresAt` the
 server refreshes it when it holds a usable refresh token; otherwise, or when
 LinkedIn refuses it, the person connects again. A client that needs a token
 past `expiresAt` must not fall back to another route on its own: it asks the
@@ -160,7 +161,7 @@ new sign-in. A caller prevents it by saying which sign-in it means.
 
 | Field | Where | Meaning |
 | --- | --- | --- |
-| `LinkedInConnectionMetadata.credentialFingerprint` | every read of the connection | The stored credential's `fingerprint`. Server-written; `handleLinkedInCallback` changes it every time it stores a token, `disconnectLinkedIn` removes it, and `updateConnection` can neither set nor erase it. Compare for equality only. |
+| `LinkedInConnectionMetadata.credentialFingerprint` | every read of the connection | The stored credential's `fingerprint`. Server-written; `handleLinkedInCallback` changes it every time it stores a token and a server refresh changes it with the rewritten credential, `disconnectLinkedIn` removes it, and `updateConnection` can neither set nor erase it. Compare for equality only. |
 | `LinkedInDisconnectPayload.expectedFingerprint` | optional `disconnectLinkedIn` body | The `credentialFingerprint` the caller last read. |
 
 What `disconnectLinkedIn` answers:
@@ -173,8 +174,9 @@ What `disconnectLinkedIn` answers:
 | either | omitted, or no body | `200`; ends whatever sign-in is held, as before the field existed |
 | either | a body that is not a valid `LinkedInDisconnectPayload`: empty or over 255 characters, or an unknown key | `400`; nothing changes. It is never read as an omitted field, which would make the call unscoped |
 
-On `409` the caller reads the connection again: it holds a sign-in the caller
-has not seen, and ending it is a new decision for the person, not a retry.
+On `409` the caller reads the connection again: the credential changed after the
+caller read it, either a sign-in the caller has not seen or a server refresh. Ending
+it is a new decision, not a retry.
 
 A client reads the connection, keeps `metadata.credentialFingerprint`, and sends
 it on the disconnect and on every retry of that disconnect. It never reads a
@@ -200,6 +202,8 @@ Meshery Cloud does not serve the scoped call yet (tracking: meshery/schemas#1607
   `expectedFingerprint` with the stored credential in the same transaction that
   deletes the credential, so a sign-in that lands between the comparison and
   the delete cannot be ended.
+- A server that refreshes the token writes the new `credentialFingerprint` with the
+  rewritten credential; a scoped disconnect read before the refresh answers `409`.
 - A client that retries a disconnect sends the `expectedFingerprint` of its
   first attempt.
 

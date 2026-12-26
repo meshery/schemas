@@ -406,7 +406,7 @@ func TestLinkedInDisconnectIsScopedToItsSignIn(t *testing.T) {
 	desc, _ := mustValue(disconnect, "description").(string)
 	desc = strings.Join(strings.Fields(desc), " ")
 	for _, sentence := range []string{
-		"when the connection is `connected` and its stored credential's fingerprint differs, the person connected again after the caller read it, so the call is refused with a 409 MeshKit error and changes nothing: no revocation is asked of LinkedIn, the credential is kept and the status stays `connected`",
+		"when the connection is `connected` and its stored credential's fingerprint differs, the credential was rewritten after the caller read it (the person connected again, or the server refreshed the token), so the call is refused with a 409 MeshKit error and changes nothing: no revocation is asked of LinkedIn, the credential is kept and the status stays `connected`",
 		"finds the connection `disconnected` and answers `200`, whatever fingerprint it carries",
 		"Without `expectedFingerprint`, or with no body, the call ends whatever sign-in the connection holds when it arrives",
 		"A body that is not a valid `LinkedInDisconnectPayload` (an empty or over-long `expectedFingerprint`, or an unknown key) is refused with `400` and changes nothing: it is never read as a call that omitted the field",
