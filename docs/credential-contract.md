@@ -106,7 +106,7 @@ None of the consumers lives in this repository.
 - **Cloud server** refuses a `gdrive-oauth` credential on save, update and
   delete with a MeshKit `409`, and owes the same refusals for `linkedin-oauth`,
   the list omission and the transfer rules above
-  (layer5io/meshery-cloud#6856). Its LinkedIn sign-in stores the credential
-  under type `linkedin-oauth`.
+  (layer5io/meshery-cloud#6856). Its LinkedIn sign-in, not yet built, must
+  store the credential under type `linkedin-oauth`.
 - **Clients** read `ManagedCredentialType` to hide edit, delete and transfer
   for a managed credential and send the person to the connection instead.
