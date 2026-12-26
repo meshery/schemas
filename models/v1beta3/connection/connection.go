@@ -13,6 +13,7 @@ import (
 	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	modelv1beta1 "github.com/meshery/schemas/models/v1beta1/model"
 	environmentv1beta3 "github.com/meshery/schemas/models/v1beta3/environment"
+	platformv1beta3 "github.com/meshery/schemas/models/v1beta3/platform"
 )
 
 // Defines values for ChromeProfileMappingReportState.
@@ -101,6 +102,34 @@ const (
 	N1 GDriveCallbackLandingGdriveConnected = "1"
 )
 
+// Defines values for HeldSignInCallbackError.
+const (
+	HeldSignInCallbackErrorAccountIdentity          HeldSignInCallbackError = "account-identity"
+	HeldSignInCallbackErrorAuthorizationFailed      HeldSignInCallbackError = "authorization-failed"
+	HeldSignInCallbackErrorAuthorizationStale       HeldSignInCallbackError = "authorization-stale"
+	HeldSignInCallbackErrorAuthorizationUnavailable HeldSignInCallbackError = "authorization-unavailable"
+	HeldSignInCallbackErrorConnectionFailed         HeldSignInCallbackError = "connection-failed"
+	HeldSignInCallbackErrorOrganizationUnresolved   HeldSignInCallbackError = "organization-unresolved"
+	HeldSignInCallbackErrorScopesNotGranted         HeldSignInCallbackError = "scopes-not-granted"
+)
+
+// Defines values for HeldSignInCallbackLandingSignInConnected.
+const (
+	HeldSignInCallbackLandingConnectedTrue HeldSignInCallbackLandingSignInConnected = "1"
+)
+
+// Defines values for HeldSignInDisconnectedReason.
+const (
+	HeldSignInDisconnectedReasonConsentLapsed HeldSignInDisconnectedReason = "consent-lapsed"
+	HeldSignInDisconnectedReasonRevoked       HeldSignInDisconnectedReason = "revoked"
+)
+
+// Defines values for HeldSignInStateStatus.
+const (
+	HeldSignInStateStatusConnected    HeldSignInStateStatus = "connected"
+	HeldSignInStateStatusDisconnected HeldSignInStateStatus = "disconnected"
+)
+
 // Defines values for LinkedInCallbackError.
 const (
 	LinkedInCallbackErrorAccountIdentity          LinkedInCallbackError = "account-identity"
@@ -135,6 +164,12 @@ const (
 	PlatformSessionStateSignedIn  PlatformSessionState = "signed_in"
 	PlatformSessionStateSignedOut PlatformSessionState = "signed_out"
 	PlatformSessionStateUnknown   PlatformSessionState = "unknown"
+)
+
+// Defines values for YouTubeReadOnlyScope.
+const (
+	YouTubeReadOnlyScopeYouTubeReadonly     YouTubeReadOnlyScope = "https://www.googleapis.com/auth/youtube.readonly"
+	YouTubeReadOnlyScopeYtAnalyticsReadonly YouTubeReadOnlyScope = "https://www.googleapis.com/auth/yt-analytics.readonly"
 )
 
 // ChromeProfileDirectory Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.
@@ -732,6 +767,144 @@ type GDriveCallbackLandingKind string
 // GDriveCallbackLandingGdriveConnected Set to `1` when a Google Drive connection was stored.
 type GDriveCallbackLandingGdriveConnected string
 
+// HeldSignInAccessToken A short-lived access token for one profile's channel, handed to the caller by `createYouTubeAccessToken`. It is not the refresh token and no response carries the refresh token. Keep it in memory only and never log it.
+type HeldSignInAccessToken struct {
+	// AccessToken The bearer access token. A secret; never log, show or store it.
+	AccessToken string `json:"accessToken" yaml:"accessToken"`
+
+	// ExpiresAt When `accessToken` stops working, at most one hour after it was issued.
+	ExpiresAt time.Time `json:"expiresAt" yaml:"expiresAt"`
+
+	// Scopes The scopes the token carries, only the read-only scopes.
+	Scopes []YouTubeReadOnlyScope `json:"scopes" yaml:"scopes"`
+
+	// Account The provider account a held sign-in covers: for YouTube, the channel the person chose at consent.
+	Account HeldSignInAccount `json:"account" yaml:"account"`
+}
+
+// HeldSignInAccessTokenPayload The body of `createYouTubeAccessToken`.
+type HeldSignInAccessTokenPayload struct {
+	// ProfileID The profile whose channel the token is for. It must be a live profile of the acting organization linked to the connection.
+	ProfileID uuid.UUID `json:"profileId" yaml:"profileId"`
+}
+
+// HeldSignInAccount The provider account a held sign-in covers: for YouTube, the channel the person chose at consent.
+type HeldSignInAccount struct {
+	// ID The provider's durable identifier for the account (a YouTube channel id).
+	ID string `json:"id" yaml:"id"`
+
+	// Name The account's name as the provider gave it at connection time (a channel title).
+	Name string `json:"name" yaml:"name"`
+}
+
+// HeldSignInCallbackError The `signInError` reason on the return path when an account-held sign-in attempt does not store a connection.
+type HeldSignInCallbackError string
+
+// HeldSignInCallbackLanding Query keys that `startYouTubeAuthorization` and `handleYouTubeCallback` add to the return path. The path keeps its own query, except that these outcome keys are replaced. Every outcome sets `kind`, the connection kind the outcome belongs to. Success also sets `connectionId` and `signInConnected=1`. Failure also sets `signInError`.
+type HeldSignInCallbackLanding struct {
+	// Kind The canonical name of a platform that content is published to, read
+	// from or scheduled on, lower case, spelled one way. The
+	// destination connection kind, the entitlement platforms and the mention alias
+	// platform are this value itself. Every
+	// other platform list names a subset of these values plus only the extras
+	// its own description names: `twitter` on a content item is read as `x`,
+	// `hacker-news` on an event is `hn`, a schedule's `all`
+	// means every platform, and a social link's `company` and `personal` are
+	// websites, not platforms. validation/platform_contract_test.go fails when
+	// any of those lists gains a value that is neither a Platform value nor a
+	// listed extra, so a new platform is added here first.
+	Kind *platformv1beta3.Platform `json:"kind,omitempty" yaml:"kind,omitempty"`
+
+	// ConnectionID The stored connection id. Present only with `signInConnected=1`.
+	ConnectionID *uuid.UUID `json:"connectionId,omitempty" yaml:"connectionId,omitempty"`
+
+	// SignInConnected Set to `1` when the sign-in was stored.
+	SignInConnected *HeldSignInCallbackLandingSignInConnected `json:"signInConnected,omitempty" yaml:"signInConnected,omitempty"`
+
+	// SignInError The `signInError` reason on the return path when an account-held sign-in attempt does not store a connection.
+	SignInError *HeldSignInCallbackError `json:"signInError,omitempty" yaml:"signInError,omitempty"`
+}
+
+// HeldSignInCallbackLandingSignInConnected Set to `1` when the sign-in was stored.
+type HeldSignInCallbackLandingSignInConnected string
+
+// HeldSignInConnectionMetadata The known keys of `metadata` on a `youtube` connection of sub-type `oauth`, as Meshery Cloud writes them: the part of the sign-in a client may read without any token. `accountId`, `accountName`, `scopes` and `consentCheckedAt` are server-written: a connection edit can neither set nor erase them (see `updateConnection`). Never carries the refresh token, an access token or the client secret.
+type HeldSignInConnectionMetadata struct {
+	// AccountId The credential's `account.id`, a YouTube channel id.
+	AccountId *string `json:"accountId,omitempty" yaml:"accountId,omitempty"`
+
+	// AccountName The credential's `account.name`, a channel title.
+	AccountName *string `json:"accountName,omitempty" yaml:"accountName,omitempty"`
+
+	// ConsentCheckedAt When the server last checked with Google that the consent still holds.
+	ConsentCheckedAt *time.Time `json:"consentCheckedAt,omitempty" yaml:"consentCheckedAt,omitempty"`
+
+	// Scopes The scopes Google granted.
+	Scopes               *[]YouTubeReadOnlyScope `json:"scopes,omitempty" yaml:"scopes,omitempty"`
+	AdditionalProperties map[string]interface{}  `json:"-" yaml:",inline"`
+}
+
+// HeldSignInCredential The secret of the credential an account-held sign-in stores, of type `youtube-oauth` (`ManagedCredentialType`). Only the account service reads or writes it. It is never part of a response: no operation returns it, `getCredentialById` answers `404` for it and the credential list omits its `secret`. The client secret of the Blowhorn-owned application is configuration of the account service and is not stored here either.
+type HeldSignInCredential struct {
+	// RefreshToken The provider's refresh token. A secret; it never leaves the account service.
+	RefreshToken string `json:"refreshToken" yaml:"refreshToken"`
+
+	// Scopes The scopes the provider granted, which are both read-only scopes or the sign-in is not stored.
+	Scopes []YouTubeReadOnlyScope `json:"scopes" yaml:"scopes"`
+
+	// Account The provider account a held sign-in covers: for YouTube, the channel the person chose at consent.
+	Account HeldSignInAccount `json:"account" yaml:"account"`
+
+	// GrantedAt When the person gave consent.
+	GrantedAt time.Time `json:"grantedAt" yaml:"grantedAt"`
+
+	// ConsentCheckedAt When the server last checked with the provider that the consent still holds.
+	ConsentCheckedAt time.Time `json:"consentCheckedAt" yaml:"consentCheckedAt"`
+}
+
+// HeldSignInDisconnectedReason Why an account-held sign-in is `disconnected`: `revoked` when the person revoked it, `consent-lapsed` when a consent check or a token request found the provider no longer honors it.
+type HeldSignInDisconnectedReason string
+
+// HeldSignInState The state of an account-held sign-in as `getYouTubeSignIn` reads it. It carries no token and no secret of any kind.
+type HeldSignInState struct {
+	// ConnectionID The connection the sign-in belongs to.
+	ConnectionID uuid.UUID `json:"connectionId" yaml:"connectionId"`
+
+	// Kind The canonical name of a platform that content is published to, read
+	// from or scheduled on, lower case, spelled one way. The
+	// destination connection kind, the entitlement platforms and the mention alias
+	// platform are this value itself. Every
+	// other platform list names a subset of these values plus only the extras
+	// its own description names: `twitter` on a content item is read as `x`,
+	// `hacker-news` on an event is `hn`, a schedule's `all`
+	// means every platform, and a social link's `company` and `personal` are
+	// websites, not platforms. validation/platform_contract_test.go fails when
+	// any of those lists gains a value that is neither a Platform value nor a
+	// listed extra, so a new platform is added here first.
+	Kind platformv1beta3.Platform `json:"kind" yaml:"kind"`
+
+	// Status The connection's status, `connected` or `disconnected`.
+	Status HeldSignInStateStatus `json:"status" yaml:"status"`
+
+	// DisconnectedReason Why an account-held sign-in is `disconnected`: `revoked` when the person revoked it, `consent-lapsed` when a consent check or a token request found the provider no longer honors it.
+	DisconnectedReason *HeldSignInDisconnectedReason `json:"disconnectedReason,omitempty" yaml:"disconnectedReason,omitempty"`
+
+	// Account The provider account a held sign-in covers: for YouTube, the channel the person chose at consent.
+	Account *HeldSignInAccount `json:"account,omitempty" yaml:"account,omitempty"`
+
+	// Scopes The scopes Google granted. Empty once the sign-in is `disconnected`.
+	Scopes []YouTubeReadOnlyScope `json:"scopes,omitempty" yaml:"scopes,omitempty"`
+
+	// GrantedAt When the person gave consent. Absent once the sign-in is `disconnected`.
+	GrantedAt *time.Time `json:"grantedAt,omitempty" yaml:"grantedAt,omitempty"`
+
+	// ConsentCheckedAt When the server last checked with Google that the consent still holds. Absent once the sign-in is `disconnected`.
+	ConsentCheckedAt *time.Time `json:"consentCheckedAt,omitempty" yaml:"consentCheckedAt,omitempty"`
+}
+
+// HeldSignInStateStatus The connection's status, `connected` or `disconnected`.
+type HeldSignInStateStatus string
+
 // K8sContext Kubernetes-specific authentication context projected from a kubernetes connection and its credential. Connection metadata supplies the context identity (id, name, server, version, deployment type, instance and server IDs); the credential secret supplies the auth and cluster material. This is a response projection, not a stored table row.
 type K8sContext struct {
 	// Auth Authentication material for the context (token or kubeconfig reference), sourced from the connection's credential secret.
@@ -1014,6 +1187,9 @@ type PlatformSessionsReport struct {
 // SignInExpiresAt When the sign-in a connection holds ends, as the client that recorded it last read it. For an OAuth sign-in it is the access token's expiry; for a browser session it is the earliest expiry among the login cookies in the Chrome profile that holds the session. A property of this type is absent when the expiry is unknown. A time in the past means the sign-in has ended and the account is signed out; a reader that needs the current state reads the sign-in again.
 type SignInExpiresAt = time.Time
 
+// YouTubeReadOnlyScope The only Google scopes the Blowhorn-owned application requests: `youtube.readonly` (channel and video figures) and `yt-analytics.readonly` (YouTube Analytics reports). Neither lets the application change anything on the channel, so uploads stay on a Google client the person registered themselves.
+type YouTubeReadOnlyScope string
+
 // ConnectionDefinitionId defines model for connectionDefinitionId.
 type ConnectionDefinitionId = uuid.UUID
 
@@ -1082,6 +1258,18 @@ type PageSize = int
 
 // Search defines model for search.
 type Search = string
+
+// SignInCode defines model for signInCode.
+type SignInCode = string
+
+// SignInProviderError defines model for signInProviderError.
+type SignInProviderError = string
+
+// SignInReturnTo defines model for signInReturnTo.
+type SignInReturnTo = string
+
+// SignInState defines model for signInState.
+type SignInState = string
 
 // CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError401 = core.MeshkitError
@@ -1184,6 +1372,119 @@ func (a DestinationConnectionMetadata) MarshalJSON() ([]byte, error) {
 		object["userId"], err = json.Marshal(a.UserId)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'userId': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
+// Getter for additional properties for HeldSignInConnectionMetadata. Returns the specified
+// element and whether it was found
+func (a HeldSignInConnectionMetadata) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for HeldSignInConnectionMetadata
+func (a *HeldSignInConnectionMetadata) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for HeldSignInConnectionMetadata to handle AdditionalProperties
+func (a *HeldSignInConnectionMetadata) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["accountId"]; found {
+		err = json.Unmarshal(raw, &a.AccountId)
+		if err != nil {
+			return fmt.Errorf("error reading 'accountId': %w", err)
+		}
+		delete(object, "accountId")
+	}
+
+	if raw, found := object["accountName"]; found {
+		err = json.Unmarshal(raw, &a.AccountName)
+		if err != nil {
+			return fmt.Errorf("error reading 'accountName': %w", err)
+		}
+		delete(object, "accountName")
+	}
+
+	if raw, found := object["consentCheckedAt"]; found {
+		err = json.Unmarshal(raw, &a.ConsentCheckedAt)
+		if err != nil {
+			return fmt.Errorf("error reading 'consentCheckedAt': %w", err)
+		}
+		delete(object, "consentCheckedAt")
+	}
+
+	if raw, found := object["scopes"]; found {
+		err = json.Unmarshal(raw, &a.Scopes)
+		if err != nil {
+			return fmt.Errorf("error reading 'scopes': %w", err)
+		}
+		delete(object, "scopes")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for HeldSignInConnectionMetadata to handle AdditionalProperties
+func (a HeldSignInConnectionMetadata) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.AccountId != nil {
+		object["accountId"], err = json.Marshal(a.AccountId)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'accountId': %w", err)
+		}
+	}
+
+	if a.AccountName != nil {
+		object["accountName"], err = json.Marshal(a.AccountName)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'accountName': %w", err)
+		}
+	}
+
+	if a.ConsentCheckedAt != nil {
+		object["consentCheckedAt"], err = json.Marshal(a.ConsentCheckedAt)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'consentCheckedAt': %w", err)
+		}
+	}
+
+	if a.Scopes != nil {
+		object["scopes"], err = json.Marshal(a.Scopes)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'scopes': %w", err)
 		}
 	}
 
@@ -1312,6 +1613,12 @@ func (a LinkedInConnectionMetadata) MarshalJSON() ([]byte, error) {
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a DestinationConnectionMetadata) MarshalYAML() (interface{}, error) {
 	type yamlFields DestinationConnectionMetadata
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a HeldSignInConnectionMetadata) MarshalYAML() (interface{}, error) {
+	type yamlFields HeldSignInConnectionMetadata
 	return additionalprops.MarshalYAML(yamlFields(a))
 }
 

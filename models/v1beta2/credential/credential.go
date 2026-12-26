@@ -11,7 +11,8 @@ import (
 
 // Defines values for ManagedCredentialType.
 const (
-	ManagedCredentialTypeGDriveOAuth ManagedCredentialType = "gdrive-oauth"
+	ManagedCredentialTypeGDriveOAuth  ManagedCredentialType = "gdrive-oauth"
+	ManagedCredentialTypeYouTubeOAuth ManagedCredentialType = "youtube-oauth"
 )
 
 // Credential Meshery Credentials store sensitive information such as API keys, tokens, and passwords used by connections to external systems.
@@ -86,7 +87,7 @@ type CredentialPayload struct {
 	ExpectedFingerprint *string `json:"expectedFingerprint,omitempty" yaml:"expectedFingerprint,omitempty"`
 }
 
-// ManagedCredentialType The credential types Meshery Cloud reserves for credentials it writes itself through a connection kind's sign-in flow. A credential of one of these types is a managed credential: `saveUserCredential`, `updateUserCredential` and `deleteUserCredential` refuse it with a 409. Planned and not yet served (layer5io/meshery-cloud#6856): `transferCredentialOwnership` refuses it with a 409 and `getUserCredentials` returns it without its `secret`. `gdrive-oauth` holds the Google Drive tokens of a `gdrive` connection. A connection kind whose sign-in flow stores a credential adds its type here.
+// ManagedCredentialType The credential types Meshery Cloud reserves for credentials it writes itself through a connection kind's sign-in flow. A credential of one of these types is a managed credential: `saveUserCredential`, `updateUserCredential` and `deleteUserCredential` refuse it with a 409. Planned and not yet served (layer5io/meshery-cloud#6856): `transferCredentialOwnership` refuses it with a 409 and `getUserCredentials` returns it without its `secret`. `gdrive-oauth` holds the Google Drive tokens of a `gdrive` connection. `youtube-oauth` holds the account-held YouTube sign-in of a `youtube` connection of sub-type `oauth` (`HeldSignInCredential` in `v1beta3/connection`): its refresh token never leaves the account service, so `getCredentialById` answers `404` for it, no operation returns its `secret`, and `saveUserCredential` and `updateUserCredential` cannot write one. A connection kind whose sign-in flow stores a credential adds its type here.
 type ManagedCredentialType string
 
 // CredentialId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.

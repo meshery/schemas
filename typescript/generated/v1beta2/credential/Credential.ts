@@ -45,7 +45,7 @@ export interface paths {
         };
         /**
          * Get credential by ID
-         * @description Retrieves a specific credential by its ID.
+         * @description Retrieves a specific credential by its ID. A credential of type `youtube-oauth` is held by the account service and never returned: it answers `404`, as for a credential the caller may not read.
          */
         get: operations["getCredentialById"];
         put?: never;
@@ -122,10 +122,10 @@ export interface components {
             deletedAt?: string;
         };
         /**
-         * @description The credential types Meshery Cloud reserves for credentials it writes itself through a connection kind's sign-in flow. A credential of one of these types is a managed credential: `saveUserCredential`, `updateUserCredential` and `deleteUserCredential` refuse it with a 409. Planned and not yet served (layer5io/meshery-cloud#6856): `transferCredentialOwnership` refuses it with a 409 and `getUserCredentials` returns it without its `secret`. `gdrive-oauth` holds the Google Drive tokens of a `gdrive` connection. A connection kind whose sign-in flow stores a credential adds its type here.
+         * @description The credential types Meshery Cloud reserves for credentials it writes itself through a connection kind's sign-in flow. A credential of one of these types is a managed credential: `saveUserCredential`, `updateUserCredential` and `deleteUserCredential` refuse it with a 409. Planned and not yet served (layer5io/meshery-cloud#6856): `transferCredentialOwnership` refuses it with a 409 and `getUserCredentials` returns it without its `secret`. `gdrive-oauth` holds the Google Drive tokens of a `gdrive` connection. `youtube-oauth` holds the account-held YouTube sign-in of a `youtube` connection of sub-type `oauth` (`HeldSignInCredential` in `v1beta3/connection`): its refresh token never leaves the account service, so `getCredentialById` answers `404` for it, no operation returns its `secret`, and `saveUserCredential` and `updateUserCredential` cannot write one. A connection kind whose sign-in flow stores a credential adds its type here.
          * @enum {string}
          */
-        ManagedCredentialType: "gdrive-oauth";
+        ManagedCredentialType: "gdrive-oauth" | "youtube-oauth";
         /** @description Payload for creating or updating a credential. */
         CredentialPayload: {
             /**

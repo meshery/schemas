@@ -130,6 +130,13 @@ paths:
         connection of any other sub-type is unchanged.
 
 
+        A `youtube` connection of sub-type `oauth` gets its credential only
+        from `handleYouTubeCallback`: a registration naming that kind and
+        sub-type is refused with a `409` MeshKit error. A `youtube` connection
+        of any other sub-type, such as the one a person-registered Google
+        client uses, is unchanged.
+
+
         Every connection belongs to exactly one organization. The server assigns
         `organizationId` from the session (`X-Current-Orgid`, then the caller's
         selected organization) and does not accept it in the body. When the
@@ -344,6 +351,14 @@ paths:
         has them, is refused with a `409` MeshKit error: only
         `handleLinkedInCallback` gives it a credential or changes it, apart
         from the `registered` placeholder `registerConnection` accepts.
+        The same holds for a `youtube` connection of sub-type `oauth`: its
+        server-written metadata keys `accountId`, `accountName`, `scopes` and
+        `consentCheckedAt` (`HeldSignInConnectionMetadata`) and its `status`
+        are carried forward, and an edit that would give a connection that
+        kind and sub-type, or change the kind, sub-type or `credentialId` of
+        one that has them, is refused with a `409` MeshKit error. Only
+        `handleYouTubeCallback` gives it a credential, and only
+        `revokeYouTubeSignIn` and a consent check change its status.
         `organizationId` is not in the body. The server keeps the organization
         assigned at registration.
       parameters:
@@ -955,6 +970,10 @@ paths:
         `disconnectLinkedIn`, so a heartbeat does not set it back to
         `connected`, silence does not make it read `disconnected`, and a `426`
         is still answered without setting `maintenance`.
+        A connection of kind `youtube` and sub-type `oauth` is the same
+        exception: its `status` is written only by `handleYouTubeCallback`,
+        `revokeYouTubeSignIn` and a consent check, never by a heartbeat, by
+        silence or by a `426`.
       parameters:
         - $ref: "#/components/parameters/connectionId"
       responses:
@@ -1499,6 +1518,314 @@ paths:
         "500":
           $ref: "#/components/responses/500"
 
+  /api/integrations/youtube/authorize:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - youtube
+      summary: Start a YouTube connection (browser navigation)
+      operationId: startYouTubeAuthorization
+      description: >
+        Browser navigation, not a data call. Issues a single-use state bound
+        to the signed-in user, the acting organization and the request host,
+        then redirects to Google's consent page. The UI never links to Google
+        directly. Meshery Cloud holds the one Google application Blowhorn owns
+        and its client secret, and exchanges the code itself: the client gets
+        neither the client secret nor the refresh token, now or later.
+
+
+        The server always requests `youtube.readonly` and
+        `yt-analytics.readonly` (`YouTubeReadOnlyScope`), asks Google for
+        offline access so it holds a refresh token, and requests no other
+        scope. Reading figures is all this connection does: it cannot upload,
+        edit or delete anything on the channel. Uploads stay on a Google
+        client the person registered themselves. A profile may still hold
+        such a person-registered client, which keeps working beside this
+        connection and is neither read nor replaced by it.
+
+
+        The `redirect_uri` sent to Google is the request host plus
+        `/api/integrations/youtube/callback` when that host is a served Cloud
+        host; otherwise it is the configured fallback redirect URL. The later
+        code exchange uses the same URI. Failures redirect to the return path
+        with `kind=youtube&signInError=<reason>`, as the callback does.
+
+
+        `returnTo` names the page the browser comes back to. The server seals
+        it in the state, so the callback cannot be steered elsewhere.
+
+
+        An unauthenticated caller is refused with `401`. A guest (anonymous)
+        session is refused with a MeshKit `403`. An unexpected server error
+        before any redirect is formed answers `500`.
+      parameters:
+        - $ref: "#/components/parameters/signInReturnTo"
+      responses:
+        "302":
+          description: >
+            Redirect to Google's consent page, or to the return path with a
+            `signInError` reason when the trip cannot be started.
+          headers:
+            Location:
+              required: true
+              description: >
+                On success, Google's authorization URL
+                (`https://accounts.google.com/o/oauth2/v2/auth`) whose query
+                includes `response_type=code`, `client_id`, `redirect_uri` (as
+                described), `state`, `access_type=offline` and `scope` (the
+                two read-only scopes). On failure, the return path, with the
+                HeldSignInCallbackLanding keys added to its query.
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/integrations/youtube/callback:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - youtube
+      summary: Google's YouTube consent callback (browser navigation)
+      operationId: handleYouTubeCallback
+      description: >
+        Browser navigation, not a data call. Google returns the browser here
+        with the `state` issued by `startYouTubeAuthorization` and either a
+        one-time `code` or Google's `error` query parameter (`error` keeps
+        Google's name). Nothing is stored until that state is redeemed for
+        this user, organization and host. A missing, expired, reused or
+        foreign `state`, a `state` issued to another user or organization,
+        or a `state` issued for another host, is refused
+        (`signInError=authorization-stale`). The state is consumed on the
+        first redemption attempt, including when the session belongs to a
+        different user, so a later retry with the original user also answers
+        `authorization-stale` and the flow must be started again.
+
+
+        The server then exchanges the code, using the same `redirect_uri` rule
+        as `startYouTubeAuthorization`, reads the channel the consent covers
+        (its id and title), and stores the sign-in as a `youtube-oauth`
+        credential (`HeldSignInCredential`) on a `youtube` connection of
+        sub-type `oauth`: the caller's existing one for that channel in the
+        organization, else a new one. The refresh token and the client secret
+        stay in the account service and appear in no response. The server
+        records when it last checked with Google that the consent still holds
+        (`consentCheckedAt`). It never touches a `youtube` connection of any
+        other sub-type, such as a person-registered client's, and never
+        replaces its credential.
+
+
+        Every outcome of the flow answers a `302` to the return path, adding
+        `kind=youtube` and then `connectionId=<connectionId>&signInConnected=1`
+        on success, else `signInError=<reason>`, `reason` one of
+        `authorization-failed`, `authorization-stale`,
+        `authorization-unavailable`, `account-identity`, `connection-failed`,
+        `organization-unresolved`, `scopes-not-granted`. Google's `error` (a
+        declined consent included) or a missing `code` is reported as
+        `authorization-failed` after a valid state is redeemed.
+        `account-identity` means the Google account has no YouTube channel.
+        `scopes-not-granted` means Google did not grant both read-only
+        scopes; nothing is stored then.
+
+
+        The return path is the one `startYouTubeAuthorization` sealed in the
+        state, else `/spaces/integrations`. A callback that cannot redeem its
+        state, or cannot name an organization, has no sealed path and returns
+        to `/spaces/integrations`.
+
+
+        An unauthenticated caller is refused with `401`. A guest (anonymous)
+        session is refused with a MeshKit `403`. An unexpected server error
+        before any redirect is formed answers `500`.
+      parameters:
+        - $ref: "#/components/parameters/signInState"
+        - $ref: "#/components/parameters/signInCode"
+        - $ref: "#/components/parameters/signInProviderError"
+      responses:
+        "302":
+          description: >
+            Redirect to the return path with the HeldSignInCallbackLanding keys
+            added to its query.
+          headers:
+            Location:
+              required: true
+              description: >
+                The return path with
+                `kind=youtube&connectionId=<connectionId>&signInConnected=1`
+                on success, or `kind=youtube&signInError=<reason>` on failure.
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/integrations/youtube/{connectionId}:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - Connections
+        - youtube
+      summary: Read a YouTube connection's state
+      operationId: getYouTubeSignIn
+      description: >
+        Reads the state of the caller's own `youtube` connection of sub-type
+        `oauth`: the channel it covers, the scopes Google granted, when the
+        sign-in was granted and when the server last checked with Google that
+        the consent still holds. It reads from what the account service holds
+        and does not call Google; the answer carries no token of any kind.
+        `status` is `disconnected` after `revokeYouTubeSignIn` and after a
+        consent check finds the consent gone (`disconnectedReason`
+        `consent-lapsed`), and the stored credential is deleted then.
+
+
+        The call reads no other connection: a `connectionId` that is not the
+        caller's own `youtube` connection of sub-type `oauth`, including a
+        person-registered client's connection, answers `404`. A
+        `connectionId` that is not a UUID is refused with `400`. An
+        unauthenticated caller is refused with `401`. A guest (anonymous)
+        session is refused with a MeshKit `403`.
+      parameters:
+        - $ref: "#/components/parameters/connectionId"
+      responses:
+        "200":
+          description: The connection's sign-in state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldSignInState"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/404"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/integrations/youtube/{connectionId}/access-token:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - Connections
+        - youtube
+      summary: Get a short-lived YouTube access token for a profile's channel
+      operationId: createYouTubeAccessToken
+      description: >
+        Hands the caller a Google access token, valid for at most an hour, for
+        the channel of the named profile, so a client reads that channel's
+        figures itself without holding the refresh token. The account service
+        spends the refresh token it holds and returns only the new access
+        token; the refresh token and the client secret appear in no response.
+        The token carries only the two read-only scopes and is never stored by
+        the server beyond the call.
+
+
+        `profileId` must name a live profile of the acting organization that
+        is linked to this connection; the token is for that connection's
+        channel. The caller must own the connection or be allowed to use it
+        through the profile. Each call mints a new token, so the answer is
+        marked `Cache-Control: no-store` and a client keeps the token in memory
+        only until `expiresAt`.
+
+
+        A connection that is `disconnected`, or whose consent Google reports
+        gone, answers `409` (a MeshKit error) and sets the connection to
+        `disconnected` with `disconnectedReason` `consent-lapsed`: the person
+        connects again. A `connectionId` that is not the caller's own
+        `youtube` connection of sub-type `oauth`, or a profile that is not
+        linked to it, answers `404`. A body that is not valid, or a
+        `connectionId` that is not a UUID, answers `400`. A guest session
+        answers a MeshKit `403`. A rate limit answers `429`.
+      parameters:
+        - $ref: "#/components/parameters/connectionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HeldSignInAccessTokenPayload"
+      responses:
+        "200":
+          description: A short-lived access token for the profile's channel.
+          headers:
+            Cache-Control:
+              description: Always `no-store`.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldSignInAccessToken"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/MeshkitError409"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/integrations/youtube/{connectionId}/revoke:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - Connections
+        - youtube
+      summary: Revoke a YouTube connection
+      operationId: revokeYouTubeSignIn
+      description: >
+        Ends the caller's own `youtube` connection of sub-type `oauth`: the
+        server asks Google to revoke the grant, deletes the stored
+        `youtube-oauth` credential, with its refresh token, and sets the
+        connection's status to `disconnected` with `disconnectedReason`
+        `revoked`. The connection and its links to profiles stay, so
+        connecting again restores them. Removing the stored token does not
+        wait on Google: when Google cannot be reached or refuses the
+        revocation the credential is deleted anyway and the call still
+        answers `200`. Revoking a connection that is already `disconnected`
+        answers `200` and changes nothing. A person-registered Google client
+        on a profile is not touched.
+
+
+        The call reads no other connection: a `connectionId` that is not the
+        caller's own `youtube` connection of sub-type `oauth` answers `404`.
+        A `connectionId` that is not a UUID is refused with `400`. An
+        unauthenticated caller is refused with `401`. A guest (anonymous)
+        session is refused with a MeshKit `403`.
+      parameters:
+        - $ref: "#/components/parameters/connectionId"
+      responses:
+        "200":
+          description: The connection after it was revoked.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Connection"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/404"
+        "500":
+          $ref: "#/components/responses/500"
+
 components:
   responses:
     OrganizationSelectionRequired:
@@ -1616,6 +1943,44 @@ components:
         authorization is not granted, for example `user_cancelled_authorize`.
         After a valid state is redeemed this is reported as
         `linkedinError=authorization-failed`.
+      schema:
+        type: string
+
+    # Shared by every account-held sign-in (YouTube today); the next platform
+    # that signs in this way reuses them with its own paths.
+    signInReturnTo:
+      name: returnTo
+      in: query
+      required: false
+      description: >-
+        Same-site path, with any query of its own, that the browser returns to
+        with the outcome. When it is absent, or the server refuses it as
+        unsafe (for example another site, a sign-in page or a static image),
+        the browser returns to `/spaces/integrations`.
+      schema:
+        type: string
+    signInState:
+      name: state
+      in: query
+      required: true
+      description: The single-use state the sign-in's authorize operation issued.
+      schema:
+        type: string
+    signInCode:
+      name: code
+      in: query
+      required: false
+      description: The provider's one-time authorization code. Absent when `error` is set.
+      schema:
+        type: string
+    signInProviderError:
+      name: error
+      in: query
+      required: false
+      description: >-
+        The provider's error query parameter (the provider's parameter name)
+        when consent is not granted. After a valid state is redeemed this is
+        reported as `signInError=authorization-failed`.
       schema:
         type: string
 
@@ -3651,3 +4016,297 @@ components:
           items:
             type: string
             minLength: 1
+
+    # The account-held sign-in: a sign-in whose long-lived secret (a refresh
+    # token) and the application's client secret stay in the account service,
+    # and a client only ever receives short-lived access tokens. The shapes
+    # below name no platform so the next platform that signs in this way reuses
+    # them; only the paths and the scope enum are platform-specific.
+    HeldSignInCallbackError:
+      type: string
+      description: >-
+        The `signInError` reason on the return path when an account-held
+        sign-in attempt does not store a connection.
+      enum:
+        - authorization-failed
+        - authorization-stale
+        - authorization-unavailable
+        - account-identity
+        - connection-failed
+        - organization-unresolved
+        - scopes-not-granted
+      # The values it shares with the Drive and LinkedIn enums would make
+      # oapi-codegen prefix, and so rename, their published constants.
+      x-enum-varnames:
+        - HeldSignInCallbackErrorAuthorizationFailed
+        - HeldSignInCallbackErrorAuthorizationStale
+        - HeldSignInCallbackErrorAuthorizationUnavailable
+        - HeldSignInCallbackErrorAccountIdentity
+        - HeldSignInCallbackErrorConnectionFailed
+        - HeldSignInCallbackErrorOrganizationUnresolved
+        - HeldSignInCallbackErrorScopesNotGranted
+    HeldSignInCallbackLanding:
+      type: object
+      description: >-
+        Query keys that `startYouTubeAuthorization` and `handleYouTubeCallback`
+        add to the return path. The path keeps its own query, except that
+        these outcome keys are replaced. Every outcome sets `kind`, the
+        connection kind the outcome belongs to. Success also sets
+        `connectionId` and `signInConnected=1`. Failure also sets
+        `signInError`.
+      properties:
+        kind:
+          $ref: "../platform/platform.yaml"
+          description: The connection kind the outcome belongs to, `youtube` today.
+          x-order: 1
+        connectionId:
+          type: string
+          format: uuid
+          description: The stored connection id. Present only with `signInConnected=1`.
+          x-go-name: ConnectionID
+          x-order: 2
+        signInConnected:
+          type: string
+          description: Set to `1` when the sign-in was stored.
+          enum:
+            - "1"
+          x-enum-varnames:
+            - HeldSignInCallbackLandingConnectedTrue
+          x-order: 3
+        signInError:
+          $ref: "#/components/schemas/HeldSignInCallbackError"
+          x-order: 4
+    YouTubeReadOnlyScope:
+      type: string
+      description: >-
+        The only Google scopes the Blowhorn-owned application requests:
+        `youtube.readonly` (channel and video figures) and
+        `yt-analytics.readonly` (YouTube Analytics reports). Neither lets the
+        application change anything on the channel, so uploads stay on a
+        Google client the person registered themselves.
+      enum:
+        - https://www.googleapis.com/auth/youtube.readonly
+        - https://www.googleapis.com/auth/yt-analytics.readonly
+      x-enum-varnames:
+        - YouTubeReadOnlyScopeYouTubeReadonly
+        - YouTubeReadOnlyScopeYtAnalyticsReadonly
+    HeldSignInAccount:
+      type: object
+      additionalProperties: false
+      description: >-
+        The provider account a held sign-in covers: for YouTube, the channel
+        the person chose at consent.
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 255
+          x-id-format: external
+          description: The provider's durable identifier for the account (a YouTube channel id).
+          x-go-name: ID
+          x-order: 1
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: The account's name as the provider gave it at connection time (a channel title).
+          x-order: 2
+    HeldSignInCredential:
+      type: object
+      additionalProperties: false
+      description: >-
+        The secret of the credential an account-held sign-in stores, of type
+        `youtube-oauth` (`ManagedCredentialType`). Only the account service
+        reads or writes it. It is never part of a response: no operation
+        returns it, `getCredentialById` answers `404` for it and the
+        credential list omits its `secret`. The client secret of the
+        Blowhorn-owned application is configuration of the account service
+        and is not stored here either.
+      required:
+        - refreshToken
+        - scopes
+        - account
+        - grantedAt
+        - consentCheckedAt
+      properties:
+        refreshToken:
+          type: string
+          minLength: 1
+          description: The provider's refresh token. A secret; it never leaves the account service.
+          x-order: 1
+        scopes:
+          type: array
+          minItems: 1
+          description: The scopes the provider granted, which are both read-only scopes or the sign-in is not stored.
+          items:
+            $ref: "#/components/schemas/YouTubeReadOnlyScope"
+          x-go-type-skip-optional-pointer: true
+          x-order: 2
+        account:
+          $ref: "#/components/schemas/HeldSignInAccount"
+          x-order: 3
+        grantedAt:
+          type: string
+          format: date-time
+          description: When the person gave consent.
+          x-order: 4
+        consentCheckedAt:
+          type: string
+          format: date-time
+          description: When the server last checked with the provider that the consent still holds.
+          x-order: 5
+    HeldSignInConnectionMetadata:
+      type: object
+      additionalProperties: true
+      description: >-
+        The known keys of `metadata` on a `youtube` connection of sub-type
+        `oauth`, as Meshery Cloud writes them: the part of the sign-in a
+        client may read without any token. `accountId`, `accountName`,
+        `scopes` and `consentCheckedAt` are server-written: a connection edit
+        can neither set nor erase them (see `updateConnection`). Never
+        carries the refresh token, an access token or the client secret.
+      properties:
+        accountId:
+          type: string
+          minLength: 1
+          maxLength: 255
+          x-id-format: external
+          description: The credential's `account.id`, a YouTube channel id.
+        accountName:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: The credential's `account.name`, a channel title.
+        scopes:
+          type: array
+          minItems: 1
+          description: The scopes Google granted.
+          items:
+            $ref: "#/components/schemas/YouTubeReadOnlyScope"
+        consentCheckedAt:
+          type: string
+          format: date-time
+          description: When the server last checked with Google that the consent still holds.
+    HeldSignInDisconnectedReason:
+      type: string
+      description: >-
+        Why an account-held sign-in is `disconnected`: `revoked` when the
+        person revoked it, `consent-lapsed` when a consent check or a token
+        request found the provider no longer honors it.
+      enum:
+        - revoked
+        - consent-lapsed
+      x-enum-varnames:
+        - HeldSignInDisconnectedReasonRevoked
+        - HeldSignInDisconnectedReasonConsentLapsed
+    HeldSignInState:
+      type: object
+      additionalProperties: false
+      description: >-
+        The state of an account-held sign-in as `getYouTubeSignIn` reads it.
+        It carries no token and no secret of any kind.
+      required:
+        - connectionId
+        - kind
+        - status
+      properties:
+        connectionId:
+          type: string
+          format: uuid
+          x-go-name: ConnectionID
+          description: The connection the sign-in belongs to.
+          x-order: 1
+        kind:
+          $ref: "../platform/platform.yaml"
+          description: The connection kind, `youtube` today.
+          x-order: 2
+        status:
+          type: string
+          description: The connection's status, `connected` or `disconnected`.
+          enum:
+            - connected
+            - disconnected
+          x-enum-varnames:
+            - HeldSignInStateStatusConnected
+            - HeldSignInStateStatusDisconnected
+          x-order: 3
+        disconnectedReason:
+          $ref: "#/components/schemas/HeldSignInDisconnectedReason"
+          description: Present only when `status` is `disconnected`.
+          x-order: 4
+        account:
+          $ref: "#/components/schemas/HeldSignInAccount"
+          description: The channel the sign-in covers. Absent once the sign-in is `disconnected`.
+          x-order: 5
+        scopes:
+          type: array
+          description: The scopes Google granted. Empty once the sign-in is `disconnected`.
+          items:
+            $ref: "#/components/schemas/YouTubeReadOnlyScope"
+          x-go-type-skip-optional-pointer: true
+          x-order: 6
+        grantedAt:
+          type: string
+          format: date-time
+          description: When the person gave consent. Absent once the sign-in is `disconnected`.
+          x-order: 7
+        consentCheckedAt:
+          type: string
+          format: date-time
+          description: >-
+            When the server last checked with Google that the consent still
+            holds. Absent once the sign-in is `disconnected`.
+          x-order: 8
+    HeldSignInAccessTokenPayload:
+      type: object
+      additionalProperties: false
+      description: The body of `createYouTubeAccessToken`.
+      required:
+        - profileId
+      properties:
+        profileId:
+          type: string
+          format: uuid
+          x-go-name: ProfileID
+          description: >-
+            The profile whose channel the token is for. It must be a live
+            profile of the acting organization linked to the connection.
+          x-order: 1
+    HeldSignInAccessToken:
+      type: object
+      additionalProperties: false
+      description: >-
+        A short-lived access token for one profile's channel, handed to the
+        caller by `createYouTubeAccessToken`. It is not the refresh token and
+        no response carries the refresh token. Keep it in memory only and
+        never log it.
+      required:
+        - accessToken
+        - expiresAt
+        - scopes
+        - account
+      properties:
+        accessToken:
+          type: string
+          minLength: 1
+          description: The bearer access token. A secret; never log, show or store it.
+          x-order: 1
+        expiresAt:
+          type: string
+          format: date-time
+          description: When `accessToken` stops working, at most one hour after it was issued.
+          x-order: 2
+        scopes:
+          type: array
+          minItems: 1
+          description: The scopes the token carries, only the read-only scopes.
+          items:
+            $ref: "#/components/schemas/YouTubeReadOnlyScope"
+          x-go-type-skip-optional-pointer: true
+          x-order: 3
+        account:
+          $ref: "#/components/schemas/HeldSignInAccount"
+          x-order: 4

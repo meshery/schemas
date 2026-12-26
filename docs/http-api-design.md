@@ -453,6 +453,26 @@ travels in the free-form `metadata` of a `linkedin` connection of sub-type
 - A registration of this kind and sub-type with another status, or with a
   credential, is a `409`.
 
+## Account-held sign-in connections (YouTube)
+
+A YouTube connection signs in once through one Google application Blowhorn
+owns, and Meshery Cloud (the account service) holds the refresh token and the
+application's client secret. A client never receives either: it asks for a
+short-lived access token when it needs one. The shapes are named
+`HeldSignIn...` and the scope enum `YouTubeReadOnlyScope`, so the next platform
+that signs in this way adds its own paths and scope enum and reuses the rest.
+The contract is [`youtube-connection-contract.md`](youtube-connection-contract.md).
+
+- `startYouTubeAuthorization` (`GET /api/integrations/youtube/authorize`) and
+  `handleYouTubeCallback` (`GET /api/integrations/youtube/callback`) are browser
+  navigations answering `302`, with the Drive flow's state, sealed `returnTo`
+  and landing keys, except that the landing keys are `kind`, `connectionId`,
+  `signInConnected` and `signInError` (`HeldSignInCallbackLanding`).
+- `getYouTubeSignIn` (`GET /api/integrations/youtube/{connectionId}`) reads the
+  state, `createYouTubeAccessToken` (`POST .../access-token`) mints the token
+  and `revokeYouTubeSignIn` (`POST .../revoke`) ends the grant.
+- No response carries the refresh token or the client secret.
+
 ## Native client sign-in (loopback + PKCE)
 
 Local native clients (CLIs, desktop agents) sign in with the RFC 8252 loopback

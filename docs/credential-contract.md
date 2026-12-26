@@ -49,7 +49,8 @@ step 2 only narrows the window for a wasted exchange; it does not remove it.
 A managed credential is one Meshery Cloud writes itself when a person signs in
 to a provider through a connection kind's own flow. Its `type` is a value of
 `ManagedCredentialType`. Today that is `gdrive-oauth`, the Google Drive tokens
-of a `gdrive` connection. A connection kind whose sign-in flow stores a
+of a `gdrive` connection, and `youtube-oauth`, the YouTube sign-in the account
+service holds. A connection kind whose sign-in flow stores a
 credential adds its type to that enum in the change that declares the flow.
 
 The connection's operations keep the connection, its account details and its
@@ -70,7 +71,10 @@ any credential, managed or not, so the right to transfer a credential never
 reads it.
 
 `getCredentialById` is unchanged: it returns the secret to a caller who may
-read the credential, managed or not.
+read the credential, managed or not, with one exception: a credential of type
+`youtube-oauth` (the [YouTube connection](youtube-connection-contract.md))
+holds a refresh token that never leaves the account service, so the call
+answers `404` for it.
 
 A credential that is not managed is unchanged by all of this: it is saved,
 updated, listed with its secret and deleted as before, whether or not a
