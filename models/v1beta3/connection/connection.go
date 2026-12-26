@@ -101,6 +101,12 @@ const (
 	N1 GDriveCallbackLandingGdriveConnected = "1"
 )
 
+// Defines values for LinkedInApp.
+const (
+	LinkedInAppCommunity LinkedInApp = "community"
+	LinkedInAppPosting   LinkedInApp = "posting"
+)
+
 // Defines values for LinkedInCallbackError.
 const (
 	LinkedInCallbackErrorAccountIdentity          LinkedInCallbackError = "account-identity"
@@ -108,6 +114,8 @@ const (
 	LinkedInCallbackErrorAuthorizationStale       LinkedInCallbackError = "authorization-stale"
 	LinkedInCallbackErrorAuthorizationUnavailable LinkedInCallbackError = "authorization-unavailable"
 	LinkedInCallbackErrorConnectionFailed         LinkedInCallbackError = "connection-failed"
+	LinkedInCallbackErrorFiguresAccessNotGranted  LinkedInCallbackError = "figures-access-not-granted"
+	LinkedInCallbackErrorGrantsInvalid            LinkedInCallbackError = "grants-invalid"
 	LinkedInCallbackErrorOrganizationUnresolved   LinkedInCallbackError = "organization-unresolved"
 	LinkedInCallbackErrorPostingAccessNotGranted  LinkedInCallbackError = "posting-access-not-granted"
 )
@@ -120,6 +128,21 @@ const (
 // Defines values for LinkedInCallbackLandingLinkedinConnected.
 const (
 	LinkedInCallbackLandingConnectedTrue LinkedInCallbackLandingLinkedinConnected = "1"
+)
+
+// Defines values for LinkedInGrant.
+const (
+	LinkedInGrantOwnFigures LinkedInGrant = "ownFigures"
+	LinkedInGrantPages      LinkedInGrant = "pages"
+	LinkedInGrantPosting    LinkedInGrant = "posting"
+)
+
+// Defines values for LinkedInReconnectReason.
+const (
+	LinkedInReconnectReasonGrantMissing  LinkedInReconnectReason = "grant-missing"
+	LinkedInReconnectReasonRefreshFailed LinkedInReconnectReason = "refresh-failed"
+	LinkedInReconnectReasonTokenExpired  LinkedInReconnectReason = "token-expired"
+	LinkedInReconnectReasonTokenRevoked  LinkedInReconnectReason = "token-revoked"
 )
 
 // Defines values for PlatformSessionIdentity.
@@ -795,6 +818,9 @@ type K8sContextPage struct {
 	TotalCount int `json:"totalCount" yaml:"totalCount"`
 }
 
+// LinkedInApp The Blowhorn LinkedIn application that issued a token. LinkedIn names a member differently for each application, so the member id of a credential is only comparable with another from the same application. `posting` is the application that holds `w_member_social` alone; `community` is the Community Management application, which carries the figures and pages grants. A credential written before this field existed has none, and means `posting`.
+type LinkedInApp string
+
 // LinkedInCallbackError The `linkedinError` reason on the return path when a LinkedIn authorization attempt does not store a connection.
 type LinkedInCallbackError string
 
@@ -819,16 +845,28 @@ type LinkedInCallbackLandingKind string
 // LinkedInCallbackLandingLinkedinConnected Set to `1` when a LinkedIn connection was stored.
 type LinkedInCallbackLandingLinkedinConnected string
 
-// LinkedInConnectionMetadata The known keys of `metadata` on a `linkedin` connection of sub-type `oauth`, as Meshery Cloud writes them: the part of the credential a client may read without the token, so it can name the account and warn before the token lapses. `userId`, `memberName`, `expiresAt` and `scopes` are server-written: `userId` is the URN of the credential's `memberId`, the others equal the credential's; a connection edit can neither set nor erase them (see `updateConnection`). `credentialFingerprint` is server-written too and names the sign-in the connection holds. `disconnectLinkedIn` removes `expiresAt`, `scopes` and `credentialFingerprint`. Never carries the access token.
+// LinkedInConnectionMetadata The known keys of `metadata` on a `linkedin` connection of sub-type `oauth`, as Meshery Cloud writes them: the part of the credential a client may read without the token, so it can name the account and warn before the token lapses. `userId`, `memberName`, `expiresAt`, `scopes`, `app`, `grants`, `needsReconnect` and `reconnectReason` are server-written: `userId` is the URN of the credential's `memberId`, `memberName`, `expiresAt`, `scopes` and `app` equal the credential's, and `grants` and the reconnect state are the server's reading of it; a connection edit can neither set nor erase them (see `updateConnection`). `credentialFingerprint` is server-written too and names the sign-in the connection holds. `disconnectLinkedIn` removes `expiresAt`, `scopes`, `credentialFingerprint`, `grants`, `needsReconnect` and `reconnectReason`. Never carries the access token or the refresh token.
 type LinkedInConnectionMetadata struct {
+	// App The Blowhorn LinkedIn application that issued a token. LinkedIn names a member differently for each application, so the member id of a credential is only comparable with another from the same application. `posting` is the application that holds `w_member_social` alone; `community` is the Community Management application, which carries the figures and pages grants. A credential written before this field existed has none, and means `posting`.
+	App *LinkedInApp `json:"app,omitempty" yaml:"app,omitempty"`
+
 	// CredentialFingerprint The `fingerprint` of the stored credential (see `Credential.fingerprint`): an opaque marker of the sign-in the connection holds, changed every time `handleLinkedInCallback` stores a token and absent while the connection is `disconnected`. Send it back as `expectedFingerprint` on `disconnectLinkedIn` so the call ends this sign-in and no later one. Clients compare it for equality only and never interpret it. Not a secret: it gives no access to the token.
 	CredentialFingerprint *string `json:"credentialFingerprint,omitempty" yaml:"credentialFingerprint,omitempty"`
 
 	// ExpiresAt When the sign-in a connection holds ends, as the client that recorded it last read it. For an OAuth sign-in it is the access token's expiry; for a browser session it is the earliest expiry among the login cookies in the Chrome profile that holds the session. A property of this type is absent when the expiry is unknown. A time in the past means the sign-in has ended and the account is signed out; a reader that needs the current state reads the sign-in again.
 	ExpiresAt *SignInExpiresAt `json:"expiresAt,omitempty" yaml:"expiresAt,omitempty"`
 
+	// Grants The grants the stored token holds: those requested whose every permission LinkedIn granted. A figures or pages read needs its grant here, never a guess from `scopes`.
+	Grants *[]LinkedInGrant `json:"grants,omitempty" yaml:"grants,omitempty"`
+
 	// MemberName The member's name as LinkedIn gave it.
 	MemberName *string `json:"memberName,omitempty" yaml:"memberName,omitempty"`
+
+	// NeedsReconnect True when the person must connect again before Blowhorn can use the connection as its grants allow. The connection's `status` does not change; this is the one place the state is read.
+	NeedsReconnect *bool `json:"needsReconnect,omitempty" yaml:"needsReconnect,omitempty"`
+
+	// ReconnectReason Why a LinkedIn connection needs the person to connect again. `token-expired`: the access token passed `expiresAt` and no refresh token could replace it. `refresh-failed`: LinkedIn refused the refresh token or it passed `refreshTokenExpiresAt`. `token-revoked`: LinkedIn reports the token revoked, for example when the person removed the application. `grant-missing`: LinkedIn granted fewer than the requested grants.
+	ReconnectReason *LinkedInReconnectReason `json:"reconnectReason,omitempty" yaml:"reconnectReason,omitempty"`
 
 	// Scopes The scopes LinkedIn granted.
 	Scopes *[]string `json:"scopes,omitempty" yaml:"scopes,omitempty"`
@@ -838,7 +876,7 @@ type LinkedInConnectionMetadata struct {
 	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
-// LinkedInCredential The secret of the credential a `linkedin` connection of sub-type `oauth` references through `credentialId`: what `handleLinkedInCallback` stores and what a signed-in client reads with `getCredentialById` under that route's own rules. LinkedIn issues no refresh token to this application, so the token lasts until `expiresAt` (about 60 days) and the person connects again after it. `disconnectLinkedIn` deletes the credential. The token never appears in the connection's `metadata` (see `LinkedInConnectionMetadata`) or in any other response.
+// LinkedInCredential The secret of the credential a `linkedin` connection of sub-type `oauth` references through `credentialId`: what `handleLinkedInCallback` stores and what a signed-in client reads with `getCredentialById` under that route's own rules. The access token lasts until `expiresAt` (about 60 days); the server then refreshes it when it holds a usable refresh token, and otherwise the person connects again. `disconnectLinkedIn` deletes the credential. The access token never appears in the connection's `metadata` (see `LinkedInConnectionMetadata`) or in any other response. `refreshToken` and `refreshTokenExpiresAt` are stored here only when LinkedIn issues a refresh token, and the server alone uses them: the read `getCredentialById` and every other read omit both, and they appear in no schema beside this one.
 type LinkedInCredential struct {
 	// AccessToken LinkedIn's bearer access token for the member. A secret; never log, show or store it outside the credential.
 	AccessToken string `json:"accessToken" yaml:"accessToken"`
@@ -854,6 +892,15 @@ type LinkedInCredential struct {
 
 	// MemberName The member's name as LinkedIn gave it at connection time.
 	MemberName string `json:"memberName" yaml:"memberName"`
+
+	// App The Blowhorn LinkedIn application that issued a token. LinkedIn names a member differently for each application, so the member id of a credential is only comparable with another from the same application. `posting` is the application that holds `w_member_social` alone; `community` is the Community Management application, which carries the figures and pages grants. A credential written before this field existed has none, and means `posting`.
+	App *LinkedInApp `json:"app,omitempty" yaml:"app,omitempty"`
+
+	// RefreshToken LinkedIn's refresh token, present only when LinkedIn issued one. A secret the server alone reads; no read returns it.
+	RefreshToken *string `json:"refreshToken,omitempty" yaml:"refreshToken,omitempty"`
+
+	// RefreshTokenExpiresAt When `refreshToken` stops working, present only with it. No read returns it.
+	RefreshTokenExpiresAt *time.Time `json:"refreshTokenExpiresAt,omitempty" yaml:"refreshTokenExpiresAt,omitempty"`
 }
 
 // LinkedInDisconnectPayload The optional body of `disconnectLinkedIn`. It names the sign-in the caller means to end, so a call that arrives late, such as a retry after a lost reply, cannot end a sign-in the person made since.
@@ -861,6 +908,12 @@ type LinkedInDisconnectPayload struct {
 	// ExpectedFingerprint The `metadata.credentialFingerprint` of the connection as the caller last read it. When supplied, the disconnect applies only while the stored credential's fingerprint still matches; a `connected` connection whose fingerprint differs is refused with a 409 and nothing changes. A connection that is already `disconnected` answers `200` whatever the value. Omit it to end whatever sign-in the connection holds.
 	ExpectedFingerprint *string `json:"expectedFingerprint,omitempty" yaml:"expectedFingerprint,omitempty"`
 }
+
+// LinkedInGrant What a profile turned on for its LinkedIn connection. Each grant is the set of LinkedIn permissions listed here, and `startLinkedInAuthorization` requests the union of the grants it is given and no permission outside them. `posting`: `w_member_social` (post as the member). `ownFigures`: `r_member_postAnalytics` and `r_member_profileAnalytics` (the member's own post and profile figures). `pages`: `r_organization_admin`, `r_organization_social` and `r_organization_followers` (the figures, posts and followers of the pages the member administers). `openid` and `profile` are always requested and belong to no grant.
+type LinkedInGrant string
+
+// LinkedInReconnectReason Why a LinkedIn connection needs the person to connect again. `token-expired`: the access token passed `expiresAt` and no refresh token could replace it. `refresh-failed`: LinkedIn refused the refresh token or it passed `refreshTokenExpiresAt`. `token-revoked`: LinkedIn reports the token revoked, for example when the person removed the application. `grant-missing`: LinkedIn granted fewer than the requested grants.
+type LinkedInReconnectReason string
 
 // MesheryCompatibility Meshery version compatibility check
 type MesheryCompatibility struct {
@@ -1065,6 +1118,12 @@ type Limit = int
 // LinkedinCode defines model for linkedinCode.
 type LinkedinCode = string
 
+// LinkedinConnectionId defines model for linkedinConnectionId.
+type LinkedinConnectionId = uuid.UUID
+
+// LinkedinGrants defines model for linkedinGrants.
+type LinkedinGrants = []LinkedInGrant
+
 // LinkedinProviderError defines model for linkedinProviderError.
 type LinkedinProviderError = string
 
@@ -1233,6 +1292,14 @@ func (a *LinkedInConnectionMetadata) UnmarshalJSON(b []byte) error {
 		return err
 	}
 
+	if raw, found := object["app"]; found {
+		err = json.Unmarshal(raw, &a.App)
+		if err != nil {
+			return fmt.Errorf("error reading 'app': %w", err)
+		}
+		delete(object, "app")
+	}
+
 	if raw, found := object["credentialFingerprint"]; found {
 		err = json.Unmarshal(raw, &a.CredentialFingerprint)
 		if err != nil {
@@ -1249,12 +1316,36 @@ func (a *LinkedInConnectionMetadata) UnmarshalJSON(b []byte) error {
 		delete(object, "expiresAt")
 	}
 
+	if raw, found := object["grants"]; found {
+		err = json.Unmarshal(raw, &a.Grants)
+		if err != nil {
+			return fmt.Errorf("error reading 'grants': %w", err)
+		}
+		delete(object, "grants")
+	}
+
 	if raw, found := object["memberName"]; found {
 		err = json.Unmarshal(raw, &a.MemberName)
 		if err != nil {
 			return fmt.Errorf("error reading 'memberName': %w", err)
 		}
 		delete(object, "memberName")
+	}
+
+	if raw, found := object["needsReconnect"]; found {
+		err = json.Unmarshal(raw, &a.NeedsReconnect)
+		if err != nil {
+			return fmt.Errorf("error reading 'needsReconnect': %w", err)
+		}
+		delete(object, "needsReconnect")
+	}
+
+	if raw, found := object["reconnectReason"]; found {
+		err = json.Unmarshal(raw, &a.ReconnectReason)
+		if err != nil {
+			return fmt.Errorf("error reading 'reconnectReason': %w", err)
+		}
+		delete(object, "reconnectReason")
 	}
 
 	if raw, found := object["scopes"]; found {
@@ -1292,6 +1383,13 @@ func (a LinkedInConnectionMetadata) MarshalJSON() ([]byte, error) {
 	var err error
 	object := make(map[string]json.RawMessage)
 
+	if a.App != nil {
+		object["app"], err = json.Marshal(a.App)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'app': %w", err)
+		}
+	}
+
 	if a.CredentialFingerprint != nil {
 		object["credentialFingerprint"], err = json.Marshal(a.CredentialFingerprint)
 		if err != nil {
@@ -1306,10 +1404,31 @@ func (a LinkedInConnectionMetadata) MarshalJSON() ([]byte, error) {
 		}
 	}
 
+	if a.Grants != nil {
+		object["grants"], err = json.Marshal(a.Grants)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'grants': %w", err)
+		}
+	}
+
 	if a.MemberName != nil {
 		object["memberName"], err = json.Marshal(a.MemberName)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'memberName': %w", err)
+		}
+	}
+
+	if a.NeedsReconnect != nil {
+		object["needsReconnect"], err = json.Marshal(a.NeedsReconnect)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'needsReconnect': %w", err)
+		}
+	}
+
+	if a.ReconnectReason != nil {
+		object["reconnectReason"], err = json.Marshal(a.ReconnectReason)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'reconnectReason': %w", err)
 		}
 	}
 

@@ -21,7 +21,7 @@ export interface paths {
          * Register a new connection
          * @description Register a new connection with credentials. Meshery Cloud reserves the GitHub App connection's identity (name `GitHub App`, sub_type `git`): only its GitHub authorization flow creates that connection, so a request naming it is refused with a `409` MeshKit error that names the reserved GitHub App connection identity.
          *
-         *     A `linkedin` connection of sub-type `oauth` gets its credential only from `handleLinkedInCallback`. A client with no browser session at Cloud, such as a desktop app that signs in with an API token, registers one with status `registered`, no credential and no `credentialId`, and the `201` connection carries `metadata.connectUrl`: a single-use Cloud address, valid for about 60 seconds and bound to the user and the organization, that it opens in the browser where the person is signed in to LinkedIn. Cloud returns it only in that answer and never stores or returns it from a read. Any other registration naming that kind and sub-type, with another status or with a credential, is refused with a `409` MeshKit error. See "Connecting LinkedIn from a client with no browser session" in `docs/http-api-design.md`. Registering a `linkedin` connection of any other sub-type is unchanged.
+         *     A `linkedin` connection of sub-type `oauth` gets its credential only from `handleLinkedInCallback`. A client with no browser session at Cloud, such as a desktop app that signs in with an API token, registers one with status `registered`, no credential and no `credentialId`, and the `201` connection carries `metadata.connectUrl`: a single-use Cloud address, valid for about 60 seconds and bound to the user and the organization, that it opens in the browser where the person is signed in to LinkedIn. Cloud returns it only in that answer and never stores or returns it from a read. The registration may carry `metadata.requestedGrants` (`LinkedInGrant` values), which the connect address requests exactly, or `posting` when it carries none, and `metadata.connectionId`, the caller's own `oauth` `linkedin` connection that the sign-in is for, which the connect address seals as `startLinkedInAuthorization`'s `connectionId` does, so a client with no browser session widens the grants of a connection without making a second. A `connectionId` that is not the caller's own such connection is refused with a `409` MeshKit error. The placeholder's `requestedGrants` stay apart from `metadata.grants`, the grants a stored token holds, which the sign-in then writes. Any other registration naming that kind and sub-type, with another status or with a credential, is refused with a `409` MeshKit error. See "Connecting LinkedIn from a client with no browser session" in `docs/http-api-design.md`. Registering a `linkedin` connection of any other sub-type is unchanged.
          *
          *     Every connection belongs to exactly one organization. The server assigns `organizationId` from the session (`X-Current-Orgid`, then the caller's selected organization) and does not accept it in the body. When the session names none, the server may use the caller's only organization (Meshery Cloud: the only live organization the caller belongs to, else the only one of those the caller owns); it must not guess between several, and answers 400 instead.
          *
@@ -90,7 +90,7 @@ export interface paths {
         get: operations["getConnectionById"];
         /**
          * Update a connection
-         * @description Update an existing connection. Meshery Cloud refuses, with a `409` MeshKit error naming the reserved identity, an edit that would give a connection the GitHub App connection's identity (name `GitHub App`, sub_type `git`). On the GitHub App connection itself, the server-written metadata keys `installations`, `installationId` and `installationsVerifiedAt` are carried forward from the stored row: a client edit can neither set nor erase them (other metadata keys are written as sent). Their shape is `GithubConnectionMetadata` in the v1beta3 `github` construct. On a `desktop` connection the server-written metadata keys `tokenId`, `lastSeenAt`, `platformSessions`, `platformSessionsReportedAt`, `chromeProfileMappings` and `chromeProfileMappingsReportedAt` are likewise carried forward from the stored row: an edit can neither set nor erase them, so a report can only be written through `reportDesktopPlatformSessions` or `reportDesktopChromeProfileMappings`. On a `linkedin` connection of sub-type `oauth`, the server-written metadata keys `userId`, `memberName`, `expiresAt`, `scopes` and `credentialFingerprint` (`LinkedInConnectionMetadata`) are likewise carried forward: an edit can neither set nor erase them. The connection's `status` is carried forward too, so only `handleLinkedInCallback` and `disconnectLinkedIn` change it. An edit that would give a connection kind `linkedin` with sub-type `oauth`, or change the kind, sub-type or `credentialId` of one that has them, is refused with a `409` MeshKit error: only `handleLinkedInCallback` gives it a credential or changes it, apart from the `registered` placeholder `registerConnection` accepts. `organizationId` is not in the body. The server keeps the organization assigned at registration.
+         * @description Update an existing connection. Meshery Cloud refuses, with a `409` MeshKit error naming the reserved identity, an edit that would give a connection the GitHub App connection's identity (name `GitHub App`, sub_type `git`). On the GitHub App connection itself, the server-written metadata keys `installations`, `installationId` and `installationsVerifiedAt` are carried forward from the stored row: a client edit can neither set nor erase them (other metadata keys are written as sent). Their shape is `GithubConnectionMetadata` in the v1beta3 `github` construct. On a `desktop` connection the server-written metadata keys `tokenId`, `lastSeenAt`, `platformSessions`, `platformSessionsReportedAt`, `chromeProfileMappings` and `chromeProfileMappingsReportedAt` are likewise carried forward from the stored row: an edit can neither set nor erase them, so a report can only be written through `reportDesktopPlatformSessions` or `reportDesktopChromeProfileMappings`. On a `linkedin` connection of sub-type `oauth`, the server-written metadata keys `userId`, `memberName`, `expiresAt`, `scopes`, `credentialFingerprint`, `app`, `grants`, `needsReconnect` and `reconnectReason` (`LinkedInConnectionMetadata`) are likewise carried forward: an edit can neither set nor erase them. The connection's `status` is carried forward too, so only `handleLinkedInCallback` and `disconnectLinkedIn` change it. An edit that would give a connection kind `linkedin` with sub-type `oauth`, or change the kind, sub-type or `credentialId` of one that has them, is refused with a `409` MeshKit error: only `handleLinkedInCallback` gives it a credential or changes it, apart from the `registered` placeholder `registerConnection` accepts. `organizationId` is not in the body. The server keeps the organization assigned at registration.
          */
         put: operations["updateConnection"];
         post?: never;
@@ -453,9 +453,11 @@ export interface paths {
         };
         /**
          * Start a LinkedIn connection (browser navigation)
-         * @description Browser navigation, not a data call. Issues a single-use state bound to the signed-in user, the acting organization and the request host, then redirects to LinkedIn's authorization page. The UI never links to LinkedIn directly. Meshery Cloud holds the LinkedIn application's client secret and exchanges the code itself: LinkedIn offers no PKCE or refresh token to this application, so the client gets neither.
+         * @description Browser navigation, not a data call. Issues a single-use state bound to the signed-in user, the acting organization and the request host, then redirects to LinkedIn's authorization page. The UI never links to LinkedIn directly. Meshery Cloud holds the LinkedIn application's client secret and exchanges the code itself: LinkedIn offers no PKCE, so the client has no part in the exchange. When LinkedIn issues a refresh token the server keeps it in the credential and no read returns it (see `LinkedInCredential`).
          *
-         *     The server always requests `openid`, `profile` and `w_member_social` (Share on LinkedIn). The `redirect_uri` sent to LinkedIn is the request host plus `/api/integrations/linkedin/callback` when that host is a served Cloud host; otherwise it is the configured fallback redirect URL. The later code exchange uses the same URI. Failures redirect to the return path with `kind=linkedin&linkedinError=<reason>`, as the callback does.
+         *     The server always requests `openid` and `profile`, and adds the permissions of each grant in `grants` (`LinkedInGrant`): the union of the named grants' permissions, never more. A call with no `grants` names `posting`, which is what this operation requested before grants existed. A `grants` value that is empty or names anything but a `LinkedInGrant` is reported as `linkedinError=grants-invalid` and nothing is requested. The server picks the LinkedIn application whose permissions cover the grants: the posting application for `posting` alone, the Community Management application when `ownFigures` or `pages` is named. The `redirect_uri` sent to LinkedIn is the request host plus `/api/integrations/linkedin/callback` when that host is a served Cloud host; otherwise it is the configured fallback redirect URL. The later code exchange uses the same URI. Failures redirect to the return path with `kind=linkedin&linkedinError=<reason>`, as the callback does.
+         *
+         *     `connectionId` names the caller's own `linkedin` connection of sub-type `oauth` that this authorization is for: a reconnect, or a widening of its grants. The server seals it in the state, and the callback stores the new credential on that connection when it was issued by the other LinkedIn application, which names the member differently, or when the connection holds no credential; a sign-in through the same application as the stored credential under another LinkedIn member is refused (see `handleLinkedInCallback`). A `connectionId` that is not the caller's own `oauth` `linkedin` connection is reported as `linkedinError=connection-failed`.
          *
          *     `returnTo` names the page the browser comes back to. The server seals it in the state, so the callback cannot be steered elsewhere.
          *
@@ -481,7 +483,9 @@ export interface paths {
          * LinkedIn's authorization callback (browser navigation)
          * @description Browser navigation, not a data call. LinkedIn returns the browser here with the `state` issued by `startLinkedInAuthorization` and either a one-time `code` or LinkedIn's `error` query parameter (`error` keeps LinkedIn's name). Nothing is stored until that state is redeemed for this user, organization and host. A missing, expired, reused or foreign `state`, a `state` issued to another user or organization, or a `state` issued for another host, is refused (`linkedinError=authorization-stale`). The state is consumed on the first redemption attempt, including when the session belongs to a different user, so a later retry with the original user also answers `authorization-stale` and the flow must be started again.
          *
-         *     The server then exchanges the code, using the same `redirect_uri` rule as `startLinkedInAuthorization`, reads the member's id and name from LinkedIn, and stores a `LinkedInCredential` on a `linkedin` connection of sub-type `oauth`: the caller's existing one for that LinkedIn member in the organization, else a new one. It never touches a `linkedin` connection of any other sub-type, such as the one that holds a browser session, and never replaces its credential. Every outcome of the flow answers a `302` to the return path, adding `kind=linkedin` and then `connectionId=<connectionId>&linkedinConnected=1` on success, else `linkedinError=<reason>`, `reason` one of `authorization-failed`, `authorization-stale`, `authorization-unavailable`, `account-identity`, `connection-failed`, `organization-unresolved`, `posting-access-not-granted`. LinkedIn's `error` (a declined authorization included) or a missing `code` is reported as `authorization-failed` after a valid state is redeemed. `posting-access-not-granted` means LinkedIn did not grant `w_member_social`; nothing is stored then.
+         *     The server then exchanges the code, using the same `redirect_uri` rule as `startLinkedInAuthorization`, reads the member's id and name from LinkedIn, and stores a `LinkedInCredential` on a `linkedin` connection of sub-type `oauth`: the one `startLinkedInAuthorization` sealed as `connectionId`, else the caller's existing one for that LinkedIn member in the organization, else a new one. LinkedIn names a member differently for each of two applications, so a state that names no connection can match only a connection the same application issued; a person always keeps one connection when the sign-in names it. When the state names a connection whose stored credential came from the same application (`app`, `posting` when absent) and LinkedIn names a different member, nothing is stored and the reason is `account-identity`: a connection never changes member within one application. A credential from the other application, or none, is replaced. The stored credential records the application that issued it (`app`), and the connection's `metadata.userId` follows the member id of the newest credential. It never touches a `linkedin` connection of any other sub-type, such as the one that holds a browser session, and never replaces its credential. Every outcome of the flow answers a `302` to the return path, adding `kind=linkedin` and then `connectionId=<connectionId>&linkedinConnected=1` on success, else `linkedinError=<reason>`, `reason` one of `authorization-failed`, `authorization-stale`, `authorization-unavailable`, `account-identity`, `connection-failed`, `organization-unresolved`, `posting-access-not-granted`, `figures-access-not-granted`, `grants-invalid`. LinkedIn's `error` (a declined authorization included) or a missing `code` is reported as `authorization-failed` after a valid state is redeemed.
+         *
+         *     The grants the credential holds are those the state requested whose every permission LinkedIn granted, written to `metadata.grants`. When none is held nothing is stored: the reason is `posting-access-not-granted` when `posting` was requested, else `figures-access-not-granted`. When some but not all requested grants are held, the connection is stored with those and `metadata.needsReconnect` is true with `reconnectReason` `grant-missing`; a callback that holds every requested grant clears both.
          *
          *     The return path is the one `startLinkedInAuthorization` sealed in the state, else `/spaces/integrations`. A callback that cannot redeem its state, or cannot name an organization, has no sealed path and returns to `/spaces/integrations`.
          *
@@ -3091,7 +3095,7 @@ export interface components {
          * @description The `linkedinError` reason on the return path when a LinkedIn authorization attempt does not store a connection.
          * @enum {string}
          */
-        LinkedInCallbackError: "authorization-failed" | "authorization-stale" | "authorization-unavailable" | "account-identity" | "connection-failed" | "organization-unresolved" | "posting-access-not-granted";
+        LinkedInCallbackError: "authorization-failed" | "authorization-stale" | "authorization-unavailable" | "account-identity" | "connection-failed" | "organization-unresolved" | "posting-access-not-granted" | "figures-access-not-granted" | "grants-invalid";
         /** @description Query keys that `startLinkedInAuthorization` and `handleLinkedInCallback` add to the return path. The path keeps its own query, except that these outcome keys are replaced. Every outcome sets `kind`. Success also sets `connectionId` and `linkedinConnected=1`. Failure also sets `linkedinError`. */
         LinkedInCallbackLanding: {
             /**
@@ -3113,9 +3117,24 @@ export interface components {
              * @description The `linkedinError` reason on the return path when a LinkedIn authorization attempt does not store a connection.
              * @enum {string}
              */
-            linkedinError?: "authorization-failed" | "authorization-stale" | "authorization-unavailable" | "account-identity" | "connection-failed" | "organization-unresolved" | "posting-access-not-granted";
+            linkedinError?: "authorization-failed" | "authorization-stale" | "authorization-unavailable" | "account-identity" | "connection-failed" | "organization-unresolved" | "posting-access-not-granted" | "figures-access-not-granted" | "grants-invalid";
         };
-        /** @description The secret of the credential a `linkedin` connection of sub-type `oauth` references through `credentialId`: what `handleLinkedInCallback` stores and what a signed-in client reads with `getCredentialById` under that route's own rules. LinkedIn issues no refresh token to this application, so the token lasts until `expiresAt` (about 60 days) and the person connects again after it. `disconnectLinkedIn` deletes the credential. The token never appears in the connection's `metadata` (see `LinkedInConnectionMetadata`) or in any other response. */
+        /**
+         * @description What a profile turned on for its LinkedIn connection. Each grant is the set of LinkedIn permissions listed here, and `startLinkedInAuthorization` requests the union of the grants it is given and no permission outside them. `posting`: `w_member_social` (post as the member). `ownFigures`: `r_member_postAnalytics` and `r_member_profileAnalytics` (the member's own post and profile figures). `pages`: `r_organization_admin`, `r_organization_social` and `r_organization_followers` (the figures, posts and followers of the pages the member administers). `openid` and `profile` are always requested and belong to no grant.
+         * @enum {string}
+         */
+        LinkedInGrant: "posting" | "ownFigures" | "pages";
+        /**
+         * @description The Blowhorn LinkedIn application that issued a token. LinkedIn names a member differently for each application, so the member id of a credential is only comparable with another from the same application. `posting` is the application that holds `w_member_social` alone; `community` is the Community Management application, which carries the figures and pages grants. A credential written before this field existed has none, and means `posting`.
+         * @enum {string}
+         */
+        LinkedInApp: "posting" | "community";
+        /**
+         * @description Why a LinkedIn connection needs the person to connect again. `token-expired`: the access token passed `expiresAt` and no refresh token could replace it. `refresh-failed`: LinkedIn refused the refresh token or it passed `refreshTokenExpiresAt`. `token-revoked`: LinkedIn reports the token revoked, for example when the person removed the application. `grant-missing`: LinkedIn granted fewer than the requested grants.
+         * @enum {string}
+         */
+        LinkedInReconnectReason: "token-expired" | "refresh-failed" | "token-revoked" | "grant-missing";
+        /** @description The secret of the credential a `linkedin` connection of sub-type `oauth` references through `credentialId`: what `handleLinkedInCallback` stores and what a signed-in client reads with `getCredentialById` under that route's own rules. The access token lasts until `expiresAt` (about 60 days); the server then refreshes it when it holds a usable refresh token, and otherwise the person connects again. `disconnectLinkedIn` deletes the credential. The access token never appears in the connection's `metadata` (see `LinkedInConnectionMetadata`) or in any other response. `refreshToken` and `refreshTokenExpiresAt` are stored here only when LinkedIn issues a refresh token, and the server alone uses them: the read `getCredentialById` and every other read omit both, and they appear in no schema beside this one. */
         LinkedInCredential: {
             /** @description LinkedIn's bearer access token for the member. A secret; never log, show or store it outside the credential. */
             accessToken: string;
@@ -3130,8 +3149,20 @@ export interface components {
             memberId: string;
             /** @description The member's name as LinkedIn gave it at connection time. */
             memberName: string;
+            /**
+             * @description The LinkedIn application that issued the token. `memberId` is that application's name for the member. Absent on a credential written before this field existed, which means `posting`.
+             * @enum {string}
+             */
+            app?: "posting" | "community";
+            /** @description LinkedIn's refresh token, present only when LinkedIn issued one. A secret the server alone reads; no read returns it. */
+            refreshToken?: string;
+            /**
+             * Format: date-time
+             * @description When `refreshToken` stops working, present only with it. No read returns it.
+             */
+            refreshTokenExpiresAt?: string;
         };
-        /** @description The known keys of `metadata` on a `linkedin` connection of sub-type `oauth`, as Meshery Cloud writes them: the part of the credential a client may read without the token, so it can name the account and warn before the token lapses. `userId`, `memberName`, `expiresAt` and `scopes` are server-written: `userId` is the URN of the credential's `memberId`, the others equal the credential's; a connection edit can neither set nor erase them (see `updateConnection`). `credentialFingerprint` is server-written too and names the sign-in the connection holds. `disconnectLinkedIn` removes `expiresAt`, `scopes` and `credentialFingerprint`. Never carries the access token. */
+        /** @description The known keys of `metadata` on a `linkedin` connection of sub-type `oauth`, as Meshery Cloud writes them: the part of the credential a client may read without the token, so it can name the account and warn before the token lapses. `userId`, `memberName`, `expiresAt`, `scopes`, `app`, `grants`, `needsReconnect` and `reconnectReason` are server-written: `userId` is the URN of the credential's `memberId`, `memberName`, `expiresAt`, `scopes` and `app` equal the credential's, and `grants` and the reconnect state are the server's reading of it; a connection edit can neither set nor erase them (see `updateConnection`). `credentialFingerprint` is server-written too and names the sign-in the connection holds. `disconnectLinkedIn` removes `expiresAt`, `scopes`, `credentialFingerprint`, `grants`, `needsReconnect` and `reconnectReason`. Never carries the access token or the refresh token. */
         LinkedInConnectionMetadata: {
             /** @description The member URN, `urn:li:person:` followed by the credential's `memberId`, the form `DestinationConnectionMetadata.userId` takes for LinkedIn. The browser-session `linkedin` connection records its own form of the account id, so a consumer must not match the two connections by `userId`. */
             userId?: string;
@@ -3146,6 +3177,20 @@ export interface components {
             scopes?: string[];
             /** @description The `fingerprint` of the stored credential (see `Credential.fingerprint`): an opaque marker of the sign-in the connection holds, changed every time `handleLinkedInCallback` stores a token and absent while the connection is `disconnected`. Send it back as `expectedFingerprint` on `disconnectLinkedIn` so the call ends this sign-in and no later one. Clients compare it for equality only and never interpret it. Not a secret: it gives no access to the token. */
             credentialFingerprint?: string;
+            /**
+             * @description The LinkedIn application that issued the stored token.
+             * @enum {string}
+             */
+            app?: "posting" | "community";
+            /** @description The grants the stored token holds: those requested whose every permission LinkedIn granted. A figures or pages read needs its grant here, never a guess from `scopes`. */
+            grants?: ("posting" | "ownFigures" | "pages")[];
+            /** @description True when the person must connect again before Blowhorn can use the connection as its grants allow. The connection's `status` does not change; this is the one place the state is read. */
+            needsReconnect?: boolean;
+            /**
+             * @description Why `needsReconnect` is true. Present only with it.
+             * @enum {string}
+             */
+            reconnectReason?: "token-expired" | "refresh-failed" | "token-revoked" | "grant-missing";
         } & {
             [key: string]: unknown;
         };
@@ -3473,6 +3518,10 @@ export interface components {
         gdriveProviderError: string;
         /** @description Same-site path, with any query of its own, that the browser returns to with the outcome. When it is absent, or the server refuses it as unsafe (for example another site, a sign-in page or a static image), the browser returns to `/spaces/integrations`. */
         linkedinReturnTo: string;
+        /** @description The grants to request, a comma separated list of `LinkedInGrant` values, each at most once (`grants=posting,ownFigures`). The request asks LinkedIn for the union of their permissions and nothing else. When absent it is `posting`. An empty list, a repeated value or an unknown value is reported as `linkedinError=grants-invalid`. */
+        linkedinGrants: ("posting" | "ownFigures" | "pages")[];
+        /** @description The caller's own `linkedin` connection of sub-type `oauth` this authorization is for, so the callback stores the new credential on it and the person keeps one connection. Absent for a first connection. */
+        linkedinConnectionId: string;
         /** @description The single-use state `startLinkedInAuthorization` issued. */
         linkedinState: string;
         /** @description LinkedIn's one-time authorization code. Absent when `error` is set. */
@@ -10299,6 +10348,10 @@ export interface operations {
             query?: {
                 /** @description Same-site path, with any query of its own, that the browser returns to with the outcome. When it is absent, or the server refuses it as unsafe (for example another site, a sign-in page or a static image), the browser returns to `/spaces/integrations`. */
                 returnTo?: string;
+                /** @description The grants to request, a comma separated list of `LinkedInGrant` values, each at most once (`grants=posting,ownFigures`). The request asks LinkedIn for the union of their permissions and nothing else. When absent it is `posting`. An empty list, a repeated value or an unknown value is reported as `linkedinError=grants-invalid`. */
+                grants?: ("posting" | "ownFigures" | "pages")[];
+                /** @description The caller's own `linkedin` connection of sub-type `oauth` this authorization is for, so the callback stores the new credential on it and the person keeps one connection. Absent for a first connection. */
+                connectionId?: string;
             };
             header?: never;
             path?: never;
@@ -10309,7 +10362,7 @@ export interface operations {
             /** @description Redirect to LinkedIn's authorization page, or to the return path with a `linkedinError` reason when the trip cannot be started. */
             302: {
                 headers: {
-                    /** @description On success, LinkedIn's authorization URL (`https://www.linkedin.com/oauth/v2/authorization`) whose query includes `response_type=code`, `client_id`, `redirect_uri` (as described), `state` and `scope` (`openid profile w_member_social`). On failure, the return path, with the LinkedInCallbackLanding keys added to its query. */
+                    /** @description On success, LinkedIn's authorization URL (`https://www.linkedin.com/oauth/v2/authorization`) whose query includes `response_type=code`, `client_id`, `redirect_uri` (as described), `state` and `scope` (`openid profile` and the permissions of the named grants, each once). On failure, the return path, with the LinkedInCallbackLanding keys added to its query. */
                     Location: string;
                     [name: string]: unknown;
                 };
