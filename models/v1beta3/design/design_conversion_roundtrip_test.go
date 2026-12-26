@@ -124,3 +124,77 @@ func TestConvertToPrefersStylesPosition(t *testing.T) {
 	cmp.Styles = nil
 	check(99, 99)
 }
+
+func exportService(t *testing.T, design *PatternFile) *v1alpha2.PatternFile {
+	t.Helper()
+	legacy := &v1alpha2.PatternFile{Services: map[string]*v1alpha2.Service{}}
+	if err := design.ConvertTo(legacy); err != nil {
+		t.Fatalf("ConvertTo: %v", err)
+	}
+	return legacy
+}
+
+func designWithNamespacedComponent(t *testing.T) *PatternFile {
+	t.Helper()
+	design := &PatternFile{}
+	if err := design.ConvertFrom(&v1alpha2.PatternFile{Services: map[string]*v1alpha2.Service{
+		"svc": {Name: "svc", Model: "kubernetes", Traits: map[string]interface{}{"meshmap": map[string]interface{}{
+			"meshmodel-metadata": map[string]interface{}{"isNamespaced": true},
+		}}},
+	}}); err != nil {
+		t.Fatalf("ConvertFrom: %v", err)
+	}
+	return design
+}
+
+func TestConvertToWritesDecodedShapes(t *testing.T) {
+	const large = int64(9007199254740993) // 2^53 + 1, not representable as float64
+	design := designWithNamespacedComponent(t)
+	cmp := design.Components[0]
+	cmp.Metadata.AdditionalProperties["large"] = large
+	cmp.Metadata.AdditionalProperties["nested"] = []interface{}{map[string]interface{}{"large": large, "ratio": 1.5}}
+
+	meshmap := exportService(t, design).Services[cmp.ID.String()].Traits["meshmap"].(map[string]interface{})
+
+	modelData, ok := meshmap["meshmodel-data"].(map[string]interface{})
+	if !ok {
+		t.Fatalf("meshmodel-data is %T, want map[string]interface{}", meshmap["meshmodel-data"])
+	}
+	if modelData["name"] != "kubernetes" {
+		t.Errorf("model name = %v, want kubernetes", modelData["name"])
+	}
+
+	metadata := meshmap["meshmodel-metadata"].(map[string]interface{})
+	if metadata["large"] != large {
+		t.Errorf("large = %v (%T), want %d", metadata["large"], metadata["large"], large)
+	}
+	nested := metadata["nested"].([]interface{})[0].(map[string]interface{})
+	if nested["large"] != large || nested["ratio"] != 1.5 {
+		t.Errorf("nested numbers = %#v", nested)
+	}
+}
+
+func TestConvertToWithoutModel(t *testing.T) {
+	design := designWithNamespacedComponent(t)
+	cmp := design.Components[0]
+	cmp.Model = nil
+
+	meshmap := exportService(t, design).Services[cmp.ID.String()].Traits["meshmap"].(map[string]interface{})
+	if meshmap["meshmodel-data"] != nil {
+		t.Errorf("meshmodel-data = %#v, want nil", meshmap["meshmodel-data"])
+	}
+}
+
+func TestConvertFromLeavesSourceUnchanged(t *testing.T) {
+	legacy := exportService(t, designWithNamespacedComponent(t))
+
+	for attempt := 1; attempt <= 2; attempt++ {
+		var got PatternFile
+		if err := got.ConvertFrom(legacy); err != nil {
+			t.Fatalf("ConvertFrom %d: %v", attempt, err)
+		}
+		if !got.Components[0].Metadata.IsNamespaced {
+			t.Errorf("import %d lost isNamespaced", attempt)
+		}
+	}
+}

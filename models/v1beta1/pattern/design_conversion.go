@@ -1,8 +1,11 @@
 package pattern
 
 import (
+	"bytes"
+	"encoding/json"
 	"maps"
 	"reflect"
+	"strconv"
 	"strings"
 
 	"github.com/gofrs/uuid"
@@ -165,6 +168,8 @@ func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, serv
 		}
 	}
 
+	// metadata is the source's own map; copy it before removing a key.
+	metadata = maps.Clone(metadata)
 	delete(metadata, "isNamespaced")
 	// Handle component metadata: traits.meshmap.meshmodel-metadata
 	_compMetadata, err := utils.MarshalAndUnmarshal[map[string]interface{}, component.ComponentDefinition_Metadata](metadata)
@@ -208,9 +213,17 @@ func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, serv
 func (p *PatternFile) convertToTraits(service *v1alpha2.Service, cmp *component.ComponentDefinition) error {
 	// ConvertFrom reads traits.meshmap in its decoded-JSON shape, so write it that
 	// way: the output must be usable without being serialized first.
-	metadata, err := utils.MarshalAndUnmarshal[component.ComponentDefinition_Metadata, map[string]interface{}](cmp.Metadata)
+	metadata, err := toDecodedMap(cmp.Metadata)
 	if err != nil {
 		return errors.Wrapf(err, "unable to extract component metadata")
+	}
+
+	var modelData interface{}
+	if cmp.Model != nil {
+		modelData, err = toDecodedMap(cmp.Model)
+		if err != nil {
+			return errors.Wrapf(err, "unable to extract component model")
+		}
 	}
 
 	// Styles holds the position ConvertFrom populates; fall back to the metadata
@@ -226,7 +239,7 @@ func (p *PatternFile) convertToTraits(service *v1alpha2.Service, cmp *component.
 	extensionsMetadata := make(map[string]interface{}, 0)
 	extensionsMetadata["meshmap"] = map[string]interface{}{
 		"id":                 cmp.ID.String(),
-		"meshmodel-data":     cmp.Model,
+		"meshmodel-data":     modelData,
 		"meshmodel-metadata": metadata,
 		"position":           nodePosition,
 		"whiteboardData":     cmp.Metadata.AdditionalProperties["whiteboardData"],
@@ -371,4 +384,52 @@ func toStringSlice(value interface{}) ([]string, error) {
 		result = append(result, str)
 	}
 	return result, nil
+}
+
+// toDecodedMap returns value in the shape decoding its JSON produces, except that
+// integers stay integers, so that large ones are not rounded through float64.
+// json.Number is not left in the result because YAML would write it as a string.
+func toDecodedMap(value interface{}) (map[string]interface{}, error) {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	var result map[string]interface{}
+	if err := decoder.Decode(&result); err != nil {
+		return nil, err
+	}
+	for key, item := range result {
+		result[key] = resolveNumbers(item)
+	}
+	return result, nil
+}
+
+// resolveNumbers replaces every json.Number in a decoded value with an int64,
+// uint64 or float64, in that order of preference.
+func resolveNumbers(value interface{}) interface{} {
+	switch typed := value.(type) {
+	case json.Number:
+		if integer, err := strconv.ParseInt(typed.String(), 10, 64); err == nil {
+			return integer
+		}
+		if unsigned, err := strconv.ParseUint(typed.String(), 10, 64); err == nil {
+			return unsigned
+		}
+		float, err := typed.Float64()
+		if err != nil {
+			return typed
+		}
+		return float
+	case map[string]interface{}:
+		for key, item := range typed {
+			typed[key] = resolveNumbers(item)
+		}
+	case []interface{}:
+		for index, item := range typed {
+			typed[index] = resolveNumbers(item)
+		}
+	}
+	return value
 }
