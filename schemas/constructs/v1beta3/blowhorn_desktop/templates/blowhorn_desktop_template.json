@@ -1,0 +1,35 @@
+{
+  "organizationId": "00000000-0000-0000-0000-000000000000",
+  "revision": "0",
+  "preferences": {
+    "theme": {
+      "id": "00000000-0000-0000-0000-000000000000",
+      "logo": {
+        "desktopView": {
+          "svg": "",
+          "location": ""
+        },
+        "mobileView": {
+          "svg": "",
+          "location": ""
+        },
+        "darkDesktopView": {
+          "svg": "",
+          "location": ""
+        },
+        "darkMobileView": {
+          "svg": "",
+          "location": ""
+        }
+      }
+    },
+    "dashboard": {}
+  },
+  "profiles": [],
+  "members": [],
+  "counts": {
+    "profiles": 0,
+    "members": 0
+  },
+  "withheld": []
+}

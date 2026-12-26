@@ -8,9 +8,65 @@
     "extension": true
   },
   {
+    "construct": "account_signup",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/account_signup/account_signup.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "activity",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/activity/activity.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "activity_metrics",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/activity_metrics/activity_metrics.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "activity_reading",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/activity_reading/activity_reading.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "activity_result",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/activity_result/activity_result.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "analytics_history",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/analytics_history/analytics_history.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "analytics_takeout",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/analytics_takeout/analytics_takeout.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "badge",
     "version": "v1beta2",
     "href": "/schemas/constructs/v1beta2/badge/api.yml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "blowhorn_desktop",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/blowhorn_desktop/blowhorn_desktop.yaml",
     "core": false,
     "extension": true
   },
@@ -36,6 +92,13 @@
     "extension": false
   },
   {
+    "construct": "claim",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/claim/claim.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "component",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/component/component.yaml",
@@ -57,6 +120,20 @@
     "href": "/schemas/constructs/v1beta1/console/api.yml",
     "core": true,
     "extension": false
+  },
+  {
+    "construct": "content_item",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/content_item/content_item.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "content_metrics",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/content_metrics/content_metrics.yaml",
+    "core": false,
+    "extension": true
   },
   {
     "construct": "controllers_config",
@@ -89,12 +166,33 @@
     "extension": true
   },
   {
+    "construct": "diagnostics",
+    "version": "v1beta1",
+    "href": "/schemas/constructs/v1beta1/diagnostics/api.yml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "discovered_resource",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/discovered_resource/discovered_resource.yaml",
+    "core": false,
+    "extension": false
+  },
+  {
     "construct": "environment",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/environment/environment.yaml",
     "docs_href": "https://docs.meshery.io/concepts/logical/environments",
     "core": true,
     "extension": true
+  },
+  {
+    "construct": "error",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/error/error.yaml",
+    "core": false,
+    "extension": false
   },
   {
     "construct": "evaluation",
@@ -125,6 +223,34 @@
     "extension": true
   },
   {
+    "construct": "follower_demographics",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/follower_demographics/follower_demographics.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "follower_metrics",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/follower_metrics/follower_metrics.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "github",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/github/api.yml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "identity_provider",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/identity_provider/identity_provider.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "invitation",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/invitation/invitation.yaml",
@@ -146,10 +272,87 @@
     "extension": true
   },
   {
+    "construct": "ledger",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/ledger/ledger_entry.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "media_asset",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/media_asset/media_asset.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "mention_alias",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/mention_alias/mention_alias.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "metric_daily",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/metric_daily/metric_daily.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "metric_definition",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/metric_definition/metric_definition.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "metric_rollup",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/metric_rollup/metric_rollup.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "metric_subject",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/metric_subject/metric_subject.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "metric_total",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/metric_total/metric_total.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "model",
     "version": "v1beta2",
     "href": "/schemas/constructs/v1beta2/model/model.yaml",
     "docs_href": "https://docs.meshery.io/concepts/logical/models",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "model_provider",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/model_provider/model_provider.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "oauth_consent",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/oauth_consent/oauth_consent.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "oauth_consent_request",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/oauth_consent_request/oauth_consent_request.yaml",
     "core": false,
     "extension": true
   },
@@ -190,6 +393,41 @@
     "extension": true
   },
   {
+    "construct": "platform",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/platform/platform.yaml",
+    "core": false,
+    "extension": false
+  },
+  {
+    "construct": "posture",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/posture/posture.yaml",
+    "core": false,
+    "extension": false
+  },
+  {
+    "construct": "profile",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/profile/profile.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "provider_capability",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/provider_capability/provider_capability.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "recognition",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/recognition/community_guide_candidate.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "registry",
     "version": "v1beta1",
     "href": "/schemas/constructs/v1beta1/registry/api.yml",
@@ -205,6 +443,13 @@
     "extension": false
   },
   {
+    "construct": "request",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/request/request.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "role",
     "version": "v1beta2",
     "href": "/schemas/constructs/v1beta2/role/api.yml",
@@ -212,9 +457,23 @@
     "extension": true
   },
   {
+    "construct": "run_record",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/run_record/run_record.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "schedule",
-    "version": "v1beta2",
-    "href": "/schemas/constructs/v1beta2/schedule/api.yml",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/schedule/schedule.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "schedule_stop",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/schedule_stop/schedule_stop.yaml",
     "core": false,
     "extension": true
   },
@@ -254,9 +513,30 @@
     "extension": true
   },
   {
+    "construct": "tenant_email_message",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/tenant_email_message/tenant_email_message.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "tenant_email_template",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/tenant_email_template/tenant_email_template.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "token",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/token/token.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "usage",
+    "version": "v1beta1",
+    "href": "/schemas/constructs/v1beta1/usage/api.yml",
     "core": false,
     "extension": true
   },

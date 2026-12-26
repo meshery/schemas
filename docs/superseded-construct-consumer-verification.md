@@ -101,9 +101,11 @@ Pick a token that exists in exactly one of the two versions, then count it in
   [`casing-rules.md`](casing-rules.md): `accepted_by` vs `acceptedBy`, `price_per_unit` vs
   `pricePerUnit`. Prefer construct-unique fields; `created_at`/`updatedAt` appear across many
   constructs and will not discriminate.
-- **Operations added in the successor** - e.g. `v1beta3/event` adds `createEvent`,
-  `deleteEvent`, `bulkDeleteEvents`, `bulkUpdateEventStatus`, `updateEventStatus`; the
-  presence of those `operationId`s proves v1beta3 won.
+- **Operations added in the successor** - e.g. the Cloud provider in `v1beta3/event`
+  adds `createEvent`, `deleteEvent`, `bulkDeleteEvents`, `bulkUpdateEventStatus`, and
+  `updateEventStatus`; their presence in `cloudApi` proves v1beta3 won. They are
+  intentionally absent from `mesheryApi`; see the
+  [event-migration section](http-api-design.md#event-mutations-during-the-meshery-server-migration).
 - **Operations absent in the predecessor** - `v1beta1/keychain` declares paths but no
   `operationId`s at all, so any `getKeychains` in the bundle is v1beta2.
 
@@ -148,6 +150,30 @@ superseded for event/invitation/plan/subscription. Never collapse this into a si
 in meshery-cloud, `models/v1beta2/*` resolves to badge, credential, key, keychain,
 organization, role, team, user - all successor uses, and none of the four superseded
 constructs appear.
+
+## Removing a construct removes its generated output
+
+Once the predicates above come back clean, deleting the construct directory under
+`schemas/constructs/` is not the whole removal. The generators write one output directory
+per construct (`models/<version>/<package>/`, `typescript/generated/<version>/<package>/`),
+and the artifacts workflow only adds and rewrites files. Before
+`build/lib/generated-outputs.js` existed, nothing deleted them: `blowhorn_destination` and
+`blowhorn_run` were removed in #1250 but still shipped in the Go module, and tsup (which
+globs `typescript/generated/`) kept publishing them as
+`@meshery/schemas/constructs/v1beta3/blowhorn_*`. So a consumer could still reach a construct
+that no longer existed in this repository.
+
+- `generate-golang.js` (full runs only, never a `SCHEMA_PACKAGE`-filtered one) and
+  `generate-typescript.js` prune any output directory whose construct directory has no
+  `api.yml`. Constructs in `excludePackages` still count as present, so their published
+  output is kept.
+- The Go prune deletes only files whose header carries `Code generated ... DO NOT EDIT`. A
+  hand-written file (`helpers.go`, `*_helper.go`) left in a removed package fails the run
+  and is named in the error. Delete or move it in the same change.
+- `make test-generated-outputs` (run by the `schema-audit` workflow) fails while any
+  orphaned output directory is committed. Run `make build` in the PR that removes the
+  construct and commit the deletions. Revert the regenerated *modifications* (for example
+  `typescript/rtk/*.ts`), which the artifacts workflow owns.
 
 ## Maintaining this document
 

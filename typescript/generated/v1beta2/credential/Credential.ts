@@ -13,22 +13,22 @@ export interface paths {
         };
         /**
          * Get credentials
-         * @description Retrieves all credentials belonging to the authenticated user.
+         * @description Lists the caller's own credentials in the acting organization (credentials designated for it via orgOwner, or used by the owner's own live connection in it) plus credentials linked to no organization. The acting organization is X-Current-Orgid, else the caller's selected organization, else the only qualifying one. When several organizations qualify and none is named, the response is 409 with choices. When none qualifies, the response is 403. When the named organization is one the caller is not a live member of, the response is 404, the same as an unknown organization. The item of a managed credential (one whose `type` is a `ManagedCredentialType`) carries no `secret`: the list never returns it. Meshery Cloud does not serve that omission yet (layer5io/meshery-cloud#6856): today the list returns the stored secret of every credential.
          */
         get: operations["getUserCredentials"];
         /**
          * Update credential
-         * @description Updates an existing credential for the authenticated user.
+         * @description Updates an existing credential for the authenticated user. When `expectedFingerprint` is supplied, the update applies only while the stored `fingerprint` still matches it, and is refused with a 409 otherwise, with nothing changed. Without it the update is unconditional. A client that spends a one-use secret, such as a GitHub refresh token, reads the credential, spends the token, then writes the replacement with the fingerprint it read: a second computer that spent the same token gets the 409 and reads again instead of overwriting the first computer's replacement. A retry of an update that succeeded also gets the 409, because the fingerprint changed, so it never applies twice. An update of a managed credential (the stored or the submitted `type` is a `ManagedCredentialType`) is refused with a 409 MeshKit error, with or without `expectedFingerprint`, and nothing is changed: its name, type, owner and secret change only through the sign-in flow of its connection kind.
          */
         put: operations["updateUserCredential"];
         /**
          * Save credential
-         * @description Saves a new credential for the authenticated user.
+         * @description Saves a new credential for the authenticated user. A credential whose `type` is a `ManagedCredentialType` is refused with a 409 MeshKit error and nothing is stored: only the sign-in flow of that type's connection kind creates one.
          */
         post: operations["saveUserCredential"];
         /**
          * Delete credential
-         * @description Deletes a credential belonging to the authenticated user.
+         * @description Deletes a credential belonging to the authenticated user. A managed credential (one whose `type` is a `ManagedCredentialType`) is refused with a 409 MeshKit error and stays: it is removed only by disconnecting the connection that references it, which also ends the grant at the provider and settles the connection's status. Any other credential is deleted whether or not a connection references it.
          */
         delete: operations["deleteUserCredential"];
         options?: never;
@@ -50,6 +50,26 @@ export interface paths {
         get: operations["getCredentialById"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/credentials/{credentialId}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transfer credential ownership
+         * @description Transfers ownership of a credential to another user. The authenticated user must be the current owner or have the appropriate RBAC permission. This intentionally bypasses the userId-pinning guard applied to normal credential updates. A managed credential (one whose `type` is a `ManagedCredentialType`) is refused with a 409 MeshKit error and keeps its owner: it belongs to the person who signed in, and its owner must stay the owner of the connection that references it. The 200 answer carries no `secret` for any credential, so the right to transfer one never reads it. Meshery Cloud does not serve this operation yet (layer5io/meshery-cloud#6856).
+         */
+        post: operations["transferCredentialOwnership"];
         delete?: never;
         options?: never;
         head?: never;
@@ -79,10 +99,12 @@ export interface components {
              * @description UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for.
              */
             orgOwner?: string;
-            /** @description Credential type (e.g. token, basic, AWS). */
+            /** @description Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
             type: string;
-            /** @description Key-value pairs containing the sensitive credential data. */
+            /** @description Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
             secret?: Record<string, never>;
+            /** @description Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+            fingerprint?: string;
             /**
              * Format: date-time
              * @description Timestamp when the credential was created.
@@ -99,6 +121,11 @@ export interface components {
              */
             deletedAt?: string;
         };
+        /**
+         * @description The credential types Meshery Cloud reserves for credentials it writes itself through a connection kind's sign-in flow. A credential of one of these types is a managed credential: `saveUserCredential`, `updateUserCredential` and `deleteUserCredential` refuse it with a 409. Planned and not yet served (layer5io/meshery-cloud#6856): `transferCredentialOwnership` refuses it with a 409 and `getUserCredentials` returns it without its `secret`. `gdrive-oauth` holds the Google Drive tokens of a `gdrive` connection. A connection kind whose sign-in flow stores a credential adds its type here.
+         * @enum {string}
+         */
+        ManagedCredentialType: "gdrive-oauth";
         /** @description Payload for creating or updating a credential. */
         CredentialPayload: {
             /**
@@ -122,6 +149,8 @@ export interface components {
             type: string;
             /** @description Key-value pairs containing the sensitive credential data. */
             secret?: Record<string, never>;
+            /** @description The `fingerprint` of the credential as last read. Honored on update only: when supplied, the update applies only while the stored fingerprint still matches, and is refused with a 409 otherwise. Omit it for an unconditional write. Ignored on create. */
+            expectedFingerprint?: string;
         };
         /** @description A paginated list of credentials. */
         CredentialPage: {
@@ -144,10 +173,12 @@ export interface components {
                  * @description UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for.
                  */
                 orgOwner?: string;
-                /** @description Credential type (e.g. token, basic, AWS). */
+                /** @description Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
                 type: string;
-                /** @description Key-value pairs containing the sensitive credential data. */
+                /** @description Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
                 secret?: Record<string, never>;
+                /** @description Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+                fingerprint?: string;
                 /**
                  * Format: date-time
                  * @description Timestamp when the credential was created.
@@ -191,6 +222,15 @@ export interface components {
                 "text/plain": string;
             };
         };
+        /** @description Forbidden */
+        403: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
+            };
+        };
         /** @description Result not found */
         404: {
             headers: {
@@ -209,8 +249,178 @@ export interface components {
                 "text/plain": string;
             };
         };
+        /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
+        OrganizationSelectionRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /**
+                     * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                     * @enum {string}
+                     */
+                    code: "organization_selection_required";
+                    /** @description The sentence the caller is shown. */
+                    message: string;
+                    /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                    choices: {
+                        /**
+                         * Format: uuid
+                         * @description Organization ID.
+                         */
+                        id: string;
+                        /** @description Name of the organization. */
+                        name: string;
+                        /** @description Description of the organization. */
+                        description: string;
+                    }[];
+                };
+            };
+        };
+        /** @description Expired or missing session, or insufficient privilege */
+        MeshkitError401: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description The sentence the caller is shown. */
+                    error: string;
+                    /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                    code?: string;
+                    /**
+                     * @description MeshKit severity name. Omitted when MeshKit reports none.
+                     * @enum {string}
+                     */
+                    severity?: "emergency" | "alert" | "critical" | "fatal";
+                    /** @description MeshKit's probable causes of the error. */
+                    probableCause?: string[];
+                    /** @description MeshKit's suggested remediations for the error. */
+                    suggestedRemediation?: string[];
+                    /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                    planRequirement?: {
+                        /**
+                         * Format: uuid
+                         * @description The organization whose plan was checked, the acting organization of the call.
+                         */
+                        organizationId: string;
+                        /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                        feature?: string;
+                        /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                        featureTitle?: string;
+                        /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                        currentPlans: string[];
+                        /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                        eligiblePlans: string[];
+                        /**
+                         * Format: uri
+                         * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                         */
+                        upgradeUrl?: string;
+                        /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                        upgradeRoles: string[];
+                    };
+                };
+            };
+        };
+        /** @description The credential is a managed credential: its `type` is a `ManagedCredentialType`, so only the sign-in flow and the disconnect of its connection kind write, move or remove it. Nothing was changed. */
+        ManagedCredentialConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description The sentence the caller is shown. */
+                    error: string;
+                    /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                    code?: string;
+                    /**
+                     * @description MeshKit severity name. Omitted when MeshKit reports none.
+                     * @enum {string}
+                     */
+                    severity?: "emergency" | "alert" | "critical" | "fatal";
+                    /** @description MeshKit's probable causes of the error. */
+                    probableCause?: string[];
+                    /** @description MeshKit's suggested remediations for the error. */
+                    suggestedRemediation?: string[];
+                    /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                    planRequirement?: {
+                        /**
+                         * Format: uuid
+                         * @description The organization whose plan was checked, the acting organization of the call.
+                         */
+                        organizationId: string;
+                        /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                        feature?: string;
+                        /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                        featureTitle?: string;
+                        /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                        currentPlans: string[];
+                        /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                        eligiblePlans: string[];
+                        /**
+                         * Format: uri
+                         * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                         */
+                        upgradeUrl?: string;
+                        /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                        upgradeRoles: string[];
+                    };
+                };
+            };
+        };
+        /** @description A refusal; nothing was changed. A `text/plain` body is one of two cases, told apart by its text. Either the stored credential's fingerprint no longer matches `expectedFingerprint`: another write changed the credential after the caller read it, so read the credential again and decide whether to write. Or the stored secret cannot be read and the update sent no secret, so there is nothing to keep: send a new secret to replace it, or delete the credential. A MeshKit error body means the credential is a managed credential (the stored or the submitted `type` is a `ManagedCredentialType`), which this operation never writes. */
+        CredentialUpdateConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
+                "application/json": {
+                    /** @description The sentence the caller is shown. */
+                    error: string;
+                    /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                    code?: string;
+                    /**
+                     * @description MeshKit severity name. Omitted when MeshKit reports none.
+                     * @enum {string}
+                     */
+                    severity?: "emergency" | "alert" | "critical" | "fatal";
+                    /** @description MeshKit's probable causes of the error. */
+                    probableCause?: string[];
+                    /** @description MeshKit's suggested remediations for the error. */
+                    suggestedRemediation?: string[];
+                    /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                    planRequirement?: {
+                        /**
+                         * Format: uuid
+                         * @description The organization whose plan was checked, the acting organization of the call.
+                         */
+                        organizationId: string;
+                        /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                        feature?: string;
+                        /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                        featureTitle?: string;
+                        /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                        currentPlans: string[];
+                        /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                        eligiblePlans: string[];
+                        /**
+                         * Format: uri
+                         * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                         */
+                        upgradeUrl?: string;
+                        /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                        upgradeRoles: string[];
+                    };
+                };
+            };
+        };
     };
     parameters: {
+        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+        currentOrgId: string;
         /** @description Credential ID */
         credentialId: string;
         /** @description Credential ID */
@@ -252,7 +462,10 @@ export interface operations {
                 /** @description Get ordered responses */
                 order?: string;
             };
-            header?: never;
+            header?: {
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                "X-Current-Orgid"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -284,10 +497,12 @@ export interface operations {
                              * @description UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for.
                              */
                             orgOwner?: string;
-                            /** @description Credential type (e.g. token, basic, AWS). */
+                            /** @description Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
                             type: string;
-                            /** @description Key-value pairs containing the sensitive credential data. */
+                            /** @description Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
                             secret?: Record<string, never>;
+                            /** @description Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+                            fingerprint?: string;
                             /**
                              * Format: date-time
                              * @description Timestamp when the credential was created.
@@ -313,13 +528,97 @@ export interface operations {
                     };
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "text/plain": string;
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                         * @enum {string}
+                         */
+                        code: "organization_selection_required";
+                        /** @description The sentence the caller is shown. */
+                        message: string;
+                        /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                        choices: {
+                            /**
+                             * Format: uuid
+                             * @description Organization ID.
+                             */
+                            id: string;
+                            /** @description Name of the organization. */
+                            name: string;
+                            /** @description Description of the organization. */
+                            description: string;
+                        }[];
+                    };
                 };
             };
             /** @description Internal server error */
@@ -364,6 +663,8 @@ export interface operations {
                     type: string;
                     /** @description Key-value pairs containing the sensitive credential data. */
                     secret?: Record<string, never>;
+                    /** @description The `fingerprint` of the credential as last read. Honored on update only: when supplied, the update applies only while the stored fingerprint still matches, and is refused with a 409 otherwise. Omit it for an unconditional write. Ignored on create. */
+                    expectedFingerprint?: string;
                 };
             };
         };
@@ -392,10 +693,12 @@ export interface operations {
                          * @description UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for.
                          */
                         orgOwner?: string;
-                        /** @description Credential type (e.g. token, basic, AWS). */
+                        /** @description Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
                         type: string;
-                        /** @description Key-value pairs containing the sensitive credential data. */
+                        /** @description Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
                         secret?: Record<string, never>;
+                        /** @description Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+                        fingerprint?: string;
                         /**
                          * Format: date-time
                          * @description Timestamp when the credential was created.
@@ -423,13 +726,50 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Result not found */
@@ -439,6 +779,53 @@ export interface operations {
                 };
                 content: {
                     "text/plain": string;
+                };
+            };
+            /** @description A refusal; nothing was changed. A `text/plain` body is one of two cases, told apart by its text. Either the stored credential's fingerprint no longer matches `expectedFingerprint`: another write changed the credential after the caller read it, so read the credential again and decide whether to write. Or the stored secret cannot be read and the update sent no secret, so there is nothing to keep: send a new secret to replace it, or delete the credential. A MeshKit error body means the credential is a managed credential (the stored or the submitted `type` is a `ManagedCredentialType`), which this operation never writes. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Internal server error */
@@ -483,6 +870,8 @@ export interface operations {
                     type: string;
                     /** @description Key-value pairs containing the sensitive credential data. */
                     secret?: Record<string, never>;
+                    /** @description The `fingerprint` of the credential as last read. Honored on update only: when supplied, the update applies only while the stored fingerprint still matches, and is refused with a 409 otherwise. Omit it for an unconditional write. Ignored on create. */
+                    expectedFingerprint?: string;
                 };
             };
         };
@@ -511,10 +900,12 @@ export interface operations {
                          * @description UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for.
                          */
                         orgOwner?: string;
-                        /** @description Credential type (e.g. token, basic, AWS). */
+                        /** @description Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
                         type: string;
-                        /** @description Key-value pairs containing the sensitive credential data. */
+                        /** @description Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
                         secret?: Record<string, never>;
+                        /** @description Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+                        fingerprint?: string;
                         /**
                          * Format: date-time
                          * @description Timestamp when the credential was created.
@@ -542,13 +933,96 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description The credential is a managed credential: its `type` is a `ManagedCredentialType`, so only the sign-in flow and the disconnect of its connection kind write, move or remove it. Nothing was changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Internal server error */
@@ -590,13 +1064,50 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Result not found */
@@ -606,6 +1117,52 @@ export interface operations {
                 };
                 content: {
                     "text/plain": string;
+                };
+            };
+            /** @description The credential is a managed credential: its `type` is a `ManagedCredentialType`, so only the sign-in flow and the disconnect of its connection kind write, move or remove it. Nothing was changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Internal server error */
@@ -655,10 +1212,12 @@ export interface operations {
                          * @description UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for.
                          */
                         orgOwner?: string;
-                        /** @description Credential type (e.g. token, basic, AWS). */
+                        /** @description Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
                         type: string;
-                        /** @description Key-value pairs containing the sensitive credential data. */
+                        /** @description Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
                         secret?: Record<string, never>;
+                        /** @description Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+                        fingerprint?: string;
                         /**
                          * Format: date-time
                          * @description Timestamp when the credential was created.
@@ -677,8 +1236,162 @@ export interface operations {
                     };
                 };
             };
+            /** @description Expired or missing session, or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    transferCredentialOwnership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Credential ID */
+                credentialId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description UUID of the user to whom ownership will be transferred.
+                     */
+                    newOwnerId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Credential ownership transferred successfully */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description Unique identifier for the credential.
+                         */
+                        id: string;
+                        /** @description Human-readable name for the credential. */
+                        name: string;
+                        /**
+                         * Format: uuid
+                         * @description UUID of the user who owns this credential.
+                         */
+                        userId: string;
+                        /**
+                         * Format: uuid
+                         * @description UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for.
+                         */
+                        orgOwner?: string;
+                        /** @description Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
+                        type: string;
+                        /** @description Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
+                        secret?: Record<string, never>;
+                        /** @description Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+                        fingerprint?: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp when the credential was created.
+                         */
+                        createdAt: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp when the credential was last updated.
+                         */
+                        updatedAt: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp when the credential was soft-deleted.
+                         */
+                        deletedAt?: string;
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
             /** @description Expired JWT token used or insufficient privilege */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -693,6 +1406,52 @@ export interface operations {
                 };
                 content: {
                     "text/plain": string;
+                };
+            };
+            /** @description The credential is a managed credential: its `type` is a `ManagedCredentialType`, so only the sign-in flow and the disconnect of its connection kind write, move or remove it. Nothing was changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Internal server error */

@@ -19,7 +19,7 @@ export interface paths {
         put?: never;
         /**
          * Save design
-         * @description Creates or updates an infrastructure design.
+         * @description Creates or updates an infrastructure design. The server assigns `organizationId` from the session organization; clients do not send it. On update the organization stays the one assigned at create.
          */
         post: operations["upsertPattern"];
         delete?: never;
@@ -135,6 +135,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/content/patterns/refresh/{designId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh design from its source
+         * @description Re-fetches the source file recorded in the design's `location` (`type: github`, `host: github.com/<owner>/<repo>`, `path`, optional `branch`; an empty branch means the repository's default branch), re-identifies it, and rewrites the design's content in place under the same design ID. A Meshery Design source replaces `patternFile`; any other source type (Helm Chart, Kubernetes Manifest, Docker Compose) replaces `sourceContent` and clears `patternFile`, so Meshery reconverts it the next time the design is opened - exactly the state a first import leaves. Only the design's owner may refresh it. No request body. Denials: `404` answers both "no such design" and "not the caller's design" with the same body by design, so the route is not an existence oracle; `403` means the repository is not reachable through one of the caller's verified GitHub App installations - the installations GitHub lists for the caller's own GitHub account when they authorize the App. The refusal is deliberately uniform: the App not being installed on the repository's account and its being installed there for someone else answer the same body, so the route does not reveal where the App is installed. A distinct `403` whose MeshKit error asks for re-authorization means the caller's GitHub connection predates verification; re-authorize it (see `startGithubAuthorization`) before use; `409` means the design has no refreshable source (`location.type` is not `github`, or `host`/`path` is missing) or its source path no longer resolves to an importable file; `502` means GitHub could not be reached or rejected the request. The server resolves the tracked ref to a commit, reads the file at that commit, and records it in `location.commitSha`.
+         */
+        post: operations["refreshPatternFromSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content/patterns/{designId}/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Remap a design's GitHub source
+         * @description Re-points the design's source binding - the GitHub file its `location` records and `refreshPatternFromSource` re-reads - at another repository, path or ref. The design's content is not changed: call `refreshPatternFromSource` afterwards to replace it from the new source. The server resolves `ref` to a commit and confirms that `path` names an importable file at that commit before it writes anything, so a binding that a refresh could not read is never stored. It writes `location` as `type: github`, `host`, `path` and `branch` (= `ref`). When the binding changes, `location.commitSha` is removed, because the stored content was not read from the new source; it is kept when the request names the binding the design already has. A design with no GitHub source (an upload or URL import) may be bound to one; it becomes refreshable. Only the design's owner may remap it. Denials: `404` answers "no such design", "not the caller's design" and "connectionId is not the caller's own live GitHub connection" with the same body, so the route is not an existence oracle; `403` means the repository is not reachable through one of the caller's verified GitHub App installations - the installations GitHub lists for the caller's own GitHub account when they authorize the App. The refusal is deliberately uniform: the App not being installed on the repository's account and its being installed there for someone else answer the same body, so the route does not reveal where the App is installed. A distinct `403` whose MeshKit error asks for re-authorization means the caller's GitHub connection predates verification; re-authorize it (see `startGithubAuthorization`) before use; `409` means `ref` does not resolve to a commit, or `path` does not name an importable file at it (missing, a directory, or not a supported format); `502` means GitHub could not be reached or rejected the request.
+         */
+        patch: operations["updatePatternSource"];
+        trace?: never;
+    };
     "/api/pattern/import": {
         parameters: {
             query?: never;
@@ -146,6 +186,66 @@ export interface paths {
         put?: never;
         /** Import Design */
         post: operations["importDesign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/github/designs/{connectionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List designs imported from GitHub
+         * @description Returns the designs owned by the GitHub connection's owner whose `location.type` is `github` - every design imported (or refreshed) from GitHub - newest first. The inventory is owner-wide, not scoped to the connection: Meshery Cloud keeps one GitHub App connection per user, and the connection only authorizes the read. Use `repository` to narrow it. `location` carries `host` (github.com/<owner>/<repo>), `path` and `branch` (empty = the repository's default branch). `patternFile` and `sourceContent` are not projected. Only the connection's owner may list it, as only a design's owner may refresh it: a caller who does not own the connection gets 404 regardless of any all-organizations scope, with the same body as "no such connection", so private designs are never listed to another user.
+         */
+        get: operations["getGithubImportedDesigns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/github/import/{connectionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import files from a GitHub repository as designs
+         * @description Imports the selected files (a selected directory is walked recursively) from one repository reachable through the caller's GitHub App connection. Matching is idempotent: a file whose (owner, location.type, location.host, location.path, location.branch) already identifies one of the caller's designs is handled per `onExisting`. `connectionId` must name the caller's own live GitHub connection (404 otherwise). `403` means the repository is not reachable through one of the caller's verified GitHub App installations - the installations GitHub lists for the caller's own GitHub account when they authorize the App. The refusal is deliberately uniform: the App not being installed on the repository's account and its being installed there for someone else answer the same body, so the route does not reveal where the App is installed. A distinct `403` whose MeshKit error asks for re-authorization means the caller's GitHub connection predates verification; re-authorize it (see `startGithubAuthorization`) before use; `502` means GitHub could not be reached or rejected the request. Each imported or updated design records the commit its file was read at in `location.commitSha`.
+         */
+        post: operations["importGithubRepository"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/github/branches/{connectionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a repository's branches
+         * @description Lists the branches of one repository reachable through the caller's GitHub App connection, with the repository's default branch, so a client can offer the refs a design's source can track. Branch order is GitHub's. `connectionId` must name the caller's own live GitHub connection (404 otherwise, with the same body as "no such connection"). `403` means the repository is not reachable through one of the caller's verified GitHub App installations - the installations GitHub lists for the caller's own GitHub account when they authorize the App. The refusal is deliberately uniform: the App not being installed on the repository's account and its being installed there for someone else answer the same body, so the route does not reveal where the App is installed. A distinct `403` whose MeshKit error asks for re-authorization means the caller's GitHub connection predates verification; re-authorize it (see `startGithubAuthorization`) before use; `502` means GitHub could not be reached or rejected the request.
+         */
+        get: operations["getGithubRepositoryBranches"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -247,7 +347,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Share a resource */
+        /**
+         * Share a resource
+         * @description Grants access to the actors listed in grantAccess, revokes access from the actors listed in revokeAccess, and optionally notifies the affected actors. Both lists are carried on a single request so a caller can grant and revoke in the same call. An actor is a user or a team, and a grant lets that user, or every member of that team, edit the resource. Visibility never grants editing: public is view-only.
+         *
+         *     Sharing takes edit access to the resource and the share permission for its type. On a design whose editorsCanShare setting is false, only the owner or a provider administrator may share it.
+         *
+         *     This one operation spans multiple resource types (design, filter, view), chosen at call time by resourceType, so the generated RTK Query client cannot auto-invalidate the affected resource's list cache the way a single-resource-type operation would: RTK Query cache tags are static per operation, derived from this operation's own OpenAPI tag, not from a runtime path parameter. A caller of the generated mutation must invalidate or refetch the relevant resource list itself after a successful share.
+         */
         post: operations["handleResourceShare"];
         delete?: never;
         options?: never;
@@ -285,9 +392,12 @@ export interface paths {
          * Share a design, view, or filter by email
          * @description Shares a design (pattern), view, or filter with a list of email
          *     addresses. When `share` is true, the content's visibility is flipped to
-         *     public and an invitation email is sent to each recipient. When `share`
-         *     is false, visibility is reverted to private. Only the owner of the
-         *     content may change its sharing mode.
+         *     public, which lets anyone with the link view it and nobody else edit
+         *     it, and an invitation email is sent to each recipient. When `share`
+         *     is false, visibility is reverted to private. Changing the sharing
+         *     mode takes edit access and the share permission; on a design whose
+         *     editorsCanShare setting is false, only the owner or a provider
+         *     administrator may change it.
          */
         post: operations["shareDesign"];
         delete?: never;
@@ -358,6 +468,8 @@ export interface components {
             version: string;
             /** @description Additional metadata associated with this resource. */
             metadata?: {
+                /** @description Whether people who can edit this design, besides its owner, may also share it and change its visibility. Absent means true. Only the owner or a provider administrator changes it, through handleResourceShare; a server keeps the stored value on every other write to an existing design, a refresh from its source included, and a clone starts without it. */
+                editorsCanShare?: boolean;
                 /** @description Map of resolved aliases present in the design */
                 resolvedAliases?: {
                     [key: string]: {
@@ -427,12 +539,12 @@ export interface components {
                 model: {
                     /**
                      * Format: uuid
-                     * @description Uniquely identifies the entity (i.e. component) as defined in a declaration (i.e. design).
+                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                      */
                     id: string;
                     /**
                      * @description Specifies the version of the schema used for the definition.
-                     * @default models.meshery.io/v1beta1
+                     * @default models.meshery.io/v1beta2
                      * @example [
                      *       "v1",
                      *       "v1alpha1",
@@ -472,47 +584,284 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ignored" | "enabled" | "duplicate";
-                    /** @description Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections */
+                    /** @description Connection identifying the entity that registered this model. */
                     registrant: {
                         /**
                          * Format: uuid
-                         * @description Connection ID
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
                         id: string;
                         /** @description Connection Name */
                         name: string;
+                        /** @description Human-readable description of the connection and its purpose. */
+                        description?: string;
+                        /**
+                         * Format: uri
+                         * @description URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL).
+                         */
+                        url?: string;
                         /**
                          * Format: uuid
-                         * @description Associated Credential ID
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
                         credentialId?: string;
                         /** @description Connection Type (platform, telemetry, collaboration) */
                         type: string;
                         /** @description Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
                         subType: string;
-                        /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
+                        /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
                         kind: string;
+                        /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
+                        modelReference?: {
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            id: string;
+                            /**
+                             * @description The unique name for the model within the scope of a registrant.
+                             * @example cert-manager
+                             */
+                            name: string;
+                            /** @description Version of the model definition. */
+                            version: string;
+                            /**
+                             * @description Human-readable name for the model.
+                             * @example Cert Manager
+                             */
+                            displayName: string;
+                            /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                            model: {
+                                /** @description Version of the model as defined by the registrant. */
+                                version: string;
+                            };
+                            registrant: {
+                                /** @description Kind of the registrant. */
+                                kind: string;
+                            };
+                        };
                         /** @description Additional connection metadata */
                         metadata?: Record<string, never>;
+                        /** @description Schema for the credential Associated with the connection */
+                        credentialSchema?: Record<string, never>;
+                        /** @description Schema for the connection */
+                        connectionSchema?: Record<string, never>;
+                        /** @description Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
+                        styles?: ({
+                            /** @description Primary color of the component used for UI representation. */
+                            primaryColor: string;
+                            /** @description Secondary color of the entity used for UI representation. */
+                            secondaryColor?: string;
+                            /** @description White SVG of the entity used for UI representation on dark background. */
+                            svgWhite: string;
+                            /** @description Colored SVG of the entity used for UI representation on light background. */
+                            svgColor: string;
+                            /** @description Complete SVG of the entity used for UI representation, often inclusive of background. */
+                            svgComplete: string;
+                            /** @description The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
+                            color?: string;
+                            /** @description The opacity of the label text, including its outline. */
+                            textOpacity?: number;
+                            /** @description A comma-separated list of font names to use on the label text. */
+                            fontFamily?: string;
+                            /** @description The size of the label text. */
+                            fontSize?: string;
+                            /** @description A CSS font style to be applied to the label text. */
+                            fontStyle?: string;
+                            /** @description A CSS font weight to be applied to the label text. */
+                            fontWeight?: string;
+                            /**
+                             * @description A transformation to apply to the label text
+                             * @enum {string}
+                             */
+                            textTransform?: "none" | "uppercase" | "lowercase";
+                            /** @description The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
+                            opacity?: number;
+                            /** @description An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
+                            zIndex?: number;
+                            /** @description The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
+                            label?: string;
+                            /** @description The animation to apply to the element. example ripple,bounce,etc */
+                            animation?: Record<string, never>;
+                        } & {
+                            [key: string]: unknown;
+                        }) & {
+                            /**
+                             * @description The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes)
+                             * @enum {string}
+                             */
+                            shape: "ellipse" | "triangle" | "round-triangle" | "rectangle" | "round-rectangle" | "bottom-round-rectangle" | "cut-rectangle" | "barrel" | "rhomboid" | "diamond" | "round-diamond" | "pentagon" | "round-pentagon" | "hexagon" | "round-hexagon" | "concave-hexagon" | "heptagon" | "round-heptagon" | "octagon" | "round-octagon" | "star" | "tag" | "round-tag" | "vee" | "polygon";
+                            /** @description The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
+                            position?: {
+                                /** @description The x-coordinate of the node. */
+                                x: number;
+                                /** @description The y-coordinate of the node. */
+                                y: number;
+                            };
+                            /** @description The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
+                            bodyText?: string;
+                            /**
+                             * @description How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'.
+                             * @enum {string}
+                             */
+                            bodyTextWrap?: "none" | "wrap" | "ellipsis";
+                            /** @description The maximum width for wrapping text in the node. */
+                            bodyTextMaxWidth?: string;
+                            /** @description The opacity of the node's body text, including its outline. */
+                            bodyTextOpacity?: number;
+                            /** @description The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
+                            bodyTextBackgroundColor?: string;
+                            /** @description The size of the node's body text. */
+                            bodyTextFontSize?: number;
+                            /** @description The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
+                            bodyTextColor?: string;
+                            /** @description A CSS font weight to be applied to the node's body text. */
+                            bodyTextFontWeight?: string;
+                            /** @description A CSS horizontal alignment to be applied to the node's body text. */
+                            bodyTextHorizontalAlign?: string;
+                            /** @description A CSS text decoration to be applied to the node's body text. */
+                            bodyTextDecoration?: string;
+                            /** @description A CSS vertical alignment to be applied to the node's body text. */
+                            bodyTextVerticalAlign?: string;
+                            /** @description The width of the node's body or the width of an edge's line. */
+                            width?: number;
+                            /** @description The height of the node's body */
+                            height?: number;
+                            /**
+                             * Format: uri
+                             * @description The URL that points to the image to show in the node.
+                             */
+                            backgroundImage?: string;
+                            /** @description The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
+                            backgroundColor?: string;
+                            /** @description Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
+                            backgroundBlacken?: number;
+                            /** @description The opacity level of the node's background colour */
+                            backgroundOpacity?: number;
+                            /** @description The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                            backgroundPositionX?: string;
+                            /** @description The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                            backgroundPositionY?: string;
+                            /** @description The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                            backgroundOffsetX?: string;
+                            /** @description The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                            backgroundOffsetY?: string;
+                            /**
+                             * @description How the background image is fit to the node. Can be 'none', 'contain', or 'cover'.
+                             * @enum {string}
+                             */
+                            backgroundFit?: "none" | "contain" | "cover";
+                            /**
+                             * @description How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'.
+                             * @enum {string}
+                             */
+                            backgroundClip?: "none" | "node" | "node-border";
+                            /**
+                             * @description How the background image's width is determined. Can be 'none', 'inner', or 'outer'.
+                             * @enum {string}
+                             */
+                            backgroundWidthRelativeTo?: "none" | "inner" | "outer";
+                            /**
+                             * @description How the background image's height is determined. Can be 'none', 'inner', or 'outer'.
+                             * @enum {string}
+                             */
+                            backgroundHeightRelativeTo?: "none" | "inner" | "outer";
+                            /** @description The size of the node's border. */
+                            borderWidth?: number;
+                            /**
+                             * @description The style of the node's border
+                             * @enum {string}
+                             */
+                            borderStyle?: "solid" | "dotted" | "dashed" | "double";
+                            /** @description The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
+                            borderColor?: string;
+                            /** @description The opacity of the node's border */
+                            borderOpacity?: number;
+                            /** @description The amount of padding around all sides of the node. */
+                            padding?: number;
+                            /**
+                             * @description The horizontal alignment of a node's label
+                             * @enum {string}
+                             */
+                            textHalign?: "left" | "center" | "right";
+                            /**
+                             * @description The vertical alignment of a node's label
+                             * @enum {string}
+                             */
+                            textValign?: "top" | "center" | "bottom";
+                            /**
+                             * @description Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset.
+                             * @default no
+                             * @enum {string}
+                             */
+                            ghost: "yes" | "no";
+                            /** @description The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                            activeBgColor?: string;
+                            /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                            activeBgOpacity?: string;
+                            /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                            activeBgSize?: string;
+                            /** @description The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                            selectionBoxColor?: string;
+                            /** @description The size of the border on the selection box. Selector needs to be *core* */
+                            selectionBoxBorderWidth?: number;
+                            /** @description The opacity of the selection box. Selector needs to be *core* */
+                            selectionBoxOpacity?: number;
+                            /** @description The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                            outsideTextureBgColor?: string;
+                            /** @description The opacity of the area outside the viewport texture. Selector needs to be *core* */
+                            outsideTextureBgOpacity?: number;
+                            /** @description An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
+                            shapePolygonPoints?: string;
+                            /** @description The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                            menuBackgroundColor?: string;
+                            /** @description The opacity of the background of the component menu. */
+                            menuBackgroundOpacity?: number;
+                            /** @description The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                            menuForgroundColor?: string;
+                        };
                         /**
                          * @description Connection Status
                          * @enum {string}
                          */
                         status: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                        /** @description Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
+                        transitionMap?: {
+                            [key: string]: {
+                                /**
+                                 * @description The connection state reachable from the current state.
+                                 * @enum {string}
+                                 */
+                                nextState: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                /** @description Human-readable explanation of when or why this transition occurs. */
+                                description?: string;
+                            }[];
+                        };
                         /**
                          * Format: uuid
-                         * @description User ID who owns this connection
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
-                        user_id?: string;
-                        /** Format: date-time */
-                        created_at?: string;
-                        /** Format: date-time */
-                        updated_at?: string;
+                        owner?: string;
                         /**
                          * Format: date-time
-                         * @description SQL null Timestamp to handle null values of time.
+                         * @description Timestamp when the connection was created.
                          */
-                        deleted_at?: string;
+                        createdAt?: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp when the connection was last updated.
+                         */
+                        updatedAt?: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp when the connection was soft-deleted, if applicable.
+                         */
+                        deletedAt?: string | null;
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        organizationId: string;
                         /** @description Associated environments for this connection */
                         environments?: {
                             /**
@@ -522,7 +871,7 @@ export interface components {
                             id: string;
                             /**
                              * @description Specifies the version of the schema to which the environment conforms.
-                             * @default environments.meshery.io/v1beta1
+                             * @default environments.meshery.io/v1beta3
                              * @example [
                              *       "v1",
                              *       "v1alpha1",
@@ -541,7 +890,7 @@ export interface components {
                              * Format: uuid
                              * @description Environment organization ID
                              */
-                            organization_id: string;
+                            organizationId: string;
                             /**
                              * Format: uuid
                              * @description Environment owner
@@ -549,25 +898,38 @@ export interface components {
                             owner?: string;
                             /**
                              * Format: date-time
-                             * @description Timestamp when the resource was created.
+                             * @description Timestamp when the environment was created.
                              */
-                            created_at?: string;
+                            createdAt?: string;
                             /** @description Additional metadata associated with the environment. */
                             metadata?: Record<string, never>;
                             /**
                              * Format: date-time
-                             * @description Timestamp when the resource was updated.
+                             * @description Timestamp when the environment was last updated.
                              */
-                            updated_at?: string;
+                            updatedAt?: string;
                             /**
                              * Format: date-time
                              * @description Timestamp when the environment was soft deleted. Null while the environment remains active.
                              */
-                            deleted_at?: string | null;
+                            deletedAt?: string | null;
+                            /**
+                             * @description What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+                             *
+                             *     Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
+                             *
+                             *     At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+                             *
+                             *     Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
+                             *
+                             *     The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.
+                             * @enum {string}
+                             */
+                            purpose?: "user" | "administrative" | "model-provider";
                         }[];
                         /**
                          * @description Specifies the version of the schema used for the definition.
-                         * @default connections.meshery.io/v1beta1
+                         * @default connections.meshery.io/v1beta3
                          * @example [
                          *       "v1",
                          *       "v1alpha1",
@@ -581,15 +943,15 @@ export interface components {
                     };
                     /**
                      * Format: uuid
-                     * @description ID of the registrant.
+                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                      */
                     registrantId: string;
                     /**
                      * Format: uuid
-                     * @description ID of the category.
+                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                      */
                     categoryId: string;
-                    /** @description Category of the model. */
+                    /** @description Category the model belongs to. */
                     category: {
                         /**
                          * Format: uuid
@@ -607,7 +969,7 @@ export interface components {
                     };
                     /**
                      * SubCategory
-                     * @description Sub category of the model determines the secondary grouping.
+                     * @description Sub-category the model belongs to.
                      * @default Uncategorized
                      * @enum {string}
                      */
@@ -690,7 +1052,7 @@ export interface components {
                     } & {
                         [key: string]: unknown;
                     };
-                    /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                    /** @description Registrant-defined data associated with the model. */
                     model: {
                         /** @description Version of the model as defined by the registrant. */
                         version: string;
@@ -711,14 +1073,14 @@ export interface components {
                     relationshipsCount: number;
                     /**
                      * Format: date-time
-                     * @description Timestamp when the resource was created.
+                     * @description Timestamp when the model was created.
                      */
-                    created_at?: string;
+                    createdAt?: string;
                     /**
                      * Format: date-time
-                     * @description Timestamp when the resource was updated.
+                     * @description Timestamp when the model was last updated.
                      */
-                    updated_at?: string;
+                    updatedAt?: string;
                 };
                 /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
                 modelReference: {
@@ -1751,7 +2113,7 @@ export interface components {
                 }[];
             }[];
         };
-        /** @description Server-returned design (pattern) resource as persisted by meshery-cloud. */
+        /** @description Server-returned design (pattern) resource as persisted in `meshery_patterns`. `organizationId` is required and read-only: the server assigns it from the session organization and clients never send it. */
         MesheryPattern: {
             /**
              * Format: uuid
@@ -1764,8 +2126,8 @@ export interface components {
             catalogData?: {
                 /** @description Tracks the specific content version that has been made available in the Catalog. */
                 publishedVersion?: string;
-                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                class?: string & ("official" | "verified" | "reference architecture");
+                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                contentClass?: string & ("official" | "verified" | "community");
                 /**
                  * Model
                  * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -1789,13 +2151,18 @@ export interface components {
                  */
                 type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                 /** @description Contains reference to the dark and light mode snapshots of the design. */
-                snapshotURL?: string[];
+                imageURL?: string[];
             };
             /**
              * Format: uuid
              * @description Owning user ID.
              */
             userId?: string;
+            /**
+             * Format: uuid
+             * @description The organization the design belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization) on create, including import. Never accepted from clients. A workspace this design is assigned to must belong to this same organization.
+             */
+            readonly organizationId: string;
             /** @description Owning user record, joined inline by the catalog list/get handlers when shaping responses. Server-projected from the users table via the design's userId; not a column on the meshery_patterns table itself, so the generated Go field is tagged `db:"-"` to keep it out of ORM column scans. */
             user?: {
                 /**
@@ -1825,8 +2192,8 @@ export interface components {
                 email: string;
                 /** @description User's first name */
                 firstName: string;
-                /** @description User's last name */
-                lastName: string;
+                /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                lastName?: string;
                 /**
                  * Format: uri
                  * @description URL to user's avatar image
@@ -1973,7 +2340,7 @@ export interface components {
                 roleNames?: string[];
                 /** @description Teams the user belongs to with role information */
                 teams?: {
-                    /** @description Team memberships for the user with their assigned roles. */
+                    /** @description Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                     teamsWithRoles?: {
                         /**
                          * Format: uuid
@@ -2010,13 +2377,13 @@ export interface components {
                         deletedAt?: string | null;
                         /** @description Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
                         roleNames: string[];
-                    }[];
-                    /** @description Total number of team memberships returned for the user. */
-                    totalCount?: number;
+                    }[] | null;
+                    /** @description Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                    totalCount?: number | null;
                 };
                 /** @description Organizations the user belongs to with role information */
                 organizations?: {
-                    /** @description Organization memberships for the user with their assigned roles. */
+                    /** @description Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                     organizationsWithRoles?: {
                         /**
                          * Format: uuid
@@ -2053,22 +2420,26 @@ export interface components {
                         deletedAt?: string | null;
                         /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
                         roleNames: string[];
-                    }[];
-                    /** @description Total number of organization memberships returned for the user. */
-                    totalCount?: number;
+                    }[] | null;
+                    /** @description Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                    totalCount?: number | null;
                 };
             } | null;
-            /** @description Optional structured location metadata (branch, host, path, ...). */
+            /** @description Optional structured location metadata (branch, host, path, ...). For a design bound to a GitHub source the keys are those of DesignSourceLocation, including commitSha. */
             location?: {
                 [key: string]: string;
             };
             /** @description Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied. */
             patternFile?: string;
             /**
-             * @description Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+             * @description Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
              * @enum {string}
              */
             visibility?: "private" | "public" | "published";
+            /** @description Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+            readonly canEdit?: boolean;
+            /** @description Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it. */
+            readonly canShare?: boolean;
             /**
              * @description Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
              * @enum {string|null}
@@ -2136,8 +2507,8 @@ export interface components {
                 catalogData?: {
                     /** @description Tracks the specific content version that has been made available in the Catalog. */
                     publishedVersion?: string;
-                    /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                    class?: string & ("official" | "verified" | "reference architecture");
+                    /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                    contentClass?: string & ("official" | "verified" | "community");
                     /**
                      * Model
                      * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -2161,13 +2532,18 @@ export interface components {
                      */
                     type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                     /** @description Contains reference to the dark and light mode snapshots of the design. */
-                    snapshotURL?: string[];
+                    imageURL?: string[];
                 };
                 /**
                  * Format: uuid
                  * @description Owning user ID.
                  */
                 userId?: string;
+                /**
+                 * Format: uuid
+                 * @description The organization the design belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization) on create, including import. Never accepted from clients. A workspace this design is assigned to must belong to this same organization.
+                 */
+                readonly organizationId: string;
                 /** @description Owning user record, joined inline by the catalog list/get handlers when shaping responses. Server-projected from the users table via the design's userId; not a column on the meshery_patterns table itself, so the generated Go field is tagged `db:"-"` to keep it out of ORM column scans. */
                 user?: {
                     /**
@@ -2197,8 +2573,8 @@ export interface components {
                     email: string;
                     /** @description User's first name */
                     firstName: string;
-                    /** @description User's last name */
-                    lastName: string;
+                    /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                    lastName?: string;
                     /**
                      * Format: uri
                      * @description URL to user's avatar image
@@ -2345,7 +2721,7 @@ export interface components {
                     roleNames?: string[];
                     /** @description Teams the user belongs to with role information */
                     teams?: {
-                        /** @description Team memberships for the user with their assigned roles. */
+                        /** @description Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                         teamsWithRoles?: {
                             /**
                              * Format: uuid
@@ -2382,13 +2758,13 @@ export interface components {
                             deletedAt?: string | null;
                             /** @description Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
                             roleNames: string[];
-                        }[];
-                        /** @description Total number of team memberships returned for the user. */
-                        totalCount?: number;
+                        }[] | null;
+                        /** @description Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                        totalCount?: number | null;
                     };
                     /** @description Organizations the user belongs to with role information */
                     organizations?: {
-                        /** @description Organization memberships for the user with their assigned roles. */
+                        /** @description Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                         organizationsWithRoles?: {
                             /**
                              * Format: uuid
@@ -2425,22 +2801,26 @@ export interface components {
                             deletedAt?: string | null;
                             /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
                             roleNames: string[];
-                        }[];
-                        /** @description Total number of organization memberships returned for the user. */
-                        totalCount?: number;
+                        }[] | null;
+                        /** @description Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                        totalCount?: number | null;
                     };
                 } | null;
-                /** @description Optional structured location metadata (branch, host, path, ...). */
+                /** @description Optional structured location metadata (branch, host, path, ...). For a design bound to a GitHub source the keys are those of DesignSourceLocation, including commitSha. */
                 location?: {
                     [key: string]: string;
                 };
                 /** @description Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied. */
                 patternFile?: string;
                 /**
-                 * @description Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+                 * @description Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
                  * @enum {string}
                  */
                 visibility?: "private" | "public" | "published";
+                /** @description Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+                readonly canEdit?: boolean;
+                /** @description Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it. */
+                readonly canShare?: boolean;
                 /**
                  * @description Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
                  * @enum {string|null}
@@ -2503,7 +2883,12 @@ export interface components {
                 name?: string;
             }[];
         };
-        /** @description Client-settable subset of the design (pattern) entity used as the body of the inner `patternData` envelope on POST /api/content/patterns. Server-generated fields (createdAt, updatedAt, viewCount, downloadCount, cloneCount, deploymentCount, shareCount, the joined `user` object, and the imported-source `sourceContent` blob) are deliberately excluded — the server ignores them on writes and re-projects them on the response. */
+        /** @description Payload for cloning a design. The optional name is applied to the cloned design; the server derives ownership and visibility from the request context. */
+        MesheryPatternClonePayload: {
+            /** @description Optional name to apply to the cloned design. */
+            name?: string;
+        };
+        /** @description Client-settable subset of the design (pattern) entity used as the body of the inner `patternData` envelope on POST /api/content/patterns. Server-generated fields (`organizationId`, createdAt, updatedAt, viewCount, downloadCount, cloneCount, deploymentCount, shareCount, the joined `user` object, and the imported-source `sourceContent` blob) are deliberately excluded. The server assigns `organizationId` from the session organization, ignores any client value, and re-projects server-owned fields on the response. */
         MesheryPatternPayload: {
             /**
              * Format: uuid
@@ -2521,8 +2906,8 @@ export interface components {
             catalogData?: {
                 /** @description Tracks the specific content version that has been made available in the Catalog. */
                 publishedVersion?: string;
-                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                class?: string & ("official" | "verified" | "reference architecture");
+                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                contentClass?: string & ("official" | "verified" | "community");
                 /**
                  * Model
                  * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -2546,7 +2931,7 @@ export interface components {
                  */
                 type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                 /** @description Contains reference to the dark and light mode snapshots of the design. */
-                snapshotURL?: string[];
+                imageURL?: string[];
             };
             /** @description Optional structured location metadata (branch, host, path, ...). */
             location?: {
@@ -2555,7 +2940,7 @@ export interface components {
             /** @description Raw design body to persist into the `pattern_file` column. See MesheryPattern.patternFile for the transcode boundary note that applies on both writes and reads. */
             patternFile?: string;
             /**
-             * @description Visibility scope of the design.
+             * @description Who may view the design - private, public (anyone with the link, view-only) or published (listed in the catalog).
              * @enum {string}
              */
             visibility?: "private" | "public" | "published";
@@ -2587,8 +2972,8 @@ export interface components {
                 catalogData?: {
                     /** @description Tracks the specific content version that has been made available in the Catalog. */
                     publishedVersion?: string;
-                    /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                    class?: string & ("official" | "verified" | "reference architecture");
+                    /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                    contentClass?: string & ("official" | "verified" | "community");
                     /**
                      * Model
                      * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -2612,7 +2997,7 @@ export interface components {
                      */
                     type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                     /** @description Contains reference to the dark and light mode snapshots of the design. */
-                    snapshotURL?: string[];
+                    imageURL?: string[];
                 };
                 /** @description Optional structured location metadata (branch, host, path, ...). */
                 location?: {
@@ -2621,7 +3006,7 @@ export interface components {
                 /** @description Raw design body to persist into the `pattern_file` column. See MesheryPattern.patternFile for the transcode boundary note that applies on both writes and reads. */
                 patternFile?: string;
                 /**
-                 * @description Visibility scope of the design.
+                 * @description Who may view the design - private, public (anyone with the link, view-only) or published (listed in the catalog).
                  * @enum {string}
                  */
                 visibility?: "private" | "public" | "published";
@@ -2654,7 +3039,7 @@ export interface components {
              * @description Provide a name for your design. This name will help you identify the design later. You can also change the name of your design after importing it.
              * @default Untitled Design
              */
-            name: string;
+            name?: string;
         } | {
             /**
              * Format: uri
@@ -2665,7 +3050,7 @@ export interface components {
              * @description Provide a name for your design. This name will help you identify the design later. You can also change the name of your design after importing it.
              * @default Untitled Design
              */
-            name: string;
+            name?: string;
         };
         /**
          * File Import
@@ -2683,7 +3068,7 @@ export interface components {
              * @description Provide a name for your design. This name will help you identify the design later. You can also change the name of your design after importing it.
              * @default Untitled Design
              */
-            name: string;
+            name?: string;
         };
         /**
          * URL Import
@@ -2699,7 +3084,7 @@ export interface components {
              * @description Provide a name for your design. This name will help you identify the design later. You can also change the name of your design after importing it.
              * @default Untitled Design
              */
-            name: string;
+            name?: string;
         };
         /** @description Flat canonical representation of the design import form that combines the discriminator field with the union of properties from MesheryPatternImportFilePayload and MesheryPatternImportURLPayload. This schema is the authoritative source for the canonical RJSF form schema at schemas/constructs/v1beta3/design/forms/import.json. The server receives either a File-import payload or a URL-import payload (as defined by MesheryPatternImportRequestBody); this form schema captures the superset of user-facing fields so the form schema can be validated as a subset of this canonical type. */
         MesheryPatternImportFormPayload: {
@@ -2725,23 +3110,55 @@ export interface components {
              */
             url?: string;
         };
-        /** @description Design-level preferences */
-        DesignPreferences: {
-            /** @description Map of available layers, where keys are layer names. */
-            layers: Record<string, never>;
+        /** @description Files to import from one repository and how to treat files that were imported before. */
+        GithubImportPayload: {
+            /** @description Repository as `<owner>/<repo>`. */
+            name: string;
+            /** @description Selected tree items, as served by `GET /api/integrations/github/scan`. The server reads only `type` and `entry.path`; the remaining scan fields are accepted and ignored. */
+            paths: ({
+                /**
+                 * @description Tree item kind; a directory is imported recursively.
+                 * @enum {string}
+                 */
+                type: "file" | "dir";
+                /** @description The repository entry a selected tree item points at. Only `path` is read; the other scan fields on the entry are accepted and ignored. */
+                entry: {
+                    /** @description Repository-relative path of the file or directory. */
+                    path: string;
+                };
+            } & {
+                [key: string]: unknown;
+            })[];
+            /**
+             * @description What to do with a selected file that already identifies one of the caller's designs. `skip` (the default, "import new only") leaves it untouched and reports it in `skippedPaths`, so a request that omits `onExisting` never overwrites an existing design; `update` refreshes that design in place under the same ID (idempotent import); `new` imports it again as an additional design.
+             * @default skip
+             * @enum {string}
+             */
+            onExisting?: "update" | "skip" | "new";
         };
-        CatalogContentItem: {
+        /** @description One selected file or directory in the repository tree. */
+        GithubImportPath: {
+            /**
+             * @description Tree item kind; a directory is imported recursively.
+             * @enum {string}
+             */
+            type: "file" | "dir";
+            /** @description The repository entry a selected tree item points at. Only `path` is read; the other scan fields on the entry are accepted and ignored. */
+            entry: {
+                /** @description Repository-relative path of the file or directory. */
+                path: string;
+            };
+        } & {
             [key: string]: unknown;
         };
-        /** @description Paginated catalog content listing (designs, filters, aggregate counts). */
-        CatalogContentPage: {
-            /** @description Current page number of the result set. */
-            page?: number;
-            /** @description Number of items per page. */
-            pageSize?: number;
-            /** @description Total number of items available. */
-            totalCount?: number;
-            /** @description Published designs included on this page. */
+        /** @description The repository entry a selected tree item points at. Only `path` is read; the other scan fields on the entry are accepted and ignored. */
+        GithubImportPathEntry: {
+            /** @description Repository-relative path of the file or directory. */
+            path: string;
+        };
+        /** @description Outcome of a GitHub repository import. */
+        GithubImportResponse: {
+            /** @description Designs created or updated by this import, with `sourceContent`, `patternFile` and `catalogData` omitted. */
             patterns?: {
                 /**
                  * Format: uuid
@@ -2754,8 +3171,8 @@ export interface components {
                 catalogData?: {
                     /** @description Tracks the specific content version that has been made available in the Catalog. */
                     publishedVersion?: string;
-                    /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                    class?: string & ("official" | "verified" | "reference architecture");
+                    /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                    contentClass?: string & ("official" | "verified" | "community");
                     /**
                      * Model
                      * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -2779,13 +3196,18 @@ export interface components {
                      */
                     type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                     /** @description Contains reference to the dark and light mode snapshots of the design. */
-                    snapshotURL?: string[];
+                    imageURL?: string[];
                 };
                 /**
                  * Format: uuid
                  * @description Owning user ID.
                  */
                 userId?: string;
+                /**
+                 * Format: uuid
+                 * @description The organization the design belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization) on create, including import. Never accepted from clients. A workspace this design is assigned to must belong to this same organization.
+                 */
+                readonly organizationId: string;
                 /** @description Owning user record, joined inline by the catalog list/get handlers when shaping responses. Server-projected from the users table via the design's userId; not a column on the meshery_patterns table itself, so the generated Go field is tagged `db:"-"` to keep it out of ORM column scans. */
                 user?: {
                     /**
@@ -2815,8 +3237,8 @@ export interface components {
                     email: string;
                     /** @description User's first name */
                     firstName: string;
-                    /** @description User's last name */
-                    lastName: string;
+                    /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                    lastName?: string;
                     /**
                      * Format: uri
                      * @description URL to user's avatar image
@@ -2963,7 +3385,7 @@ export interface components {
                     roleNames?: string[];
                     /** @description Teams the user belongs to with role information */
                     teams?: {
-                        /** @description Team memberships for the user with their assigned roles. */
+                        /** @description Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                         teamsWithRoles?: {
                             /**
                              * Format: uuid
@@ -3000,13 +3422,13 @@ export interface components {
                             deletedAt?: string | null;
                             /** @description Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
                             roleNames: string[];
-                        }[];
-                        /** @description Total number of team memberships returned for the user. */
-                        totalCount?: number;
+                        }[] | null;
+                        /** @description Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                        totalCount?: number | null;
                     };
                     /** @description Organizations the user belongs to with role information */
                     organizations?: {
-                        /** @description Organization memberships for the user with their assigned roles. */
+                        /** @description Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                         organizationsWithRoles?: {
                             /**
                              * Format: uuid
@@ -3043,22 +3465,576 @@ export interface components {
                             deletedAt?: string | null;
                             /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
                             roleNames: string[];
-                        }[];
-                        /** @description Total number of organization memberships returned for the user. */
-                        totalCount?: number;
+                        }[] | null;
+                        /** @description Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                        totalCount?: number | null;
                     };
                 } | null;
-                /** @description Optional structured location metadata (branch, host, path, ...). */
+                /** @description Optional structured location metadata (branch, host, path, ...). For a design bound to a GitHub source the keys are those of DesignSourceLocation, including commitSha. */
                 location?: {
                     [key: string]: string;
                 };
                 /** @description Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied. */
                 patternFile?: string;
                 /**
-                 * @description Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+                 * @description Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
                  * @enum {string}
                  */
                 visibility?: "private" | "public" | "published";
+                /** @description Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+                readonly canEdit?: boolean;
+                /** @description Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it. */
+                readonly canShare?: boolean;
+                /**
+                 * @description Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
+                 * @enum {string|null}
+                 */
+                designType?: "Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest" | null;
+                /**
+                 * Format: byte
+                 * @description Raw bytes of the imported source artifact (Helm chart tarball, Kubernetes manifest, Docker Compose file, etc.) preserved in the meshery_patterns table's `source_content` column for non-Meshery-Design imports. Empty / null for native Meshery designs. Server-managed: populated by the import and upload handlers and scrubbed to null on most read responses, so clients should treat this as opaque base64-encoded bytes when it does appear on the wire.
+                 */
+                sourceContent?: string | null;
+                /**
+                 * @description Server-aggregated count of views on this design in the catalog. Present on list/catalog responses; server-managed and ignored on writes.
+                 * @default 0
+                 */
+                viewCount: number;
+                /**
+                 * @description Server-aggregated count of downloads of this design from the catalog. Server-managed and ignored on writes.
+                 * @default 0
+                 */
+                downloadCount: number;
+                /**
+                 * @description Server-aggregated count of times this design has been cloned from the catalog. Server-managed and ignored on writes.
+                 * @default 0
+                 */
+                cloneCount: number;
+                /**
+                 * @description Server-aggregated count of deployments originated from this design. Server-managed and ignored on writes.
+                 * @default 0
+                 */
+                deploymentCount: number;
+                /**
+                 * @description Server-aggregated count of share events for this design. Server-managed and ignored on writes.
+                 * @default 0
+                 */
+                shareCount: number;
+                /**
+                 * Format: date-time
+                 * @description Timestamp of design creation.
+                 */
+                createdAt?: string;
+                /**
+                 * Format: date-time
+                 * @description Timestamp of last design modification.
+                 */
+                updatedAt?: string;
+            }[];
+            /** @description IDs (all also present in `patterns`) of designs updated in place rather than created. */
+            updatedIds?: string[];
+            /** @description Repository-relative paths left untouched because `onExisting` was `skip` and a design already imports them. */
+            skippedPaths?: string[];
+            /** @description One Error-severity import event per selected path that failed. */
+            errors?: {
+                /**
+                 * Format: uuid
+                 * @description Event ID.
+                 */
+                id: string;
+                /**
+                 * Format: uuid
+                 * @description ID of the entity on which the event was performed.
+                 */
+                actedUpon: string;
+                /** @description Action taken on the resource, for example `import`. */
+                action: string;
+                /** @description Resource kind the operation was invoked on, for example `pattern`. */
+                category: string;
+                /** @description Human-readable summary of what happened. */
+                description: string;
+                /** @description Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system). */
+                metadata: {
+                    [key: string]: unknown;
+                } | null;
+                /**
+                 * Format: uuid
+                 * @description ID correlating the events one operation emitted.
+                 */
+                operationId: string;
+                /** @description Event level. MeshKit's producers set one of `emergency`, `alert`, `critical`, `error`, `warning`, `informational`, `debug` or `success`. The set is not closed on the wire - the event write APIs persist the value they are given - so consumers must tolerate other values. */
+                severity: string;
+                /** @description Read state of the event. MeshKit records new events as `unread`, and acknowledged ones become `read`; the event status APIs persist any value they are given, so consumers must tolerate other values. */
+                status: string;
+                /**
+                 * Format: uuid
+                 * @description ID of the system instance that emitted the event. A Meshery Server sends its server instance ID; an event the provider emits itself carries the nil UUID. A client that registered a connection for its machine (for example a desktop client) sets its connection ID, so an event that records a run names the computer that ran it and can be joined to the claim it released (`Claim.outcomeEventId`) and to the connection (`connections.id`). The value is asserted by the sender and is not checked against the caller's connections.
+                 */
+                systemId: string;
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                owner?: string;
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                readonly organizationId: string;
+                /**
+                 * Format: date-time
+                 * @description Timestamp when the event was recorded.
+                 */
+                createdAt: string;
+                /**
+                 * Format: date-time
+                 * @description Timestamp when the event was last updated.
+                 */
+                updatedAt: string;
+                /**
+                 * @description Who can see the event. Defaults to `private`.
+                 * @default private
+                 * @enum {string}
+                 */
+                visibility: "private" | "public";
+                /**
+                 * Format: date-time
+                 * @description Timestamp when the event was soft-deleted; omitted when it was not.
+                 */
+                deletedAt?: string | null;
+                /** @description Key of the ongoing condition the event records (see EventPayload.correlationKey and createEvent); omitted for an event that reports no condition. */
+                correlationKey?: string;
+                /** @description How many occurrences of the condition this event counts. A create without a `correlationKey`, and a call that identifies no user, stores the payload's value exactly as sent, so an omitted count stays omitted. For a call that identifies a user and carries a `correlationKey`, an opening create or a resolving create inserted already resolved stores the payload's `occurrenceCount` (1 when omitted). Later creates that do not resolve add their count. A resolving create on the open event does not add to it. */
+                occurrenceCount?: number;
+                /**
+                 * Format: date-time
+                 * @description When the condition's first counted occurrence was seen. A call that identifies no user stores the payload's value exactly as sent. For a call that identifies a user, an opening create stores the payload's `firstSeenAt`, else its `lastSeenAt`, else the time of receipt. An already-resolved insert stores the payload's `firstSeenAt`, else `resolvedAt`. A close keeps the stored time. Omitted when the payload omitted it and the create applied no default.
+                 */
+                firstSeenAt?: string;
+                /**
+                 * Format: date-time
+                 * @description When the condition was last seen. A call that identifies no user stores the payload's value exactly as sent. For a call that identifies a user, an opening create stores the payload's `lastSeenAt`, else `firstSeenAt`. An already-resolved insert stores the payload's `lastSeenAt`, else `resolvedAt`. Counting an occurrence, or closing one, brings the stored time forward. Omitted when the payload omitted it and the create applied no default.
+                 */
+                lastSeenAt?: string;
+                /**
+                 * Format: date-time
+                 * @description When the condition cleared. A call that identifies no user stores the payload's value exactly as sent and does not close another event. For a call that identifies a user it is omitted while the condition is open, and set by a resolution (see createEvent), which also replaces `severity` and `description` with the payload's when the payload carries them (an omitted field keeps the stored value) and brings `lastSeenAt` forward, after which a new occurrence opens a new event.
+                 */
+                resolvedAt?: string;
+                /**
+                 * Format: uri-reference
+                 * @description Which surface emitted the event (CloudEvents-compatible `source`), for example `meshery-server`, `meshery-ui`, `mesheryctl` or `meshery-adapter-istio`; see EventPayload.source. Omitted when the producer did not say.
+                 */
+                source?: string;
+                /** @description CloudEvents-compatible `type`, for example `io.meshery.user.signup`; see EventPayload.type. `category` and `action` stay the event's classification. */
+                type?: string;
+                /**
+                 * @description The CloudEvents specification version the event is compatible with; see EventPayload.specversion.
+                 * @enum {string}
+                 */
+                specversion?: "1.0";
+                /** @description W3C Trace Context `trace-id` of the operation the event belongs to, as its client minted it; see EventPayload.traceId. */
+                traceId?: string;
+                /** @description W3C Trace Context `parent-id` of the sub-operation that emitted the event; see EventPayload.parentId. */
+                parentId?: string;
+            }[];
+        };
+        /** @description The GitHub file a design is bound to - what `refreshPatternFromSource` re-reads. */
+        DesignSourceBindingPayload: {
+            /**
+             * Format: uuid
+             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+             */
+            connectionId: string;
+            /** @description Repository as `github.com/<owner>/<repo>` - the same form `location.host` stores. */
+            host: string;
+            /** @description Repository-relative path of a file (not a directory), with no leading slash. */
+            path: string;
+            /** @description Branch or tag the binding tracks, stored as `location.branch`. Empty or omitted means the repository's default branch. */
+            ref?: string;
+        };
+        /** @description The keys of a design's `location` (a MapObject on MesheryPattern) when the design is bound to a GitHub source. Written by `importGithubRepository`, `refreshPatternFromSource` and `updatePatternSource`. A design created by an upload or a URL import retains no source - it carries no `github` location and cannot be refreshed until it is bound to one. */
+        DesignSourceLocation: {
+            /** @description Source kind; `github` for a design bound to a GitHub file. */
+            type?: string;
+            /** @description Repository as `github.com/<owner>/<repo>`. */
+            host?: string;
+            /** @description Repository-relative path of the source file. */
+            path?: string;
+            /** @description Ref the binding tracks (a branch or tag name). Empty means the repository's default branch. */
+            branch?: string;
+            /** @description The commit the design's stored content was last read from, by an import or a refresh. Absent when the content was not read from the current binding - after a remap without a refresh, or for a design imported before commits were recorded. Compare it with the head of `branch` to tell whether the source has drifted. */
+            commitSha?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description One branch of a GitHub repository. */
+        GithubBranch: {
+            /** @description Branch name. */
+            name: string;
+            /** @description Commit at the head of the branch. */
+            commitSha: string;
+        };
+        /** @description A page of a repository's branches. GitHub does not report a total, so the page says whether another follows instead of carrying a count. */
+        GithubBranchPage: {
+            /** @description The repository's default branch. */
+            defaultBranch: string;
+            branches: {
+                /** @description Branch name. */
+                name: string;
+                /** @description Commit at the head of the branch. */
+                commitSha: string;
+            }[];
+            /** @description Zero-based page index served. */
+            page: number;
+            /** @description Page size served. */
+            pageSize: number;
+            /** @description True when another page of branches follows. */
+            hasMore: boolean;
+        };
+        /** @description Design-level preferences */
+        DesignPreferences: {
+            /** @description Map of available layers, where keys are layer names. */
+            layers: Record<string, never>;
+        };
+        CatalogContentItem: {
+            [key: string]: unknown;
+        };
+        /** @description Paginated catalog content listing (designs, filters, aggregate counts). */
+        CatalogContentPage: {
+            /** @description Current page number of the result set. */
+            page?: number;
+            /** @description Number of items per page. */
+            pageSize?: number;
+            /** @description Total number of items available. */
+            totalCount?: number;
+            /** @description Published designs included on this page. */
+            patterns?: {
+                /**
+                 * Format: uuid
+                 * @description Server-generated design ID.
+                 */
+                id?: string;
+                /** @description Human-readable design name. */
+                name?: string;
+                /** @description Catalog metadata attached to the design when published. */
+                catalogData?: {
+                    /** @description Tracks the specific content version that has been made available in the Catalog. */
+                    publishedVersion?: string;
+                    /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                    contentClass?: string & ("official" | "verified" | "community");
+                    /**
+                     * Model
+                     * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
+                     */
+                    compatibility: "kubernetes"[];
+                    /**
+                     * Caveats and Considerations
+                     * @description Specific stipulations to consider and known behaviors to be aware of when using this design.
+                     */
+                    patternCaveats: string;
+                    /**
+                     * Description
+                     * @description Purpose of the design along with its intended and unintended uses.
+                     */
+                    patternInfo: string;
+                    /**
+                     * Type
+                     * @description Categorization of the type of design or operational flow depicted in this design.
+                     * @default Deployment
+                     * @enum {string}
+                     */
+                    type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
+                    /** @description Contains reference to the dark and light mode snapshots of the design. */
+                    imageURL?: string[];
+                };
+                /**
+                 * Format: uuid
+                 * @description Owning user ID.
+                 */
+                userId?: string;
+                /**
+                 * Format: uuid
+                 * @description The organization the design belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization) on create, including import. Never accepted from clients. A workspace this design is assigned to must belong to this same organization.
+                 */
+                readonly organizationId: string;
+                /** @description Owning user record, joined inline by the catalog list/get handlers when shaping responses. Server-projected from the users table via the design's userId; not a column on the meshery_patterns table itself, so the generated Go field is tagged `db:"-"` to keep it out of ORM column scans. */
+                user?: {
+                    /**
+                     * Format: uuid
+                     * @description Unique identifier for the user
+                     */
+                    id: string;
+                    /**
+                     * @deprecated
+                     * @description Legacy IdP-derived identifier. Removed in v1beta3; resolve users by id or email.
+                     */
+                    userId: string;
+                    /**
+                     * @description Authentication provider (e.g., Google, Github)
+                     * @example [
+                     *       "local",
+                     *       "github",
+                     *       "google",
+                     *       "twitter"
+                     *     ]
+                     */
+                    provider: string;
+                    /**
+                     * Format: email
+                     * @description User's email address
+                     */
+                    email: string;
+                    /** @description User's first name */
+                    firstName: string;
+                    /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                    lastName?: string;
+                    /**
+                     * Format: uri
+                     * @description URL to user's avatar image
+                     */
+                    avatarUrl?: string;
+                    /**
+                     * @description User account status
+                     * @enum {string}
+                     */
+                    status: "active" | "inactive" | "pending" | "anonymous";
+                    /**
+                     * @description User's biography or description
+                     * @default
+                     */
+                    bio: string;
+                    /** @description User's country information stored as JSONB */
+                    country?: {
+                        [key: string]: unknown;
+                    };
+                    /** @description User's region information stored as JSONB */
+                    region?: {
+                        [key: string]: unknown;
+                    };
+                    /** @description User preferences stored as JSONB */
+                    preferences?: {
+                        /** @description The mesh adapters of the preference. */
+                        meshAdapters?: Record<string, never>[];
+                        grafana?: {
+                            /** @description Grafana URL for the user configuration. */
+                            grafanaUrl?: string;
+                            /** @description Grafana API key for the user configuration. */
+                            grafanaApiKey?: string;
+                            /** @description Selected Grafana board configurations for the user. */
+                            selectedBoardsConfigs?: {
+                                /** @description Placeholder for GrafanaBoard definition (define fields as needed) */
+                                board?: Record<string, never>;
+                                /** @description Panels selected for the Grafana board configuration. */
+                                panels?: Record<string, never>[];
+                                /** @description Template variables applied to the selected Grafana board configuration. */
+                                templateVars?: string[];
+                            }[];
+                        };
+                        prometheus?: {
+                            /** @description The prometheus URL of the prometheus. */
+                            prometheusUrl?: string;
+                            /** @description The selected prometheus boards configs of the prometheus. */
+                            selectedPrometheusBoardsConfigs?: {
+                                /** @description Placeholder for GrafanaBoard definition (define fields as needed) */
+                                board?: Record<string, never>;
+                                /** @description Panels selected for the Grafana board configuration. */
+                                panels?: Record<string, never>[];
+                                /** @description Template variables applied to the selected Grafana board configuration. */
+                                templateVars?: string[];
+                            }[];
+                        };
+                        loadTestPrefs?: {
+                            /** @description Concurrent requests */
+                            c?: number;
+                            /** @description Queries per second */
+                            qps?: number;
+                            /** @description Duration */
+                            t?: string;
+                            /** @description Load generator */
+                            gen?: string;
+                        };
+                        /** @description The anonymous usage stats of the preference. */
+                        anonymousUsageStats: boolean;
+                        /** @description The anonymous perf results of the preference. */
+                        anonymousPerfResults: boolean;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp of when the resource was last updated.
+                         */
+                        updatedAt: string;
+                        /** @description The dashboard preferences of the preference. */
+                        dashboardPreferences: {
+                            [key: string]: unknown;
+                        };
+                        /**
+                         * Format: uuid
+                         * @description ID of the associated selectedOrganization.
+                         */
+                        selectedOrganizationId: string;
+                        /** @description The selected workspace for organizations of the preference. */
+                        selectedWorkspaceForOrganizations: {
+                            [key: string]: string;
+                        };
+                        /** @description The users extension preferences of the preference. */
+                        usersExtensionPreferences: {
+                            [key: string]: unknown;
+                        };
+                        /** @description The remote provider preferences of the preference. */
+                        remoteProviderPreferences: {
+                            [key: string]: unknown;
+                        };
+                    };
+                    /**
+                     * Format: date-time
+                     * @description Timestamp when user accepted terms and conditions
+                     */
+                    acceptedTermsAt?: string;
+                    /**
+                     * Format: date-time
+                     * @description Timestamp of user's first login
+                     */
+                    firstLoginTime?: string;
+                    /**
+                     * Format: date-time
+                     * @description Timestamp of user's most recent login
+                     */
+                    lastLoginTime: string;
+                    /**
+                     * Format: date-time
+                     * @description Timestamp when the user record was created
+                     */
+                    createdAt: string;
+                    /**
+                     * Format: date-time
+                     * @description Timestamp when the user record was last updated
+                     */
+                    updatedAt: string;
+                    /** @description Various online profiles associated with the user account */
+                    socials?: {
+                        /** @description The site of the social. */
+                        site: string;
+                        /**
+                         * Format: uri
+                         * @description The link of the social.
+                         */
+                        link: string;
+                    }[];
+                    /**
+                     * Format: date-time
+                     * @description Timestamp when the user record was soft-deleted (null if not deleted)
+                     */
+                    deletedAt: string | null;
+                    /**
+                     * @description Names of the global roles assigned to the user. Free-form, user-generated values sourced from the roles table (role_name is a varchar, not a fixed enumeration); the seeded system roles such as "admin", "organization admin" and "user" are a subset, not the whole set.
+                     * @example [
+                     *       "organization admin",
+                     *       "user"
+                     *     ]
+                     */
+                    roleNames?: string[];
+                    /** @description Teams the user belongs to with role information */
+                    teams?: {
+                        /** @description Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
+                        teamsWithRoles?: {
+                            /**
+                             * Format: uuid
+                             * @description Unique identifier of the team.
+                             */
+                            id: string;
+                            /** @description Name of the team. */
+                            name: string;
+                            /** @description Human readable description of the team. */
+                            description?: string;
+                            /**
+                             * Format: uuid
+                             * @description Identifier of the team owner.
+                             */
+                            owner?: string;
+                            /** @description Free-form metadata associated with the team. */
+                            metadata?: {
+                                [key: string]: unknown;
+                            };
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the team was created.
+                             */
+                            createdAt?: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the team was last updated.
+                             */
+                            updatedAt?: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the team was soft-deleted (null if not deleted).
+                             */
+                            deletedAt?: string | null;
+                            /** @description Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
+                            roleNames: string[];
+                        }[] | null;
+                        /** @description Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                        totalCount?: number | null;
+                    };
+                    /** @description Organizations the user belongs to with role information */
+                    organizations?: {
+                        /** @description Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
+                        organizationsWithRoles?: {
+                            /**
+                             * Format: uuid
+                             * @description Unique identifier of the organization.
+                             */
+                            id: string;
+                            /** @description Name of the organization. */
+                            name: string;
+                            /** @description Human readable description of the organization. */
+                            description?: string;
+                            /** @description Country associated with the organization. */
+                            country?: string;
+                            /** @description Region associated with the organization. */
+                            region?: string;
+                            /**
+                             * Format: uuid
+                             * @description Identifier of the organization owner.
+                             */
+                            owner?: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the organization was created.
+                             */
+                            createdAt?: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the organization was last updated.
+                             */
+                            updatedAt?: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the organization was soft-deleted (null if not deleted).
+                             */
+                            deletedAt?: string | null;
+                            /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
+                            roleNames: string[];
+                        }[] | null;
+                        /** @description Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                        totalCount?: number | null;
+                    };
+                } | null;
+                /** @description Optional structured location metadata (branch, host, path, ...). For a design bound to a GitHub source the keys are those of DesignSourceLocation, including commitSha. */
+                location?: {
+                    [key: string]: string;
+                };
+                /** @description Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied. */
+                patternFile?: string;
+                /**
+                 * @description Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
+                 * @enum {string}
+                 */
+                visibility?: "private" | "public" | "published";
+                /** @description Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+                readonly canEdit?: boolean;
+                /** @description Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it. */
+                readonly canShare?: boolean;
                 /**
                  * @description Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
                  * @enum {string|null}
@@ -3136,7 +4112,7 @@ export interface components {
                     [key: string]: string;
                 };
                 /**
-                 * @description Visibility scope (private, public, published).
+                 * @description Visibility scope (private, public, published). public is view-only; editing is reported by canEdit.
                  * @enum {string}
                  */
                 visibility?: "private" | "public" | "published";
@@ -3144,8 +4120,8 @@ export interface components {
                 catalogData?: {
                     /** @description Tracks the specific content version that has been made available in the Catalog. */
                     publishedVersion?: string;
-                    /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                    class?: string & ("official" | "verified" | "reference architecture");
+                    /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                    contentClass?: string & ("official" | "verified" | "community");
                     /**
                      * Model
                      * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -3169,7 +4145,7 @@ export interface components {
                      */
                     type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                     /** @description Contains reference to the dark and light mode snapshots of the design. */
-                    snapshotURL?: string[];
+                    imageURL?: string[];
                 };
                 /**
                  * Format: date-time
@@ -3181,6 +4157,8 @@ export interface components {
                  * @description Timestamp of last filter modification.
                  */
                 updatedAt: string;
+                /** @description Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+                readonly canEdit?: boolean;
             }[];
             /** @description Model-by-count aggregates for the catalog page. */
             modelsCount?: {
@@ -3276,8 +4254,8 @@ export interface components {
                 email: string;
                 /** @description User's first name */
                 firstName: string;
-                /** @description User's last name */
-                lastName: string;
+                /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                lastName?: string;
                 /**
                  * Format: uri
                  * @description URL to user's avatar image
@@ -3424,7 +4402,7 @@ export interface components {
                 roleNames?: string[];
                 /** @description Teams the user belongs to with role information */
                 teams?: {
-                    /** @description Team memberships for the user with their assigned roles. */
+                    /** @description Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                     teamsWithRoles?: {
                         /**
                          * Format: uuid
@@ -3461,13 +4439,13 @@ export interface components {
                         deletedAt?: string | null;
                         /** @description Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
                         roleNames: string[];
-                    }[];
-                    /** @description Total number of team memberships returned for the user. */
-                    totalCount?: number;
+                    }[] | null;
+                    /** @description Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                    totalCount?: number | null;
                 };
                 /** @description Organizations the user belongs to with role information */
                 organizations?: {
-                    /** @description Organization memberships for the user with their assigned roles. */
+                    /** @description Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                     organizationsWithRoles?: {
                         /**
                          * Format: uuid
@@ -3504,9 +4482,9 @@ export interface components {
                         deletedAt?: string | null;
                         /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
                         roleNames: string[];
-                    }[];
-                    /** @description Total number of organization memberships returned for the user. */
-                    totalCount?: number;
+                    }[] | null;
+                    /** @description Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                    totalCount?: number | null;
                 };
             } | null;
             /**
@@ -3597,8 +4575,8 @@ export interface components {
                     email: string;
                     /** @description User's first name */
                     firstName: string;
-                    /** @description User's last name */
-                    lastName: string;
+                    /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                    lastName?: string;
                     /**
                      * Format: uri
                      * @description URL to user's avatar image
@@ -3745,7 +4723,7 @@ export interface components {
                     roleNames?: string[];
                     /** @description Teams the user belongs to with role information */
                     teams?: {
-                        /** @description Team memberships for the user with their assigned roles. */
+                        /** @description Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                         teamsWithRoles?: {
                             /**
                              * Format: uuid
@@ -3782,13 +4760,13 @@ export interface components {
                             deletedAt?: string | null;
                             /** @description Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
                             roleNames: string[];
-                        }[];
-                        /** @description Total number of team memberships returned for the user. */
-                        totalCount?: number;
+                        }[] | null;
+                        /** @description Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                        totalCount?: number | null;
                     };
                     /** @description Organizations the user belongs to with role information */
                     organizations?: {
-                        /** @description Organization memberships for the user with their assigned roles. */
+                        /** @description Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                         organizationsWithRoles?: {
                             /**
                              * Format: uuid
@@ -3825,9 +4803,9 @@ export interface components {
                             deletedAt?: string | null;
                             /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
                             roleNames: string[];
-                        }[];
-                        /** @description Total number of organization memberships returned for the user. */
-                        totalCount?: number;
+                        }[] | null;
+                        /** @description Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                        totalCount?: number | null;
                     };
                 } | null;
                 /**
@@ -3855,8 +4833,101 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /**
+         * @description Kind of actor a resource is shared with - a single user, or a team, whose members share the access.
+         * @enum {string}
+         */
+        ResourceAccessActorType: "user" | "team";
+        /** @description One grant or revoke target in a ResourceAccessMappingPayload. */
+        Actor: {
+            /**
+             * Format: uuid
+             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+             */
+            actorId: string;
+            /**
+             * @description Whether actorId names a user or a team.
+             * @enum {string}
+             */
+            actorType: "user" | "team";
+        };
+        /** @description Request body for POST /api/resource/{resourceType}/share/{resourceId}. Send both lists, empty when there is nothing to grant or revoke, and notifyUsers. The server drops a key it does not know without an error, so a misspelled key reports success and changes nothing. */
+        ResourceAccessMappingPayload: {
+            /** @description Actors to grant access to. May be empty. */
+            grantAccess: {
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                actorId: string;
+                /**
+                 * @description Whether actorId names a user or a team.
+                 * @enum {string}
+                 */
+                actorType: "user" | "team";
+            }[];
+            /** @description Actors to revoke access from. May be empty. */
+            revokeAccess: {
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                actorId: string;
+                /**
+                 * @description Whether actorId names a user or a team.
+                 * @enum {string}
+                 */
+                actorType: "user" | "team";
+            }[];
+            /** @description Whether to notify the affected actors of the change. */
+            notifyUsers: boolean;
+            /** @description Sets the design's editorsCanShare setting; omit to leave it as stored. Designs only, and only the owner or a provider administrator may send it. A server refuses the whole request with 400 when the resource is not a design, and with 403 when the caller is anyone else. The answer lists access records only, so read the design to confirm the stored value. */
+            editorsCanShare?: boolean;
+        };
+        /** @description One access record - the grant of a resource to a user or team. A revoked record is kept, with deletedAt set. */
         ResourceAccessMapping: {
-            [key: string]: unknown;
+            /**
+             * Format: uuid
+             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+             */
+            actorId: string;
+            /**
+             * @description Whether actorId names a user or a team.
+             * @enum {string}
+             */
+            actorType: "user" | "team";
+            /**
+             * Format: uuid
+             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+             */
+            resourceId: string;
+            /** @description Kind of the shared resource - pattern (a design), filter or view. */
+            resourceType: string;
+            /**
+             * Format: uuid
+             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+             */
+            owner: string;
+            /**
+             * Format: date-time
+             * @description When the record was created.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the record was last changed.
+             */
+            updatedAt: string;
+            /**
+             * Format: date-time
+             * @description When access was revoked. Null or absent while the grant is live.
+             */
+            deletedAt?: string | null;
         };
         ResourceAccessActorsResponse: {
             /** @description The users of the resourceaccessactorsresponse. */
@@ -3886,8 +4957,8 @@ export interface components {
             /** @description Email addresses of the recipients to share this content with. */
             emails: string[];
             /**
-             * @description When true, flip visibility to public and send invitation emails to
-             *     the recipients. When false, revert visibility to private.
+             * @description When true, flip visibility to public (view-only) and send
+             *     invitation emails to the recipients. When false, revert visibility to private.
              */
             share: boolean;
         };
@@ -3920,6 +4991,15 @@ export interface components {
                 "text/plain": string;
             };
         };
+        /** @description Publish request already exists */
+        409: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
+            };
+        };
         /** @description Internal server error */
         500: {
             headers: {
@@ -3929,10 +5009,150 @@ export interface components {
                 "text/plain": string;
             };
         };
+        /** @description Expired or missing session, or insufficient privilege */
+        MeshkitError401: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description The sentence the caller is shown. */
+                    error: string;
+                    /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                    code?: string;
+                    /**
+                     * @description MeshKit severity name. Omitted when MeshKit reports none.
+                     * @enum {string}
+                     */
+                    severity?: "emergency" | "alert" | "critical" | "fatal";
+                    /** @description MeshKit's probable causes of the error. */
+                    probableCause?: string[];
+                    /** @description MeshKit's suggested remediations for the error. */
+                    suggestedRemediation?: string[];
+                    /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                    planRequirement?: {
+                        /**
+                         * Format: uuid
+                         * @description The organization whose plan was checked, the acting organization of the call.
+                         */
+                        organizationId: string;
+                        /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                        feature?: string;
+                        /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                        featureTitle?: string;
+                        /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                        currentPlans: string[];
+                        /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                        eligiblePlans: string[];
+                        /**
+                         * Format: uri
+                         * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                         */
+                        upgradeUrl?: string;
+                        /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                        upgradeRoles: string[];
+                    };
+                };
+            };
+        };
+        /** @description Forbidden */
+        MeshkitError403: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description The sentence the caller is shown. */
+                    error: string;
+                    /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                    code?: string;
+                    /**
+                     * @description MeshKit severity name. Omitted when MeshKit reports none.
+                     * @enum {string}
+                     */
+                    severity?: "emergency" | "alert" | "critical" | "fatal";
+                    /** @description MeshKit's probable causes of the error. */
+                    probableCause?: string[];
+                    /** @description MeshKit's suggested remediations for the error. */
+                    suggestedRemediation?: string[];
+                    /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                    planRequirement?: {
+                        /**
+                         * Format: uuid
+                         * @description The organization whose plan was checked, the acting organization of the call.
+                         */
+                        organizationId: string;
+                        /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                        feature?: string;
+                        /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                        featureTitle?: string;
+                        /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                        currentPlans: string[];
+                        /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                        eligiblePlans: string[];
+                        /**
+                         * Format: uri
+                         * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                         */
+                        upgradeUrl?: string;
+                        /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                        upgradeRoles: string[];
+                    };
+                };
+            };
+        };
+        /** @description Bad gateway - an upstream service the operation depends on could not be reached or rejected the request */
+        MeshkitError502: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description The sentence the caller is shown. */
+                    error: string;
+                    /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                    code?: string;
+                    /**
+                     * @description MeshKit severity name. Omitted when MeshKit reports none.
+                     * @enum {string}
+                     */
+                    severity?: "emergency" | "alert" | "critical" | "fatal";
+                    /** @description MeshKit's probable causes of the error. */
+                    probableCause?: string[];
+                    /** @description MeshKit's suggested remediations for the error. */
+                    suggestedRemediation?: string[];
+                    /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                    planRequirement?: {
+                        /**
+                         * Format: uuid
+                         * @description The organization whose plan was checked, the acting organization of the call.
+                         */
+                        organizationId: string;
+                        /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                        feature?: string;
+                        /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                        featureTitle?: string;
+                        /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                        currentPlans: string[];
+                        /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                        eligiblePlans: string[];
+                        /**
+                         * Format: uri
+                         * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                         */
+                        upgradeUrl?: string;
+                        /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                        upgradeRoles: string[];
+                    };
+                };
+            };
+        };
     };
     parameters: {
         /** @description Design (Pattern) ID */
         designId: string;
+        /** @description ID of a GitHub App connection. */
+        connectionId: string;
         /** @description Get responses by page */
         page: number;
         /** @description Number of items per page (canonical camelCase form). */
@@ -3955,7 +5175,36 @@ export interface components {
         resourceSharePayload: {
             content: {
                 "application/json": {
-                    [key: string]: unknown;
+                    /** @description Actors to grant access to. May be empty. */
+                    grantAccess: {
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        actorId: string;
+                        /**
+                         * @description Whether actorId names a user or a team.
+                         * @enum {string}
+                         */
+                        actorType: "user" | "team";
+                    }[];
+                    /** @description Actors to revoke access from. May be empty. */
+                    revokeAccess: {
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        actorId: string;
+                        /**
+                         * @description Whether actorId names a user or a team.
+                         * @enum {string}
+                         */
+                        actorType: "user" | "team";
+                    }[];
+                    /** @description Whether to notify the affected actors of the change. */
+                    notifyUsers: boolean;
+                    /** @description Sets the design's editorsCanShare setting; omit to leave it as stored. Designs only, and only the owner or a provider administrator may send it. A server refuses the whole request with 400 when the resource is not a design, and with 403 when the caller is anyone else. The answer lists access records only, so read the design to confirm the stored value. */
+                    editorsCanShare?: boolean;
                 };
             };
         };
@@ -3978,8 +5227,8 @@ export interface components {
                     /** @description Email addresses of the recipients to share this content with. */
                     emails: string[];
                     /**
-                     * @description When true, flip visibility to public and send invitation emails to
-                     *     the recipients. When false, revert visibility to private.
+                     * @description When true, flip visibility to public (view-only) and send
+                     *     invitation emails to the recipients. When false, revert visibility to private.
                      */
                     share: boolean;
                 };
@@ -4049,8 +5298,8 @@ export interface operations {
                             catalogData?: {
                                 /** @description Tracks the specific content version that has been made available in the Catalog. */
                                 publishedVersion?: string;
-                                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                                class?: string & ("official" | "verified" | "reference architecture");
+                                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                                contentClass?: string & ("official" | "verified" | "community");
                                 /**
                                  * Model
                                  * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -4074,13 +5323,18 @@ export interface operations {
                                  */
                                 type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                                 /** @description Contains reference to the dark and light mode snapshots of the design. */
-                                snapshotURL?: string[];
+                                imageURL?: string[];
                             };
                             /**
                              * Format: uuid
                              * @description Owning user ID.
                              */
                             userId?: string;
+                            /**
+                             * Format: uuid
+                             * @description The organization the design belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization) on create, including import. Never accepted from clients. A workspace this design is assigned to must belong to this same organization.
+                             */
+                            readonly organizationId: string;
                             /** @description Owning user record, joined inline by the catalog list/get handlers when shaping responses. Server-projected from the users table via the design's userId; not a column on the meshery_patterns table itself, so the generated Go field is tagged `db:"-"` to keep it out of ORM column scans. */
                             user?: {
                                 /**
@@ -4110,8 +5364,8 @@ export interface operations {
                                 email: string;
                                 /** @description User's first name */
                                 firstName: string;
-                                /** @description User's last name */
-                                lastName: string;
+                                /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                                lastName?: string;
                                 /**
                                  * Format: uri
                                  * @description URL to user's avatar image
@@ -4258,7 +5512,7 @@ export interface operations {
                                 roleNames?: string[];
                                 /** @description Teams the user belongs to with role information */
                                 teams?: {
-                                    /** @description Team memberships for the user with their assigned roles. */
+                                    /** @description Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                                     teamsWithRoles?: {
                                         /**
                                          * Format: uuid
@@ -4295,13 +5549,13 @@ export interface operations {
                                         deletedAt?: string | null;
                                         /** @description Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
                                         roleNames: string[];
-                                    }[];
-                                    /** @description Total number of team memberships returned for the user. */
-                                    totalCount?: number;
+                                    }[] | null;
+                                    /** @description Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                    totalCount?: number | null;
                                 };
                                 /** @description Organizations the user belongs to with role information */
                                 organizations?: {
-                                    /** @description Organization memberships for the user with their assigned roles. */
+                                    /** @description Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                                     organizationsWithRoles?: {
                                         /**
                                          * Format: uuid
@@ -4338,22 +5592,26 @@ export interface operations {
                                         deletedAt?: string | null;
                                         /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
                                         roleNames: string[];
-                                    }[];
-                                    /** @description Total number of organization memberships returned for the user. */
-                                    totalCount?: number;
+                                    }[] | null;
+                                    /** @description Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                    totalCount?: number | null;
                                 };
                             } | null;
-                            /** @description Optional structured location metadata (branch, host, path, ...). */
+                            /** @description Optional structured location metadata (branch, host, path, ...). For a design bound to a GitHub source the keys are those of DesignSourceLocation, including commitSha. */
                             location?: {
                                 [key: string]: string;
                             };
                             /** @description Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied. */
                             patternFile?: string;
                             /**
-                             * @description Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+                             * @description Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
                              * @enum {string}
                              */
                             visibility?: "private" | "public" | "published";
+                            /** @description Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+                            readonly canEdit?: boolean;
+                            /** @description Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it. */
+                            readonly canShare?: boolean;
                             /**
                              * @description Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
                              * @enum {string|null}
@@ -4405,13 +5663,50 @@ export interface operations {
                     };
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Internal server error */
@@ -4455,8 +5750,8 @@ export interface operations {
                         catalogData?: {
                             /** @description Tracks the specific content version that has been made available in the Catalog. */
                             publishedVersion?: string;
-                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                            class?: string & ("official" | "verified" | "reference architecture");
+                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                            contentClass?: string & ("official" | "verified" | "community");
                             /**
                              * Model
                              * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -4480,7 +5775,7 @@ export interface operations {
                              */
                             type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                             /** @description Contains reference to the dark and light mode snapshots of the design. */
-                            snapshotURL?: string[];
+                            imageURL?: string[];
                         };
                         /** @description Optional structured location metadata (branch, host, path, ...). */
                         location?: {
@@ -4489,7 +5784,7 @@ export interface operations {
                         /** @description Raw design body to persist into the `pattern_file` column. See MesheryPattern.patternFile for the transcode boundary note that applies on both writes and reads. */
                         patternFile?: string;
                         /**
-                         * @description Visibility scope of the design.
+                         * @description Who may view the design - private, public (anyone with the link, view-only) or published (listed in the catalog).
                          * @enum {string}
                          */
                         visibility?: "private" | "public" | "published";
@@ -4530,8 +5825,8 @@ export interface operations {
                         catalogData?: {
                             /** @description Tracks the specific content version that has been made available in the Catalog. */
                             publishedVersion?: string;
-                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                            class?: string & ("official" | "verified" | "reference architecture");
+                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                            contentClass?: string & ("official" | "verified" | "community");
                             /**
                              * Model
                              * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -4555,13 +5850,18 @@ export interface operations {
                              */
                             type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                             /** @description Contains reference to the dark and light mode snapshots of the design. */
-                            snapshotURL?: string[];
+                            imageURL?: string[];
                         };
                         /**
                          * Format: uuid
                          * @description Owning user ID.
                          */
                         userId?: string;
+                        /**
+                         * Format: uuid
+                         * @description The organization the design belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization) on create, including import. Never accepted from clients. A workspace this design is assigned to must belong to this same organization.
+                         */
+                        readonly organizationId: string;
                         /** @description Owning user record, joined inline by the catalog list/get handlers when shaping responses. Server-projected from the users table via the design's userId; not a column on the meshery_patterns table itself, so the generated Go field is tagged `db:"-"` to keep it out of ORM column scans. */
                         user?: {
                             /**
@@ -4591,8 +5891,8 @@ export interface operations {
                             email: string;
                             /** @description User's first name */
                             firstName: string;
-                            /** @description User's last name */
-                            lastName: string;
+                            /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                            lastName?: string;
                             /**
                              * Format: uri
                              * @description URL to user's avatar image
@@ -4739,7 +6039,7 @@ export interface operations {
                             roleNames?: string[];
                             /** @description Teams the user belongs to with role information */
                             teams?: {
-                                /** @description Team memberships for the user with their assigned roles. */
+                                /** @description Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                                 teamsWithRoles?: {
                                     /**
                                      * Format: uuid
@@ -4776,13 +6076,13 @@ export interface operations {
                                     deletedAt?: string | null;
                                     /** @description Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
                                     roleNames: string[];
-                                }[];
-                                /** @description Total number of team memberships returned for the user. */
-                                totalCount?: number;
+                                }[] | null;
+                                /** @description Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                totalCount?: number | null;
                             };
                             /** @description Organizations the user belongs to with role information */
                             organizations?: {
-                                /** @description Organization memberships for the user with their assigned roles. */
+                                /** @description Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                                 organizationsWithRoles?: {
                                     /**
                                      * Format: uuid
@@ -4819,22 +6119,26 @@ export interface operations {
                                     deletedAt?: string | null;
                                     /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
                                     roleNames: string[];
-                                }[];
-                                /** @description Total number of organization memberships returned for the user. */
-                                totalCount?: number;
+                                }[] | null;
+                                /** @description Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                totalCount?: number | null;
                             };
                         } | null;
-                        /** @description Optional structured location metadata (branch, host, path, ...). */
+                        /** @description Optional structured location metadata (branch, host, path, ...). For a design bound to a GitHub source the keys are those of DesignSourceLocation, including commitSha. */
                         location?: {
                             [key: string]: string;
                         };
                         /** @description Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied. */
                         patternFile?: string;
                         /**
-                         * @description Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+                         * @description Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
                          * @enum {string}
                          */
                         visibility?: "private" | "public" | "published";
+                        /** @description Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+                        readonly canEdit?: boolean;
+                        /** @description Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it. */
+                        readonly canShare?: boolean;
                         /**
                          * @description Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
                          * @enum {string|null}
@@ -4892,13 +6196,96 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Internal server error */
@@ -4952,13 +6339,50 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Internal server error */
@@ -5005,8 +6429,8 @@ export interface operations {
                         catalogData?: {
                             /** @description Tracks the specific content version that has been made available in the Catalog. */
                             publishedVersion?: string;
-                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                            class?: string & ("official" | "verified" | "reference architecture");
+                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                            contentClass?: string & ("official" | "verified" | "community");
                             /**
                              * Model
                              * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -5030,13 +6454,18 @@ export interface operations {
                              */
                             type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                             /** @description Contains reference to the dark and light mode snapshots of the design. */
-                            snapshotURL?: string[];
+                            imageURL?: string[];
                         };
                         /**
                          * Format: uuid
                          * @description Owning user ID.
                          */
                         userId?: string;
+                        /**
+                         * Format: uuid
+                         * @description The organization the design belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization) on create, including import. Never accepted from clients. A workspace this design is assigned to must belong to this same organization.
+                         */
+                        readonly organizationId: string;
                         /** @description Owning user record, joined inline by the catalog list/get handlers when shaping responses. Server-projected from the users table via the design's userId; not a column on the meshery_patterns table itself, so the generated Go field is tagged `db:"-"` to keep it out of ORM column scans. */
                         user?: {
                             /**
@@ -5066,8 +6495,8 @@ export interface operations {
                             email: string;
                             /** @description User's first name */
                             firstName: string;
-                            /** @description User's last name */
-                            lastName: string;
+                            /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                            lastName?: string;
                             /**
                              * Format: uri
                              * @description URL to user's avatar image
@@ -5214,7 +6643,7 @@ export interface operations {
                             roleNames?: string[];
                             /** @description Teams the user belongs to with role information */
                             teams?: {
-                                /** @description Team memberships for the user with their assigned roles. */
+                                /** @description Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                                 teamsWithRoles?: {
                                     /**
                                      * Format: uuid
@@ -5251,13 +6680,13 @@ export interface operations {
                                     deletedAt?: string | null;
                                     /** @description Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
                                     roleNames: string[];
-                                }[];
-                                /** @description Total number of team memberships returned for the user. */
-                                totalCount?: number;
+                                }[] | null;
+                                /** @description Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                totalCount?: number | null;
                             };
                             /** @description Organizations the user belongs to with role information */
                             organizations?: {
-                                /** @description Organization memberships for the user with their assigned roles. */
+                                /** @description Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                                 organizationsWithRoles?: {
                                     /**
                                      * Format: uuid
@@ -5294,22 +6723,26 @@ export interface operations {
                                     deletedAt?: string | null;
                                     /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
                                     roleNames: string[];
-                                }[];
-                                /** @description Total number of organization memberships returned for the user. */
-                                totalCount?: number;
+                                }[] | null;
+                                /** @description Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                totalCount?: number | null;
                             };
                         } | null;
-                        /** @description Optional structured location metadata (branch, host, path, ...). */
+                        /** @description Optional structured location metadata (branch, host, path, ...). For a design bound to a GitHub source the keys are those of DesignSourceLocation, including commitSha. */
                         location?: {
                             [key: string]: string;
                         };
                         /** @description Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied. */
                         patternFile?: string;
                         /**
-                         * @description Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+                         * @description Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
                          * @enum {string}
                          */
                         visibility?: "private" | "public" | "published";
+                        /** @description Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+                        readonly canEdit?: boolean;
+                        /** @description Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it. */
+                        readonly canShare?: boolean;
                         /**
                          * @description Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
                          * @enum {string|null}
@@ -5358,13 +6791,50 @@ export interface operations {
                     };
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Result not found */
@@ -5406,13 +6876,50 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Result not found */
@@ -5445,7 +6952,14 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Optional name to apply to the cloned design. */
+                    name?: string;
+                };
+            };
+        };
         responses: {
             /** @description Design cloned */
             200: {
@@ -5465,8 +6979,8 @@ export interface operations {
                         catalogData?: {
                             /** @description Tracks the specific content version that has been made available in the Catalog. */
                             publishedVersion?: string;
-                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                            class?: string & ("official" | "verified" | "reference architecture");
+                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                            contentClass?: string & ("official" | "verified" | "community");
                             /**
                              * Model
                              * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -5490,13 +7004,18 @@ export interface operations {
                              */
                             type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                             /** @description Contains reference to the dark and light mode snapshots of the design. */
-                            snapshotURL?: string[];
+                            imageURL?: string[];
                         };
                         /**
                          * Format: uuid
                          * @description Owning user ID.
                          */
                         userId?: string;
+                        /**
+                         * Format: uuid
+                         * @description The organization the design belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization) on create, including import. Never accepted from clients. A workspace this design is assigned to must belong to this same organization.
+                         */
+                        readonly organizationId: string;
                         /** @description Owning user record, joined inline by the catalog list/get handlers when shaping responses. Server-projected from the users table via the design's userId; not a column on the meshery_patterns table itself, so the generated Go field is tagged `db:"-"` to keep it out of ORM column scans. */
                         user?: {
                             /**
@@ -5526,8 +7045,8 @@ export interface operations {
                             email: string;
                             /** @description User's first name */
                             firstName: string;
-                            /** @description User's last name */
-                            lastName: string;
+                            /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                            lastName?: string;
                             /**
                              * Format: uri
                              * @description URL to user's avatar image
@@ -5674,7 +7193,7 @@ export interface operations {
                             roleNames?: string[];
                             /** @description Teams the user belongs to with role information */
                             teams?: {
-                                /** @description Team memberships for the user with their assigned roles. */
+                                /** @description Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                                 teamsWithRoles?: {
                                     /**
                                      * Format: uuid
@@ -5711,13 +7230,13 @@ export interface operations {
                                     deletedAt?: string | null;
                                     /** @description Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
                                     roleNames: string[];
-                                }[];
-                                /** @description Total number of team memberships returned for the user. */
-                                totalCount?: number;
+                                }[] | null;
+                                /** @description Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                totalCount?: number | null;
                             };
                             /** @description Organizations the user belongs to with role information */
                             organizations?: {
-                                /** @description Organization memberships for the user with their assigned roles. */
+                                /** @description Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                                 organizationsWithRoles?: {
                                     /**
                                      * Format: uuid
@@ -5754,22 +7273,26 @@ export interface operations {
                                     deletedAt?: string | null;
                                     /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
                                     roleNames: string[];
-                                }[];
-                                /** @description Total number of organization memberships returned for the user. */
-                                totalCount?: number;
+                                }[] | null;
+                                /** @description Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                totalCount?: number | null;
                             };
                         } | null;
-                        /** @description Optional structured location metadata (branch, host, path, ...). */
+                        /** @description Optional structured location metadata (branch, host, path, ...). For a design bound to a GitHub source the keys are those of DesignSourceLocation, including commitSha. */
                         location?: {
                             [key: string]: string;
                         };
                         /** @description Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied. */
                         patternFile?: string;
                         /**
-                         * @description Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+                         * @description Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
                          * @enum {string}
                          */
                         visibility?: "private" | "public" | "published";
+                        /** @description Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+                        readonly canEdit?: boolean;
+                        /** @description Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it. */
+                        readonly canShare?: boolean;
                         /**
                          * @description Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
                          * @enum {string|null}
@@ -5827,13 +7350,50 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Result not found */
@@ -5877,13 +7437,50 @@ export interface operations {
                     "application/yaml": string;
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Result not found */
@@ -5938,13 +7535,96 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Result not found */
@@ -5963,6 +7643,1158 @@ export interface operations {
                 };
                 content: {
                     "text/plain": string;
+                };
+            };
+        };
+    };
+    refreshPatternFromSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Design (Pattern) ID */
+                designId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Design refreshed. `sourceContent` and `patternFile` are omitted from the response body (they can be megabytes), as on import. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description Server-generated design ID.
+                         */
+                        id?: string;
+                        /** @description Human-readable design name. */
+                        name?: string;
+                        /** @description Catalog metadata attached to the design when published. */
+                        catalogData?: {
+                            /** @description Tracks the specific content version that has been made available in the Catalog. */
+                            publishedVersion?: string;
+                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                            contentClass?: string & ("official" | "verified" | "community");
+                            /**
+                             * Model
+                             * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
+                             */
+                            compatibility: "kubernetes"[];
+                            /**
+                             * Caveats and Considerations
+                             * @description Specific stipulations to consider and known behaviors to be aware of when using this design.
+                             */
+                            patternCaveats: string;
+                            /**
+                             * Description
+                             * @description Purpose of the design along with its intended and unintended uses.
+                             */
+                            patternInfo: string;
+                            /**
+                             * Type
+                             * @description Categorization of the type of design or operational flow depicted in this design.
+                             * @default Deployment
+                             * @enum {string}
+                             */
+                            type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
+                            /** @description Contains reference to the dark and light mode snapshots of the design. */
+                            imageURL?: string[];
+                        };
+                        /**
+                         * Format: uuid
+                         * @description Owning user ID.
+                         */
+                        userId?: string;
+                        /**
+                         * Format: uuid
+                         * @description The organization the design belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization) on create, including import. Never accepted from clients. A workspace this design is assigned to must belong to this same organization.
+                         */
+                        readonly organizationId: string;
+                        /** @description Owning user record, joined inline by the catalog list/get handlers when shaping responses. Server-projected from the users table via the design's userId; not a column on the meshery_patterns table itself, so the generated Go field is tagged `db:"-"` to keep it out of ORM column scans. */
+                        user?: {
+                            /**
+                             * Format: uuid
+                             * @description Unique identifier for the user
+                             */
+                            id: string;
+                            /**
+                             * @deprecated
+                             * @description Legacy IdP-derived identifier. Removed in v1beta3; resolve users by id or email.
+                             */
+                            userId: string;
+                            /**
+                             * @description Authentication provider (e.g., Google, Github)
+                             * @example [
+                             *       "local",
+                             *       "github",
+                             *       "google",
+                             *       "twitter"
+                             *     ]
+                             */
+                            provider: string;
+                            /**
+                             * Format: email
+                             * @description User's email address
+                             */
+                            email: string;
+                            /** @description User's first name */
+                            firstName: string;
+                            /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                            lastName?: string;
+                            /**
+                             * Format: uri
+                             * @description URL to user's avatar image
+                             */
+                            avatarUrl?: string;
+                            /**
+                             * @description User account status
+                             * @enum {string}
+                             */
+                            status: "active" | "inactive" | "pending" | "anonymous";
+                            /**
+                             * @description User's biography or description
+                             * @default
+                             */
+                            bio: string;
+                            /** @description User's country information stored as JSONB */
+                            country?: {
+                                [key: string]: unknown;
+                            };
+                            /** @description User's region information stored as JSONB */
+                            region?: {
+                                [key: string]: unknown;
+                            };
+                            /** @description User preferences stored as JSONB */
+                            preferences?: {
+                                /** @description The mesh adapters of the preference. */
+                                meshAdapters?: Record<string, never>[];
+                                grafana?: {
+                                    /** @description Grafana URL for the user configuration. */
+                                    grafanaUrl?: string;
+                                    /** @description Grafana API key for the user configuration. */
+                                    grafanaApiKey?: string;
+                                    /** @description Selected Grafana board configurations for the user. */
+                                    selectedBoardsConfigs?: {
+                                        /** @description Placeholder for GrafanaBoard definition (define fields as needed) */
+                                        board?: Record<string, never>;
+                                        /** @description Panels selected for the Grafana board configuration. */
+                                        panels?: Record<string, never>[];
+                                        /** @description Template variables applied to the selected Grafana board configuration. */
+                                        templateVars?: string[];
+                                    }[];
+                                };
+                                prometheus?: {
+                                    /** @description The prometheus URL of the prometheus. */
+                                    prometheusUrl?: string;
+                                    /** @description The selected prometheus boards configs of the prometheus. */
+                                    selectedPrometheusBoardsConfigs?: {
+                                        /** @description Placeholder for GrafanaBoard definition (define fields as needed) */
+                                        board?: Record<string, never>;
+                                        /** @description Panels selected for the Grafana board configuration. */
+                                        panels?: Record<string, never>[];
+                                        /** @description Template variables applied to the selected Grafana board configuration. */
+                                        templateVars?: string[];
+                                    }[];
+                                };
+                                loadTestPrefs?: {
+                                    /** @description Concurrent requests */
+                                    c?: number;
+                                    /** @description Queries per second */
+                                    qps?: number;
+                                    /** @description Duration */
+                                    t?: string;
+                                    /** @description Load generator */
+                                    gen?: string;
+                                };
+                                /** @description The anonymous usage stats of the preference. */
+                                anonymousUsageStats: boolean;
+                                /** @description The anonymous perf results of the preference. */
+                                anonymousPerfResults: boolean;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp of when the resource was last updated.
+                                 */
+                                updatedAt: string;
+                                /** @description The dashboard preferences of the preference. */
+                                dashboardPreferences: {
+                                    [key: string]: unknown;
+                                };
+                                /**
+                                 * Format: uuid
+                                 * @description ID of the associated selectedOrganization.
+                                 */
+                                selectedOrganizationId: string;
+                                /** @description The selected workspace for organizations of the preference. */
+                                selectedWorkspaceForOrganizations: {
+                                    [key: string]: string;
+                                };
+                                /** @description The users extension preferences of the preference. */
+                                usersExtensionPreferences: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description The remote provider preferences of the preference. */
+                                remoteProviderPreferences: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when user accepted terms and conditions
+                             */
+                            acceptedTermsAt?: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp of user's first login
+                             */
+                            firstLoginTime?: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp of user's most recent login
+                             */
+                            lastLoginTime: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the user record was created
+                             */
+                            createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the user record was last updated
+                             */
+                            updatedAt: string;
+                            /** @description Various online profiles associated with the user account */
+                            socials?: {
+                                /** @description The site of the social. */
+                                site: string;
+                                /**
+                                 * Format: uri
+                                 * @description The link of the social.
+                                 */
+                                link: string;
+                            }[];
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the user record was soft-deleted (null if not deleted)
+                             */
+                            deletedAt: string | null;
+                            /**
+                             * @description Names of the global roles assigned to the user. Free-form, user-generated values sourced from the roles table (role_name is a varchar, not a fixed enumeration); the seeded system roles such as "admin", "organization admin" and "user" are a subset, not the whole set.
+                             * @example [
+                             *       "organization admin",
+                             *       "user"
+                             *     ]
+                             */
+                            roleNames?: string[];
+                            /** @description Teams the user belongs to with role information */
+                            teams?: {
+                                /** @description Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
+                                teamsWithRoles?: {
+                                    /**
+                                     * Format: uuid
+                                     * @description Unique identifier of the team.
+                                     */
+                                    id: string;
+                                    /** @description Name of the team. */
+                                    name: string;
+                                    /** @description Human readable description of the team. */
+                                    description?: string;
+                                    /**
+                                     * Format: uuid
+                                     * @description Identifier of the team owner.
+                                     */
+                                    owner?: string;
+                                    /** @description Free-form metadata associated with the team. */
+                                    metadata?: {
+                                        [key: string]: unknown;
+                                    };
+                                    /**
+                                     * Format: date-time
+                                     * @description Timestamp when the team was created.
+                                     */
+                                    createdAt?: string;
+                                    /**
+                                     * Format: date-time
+                                     * @description Timestamp when the team was last updated.
+                                     */
+                                    updatedAt?: string;
+                                    /**
+                                     * Format: date-time
+                                     * @description Timestamp when the team was soft-deleted (null if not deleted).
+                                     */
+                                    deletedAt?: string | null;
+                                    /** @description Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
+                                    roleNames: string[];
+                                }[] | null;
+                                /** @description Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                totalCount?: number | null;
+                            };
+                            /** @description Organizations the user belongs to with role information */
+                            organizations?: {
+                                /** @description Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
+                                organizationsWithRoles?: {
+                                    /**
+                                     * Format: uuid
+                                     * @description Unique identifier of the organization.
+                                     */
+                                    id: string;
+                                    /** @description Name of the organization. */
+                                    name: string;
+                                    /** @description Human readable description of the organization. */
+                                    description?: string;
+                                    /** @description Country associated with the organization. */
+                                    country?: string;
+                                    /** @description Region associated with the organization. */
+                                    region?: string;
+                                    /**
+                                     * Format: uuid
+                                     * @description Identifier of the organization owner.
+                                     */
+                                    owner?: string;
+                                    /**
+                                     * Format: date-time
+                                     * @description Timestamp when the organization was created.
+                                     */
+                                    createdAt?: string;
+                                    /**
+                                     * Format: date-time
+                                     * @description Timestamp when the organization was last updated.
+                                     */
+                                    updatedAt?: string;
+                                    /**
+                                     * Format: date-time
+                                     * @description Timestamp when the organization was soft-deleted (null if not deleted).
+                                     */
+                                    deletedAt?: string | null;
+                                    /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
+                                    roleNames: string[];
+                                }[] | null;
+                                /** @description Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                totalCount?: number | null;
+                            };
+                        } | null;
+                        /** @description Optional structured location metadata (branch, host, path, ...). For a design bound to a GitHub source the keys are those of DesignSourceLocation, including commitSha. */
+                        location?: {
+                            [key: string]: string;
+                        };
+                        /** @description Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied. */
+                        patternFile?: string;
+                        /**
+                         * @description Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
+                         * @enum {string}
+                         */
+                        visibility?: "private" | "public" | "published";
+                        /** @description Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+                        readonly canEdit?: boolean;
+                        /** @description Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it. */
+                        readonly canShare?: boolean;
+                        /**
+                         * @description Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
+                         * @enum {string|null}
+                         */
+                        designType?: "Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest" | null;
+                        /**
+                         * Format: byte
+                         * @description Raw bytes of the imported source artifact (Helm chart tarball, Kubernetes manifest, Docker Compose file, etc.) preserved in the meshery_patterns table's `source_content` column for non-Meshery-Design imports. Empty / null for native Meshery designs. Server-managed: populated by the import and upload handlers and scrubbed to null on most read responses, so clients should treat this as opaque base64-encoded bytes when it does appear on the wire.
+                         */
+                        sourceContent?: string | null;
+                        /**
+                         * @description Server-aggregated count of views on this design in the catalog. Present on list/catalog responses; server-managed and ignored on writes.
+                         * @default 0
+                         */
+                        viewCount: number;
+                        /**
+                         * @description Server-aggregated count of downloads of this design from the catalog. Server-managed and ignored on writes.
+                         * @default 0
+                         */
+                        downloadCount: number;
+                        /**
+                         * @description Server-aggregated count of times this design has been cloned from the catalog. Server-managed and ignored on writes.
+                         * @default 0
+                         */
+                        cloneCount: number;
+                        /**
+                         * @description Server-aggregated count of deployments originated from this design. Server-managed and ignored on writes.
+                         * @default 0
+                         */
+                        deploymentCount: number;
+                        /**
+                         * @description Server-aggregated count of share events for this design. Server-managed and ignored on writes.
+                         * @default 0
+                         */
+                        shareCount: number;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp of design creation.
+                         */
+                        createdAt?: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp of last design modification.
+                         */
+                        updatedAt?: string;
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired or missing session, or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Publish request already exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Bad gateway - an upstream service the operation depends on could not be reached or rejected the request */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    updatePatternSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Design (Pattern) ID */
+                designId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                     */
+                    connectionId: string;
+                    /** @description Repository as `github.com/<owner>/<repo>` - the same form `location.host` stores. */
+                    host: string;
+                    /** @description Repository-relative path of a file (not a directory), with no leading slash. */
+                    path: string;
+                    /** @description Branch or tag the binding tracks, stored as `location.branch`. Empty or omitted means the repository's default branch. */
+                    ref?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Source binding updated. `sourceContent` and `patternFile` are omitted from the response body, as on refresh and import. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description Server-generated design ID.
+                         */
+                        id?: string;
+                        /** @description Human-readable design name. */
+                        name?: string;
+                        /** @description Catalog metadata attached to the design when published. */
+                        catalogData?: {
+                            /** @description Tracks the specific content version that has been made available in the Catalog. */
+                            publishedVersion?: string;
+                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                            contentClass?: string & ("official" | "verified" | "community");
+                            /**
+                             * Model
+                             * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
+                             */
+                            compatibility: "kubernetes"[];
+                            /**
+                             * Caveats and Considerations
+                             * @description Specific stipulations to consider and known behaviors to be aware of when using this design.
+                             */
+                            patternCaveats: string;
+                            /**
+                             * Description
+                             * @description Purpose of the design along with its intended and unintended uses.
+                             */
+                            patternInfo: string;
+                            /**
+                             * Type
+                             * @description Categorization of the type of design or operational flow depicted in this design.
+                             * @default Deployment
+                             * @enum {string}
+                             */
+                            type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
+                            /** @description Contains reference to the dark and light mode snapshots of the design. */
+                            imageURL?: string[];
+                        };
+                        /**
+                         * Format: uuid
+                         * @description Owning user ID.
+                         */
+                        userId?: string;
+                        /**
+                         * Format: uuid
+                         * @description The organization the design belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization) on create, including import. Never accepted from clients. A workspace this design is assigned to must belong to this same organization.
+                         */
+                        readonly organizationId: string;
+                        /** @description Owning user record, joined inline by the catalog list/get handlers when shaping responses. Server-projected from the users table via the design's userId; not a column on the meshery_patterns table itself, so the generated Go field is tagged `db:"-"` to keep it out of ORM column scans. */
+                        user?: {
+                            /**
+                             * Format: uuid
+                             * @description Unique identifier for the user
+                             */
+                            id: string;
+                            /**
+                             * @deprecated
+                             * @description Legacy IdP-derived identifier. Removed in v1beta3; resolve users by id or email.
+                             */
+                            userId: string;
+                            /**
+                             * @description Authentication provider (e.g., Google, Github)
+                             * @example [
+                             *       "local",
+                             *       "github",
+                             *       "google",
+                             *       "twitter"
+                             *     ]
+                             */
+                            provider: string;
+                            /**
+                             * Format: email
+                             * @description User's email address
+                             */
+                            email: string;
+                            /** @description User's first name */
+                            firstName: string;
+                            /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                            lastName?: string;
+                            /**
+                             * Format: uri
+                             * @description URL to user's avatar image
+                             */
+                            avatarUrl?: string;
+                            /**
+                             * @description User account status
+                             * @enum {string}
+                             */
+                            status: "active" | "inactive" | "pending" | "anonymous";
+                            /**
+                             * @description User's biography or description
+                             * @default
+                             */
+                            bio: string;
+                            /** @description User's country information stored as JSONB */
+                            country?: {
+                                [key: string]: unknown;
+                            };
+                            /** @description User's region information stored as JSONB */
+                            region?: {
+                                [key: string]: unknown;
+                            };
+                            /** @description User preferences stored as JSONB */
+                            preferences?: {
+                                /** @description The mesh adapters of the preference. */
+                                meshAdapters?: Record<string, never>[];
+                                grafana?: {
+                                    /** @description Grafana URL for the user configuration. */
+                                    grafanaUrl?: string;
+                                    /** @description Grafana API key for the user configuration. */
+                                    grafanaApiKey?: string;
+                                    /** @description Selected Grafana board configurations for the user. */
+                                    selectedBoardsConfigs?: {
+                                        /** @description Placeholder for GrafanaBoard definition (define fields as needed) */
+                                        board?: Record<string, never>;
+                                        /** @description Panels selected for the Grafana board configuration. */
+                                        panels?: Record<string, never>[];
+                                        /** @description Template variables applied to the selected Grafana board configuration. */
+                                        templateVars?: string[];
+                                    }[];
+                                };
+                                prometheus?: {
+                                    /** @description The prometheus URL of the prometheus. */
+                                    prometheusUrl?: string;
+                                    /** @description The selected prometheus boards configs of the prometheus. */
+                                    selectedPrometheusBoardsConfigs?: {
+                                        /** @description Placeholder for GrafanaBoard definition (define fields as needed) */
+                                        board?: Record<string, never>;
+                                        /** @description Panels selected for the Grafana board configuration. */
+                                        panels?: Record<string, never>[];
+                                        /** @description Template variables applied to the selected Grafana board configuration. */
+                                        templateVars?: string[];
+                                    }[];
+                                };
+                                loadTestPrefs?: {
+                                    /** @description Concurrent requests */
+                                    c?: number;
+                                    /** @description Queries per second */
+                                    qps?: number;
+                                    /** @description Duration */
+                                    t?: string;
+                                    /** @description Load generator */
+                                    gen?: string;
+                                };
+                                /** @description The anonymous usage stats of the preference. */
+                                anonymousUsageStats: boolean;
+                                /** @description The anonymous perf results of the preference. */
+                                anonymousPerfResults: boolean;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp of when the resource was last updated.
+                                 */
+                                updatedAt: string;
+                                /** @description The dashboard preferences of the preference. */
+                                dashboardPreferences: {
+                                    [key: string]: unknown;
+                                };
+                                /**
+                                 * Format: uuid
+                                 * @description ID of the associated selectedOrganization.
+                                 */
+                                selectedOrganizationId: string;
+                                /** @description The selected workspace for organizations of the preference. */
+                                selectedWorkspaceForOrganizations: {
+                                    [key: string]: string;
+                                };
+                                /** @description The users extension preferences of the preference. */
+                                usersExtensionPreferences: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description The remote provider preferences of the preference. */
+                                remoteProviderPreferences: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when user accepted terms and conditions
+                             */
+                            acceptedTermsAt?: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp of user's first login
+                             */
+                            firstLoginTime?: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp of user's most recent login
+                             */
+                            lastLoginTime: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the user record was created
+                             */
+                            createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the user record was last updated
+                             */
+                            updatedAt: string;
+                            /** @description Various online profiles associated with the user account */
+                            socials?: {
+                                /** @description The site of the social. */
+                                site: string;
+                                /**
+                                 * Format: uri
+                                 * @description The link of the social.
+                                 */
+                                link: string;
+                            }[];
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the user record was soft-deleted (null if not deleted)
+                             */
+                            deletedAt: string | null;
+                            /**
+                             * @description Names of the global roles assigned to the user. Free-form, user-generated values sourced from the roles table (role_name is a varchar, not a fixed enumeration); the seeded system roles such as "admin", "organization admin" and "user" are a subset, not the whole set.
+                             * @example [
+                             *       "organization admin",
+                             *       "user"
+                             *     ]
+                             */
+                            roleNames?: string[];
+                            /** @description Teams the user belongs to with role information */
+                            teams?: {
+                                /** @description Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
+                                teamsWithRoles?: {
+                                    /**
+                                     * Format: uuid
+                                     * @description Unique identifier of the team.
+                                     */
+                                    id: string;
+                                    /** @description Name of the team. */
+                                    name: string;
+                                    /** @description Human readable description of the team. */
+                                    description?: string;
+                                    /**
+                                     * Format: uuid
+                                     * @description Identifier of the team owner.
+                                     */
+                                    owner?: string;
+                                    /** @description Free-form metadata associated with the team. */
+                                    metadata?: {
+                                        [key: string]: unknown;
+                                    };
+                                    /**
+                                     * Format: date-time
+                                     * @description Timestamp when the team was created.
+                                     */
+                                    createdAt?: string;
+                                    /**
+                                     * Format: date-time
+                                     * @description Timestamp when the team was last updated.
+                                     */
+                                    updatedAt?: string;
+                                    /**
+                                     * Format: date-time
+                                     * @description Timestamp when the team was soft-deleted (null if not deleted).
+                                     */
+                                    deletedAt?: string | null;
+                                    /** @description Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
+                                    roleNames: string[];
+                                }[] | null;
+                                /** @description Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                totalCount?: number | null;
+                            };
+                            /** @description Organizations the user belongs to with role information */
+                            organizations?: {
+                                /** @description Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
+                                organizationsWithRoles?: {
+                                    /**
+                                     * Format: uuid
+                                     * @description Unique identifier of the organization.
+                                     */
+                                    id: string;
+                                    /** @description Name of the organization. */
+                                    name: string;
+                                    /** @description Human readable description of the organization. */
+                                    description?: string;
+                                    /** @description Country associated with the organization. */
+                                    country?: string;
+                                    /** @description Region associated with the organization. */
+                                    region?: string;
+                                    /**
+                                     * Format: uuid
+                                     * @description Identifier of the organization owner.
+                                     */
+                                    owner?: string;
+                                    /**
+                                     * Format: date-time
+                                     * @description Timestamp when the organization was created.
+                                     */
+                                    createdAt?: string;
+                                    /**
+                                     * Format: date-time
+                                     * @description Timestamp when the organization was last updated.
+                                     */
+                                    updatedAt?: string;
+                                    /**
+                                     * Format: date-time
+                                     * @description Timestamp when the organization was soft-deleted (null if not deleted).
+                                     */
+                                    deletedAt?: string | null;
+                                    /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
+                                    roleNames: string[];
+                                }[] | null;
+                                /** @description Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                totalCount?: number | null;
+                            };
+                        } | null;
+                        /** @description Optional structured location metadata (branch, host, path, ...). For a design bound to a GitHub source the keys are those of DesignSourceLocation, including commitSha. */
+                        location?: {
+                            [key: string]: string;
+                        };
+                        /** @description Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied. */
+                        patternFile?: string;
+                        /**
+                         * @description Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
+                         * @enum {string}
+                         */
+                        visibility?: "private" | "public" | "published";
+                        /** @description Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+                        readonly canEdit?: boolean;
+                        /** @description Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it. */
+                        readonly canShare?: boolean;
+                        /**
+                         * @description Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
+                         * @enum {string|null}
+                         */
+                        designType?: "Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest" | null;
+                        /**
+                         * Format: byte
+                         * @description Raw bytes of the imported source artifact (Helm chart tarball, Kubernetes manifest, Docker Compose file, etc.) preserved in the meshery_patterns table's `source_content` column for non-Meshery-Design imports. Empty / null for native Meshery designs. Server-managed: populated by the import and upload handlers and scrubbed to null on most read responses, so clients should treat this as opaque base64-encoded bytes when it does appear on the wire.
+                         */
+                        sourceContent?: string | null;
+                        /**
+                         * @description Server-aggregated count of views on this design in the catalog. Present on list/catalog responses; server-managed and ignored on writes.
+                         * @default 0
+                         */
+                        viewCount: number;
+                        /**
+                         * @description Server-aggregated count of downloads of this design from the catalog. Server-managed and ignored on writes.
+                         * @default 0
+                         */
+                        downloadCount: number;
+                        /**
+                         * @description Server-aggregated count of times this design has been cloned from the catalog. Server-managed and ignored on writes.
+                         * @default 0
+                         */
+                        cloneCount: number;
+                        /**
+                         * @description Server-aggregated count of deployments originated from this design. Server-managed and ignored on writes.
+                         * @default 0
+                         */
+                        deploymentCount: number;
+                        /**
+                         * @description Server-aggregated count of share events for this design. Server-managed and ignored on writes.
+                         * @default 0
+                         */
+                        shareCount: number;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp of design creation.
+                         */
+                        createdAt?: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp of last design modification.
+                         */
+                        updatedAt?: string;
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired or missing session, or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Publish request already exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Bad gateway - an upstream service the operation depends on could not be reached or rejected the request */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
         };
@@ -6022,8 +8854,8 @@ export interface operations {
                         catalogData?: {
                             /** @description Tracks the specific content version that has been made available in the Catalog. */
                             publishedVersion?: string;
-                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                            class?: string & ("official" | "verified" | "reference architecture");
+                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                            contentClass?: string & ("official" | "verified" | "community");
                             /**
                              * Model
                              * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -6047,13 +8879,18 @@ export interface operations {
                              */
                             type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                             /** @description Contains reference to the dark and light mode snapshots of the design. */
-                            snapshotURL?: string[];
+                            imageURL?: string[];
                         };
                         /**
                          * Format: uuid
                          * @description Owning user ID.
                          */
                         userId?: string;
+                        /**
+                         * Format: uuid
+                         * @description The organization the design belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization) on create, including import. Never accepted from clients. A workspace this design is assigned to must belong to this same organization.
+                         */
+                        readonly organizationId: string;
                         /** @description Owning user record, joined inline by the catalog list/get handlers when shaping responses. Server-projected from the users table via the design's userId; not a column on the meshery_patterns table itself, so the generated Go field is tagged `db:"-"` to keep it out of ORM column scans. */
                         user?: {
                             /**
@@ -6083,8 +8920,8 @@ export interface operations {
                             email: string;
                             /** @description User's first name */
                             firstName: string;
-                            /** @description User's last name */
-                            lastName: string;
+                            /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                            lastName?: string;
                             /**
                              * Format: uri
                              * @description URL to user's avatar image
@@ -6231,7 +9068,7 @@ export interface operations {
                             roleNames?: string[];
                             /** @description Teams the user belongs to with role information */
                             teams?: {
-                                /** @description Team memberships for the user with their assigned roles. */
+                                /** @description Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                                 teamsWithRoles?: {
                                     /**
                                      * Format: uuid
@@ -6268,13 +9105,13 @@ export interface operations {
                                     deletedAt?: string | null;
                                     /** @description Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
                                     roleNames: string[];
-                                }[];
-                                /** @description Total number of team memberships returned for the user. */
-                                totalCount?: number;
+                                }[] | null;
+                                /** @description Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                totalCount?: number | null;
                             };
                             /** @description Organizations the user belongs to with role information */
                             organizations?: {
-                                /** @description Organization memberships for the user with their assigned roles. */
+                                /** @description Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                                 organizationsWithRoles?: {
                                     /**
                                      * Format: uuid
@@ -6311,22 +9148,26 @@ export interface operations {
                                     deletedAt?: string | null;
                                     /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
                                     roleNames: string[];
-                                }[];
-                                /** @description Total number of organization memberships returned for the user. */
-                                totalCount?: number;
+                                }[] | null;
+                                /** @description Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                totalCount?: number | null;
                             };
                         } | null;
-                        /** @description Optional structured location metadata (branch, host, path, ...). */
+                        /** @description Optional structured location metadata (branch, host, path, ...). For a design bound to a GitHub source the keys are those of DesignSourceLocation, including commitSha. */
                         location?: {
                             [key: string]: string;
                         };
                         /** @description Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied. */
                         patternFile?: string;
                         /**
-                         * @description Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+                         * @description Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
                          * @enum {string}
                          */
                         visibility?: "private" | "public" | "published";
+                        /** @description Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+                        readonly canEdit?: boolean;
+                        /** @description Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it. */
+                        readonly canShare?: boolean;
                         /**
                          * @description Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
                          * @enum {string|null}
@@ -6400,36 +9241,26 @@ export interface operations {
             };
         };
     };
-    getCatalogContent: {
+    getGithubImportedDesigns: {
         parameters: {
             query?: {
+                /** @description Restrict to one repository, as `<owner>/<repo>` (case-insensitive). */
+                repository?: string;
                 /** @description Get responses by page */
                 page?: number;
                 /** @description Number of items per page (canonical camelCase form). */
                 pageSize?: number;
-                /** @description Get responses that match search param value */
-                search?: string;
-                /** @description Get ordered responses */
-                order?: string;
-                type?: string;
-                technology?: string;
-                metrics?: boolean;
-                class?: string;
-                userId?: string;
-                orgId?: string;
-                workspaceId?: string;
-                teamId?: string;
-                populate?: boolean;
             };
             header?: never;
             path: {
-                type: string;
+                /** @description ID of a GitHub App connection. */
+                connectionId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Catalog content page */
+            /** @description Imported designs page. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -6442,7 +9273,7 @@ export interface operations {
                         pageSize?: number;
                         /** @description Total number of items available. */
                         totalCount?: number;
-                        /** @description Published designs included on this page. */
+                        /** @description Designs included on this page of results. */
                         patterns?: {
                             /**
                              * Format: uuid
@@ -6455,8 +9286,8 @@ export interface operations {
                             catalogData?: {
                                 /** @description Tracks the specific content version that has been made available in the Catalog. */
                                 publishedVersion?: string;
-                                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                                class?: string & ("official" | "verified" | "reference architecture");
+                                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                                contentClass?: string & ("official" | "verified" | "community");
                                 /**
                                  * Model
                                  * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -6480,13 +9311,18 @@ export interface operations {
                                  */
                                 type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                                 /** @description Contains reference to the dark and light mode snapshots of the design. */
-                                snapshotURL?: string[];
+                                imageURL?: string[];
                             };
                             /**
                              * Format: uuid
                              * @description Owning user ID.
                              */
                             userId?: string;
+                            /**
+                             * Format: uuid
+                             * @description The organization the design belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization) on create, including import. Never accepted from clients. A workspace this design is assigned to must belong to this same organization.
+                             */
+                            readonly organizationId: string;
                             /** @description Owning user record, joined inline by the catalog list/get handlers when shaping responses. Server-projected from the users table via the design's userId; not a column on the meshery_patterns table itself, so the generated Go field is tagged `db:"-"` to keep it out of ORM column scans. */
                             user?: {
                                 /**
@@ -6516,8 +9352,8 @@ export interface operations {
                                 email: string;
                                 /** @description User's first name */
                                 firstName: string;
-                                /** @description User's last name */
-                                lastName: string;
+                                /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                                lastName?: string;
                                 /**
                                  * Format: uri
                                  * @description URL to user's avatar image
@@ -6664,7 +9500,7 @@ export interface operations {
                                 roleNames?: string[];
                                 /** @description Teams the user belongs to with role information */
                                 teams?: {
-                                    /** @description Team memberships for the user with their assigned roles. */
+                                    /** @description Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                                     teamsWithRoles?: {
                                         /**
                                          * Format: uuid
@@ -6701,13 +9537,13 @@ export interface operations {
                                         deletedAt?: string | null;
                                         /** @description Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
                                         roleNames: string[];
-                                    }[];
-                                    /** @description Total number of team memberships returned for the user. */
-                                    totalCount?: number;
+                                    }[] | null;
+                                    /** @description Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                    totalCount?: number | null;
                                 };
                                 /** @description Organizations the user belongs to with role information */
                                 organizations?: {
-                                    /** @description Organization memberships for the user with their assigned roles. */
+                                    /** @description Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                                     organizationsWithRoles?: {
                                         /**
                                          * Format: uuid
@@ -6744,22 +9580,1428 @@ export interface operations {
                                         deletedAt?: string | null;
                                         /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
                                         roleNames: string[];
-                                    }[];
-                                    /** @description Total number of organization memberships returned for the user. */
-                                    totalCount?: number;
+                                    }[] | null;
+                                    /** @description Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                    totalCount?: number | null;
                                 };
                             } | null;
-                            /** @description Optional structured location metadata (branch, host, path, ...). */
+                            /** @description Optional structured location metadata (branch, host, path, ...). For a design bound to a GitHub source the keys are those of DesignSourceLocation, including commitSha. */
                             location?: {
                                 [key: string]: string;
                             };
                             /** @description Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied. */
                             patternFile?: string;
                             /**
-                             * @description Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+                             * @description Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
                              * @enum {string}
                              */
                             visibility?: "private" | "public" | "published";
+                            /** @description Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+                            readonly canEdit?: boolean;
+                            /** @description Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it. */
+                            readonly canShare?: boolean;
+                            /**
+                             * @description Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
+                             * @enum {string|null}
+                             */
+                            designType?: "Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest" | null;
+                            /**
+                             * Format: byte
+                             * @description Raw bytes of the imported source artifact (Helm chart tarball, Kubernetes manifest, Docker Compose file, etc.) preserved in the meshery_patterns table's `source_content` column for non-Meshery-Design imports. Empty / null for native Meshery designs. Server-managed: populated by the import and upload handlers and scrubbed to null on most read responses, so clients should treat this as opaque base64-encoded bytes when it does appear on the wire.
+                             */
+                            sourceContent?: string | null;
+                            /**
+                             * @description Server-aggregated count of views on this design in the catalog. Present on list/catalog responses; server-managed and ignored on writes.
+                             * @default 0
+                             */
+                            viewCount: number;
+                            /**
+                             * @description Server-aggregated count of downloads of this design from the catalog. Server-managed and ignored on writes.
+                             * @default 0
+                             */
+                            downloadCount: number;
+                            /**
+                             * @description Server-aggregated count of times this design has been cloned from the catalog. Server-managed and ignored on writes.
+                             * @default 0
+                             */
+                            cloneCount: number;
+                            /**
+                             * @description Server-aggregated count of deployments originated from this design. Server-managed and ignored on writes.
+                             * @default 0
+                             */
+                            deploymentCount: number;
+                            /**
+                             * @description Server-aggregated count of share events for this design. Server-managed and ignored on writes.
+                             * @default 0
+                             */
+                            shareCount: number;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp of design creation.
+                             */
+                            createdAt?: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp of last design modification.
+                             */
+                            updatedAt?: string;
+                        }[];
+                        /** @description Optional discriminator describing which collection the page represents. */
+                        resultType?: string;
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired or missing session, or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    importGithubRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of a GitHub App connection. */
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Repository as `<owner>/<repo>`. */
+                    name: string;
+                    /** @description Selected tree items, as served by `GET /api/integrations/github/scan`. The server reads only `type` and `entry.path`; the remaining scan fields are accepted and ignored. */
+                    paths: ({
+                        /**
+                         * @description Tree item kind; a directory is imported recursively.
+                         * @enum {string}
+                         */
+                        type: "file" | "dir";
+                        /** @description The repository entry a selected tree item points at. Only `path` is read; the other scan fields on the entry are accepted and ignored. */
+                        entry: {
+                            /** @description Repository-relative path of the file or directory. */
+                            path: string;
+                        };
+                    } & {
+                        [key: string]: unknown;
+                    })[];
+                    /**
+                     * @description What to do with a selected file that already identifies one of the caller's designs. `skip` (the default, "import new only") leaves it untouched and reports it in `skippedPaths`, so a request that omits `onExisting` never overwrites an existing design; `update` refreshes that design in place under the same ID (idempotent import); `new` imports it again as an additional design.
+                     * @default skip
+                     * @enum {string}
+                     */
+                    onExisting?: "update" | "skip" | "new";
+                };
+            };
+        };
+        responses: {
+            /** @description Import outcome. Per-file failures are reported in `errors`, not as a non-2xx status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Designs created or updated by this import, with `sourceContent`, `patternFile` and `catalogData` omitted. */
+                        patterns?: {
+                            /**
+                             * Format: uuid
+                             * @description Server-generated design ID.
+                             */
+                            id?: string;
+                            /** @description Human-readable design name. */
+                            name?: string;
+                            /** @description Catalog metadata attached to the design when published. */
+                            catalogData?: {
+                                /** @description Tracks the specific content version that has been made available in the Catalog. */
+                                publishedVersion?: string;
+                                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                                contentClass?: string & ("official" | "verified" | "community");
+                                /**
+                                 * Model
+                                 * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
+                                 */
+                                compatibility: "kubernetes"[];
+                                /**
+                                 * Caveats and Considerations
+                                 * @description Specific stipulations to consider and known behaviors to be aware of when using this design.
+                                 */
+                                patternCaveats: string;
+                                /**
+                                 * Description
+                                 * @description Purpose of the design along with its intended and unintended uses.
+                                 */
+                                patternInfo: string;
+                                /**
+                                 * Type
+                                 * @description Categorization of the type of design or operational flow depicted in this design.
+                                 * @default Deployment
+                                 * @enum {string}
+                                 */
+                                type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
+                                /** @description Contains reference to the dark and light mode snapshots of the design. */
+                                imageURL?: string[];
+                            };
+                            /**
+                             * Format: uuid
+                             * @description Owning user ID.
+                             */
+                            userId?: string;
+                            /**
+                             * Format: uuid
+                             * @description The organization the design belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization) on create, including import. Never accepted from clients. A workspace this design is assigned to must belong to this same organization.
+                             */
+                            readonly organizationId: string;
+                            /** @description Owning user record, joined inline by the catalog list/get handlers when shaping responses. Server-projected from the users table via the design's userId; not a column on the meshery_patterns table itself, so the generated Go field is tagged `db:"-"` to keep it out of ORM column scans. */
+                            user?: {
+                                /**
+                                 * Format: uuid
+                                 * @description Unique identifier for the user
+                                 */
+                                id: string;
+                                /**
+                                 * @deprecated
+                                 * @description Legacy IdP-derived identifier. Removed in v1beta3; resolve users by id or email.
+                                 */
+                                userId: string;
+                                /**
+                                 * @description Authentication provider (e.g., Google, Github)
+                                 * @example [
+                                 *       "local",
+                                 *       "github",
+                                 *       "google",
+                                 *       "twitter"
+                                 *     ]
+                                 */
+                                provider: string;
+                                /**
+                                 * Format: email
+                                 * @description User's email address
+                                 */
+                                email: string;
+                                /** @description User's first name */
+                                firstName: string;
+                                /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                                lastName?: string;
+                                /**
+                                 * Format: uri
+                                 * @description URL to user's avatar image
+                                 */
+                                avatarUrl?: string;
+                                /**
+                                 * @description User account status
+                                 * @enum {string}
+                                 */
+                                status: "active" | "inactive" | "pending" | "anonymous";
+                                /**
+                                 * @description User's biography or description
+                                 * @default
+                                 */
+                                bio: string;
+                                /** @description User's country information stored as JSONB */
+                                country?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description User's region information stored as JSONB */
+                                region?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description User preferences stored as JSONB */
+                                preferences?: {
+                                    /** @description The mesh adapters of the preference. */
+                                    meshAdapters?: Record<string, never>[];
+                                    grafana?: {
+                                        /** @description Grafana URL for the user configuration. */
+                                        grafanaUrl?: string;
+                                        /** @description Grafana API key for the user configuration. */
+                                        grafanaApiKey?: string;
+                                        /** @description Selected Grafana board configurations for the user. */
+                                        selectedBoardsConfigs?: {
+                                            /** @description Placeholder for GrafanaBoard definition (define fields as needed) */
+                                            board?: Record<string, never>;
+                                            /** @description Panels selected for the Grafana board configuration. */
+                                            panels?: Record<string, never>[];
+                                            /** @description Template variables applied to the selected Grafana board configuration. */
+                                            templateVars?: string[];
+                                        }[];
+                                    };
+                                    prometheus?: {
+                                        /** @description The prometheus URL of the prometheus. */
+                                        prometheusUrl?: string;
+                                        /** @description The selected prometheus boards configs of the prometheus. */
+                                        selectedPrometheusBoardsConfigs?: {
+                                            /** @description Placeholder for GrafanaBoard definition (define fields as needed) */
+                                            board?: Record<string, never>;
+                                            /** @description Panels selected for the Grafana board configuration. */
+                                            panels?: Record<string, never>[];
+                                            /** @description Template variables applied to the selected Grafana board configuration. */
+                                            templateVars?: string[];
+                                        }[];
+                                    };
+                                    loadTestPrefs?: {
+                                        /** @description Concurrent requests */
+                                        c?: number;
+                                        /** @description Queries per second */
+                                        qps?: number;
+                                        /** @description Duration */
+                                        t?: string;
+                                        /** @description Load generator */
+                                        gen?: string;
+                                    };
+                                    /** @description The anonymous usage stats of the preference. */
+                                    anonymousUsageStats: boolean;
+                                    /** @description The anonymous perf results of the preference. */
+                                    anonymousPerfResults: boolean;
+                                    /**
+                                     * Format: date-time
+                                     * @description Timestamp of when the resource was last updated.
+                                     */
+                                    updatedAt: string;
+                                    /** @description The dashboard preferences of the preference. */
+                                    dashboardPreferences: {
+                                        [key: string]: unknown;
+                                    };
+                                    /**
+                                     * Format: uuid
+                                     * @description ID of the associated selectedOrganization.
+                                     */
+                                    selectedOrganizationId: string;
+                                    /** @description The selected workspace for organizations of the preference. */
+                                    selectedWorkspaceForOrganizations: {
+                                        [key: string]: string;
+                                    };
+                                    /** @description The users extension preferences of the preference. */
+                                    usersExtensionPreferences: {
+                                        [key: string]: unknown;
+                                    };
+                                    /** @description The remote provider preferences of the preference. */
+                                    remoteProviderPreferences: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp when user accepted terms and conditions
+                                 */
+                                acceptedTermsAt?: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp of user's first login
+                                 */
+                                firstLoginTime?: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp of user's most recent login
+                                 */
+                                lastLoginTime: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp when the user record was created
+                                 */
+                                createdAt: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp when the user record was last updated
+                                 */
+                                updatedAt: string;
+                                /** @description Various online profiles associated with the user account */
+                                socials?: {
+                                    /** @description The site of the social. */
+                                    site: string;
+                                    /**
+                                     * Format: uri
+                                     * @description The link of the social.
+                                     */
+                                    link: string;
+                                }[];
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp when the user record was soft-deleted (null if not deleted)
+                                 */
+                                deletedAt: string | null;
+                                /**
+                                 * @description Names of the global roles assigned to the user. Free-form, user-generated values sourced from the roles table (role_name is a varchar, not a fixed enumeration); the seeded system roles such as "admin", "organization admin" and "user" are a subset, not the whole set.
+                                 * @example [
+                                 *       "organization admin",
+                                 *       "user"
+                                 *     ]
+                                 */
+                                roleNames?: string[];
+                                /** @description Teams the user belongs to with role information */
+                                teams?: {
+                                    /** @description Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
+                                    teamsWithRoles?: {
+                                        /**
+                                         * Format: uuid
+                                         * @description Unique identifier of the team.
+                                         */
+                                        id: string;
+                                        /** @description Name of the team. */
+                                        name: string;
+                                        /** @description Human readable description of the team. */
+                                        description?: string;
+                                        /**
+                                         * Format: uuid
+                                         * @description Identifier of the team owner.
+                                         */
+                                        owner?: string;
+                                        /** @description Free-form metadata associated with the team. */
+                                        metadata?: {
+                                            [key: string]: unknown;
+                                        };
+                                        /**
+                                         * Format: date-time
+                                         * @description Timestamp when the team was created.
+                                         */
+                                        createdAt?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Timestamp when the team was last updated.
+                                         */
+                                        updatedAt?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Timestamp when the team was soft-deleted (null if not deleted).
+                                         */
+                                        deletedAt?: string | null;
+                                        /** @description Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
+                                        roleNames: string[];
+                                    }[] | null;
+                                    /** @description Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                    totalCount?: number | null;
+                                };
+                                /** @description Organizations the user belongs to with role information */
+                                organizations?: {
+                                    /** @description Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
+                                    organizationsWithRoles?: {
+                                        /**
+                                         * Format: uuid
+                                         * @description Unique identifier of the organization.
+                                         */
+                                        id: string;
+                                        /** @description Name of the organization. */
+                                        name: string;
+                                        /** @description Human readable description of the organization. */
+                                        description?: string;
+                                        /** @description Country associated with the organization. */
+                                        country?: string;
+                                        /** @description Region associated with the organization. */
+                                        region?: string;
+                                        /**
+                                         * Format: uuid
+                                         * @description Identifier of the organization owner.
+                                         */
+                                        owner?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Timestamp when the organization was created.
+                                         */
+                                        createdAt?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Timestamp when the organization was last updated.
+                                         */
+                                        updatedAt?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Timestamp when the organization was soft-deleted (null if not deleted).
+                                         */
+                                        deletedAt?: string | null;
+                                        /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
+                                        roleNames: string[];
+                                    }[] | null;
+                                    /** @description Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                    totalCount?: number | null;
+                                };
+                            } | null;
+                            /** @description Optional structured location metadata (branch, host, path, ...). For a design bound to a GitHub source the keys are those of DesignSourceLocation, including commitSha. */
+                            location?: {
+                                [key: string]: string;
+                            };
+                            /** @description Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied. */
+                            patternFile?: string;
+                            /**
+                             * @description Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
+                             * @enum {string}
+                             */
+                            visibility?: "private" | "public" | "published";
+                            /** @description Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+                            readonly canEdit?: boolean;
+                            /** @description Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it. */
+                            readonly canShare?: boolean;
+                            /**
+                             * @description Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
+                             * @enum {string|null}
+                             */
+                            designType?: "Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest" | null;
+                            /**
+                             * Format: byte
+                             * @description Raw bytes of the imported source artifact (Helm chart tarball, Kubernetes manifest, Docker Compose file, etc.) preserved in the meshery_patterns table's `source_content` column for non-Meshery-Design imports. Empty / null for native Meshery designs. Server-managed: populated by the import and upload handlers and scrubbed to null on most read responses, so clients should treat this as opaque base64-encoded bytes when it does appear on the wire.
+                             */
+                            sourceContent?: string | null;
+                            /**
+                             * @description Server-aggregated count of views on this design in the catalog. Present on list/catalog responses; server-managed and ignored on writes.
+                             * @default 0
+                             */
+                            viewCount: number;
+                            /**
+                             * @description Server-aggregated count of downloads of this design from the catalog. Server-managed and ignored on writes.
+                             * @default 0
+                             */
+                            downloadCount: number;
+                            /**
+                             * @description Server-aggregated count of times this design has been cloned from the catalog. Server-managed and ignored on writes.
+                             * @default 0
+                             */
+                            cloneCount: number;
+                            /**
+                             * @description Server-aggregated count of deployments originated from this design. Server-managed and ignored on writes.
+                             * @default 0
+                             */
+                            deploymentCount: number;
+                            /**
+                             * @description Server-aggregated count of share events for this design. Server-managed and ignored on writes.
+                             * @default 0
+                             */
+                            shareCount: number;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp of design creation.
+                             */
+                            createdAt?: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp of last design modification.
+                             */
+                            updatedAt?: string;
+                        }[];
+                        /** @description IDs (all also present in `patterns`) of designs updated in place rather than created. */
+                        updatedIds?: string[];
+                        /** @description Repository-relative paths left untouched because `onExisting` was `skip` and a design already imports them. */
+                        skippedPaths?: string[];
+                        /** @description One Error-severity import event per selected path that failed. */
+                        errors?: {
+                            /**
+                             * Format: uuid
+                             * @description Event ID.
+                             */
+                            id: string;
+                            /**
+                             * Format: uuid
+                             * @description ID of the entity on which the event was performed.
+                             */
+                            actedUpon: string;
+                            /** @description Action taken on the resource, for example `import`. */
+                            action: string;
+                            /** @description Resource kind the operation was invoked on, for example `pattern`. */
+                            category: string;
+                            /** @description Human-readable summary of what happened. */
+                            description: string;
+                            /** @description Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system). */
+                            metadata: {
+                                [key: string]: unknown;
+                            } | null;
+                            /**
+                             * Format: uuid
+                             * @description ID correlating the events one operation emitted.
+                             */
+                            operationId: string;
+                            /** @description Event level. MeshKit's producers set one of `emergency`, `alert`, `critical`, `error`, `warning`, `informational`, `debug` or `success`. The set is not closed on the wire - the event write APIs persist the value they are given - so consumers must tolerate other values. */
+                            severity: string;
+                            /** @description Read state of the event. MeshKit records new events as `unread`, and acknowledged ones become `read`; the event status APIs persist any value they are given, so consumers must tolerate other values. */
+                            status: string;
+                            /**
+                             * Format: uuid
+                             * @description ID of the system instance that emitted the event. A Meshery Server sends its server instance ID; an event the provider emits itself carries the nil UUID. A client that registered a connection for its machine (for example a desktop client) sets its connection ID, so an event that records a run names the computer that ran it and can be joined to the claim it released (`Claim.outcomeEventId`) and to the connection (`connections.id`). The value is asserted by the sender and is not checked against the caller's connections.
+                             */
+                            systemId: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            owner?: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            readonly organizationId: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the event was recorded.
+                             */
+                            createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the event was last updated.
+                             */
+                            updatedAt: string;
+                            /**
+                             * @description Who can see the event. Defaults to `private`.
+                             * @default private
+                             * @enum {string}
+                             */
+                            visibility: "private" | "public";
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the event was soft-deleted; omitted when it was not.
+                             */
+                            deletedAt?: string | null;
+                            /** @description Key of the ongoing condition the event records (see EventPayload.correlationKey and createEvent); omitted for an event that reports no condition. */
+                            correlationKey?: string;
+                            /** @description How many occurrences of the condition this event counts. A create without a `correlationKey`, and a call that identifies no user, stores the payload's value exactly as sent, so an omitted count stays omitted. For a call that identifies a user and carries a `correlationKey`, an opening create or a resolving create inserted already resolved stores the payload's `occurrenceCount` (1 when omitted). Later creates that do not resolve add their count. A resolving create on the open event does not add to it. */
+                            occurrenceCount?: number;
+                            /**
+                             * Format: date-time
+                             * @description When the condition's first counted occurrence was seen. A call that identifies no user stores the payload's value exactly as sent. For a call that identifies a user, an opening create stores the payload's `firstSeenAt`, else its `lastSeenAt`, else the time of receipt. An already-resolved insert stores the payload's `firstSeenAt`, else `resolvedAt`. A close keeps the stored time. Omitted when the payload omitted it and the create applied no default.
+                             */
+                            firstSeenAt?: string;
+                            /**
+                             * Format: date-time
+                             * @description When the condition was last seen. A call that identifies no user stores the payload's value exactly as sent. For a call that identifies a user, an opening create stores the payload's `lastSeenAt`, else `firstSeenAt`. An already-resolved insert stores the payload's `lastSeenAt`, else `resolvedAt`. Counting an occurrence, or closing one, brings the stored time forward. Omitted when the payload omitted it and the create applied no default.
+                             */
+                            lastSeenAt?: string;
+                            /**
+                             * Format: date-time
+                             * @description When the condition cleared. A call that identifies no user stores the payload's value exactly as sent and does not close another event. For a call that identifies a user it is omitted while the condition is open, and set by a resolution (see createEvent), which also replaces `severity` and `description` with the payload's when the payload carries them (an omitted field keeps the stored value) and brings `lastSeenAt` forward, after which a new occurrence opens a new event.
+                             */
+                            resolvedAt?: string;
+                            /**
+                             * Format: uri-reference
+                             * @description Which surface emitted the event (CloudEvents-compatible `source`), for example `meshery-server`, `meshery-ui`, `mesheryctl` or `meshery-adapter-istio`; see EventPayload.source. Omitted when the producer did not say.
+                             */
+                            source?: string;
+                            /** @description CloudEvents-compatible `type`, for example `io.meshery.user.signup`; see EventPayload.type. `category` and `action` stay the event's classification. */
+                            type?: string;
+                            /**
+                             * @description The CloudEvents specification version the event is compatible with; see EventPayload.specversion.
+                             * @enum {string}
+                             */
+                            specversion?: "1.0";
+                            /** @description W3C Trace Context `trace-id` of the operation the event belongs to, as its client minted it; see EventPayload.traceId. */
+                            traceId?: string;
+                            /** @description W3C Trace Context `parent-id` of the sub-operation that emitted the event; see EventPayload.parentId. */
+                            parentId?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired or missing session, or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Bad gateway - an upstream service the operation depends on could not be reached or rejected the request */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getGithubRepositoryBranches: {
+        parameters: {
+            query: {
+                /** @description Repository as `<owner>/<repo>` (case-insensitive). */
+                repository: string;
+                /** @description Get responses by page */
+                page?: number;
+                /** @description Number of items per page (canonical camelCase form). */
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                /** @description ID of a GitHub App connection. */
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Repository branches page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The repository's default branch. */
+                        defaultBranch: string;
+                        branches: {
+                            /** @description Branch name. */
+                            name: string;
+                            /** @description Commit at the head of the branch. */
+                            commitSha: string;
+                        }[];
+                        /** @description Zero-based page index served. */
+                        page: number;
+                        /** @description Page size served. */
+                        pageSize: number;
+                        /** @description True when another page of branches follows. */
+                        hasMore: boolean;
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired or missing session, or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Bad gateway - an upstream service the operation depends on could not be reached or rejected the request */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getCatalogContent: {
+        parameters: {
+            query?: {
+                /** @description Get responses by page */
+                page?: number;
+                /** @description Number of items per page (canonical camelCase form). */
+                pageSize?: number;
+                /** @description Get responses that match search param value */
+                search?: string;
+                /** @description Get ordered responses */
+                order?: string;
+                type?: string;
+                technology?: string;
+                metrics?: boolean;
+                class?: string;
+                userId?: string;
+                orgId?: string;
+                workspaceId?: string;
+                teamId?: string;
+                populate?: boolean;
+            };
+            header?: never;
+            path: {
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Catalog content page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Current page number of the result set. */
+                        page?: number;
+                        /** @description Number of items per page. */
+                        pageSize?: number;
+                        /** @description Total number of items available. */
+                        totalCount?: number;
+                        /** @description Published designs included on this page. */
+                        patterns?: {
+                            /**
+                             * Format: uuid
+                             * @description Server-generated design ID.
+                             */
+                            id?: string;
+                            /** @description Human-readable design name. */
+                            name?: string;
+                            /** @description Catalog metadata attached to the design when published. */
+                            catalogData?: {
+                                /** @description Tracks the specific content version that has been made available in the Catalog. */
+                                publishedVersion?: string;
+                                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                                contentClass?: string & ("official" | "verified" | "community");
+                                /**
+                                 * Model
+                                 * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
+                                 */
+                                compatibility: "kubernetes"[];
+                                /**
+                                 * Caveats and Considerations
+                                 * @description Specific stipulations to consider and known behaviors to be aware of when using this design.
+                                 */
+                                patternCaveats: string;
+                                /**
+                                 * Description
+                                 * @description Purpose of the design along with its intended and unintended uses.
+                                 */
+                                patternInfo: string;
+                                /**
+                                 * Type
+                                 * @description Categorization of the type of design or operational flow depicted in this design.
+                                 * @default Deployment
+                                 * @enum {string}
+                                 */
+                                type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
+                                /** @description Contains reference to the dark and light mode snapshots of the design. */
+                                imageURL?: string[];
+                            };
+                            /**
+                             * Format: uuid
+                             * @description Owning user ID.
+                             */
+                            userId?: string;
+                            /**
+                             * Format: uuid
+                             * @description The organization the design belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization) on create, including import. Never accepted from clients. A workspace this design is assigned to must belong to this same organization.
+                             */
+                            readonly organizationId: string;
+                            /** @description Owning user record, joined inline by the catalog list/get handlers when shaping responses. Server-projected from the users table via the design's userId; not a column on the meshery_patterns table itself, so the generated Go field is tagged `db:"-"` to keep it out of ORM column scans. */
+                            user?: {
+                                /**
+                                 * Format: uuid
+                                 * @description Unique identifier for the user
+                                 */
+                                id: string;
+                                /**
+                                 * @deprecated
+                                 * @description Legacy IdP-derived identifier. Removed in v1beta3; resolve users by id or email.
+                                 */
+                                userId: string;
+                                /**
+                                 * @description Authentication provider (e.g., Google, Github)
+                                 * @example [
+                                 *       "local",
+                                 *       "github",
+                                 *       "google",
+                                 *       "twitter"
+                                 *     ]
+                                 */
+                                provider: string;
+                                /**
+                                 * Format: email
+                                 * @description User's email address
+                                 */
+                                email: string;
+                                /** @description User's first name */
+                                firstName: string;
+                                /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                                lastName?: string;
+                                /**
+                                 * Format: uri
+                                 * @description URL to user's avatar image
+                                 */
+                                avatarUrl?: string;
+                                /**
+                                 * @description User account status
+                                 * @enum {string}
+                                 */
+                                status: "active" | "inactive" | "pending" | "anonymous";
+                                /**
+                                 * @description User's biography or description
+                                 * @default
+                                 */
+                                bio: string;
+                                /** @description User's country information stored as JSONB */
+                                country?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description User's region information stored as JSONB */
+                                region?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description User preferences stored as JSONB */
+                                preferences?: {
+                                    /** @description The mesh adapters of the preference. */
+                                    meshAdapters?: Record<string, never>[];
+                                    grafana?: {
+                                        /** @description Grafana URL for the user configuration. */
+                                        grafanaUrl?: string;
+                                        /** @description Grafana API key for the user configuration. */
+                                        grafanaApiKey?: string;
+                                        /** @description Selected Grafana board configurations for the user. */
+                                        selectedBoardsConfigs?: {
+                                            /** @description Placeholder for GrafanaBoard definition (define fields as needed) */
+                                            board?: Record<string, never>;
+                                            /** @description Panels selected for the Grafana board configuration. */
+                                            panels?: Record<string, never>[];
+                                            /** @description Template variables applied to the selected Grafana board configuration. */
+                                            templateVars?: string[];
+                                        }[];
+                                    };
+                                    prometheus?: {
+                                        /** @description The prometheus URL of the prometheus. */
+                                        prometheusUrl?: string;
+                                        /** @description The selected prometheus boards configs of the prometheus. */
+                                        selectedPrometheusBoardsConfigs?: {
+                                            /** @description Placeholder for GrafanaBoard definition (define fields as needed) */
+                                            board?: Record<string, never>;
+                                            /** @description Panels selected for the Grafana board configuration. */
+                                            panels?: Record<string, never>[];
+                                            /** @description Template variables applied to the selected Grafana board configuration. */
+                                            templateVars?: string[];
+                                        }[];
+                                    };
+                                    loadTestPrefs?: {
+                                        /** @description Concurrent requests */
+                                        c?: number;
+                                        /** @description Queries per second */
+                                        qps?: number;
+                                        /** @description Duration */
+                                        t?: string;
+                                        /** @description Load generator */
+                                        gen?: string;
+                                    };
+                                    /** @description The anonymous usage stats of the preference. */
+                                    anonymousUsageStats: boolean;
+                                    /** @description The anonymous perf results of the preference. */
+                                    anonymousPerfResults: boolean;
+                                    /**
+                                     * Format: date-time
+                                     * @description Timestamp of when the resource was last updated.
+                                     */
+                                    updatedAt: string;
+                                    /** @description The dashboard preferences of the preference. */
+                                    dashboardPreferences: {
+                                        [key: string]: unknown;
+                                    };
+                                    /**
+                                     * Format: uuid
+                                     * @description ID of the associated selectedOrganization.
+                                     */
+                                    selectedOrganizationId: string;
+                                    /** @description The selected workspace for organizations of the preference. */
+                                    selectedWorkspaceForOrganizations: {
+                                        [key: string]: string;
+                                    };
+                                    /** @description The users extension preferences of the preference. */
+                                    usersExtensionPreferences: {
+                                        [key: string]: unknown;
+                                    };
+                                    /** @description The remote provider preferences of the preference. */
+                                    remoteProviderPreferences: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp when user accepted terms and conditions
+                                 */
+                                acceptedTermsAt?: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp of user's first login
+                                 */
+                                firstLoginTime?: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp of user's most recent login
+                                 */
+                                lastLoginTime: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp when the user record was created
+                                 */
+                                createdAt: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp when the user record was last updated
+                                 */
+                                updatedAt: string;
+                                /** @description Various online profiles associated with the user account */
+                                socials?: {
+                                    /** @description The site of the social. */
+                                    site: string;
+                                    /**
+                                     * Format: uri
+                                     * @description The link of the social.
+                                     */
+                                    link: string;
+                                }[];
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp when the user record was soft-deleted (null if not deleted)
+                                 */
+                                deletedAt: string | null;
+                                /**
+                                 * @description Names of the global roles assigned to the user. Free-form, user-generated values sourced from the roles table (role_name is a varchar, not a fixed enumeration); the seeded system roles such as "admin", "organization admin" and "user" are a subset, not the whole set.
+                                 * @example [
+                                 *       "organization admin",
+                                 *       "user"
+                                 *     ]
+                                 */
+                                roleNames?: string[];
+                                /** @description Teams the user belongs to with role information */
+                                teams?: {
+                                    /** @description Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
+                                    teamsWithRoles?: {
+                                        /**
+                                         * Format: uuid
+                                         * @description Unique identifier of the team.
+                                         */
+                                        id: string;
+                                        /** @description Name of the team. */
+                                        name: string;
+                                        /** @description Human readable description of the team. */
+                                        description?: string;
+                                        /**
+                                         * Format: uuid
+                                         * @description Identifier of the team owner.
+                                         */
+                                        owner?: string;
+                                        /** @description Free-form metadata associated with the team. */
+                                        metadata?: {
+                                            [key: string]: unknown;
+                                        };
+                                        /**
+                                         * Format: date-time
+                                         * @description Timestamp when the team was created.
+                                         */
+                                        createdAt?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Timestamp when the team was last updated.
+                                         */
+                                        updatedAt?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Timestamp when the team was soft-deleted (null if not deleted).
+                                         */
+                                        deletedAt?: string | null;
+                                        /** @description Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
+                                        roleNames: string[];
+                                    }[] | null;
+                                    /** @description Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                    totalCount?: number | null;
+                                };
+                                /** @description Organizations the user belongs to with role information */
+                                organizations?: {
+                                    /** @description Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
+                                    organizationsWithRoles?: {
+                                        /**
+                                         * Format: uuid
+                                         * @description Unique identifier of the organization.
+                                         */
+                                        id: string;
+                                        /** @description Name of the organization. */
+                                        name: string;
+                                        /** @description Human readable description of the organization. */
+                                        description?: string;
+                                        /** @description Country associated with the organization. */
+                                        country?: string;
+                                        /** @description Region associated with the organization. */
+                                        region?: string;
+                                        /**
+                                         * Format: uuid
+                                         * @description Identifier of the organization owner.
+                                         */
+                                        owner?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Timestamp when the organization was created.
+                                         */
+                                        createdAt?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Timestamp when the organization was last updated.
+                                         */
+                                        updatedAt?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Timestamp when the organization was soft-deleted (null if not deleted).
+                                         */
+                                        deletedAt?: string | null;
+                                        /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
+                                        roleNames: string[];
+                                    }[] | null;
+                                    /** @description Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                    totalCount?: number | null;
+                                };
+                            } | null;
+                            /** @description Optional structured location metadata (branch, host, path, ...). For a design bound to a GitHub source the keys are those of DesignSourceLocation, including commitSha. */
+                            location?: {
+                                [key: string]: string;
+                            };
+                            /** @description Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied. */
+                            patternFile?: string;
+                            /**
+                             * @description Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
+                             * @enum {string}
+                             */
+                            visibility?: "private" | "public" | "published";
+                            /** @description Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+                            readonly canEdit?: boolean;
+                            /** @description Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it. */
+                            readonly canShare?: boolean;
                             /**
                              * @description Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
                              * @enum {string|null}
@@ -6837,7 +11079,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             /**
-                             * @description Visibility scope (private, public, published).
+                             * @description Visibility scope (private, public, published). public is view-only; editing is reported by canEdit.
                              * @enum {string}
                              */
                             visibility?: "private" | "public" | "published";
@@ -6845,8 +11087,8 @@ export interface operations {
                             catalogData?: {
                                 /** @description Tracks the specific content version that has been made available in the Catalog. */
                                 publishedVersion?: string;
-                                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                                class?: string & ("official" | "verified" | "reference architecture");
+                                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                                contentClass?: string & ("official" | "verified" | "community");
                                 /**
                                  * Model
                                  * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -6870,7 +11112,7 @@ export interface operations {
                                  */
                                 type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                                 /** @description Contains reference to the dark and light mode snapshots of the design. */
-                                snapshotURL?: string[];
+                                imageURL?: string[];
                             };
                             /**
                              * Format: date-time
@@ -6882,6 +11124,8 @@ export interface operations {
                              * @description Timestamp of last filter modification.
                              */
                             updatedAt: string;
+                            /** @description Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+                            readonly canEdit?: boolean;
                         }[];
                         /** @description Model-by-count aggregates for the catalog page. */
                         modelsCount?: {
@@ -7000,8 +11244,8 @@ export interface operations {
                             email: string;
                             /** @description User's first name */
                             firstName: string;
-                            /** @description User's last name */
-                            lastName: string;
+                            /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                            lastName?: string;
                             /**
                              * Format: uri
                              * @description URL to user's avatar image
@@ -7148,7 +11392,7 @@ export interface operations {
                             roleNames?: string[];
                             /** @description Teams the user belongs to with role information */
                             teams?: {
-                                /** @description Team memberships for the user with their assigned roles. */
+                                /** @description Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                                 teamsWithRoles?: {
                                     /**
                                      * Format: uuid
@@ -7185,13 +11429,13 @@ export interface operations {
                                     deletedAt?: string | null;
                                     /** @description Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
                                     roleNames: string[];
-                                }[];
-                                /** @description Total number of team memberships returned for the user. */
-                                totalCount?: number;
+                                }[] | null;
+                                /** @description Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                totalCount?: number | null;
                             };
                             /** @description Organizations the user belongs to with role information */
                             organizations?: {
-                                /** @description Organization memberships for the user with their assigned roles. */
+                                /** @description Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                                 organizationsWithRoles?: {
                                     /**
                                      * Format: uuid
@@ -7228,9 +11472,9 @@ export interface operations {
                                     deletedAt?: string | null;
                                     /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
                                     roleNames: string[];
-                                }[];
-                                /** @description Total number of organization memberships returned for the user. */
-                                totalCount?: number;
+                                }[] | null;
+                                /** @description Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                totalCount?: number | null;
                             };
                         } | null;
                         /**
@@ -7260,13 +11504,50 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Result not found */
@@ -7382,8 +11663,8 @@ export interface operations {
                             email: string;
                             /** @description User's first name */
                             firstName: string;
-                            /** @description User's last name */
-                            lastName: string;
+                            /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                            lastName?: string;
                             /**
                              * Format: uri
                              * @description URL to user's avatar image
@@ -7530,7 +11811,7 @@ export interface operations {
                             roleNames?: string[];
                             /** @description Teams the user belongs to with role information */
                             teams?: {
-                                /** @description Team memberships for the user with their assigned roles. */
+                                /** @description Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                                 teamsWithRoles?: {
                                     /**
                                      * Format: uuid
@@ -7567,13 +11848,13 @@ export interface operations {
                                     deletedAt?: string | null;
                                     /** @description Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
                                     roleNames: string[];
-                                }[];
-                                /** @description Total number of team memberships returned for the user. */
-                                totalCount?: number;
+                                }[] | null;
+                                /** @description Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                totalCount?: number | null;
                             };
                             /** @description Organizations the user belongs to with role information */
                             organizations?: {
-                                /** @description Organization memberships for the user with their assigned roles. */
+                                /** @description Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                                 organizationsWithRoles?: {
                                     /**
                                      * Format: uuid
@@ -7610,9 +11891,9 @@ export interface operations {
                                     deletedAt?: string | null;
                                     /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
                                     roleNames: string[];
-                                }[];
-                                /** @description Total number of organization memberships returned for the user. */
-                                totalCount?: number;
+                                }[] | null;
+                                /** @description Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                totalCount?: number | null;
                             };
                         } | null;
                         /**
@@ -7642,13 +11923,50 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Result not found */
@@ -7763,13 +12081,50 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Conflict */
@@ -7825,13 +12180,50 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Conflict */
@@ -7857,7 +12249,9 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Kind of resource being shared - pattern (a design), filter or view. */
                 resourceType: string;
+                /** @description ID of the resource being shared. */
                 resourceId: string;
             };
             cookie?: never;
@@ -7865,20 +12259,90 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    [key: string]: unknown;
+                    /** @description Actors to grant access to. May be empty. */
+                    grantAccess: {
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        actorId: string;
+                        /**
+                         * @description Whether actorId names a user or a team.
+                         * @enum {string}
+                         */
+                        actorType: "user" | "team";
+                    }[];
+                    /** @description Actors to revoke access from. May be empty. */
+                    revokeAccess: {
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        actorId: string;
+                        /**
+                         * @description Whether actorId names a user or a team.
+                         * @enum {string}
+                         */
+                        actorType: "user" | "team";
+                    }[];
+                    /** @description Whether to notify the affected actors of the change. */
+                    notifyUsers: boolean;
+                    /** @description Sets the design's editorsCanShare setting; omit to leave it as stored. Designs only, and only the owner or a provider administrator may send it. A server refuses the whole request with 400 when the resource is not a design, and with 403 when the caller is anyone else. The answer lists access records only, so read the design to confirm the stored value. */
+                    editorsCanShare?: boolean;
                 };
             };
         };
         responses: {
-            /** @description Resource access mapping */
+            /** @description The access records this request granted and revoked. Null when the request changed no record. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
-                    };
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        id: string;
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        actorId: string;
+                        /**
+                         * @description Whether actorId names a user or a team.
+                         * @enum {string}
+                         */
+                        actorType: "user" | "team";
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        resourceId: string;
+                        /** @description Kind of the shared resource - pattern (a design), filter or view. */
+                        resourceType: string;
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        owner: string;
+                        /**
+                         * Format: date-time
+                         * @description When the record was created.
+                         */
+                        createdAt: string;
+                        /**
+                         * Format: date-time
+                         * @description When the record was last changed.
+                         */
+                        updatedAt: string;
+                        /**
+                         * Format: date-time
+                         * @description When access was revoked. Null or absent while the grant is live.
+                         */
+                        deletedAt?: string | null;
+                    }[] | null;
                 };
             };
             /** @description Invalid request body or request param */
@@ -7890,13 +12354,96 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Result not found */
@@ -7946,13 +12493,50 @@ export interface operations {
                     };
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Result not found */
@@ -8001,8 +12585,8 @@ export interface operations {
                     /** @description Email addresses of the recipients to share this content with. */
                     emails: string[];
                     /**
-                     * @description When true, flip visibility to public and send invitation emails to
-                     *     the recipients. When false, revert visibility to private.
+                     * @description When true, flip visibility to public (view-only) and send
+                     *     invitation emails to the recipients. When false, revert visibility to private.
                      */
                     share: boolean;
                 };
@@ -8025,16 +12609,53 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
-            /** @description Caller is not the owner of the content. */
+            /** @description Caller may not change how this content is shared. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8157,8 +12778,8 @@ export interface operations {
                                 email: string;
                                 /** @description User's first name */
                                 firstName: string;
-                                /** @description User's last name */
-                                lastName: string;
+                                /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                                lastName?: string;
                                 /**
                                  * Format: uri
                                  * @description URL to user's avatar image
@@ -8305,7 +12926,7 @@ export interface operations {
                                 roleNames?: string[];
                                 /** @description Teams the user belongs to with role information */
                                 teams?: {
-                                    /** @description Team memberships for the user with their assigned roles. */
+                                    /** @description Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                                     teamsWithRoles?: {
                                         /**
                                          * Format: uuid
@@ -8342,13 +12963,13 @@ export interface operations {
                                         deletedAt?: string | null;
                                         /** @description Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
                                         roleNames: string[];
-                                    }[];
-                                    /** @description Total number of team memberships returned for the user. */
-                                    totalCount?: number;
+                                    }[] | null;
+                                    /** @description Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                    totalCount?: number | null;
                                 };
                                 /** @description Organizations the user belongs to with role information */
                                 organizations?: {
-                                    /** @description Organization memberships for the user with their assigned roles. */
+                                    /** @description Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
                                     organizationsWithRoles?: {
                                         /**
                                          * Format: uuid
@@ -8385,9 +13006,9 @@ export interface operations {
                                         deletedAt?: string | null;
                                         /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
                                         roleNames: string[];
-                                    }[];
-                                    /** @description Total number of organization memberships returned for the user. */
-                                    totalCount?: number;
+                                    }[] | null;
+                                    /** @description Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                                    totalCount?: number | null;
                                 };
                             } | null;
                             /**
@@ -8409,13 +13030,50 @@ export interface operations {
                     };
                 };
             };
-            /** @description Expired JWT token used or insufficient privilege */
+            /** @description Expired or missing session, or insufficient privilege */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Internal server error */

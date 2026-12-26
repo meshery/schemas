@@ -1,0 +1,323 @@
+openapi: 3.0.0
+info:
+  title: Activity Reading
+  description: |
+    An activity's running figures on each day it was read. The read acts only in
+    the organization of the session (X-Current-Orgid, then the selected
+    organization). See docs/analytics-history-contract.md.
+  version: v1beta3
+  contact:
+    name: Meshery Maintainers
+    email: maintainers@meshery.io
+    url: https://meshery.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+security:
+  - jwt: []
+tags:
+  - name: analytics
+    description: The organization's analytics history.
+
+paths:
+  /api/analytics/activity-readings:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: List an activity's readings
+      operationId: listActivityReadings
+      description: |
+        Returns one activity's readings in a range, oldest first by `readingDate`.
+        An activity that is not the organization's answers 404. Paging is by cursor
+        (docs/http-api-design.md, cursor paging). Authorization: View Ledger Entries
+        (Workflow Management / Ledgers) in the session organization.
+        The plan windows this read (docs/analytics-history-contract.md, "The plan
+        window"): it answers no row dated before `historyWindow.earliestShown`,
+        whatever `since` asked for, and `historyWindow` says what happened.
+      parameters:
+        - $ref: "#/components/parameters/activityId"
+        - $ref: "#/components/parameters/since"
+        - $ref: "#/components/parameters/until"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: A page of readings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityReadingPage"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: Write activity readings
+      operationId: upsertActivityReadings
+      description: |
+        Upserts each reading by (`activityId`, `readingDate`), merging by figure as
+        daily rows do, and updates the activity's `latestValues` and
+        `latestReadingDate`. A key the catalog does not list for the subject's
+        platform and kind, at scope `activity`, answers 400, and the 400 names each
+        refused key; an activity that is not
+        the organization's answers 404. All rows are written or none; a row named
+        twice in one batch answers 400. Authorization: a live member of the session
+        organization, the rule of the ledger writes these replace.
+      parameters:
+        - $ref: "#/components/parameters/currentOrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActivityReadingsPayload"
+      responses:
+        "200":
+          description: The stored readings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityReadings"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/400"
+    MeshkitError401:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError401"
+    403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/403"
+    404:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
+    MeshkitError429:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
+    500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/500"
+
+  parameters:
+    since:
+      name: since
+      in: query
+      required: false
+      description: >-
+        Only rows on or after this day (inclusive).
+      schema:
+        type: string
+        format: date
+    until:
+      name: until
+      in: query
+      required: false
+      description: >-
+        Only rows on or before this day (inclusive).
+      schema:
+        type: string
+        format: date
+    cursor:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/cursor"
+    limit:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/limit"
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
+    activityId:
+      name: activityId
+      in: query
+      required: true
+      description: >-
+        The activity whose readings to return.
+      schema:
+        $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+
+  schemas:
+    ActivityReading:
+      $ref: "./activity_reading.yaml"
+
+    ActivityReadingPayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        One activity's figures for a day, upserted by (`activityId`, `readingDate`).
+      required:
+        - activityId
+        - readingDate
+        - values
+        - source
+        - readAt
+      properties:
+        activityId:
+          $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+          description: >-
+            The activity read (`activities.id`).
+          x-go-name: ActivityID
+          x-oapi-codegen-extra-tags:
+            db: activity_id
+        readingDate:
+          type: string
+          format: date
+          x-go-type: core.Date
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          description: >-
+            The day the figures were true as of.
+          x-oapi-codegen-extra-tags:
+            db: reading_date
+        values:
+          type: object
+          x-go-type-skip-optional-pointer: true
+          maxProperties: 100
+          additionalProperties:
+            type: number
+            format: double
+          x-go-type: core.Map
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          description: >-
+            The figures, keyed by the catalog's `key` for the subject's platform and
+            kind. A figure that was not reported is absent, never zero. `values` is a
+            reserved word in SQL: quote the column.
+          x-oapi-codegen-extra-tags:
+            db: values
+        source:
+          $ref: ../metric_definition/api.yml#/components/schemas/MetricSource
+          x-go-type: "metric_definitionv1beta3.MetricSource"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/metric_definition
+            name: metric_definitionv1beta3
+          description: >-
+            How the figures were obtained.
+          x-oapi-codegen-extra-tags:
+            db: source
+        collector:
+          $ref: ../metric_definition/api.yml#/components/schemas/MetricCollector
+          x-go-type: "metric_definitionv1beta3.MetricCollector"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/metric_definition
+            name: metric_definitionv1beta3
+          description: >-
+            Where the collector ran.
+          x-oapi-codegen-extra-tags:
+            db: collector
+            json: "collector,omitempty"
+        readAt:
+          $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+          description: >-
+            When the figures were read from the platform or the export. Of two writes to
+            one row, the later `readAt` wins a key both carry.
+          x-oapi-codegen-extra-tags:
+            db: read_at
+        runId:
+          type: string
+          maxLength: 255
+          description: >-
+            The collection run that wrote the row (the run record's `runId`); omitted
+            when none.
+          x-id-format: external
+          x-go-name: RunID
+          x-oapi-codegen-extra-tags:
+            db: run_id
+            json: "runId,omitempty"
+
+    ActivityReadingsPayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        Readings to write in one request.
+      required:
+        - activityReadings
+      properties:
+        activityReadings:
+          type: array
+          description: The rows.
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/ActivityReadingPayload"
+            x-go-type: ActivityReadingPayload
+
+    ActivityReadings:
+      type: object
+      additionalProperties: false
+      description: >-
+        The stored readings.
+      required:
+        - activityReadings
+      properties:
+        activityReadings:
+          type: array
+          description: The rows.
+          minItems: 0
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/ActivityReading"
+            x-go-type: ActivityReading
+
+    ActivityReadingPage:
+      type: object
+      description: One cursor page of activity readings.
+      additionalProperties: false
+      required:
+        - activityReadings
+        - nextCursor
+        - historyWindow
+      properties:
+        activityReadings:
+          type: array
+          description: The rows on this page, in the order the operation states.
+          items:
+            $ref: "#/components/schemas/ActivityReading"
+            x-go-type: ActivityReading
+        historyWindow:
+          $ref: ../metric_definition/api.yml#/components/schemas/HistoryWindow
+          x-go-type: "metric_definitionv1beta3.HistoryWindow"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/metric_definition
+            name: metric_definitionv1beta3
+          description: >-
+            What the organization's plan let this read show; the answer carries no row
+            dated before `historyWindow.earliestShown`.
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: Send it back as `cursor`, with the same filters, for the next page; null on the last page.

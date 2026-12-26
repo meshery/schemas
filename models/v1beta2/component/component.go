@@ -8,8 +8,10 @@ import (
 	"fmt"
 
 	core "github.com/meshery/schemas/models/core"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	capabilityv1beta1 "github.com/meshery/schemas/models/v1beta1/capability"
 	modelv1beta1 "github.com/meshery/schemas/models/v1beta1/model"
+	modelv1beta2 "github.com/meshery/schemas/models/v1beta2/model"
 )
 
 // Defines values for ComponentDefinitionFormat.
@@ -60,7 +62,7 @@ type ComponentDefinition struct {
 	Format ComponentDefinitionFormat `json:"format" yaml:"format"`
 
 	// Model Meshery Models serve as a portable unit of packaging to define managed entities, their relationships, and capabilities.
-	Model *modelv1beta1.ModelDefinition `gorm:"foreignKey:ModelId;references:ID" json:"model" yaml:"model"`
+	Model *modelv1beta2.ModelDefinition `gorm:"foreignKey:ModelId;references:ID" json:"model" yaml:"model"`
 
 	// ModelReference Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models
 	ModelReference modelv1beta1.ModelReference `gorm:"-" json:"modelReference" yaml:"modelReference"`
@@ -126,7 +128,7 @@ type ComponentDefinition_Metadata struct {
 
 	// ConfigurationUISchema Defines the UI schema for rendering the component's configuration. For more details, visit: https://rjsf-team.github.io/react-jsonschema-form/docs/api-reference/uiSchema/ .
 	ConfigurationUISchema string                 `json:"configurationUISchema" yaml:"configurationUISchema"`
-	AdditionalProperties  map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties  map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // Getter for additional properties for ComponentDefinition_Metadata. Returns the specified
@@ -258,4 +260,10 @@ func (a ComponentDefinition_Metadata) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(object)
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a ComponentDefinition_Metadata) MarshalYAML() (interface{}, error) {
+	type yamlFields ComponentDefinition_Metadata
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

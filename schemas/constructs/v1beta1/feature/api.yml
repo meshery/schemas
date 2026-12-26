@@ -38,6 +38,8 @@ components:
       $ref: "../core/api.yml#/components/responses/500"
 
   parameters:
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
     orgId:
       name: orgId
       in: path
@@ -70,7 +72,79 @@ components:
         - WorkspacesInOrganization
         - ImageSizeInDesign
         - SizePerDesign
-      description: Enumeration of feature names that can be granted by a plan.
+        - BlowhornProfiles
+        - BlowhornBrowserAutomation
+        - BlowhornScheduler
+        - BlowhornDevicesPerSeat
+        - BlowhornPlatformLinkedIn
+        - BlowhornPlatformX
+        - BlowhornPlatformReddit
+        - BlowhornPlatformHackerNews
+        - BlowhornPlatformSlack
+        - BlowhornPlatformBluesky
+        - BlowhornPlatformGitHub
+        - BlowhornPlatformBlog
+        - SchedulesPerDay
+        - ContentItemsPerDay
+        - PendingMediaUploadsPerMember
+        - BlowhornAnalyticsHistoryDays
+        - BlowhornAnalyticsReports
+        - BlowhornAnalyticsRollup
+      x-enumDescriptions:
+        ComponentsInDesign: Maximum number of components in a single design; 999999999999 is unlimited.
+        RelationshipsInDesign: Maximum number of relationships in a single design; 999999999999 is unlimited.
+        DesignsInWorkspace: Maximum number of designs in a single workspace; 999999999999 is unlimited.
+        WorkspacesInOrganization: Maximum number of workspaces in an organization; 999999999999 is unlimited.
+        ImageSizeInDesign: Maximum size, in bytes, of an image embedded in a design; 999999999999 is unlimited.
+        SizePerDesign: Maximum size of a single design; 999999999999 is unlimited.
+        BlowhornProfiles: Maximum number of posting profiles the organization may hold; 999999999999 is unlimited.
+        BlowhornBrowserAutomation: The client may publish through browser automation; granted when quantity is greater than 0.
+        BlowhornScheduler: The client may run scheduled publishes; granted when quantity is greater than 0.
+        BlowhornDevicesPerSeat: Maximum number of devices one seat may publish from; 999999999999 is unlimited.
+        BlowhornPlatformLinkedIn: The client may publish to LinkedIn; granted when quantity is greater than 0.
+        BlowhornPlatformX: The client may publish to X; granted when quantity is greater than 0.
+        BlowhornPlatformReddit: The client may publish to Reddit; granted when quantity is greater than 0.
+        BlowhornPlatformHackerNews: The client may publish to Hacker News; granted when quantity is greater than 0.
+        BlowhornPlatformSlack: The client may publish to Slack; granted when quantity is greater than 0.
+        BlowhornPlatformBluesky: The client may publish to Bluesky; granted when quantity is greater than 0.
+        BlowhornPlatformGitHub: The client may publish to GitHub; granted when quantity is greater than 0.
+        BlowhornPlatformBlog: The client may publish to a blog; granted when quantity is greater than 0.
+        SchedulesPerDay: Maximum number of schedules an organization may create per UTC day, counting every create since UTC midnight (deleted schedules included) by whoever made it; 999999999999 is unlimited.
+        ContentItemsPerDay: Maximum number of content items an organization may create per UTC day, counting every create since UTC midnight (deleted items included) by whoever made it; 999999999999 is unlimited.
+        PendingMediaUploadsPerMember: Maximum number of pending media uploads a member may hold in an organization at once, counting those started by any caller acting for the member; 999999999999 is unlimited.
+        BlowhornAnalyticsHistoryDays: Maximum number of days, counted back from today, of analytics history the organization may see on a read; 999999999999 is unlimited. It limits what is shown, never what is kept or written.
+        BlowhornAnalyticsReports: The client may export analytics reports; granted when quantity is greater than 0, and scheduled delivery where quantity is 2.
+        BlowhornAnalyticsRollup: The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0.
+      x-enumTitles:
+        ComponentsInDesign: Components per design
+        RelationshipsInDesign: Relationships per design
+        DesignsInWorkspace: Designs per workspace
+        WorkspacesInOrganization: Workspaces per organization
+        ImageSizeInDesign: Image size in a design
+        SizePerDesign: Size of a design
+        BlowhornProfiles: Blowhorn posting profiles
+        BlowhornBrowserAutomation: Blowhorn browser automation
+        BlowhornScheduler: Blowhorn scheduled publishing
+        BlowhornDevicesPerSeat: Blowhorn devices per seat
+        BlowhornPlatformLinkedIn: Blowhorn publishing to LinkedIn
+        BlowhornPlatformX: Blowhorn publishing to X
+        BlowhornPlatformReddit: Blowhorn publishing to Reddit
+        BlowhornPlatformHackerNews: Blowhorn publishing to Hacker News
+        BlowhornPlatformSlack: Blowhorn publishing to Slack
+        BlowhornPlatformBluesky: Blowhorn publishing to Bluesky
+        BlowhornPlatformGitHub: Blowhorn publishing to GitHub
+        BlowhornPlatformBlog: Blowhorn publishing to a blog
+        SchedulesPerDay: Schedules created per day
+        ContentItemsPerDay: Content items created per day
+        PendingMediaUploadsPerMember: Pending media uploads per member
+        BlowhornAnalyticsHistoryDays: Blowhorn analytics history days
+        BlowhornAnalyticsReports: Blowhorn analytics reports
+        BlowhornAnalyticsRollup: Blowhorn workspace analytics
+      description: >-
+        Enumeration of feature names that can be granted by a plan. A feature is
+        either a cap, where `quantity` is the maximum and 999999999999 denotes
+        unlimited, or a capability, where any `quantity` greater than 0 grants it.
+        A feature a plan does not list is not granted.
 
     FeaturesPage:
       type: array

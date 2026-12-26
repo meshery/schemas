@@ -111,17 +111,23 @@ properties:
       people create to logically group Connections and their Credentials.
       `administrative` designates an environment the platform itself
       provisions to hold organization-level configuration, and which resolvers
-      of that configuration therefore trust.
+      of that configuration therefore trust. `model-provider` designates the
+      environment the platform provisions to hold an organization's
+      bring-your-own model-provider connections; it is privileged, and it is
+      not `administrative`. Profiles are not environments:
+      they are their own construct (`schemas/constructs/v1beta3/profile`,
+      served at `/api/profiles` and assigned to workspaces under
+      `/api/workspaces/{workspaceId}/profiles`).
 
 
       Absent means `user`. Nothing may read an unset or unrecognised value as
-      administrative: test for the administrative value explicitly rather than
-      for "not user", so the property fails closed.
+      privileged: test for the privileged value a resolver needs explicitly
+      rather than for "not user", so the property fails closed.
 
 
       At most one live environment per organization may carry any single
-      privileged purpose - `administrative`, and each privileged value a later
-      version adds. Name those values explicitly wherever the rule is
+      privileged purpose - `administrative`, `model-provider`, and each
+      privileged value a later version adds. Name those values explicitly wherever the rule is
       enforced, including the database index predicate: a "not `user`" test
       also matches the empty value that unmigrated rows and un-normalised
       writes read back as, which means ordinary. A resolver that selects an
@@ -130,17 +136,19 @@ properties:
       to return first.
 
 
-      Server-owned and not client-settable. It is absent from
+      Privileged values are server-owned and never client-settable.
       `EnvironmentPayload`, which every environment POST and PUT requestBody
-      references, and from the create-or-edit form, so the environment create
-      and update endpoints have no field for it. That exclusion is a codegen
-      guarantee, never access control: the registrant connection inlines the
+      references, accepts only the non-privileged value `user`, and the
+      create-or-edit form has no field for it, so the
+      environment create and update endpoints cannot give an environment a
+      privileged purpose. That restriction is a codegen guarantee,
+      never access control: the registrant connection inlines the
       full environment entity, so `registerRegistryComponent` and
       `registerRegistryRelationship` do carry `purpose` in a request type and
       consumers MUST refuse it on input there too. Whatever surface a value
       arrives on, every consumer MUST assign this property only from
       server-side provisioning or a data migration. Permission to create an
-      environment does not confer the ability to make one administrative.
+      environment does not confer the ability to give one a privileged purpose.
 
 
       The database index that enforces the uniqueness invariant, the migration
@@ -150,6 +158,7 @@ properties:
     enum:
       - user
       - administrative
+      - model-provider
     # No `readOnly: true` here, despite it being the natural annotation for a
     # server-owned property, because the RTK client generator mis-handles it.
     # oazapfts' checkSchemaOnlyMode propagates readOnly UP the containment tree
@@ -173,6 +182,7 @@ properties:
     x-enum-varnames:
       - EnvironmentPurposeUser
       - EnvironmentPurposeAdministrative
+      - EnvironmentPurposeModelProvider
     # No `default:` here on purpose. openapi-typescript reads a default on a
     # response property as a promise the server always sends the field, and
     # emits it non-optional - untrue for every row written before the column

@@ -1,0 +1,449 @@
+openapi: 3.0.0
+info:
+  title: Activity
+  description: |
+    Posts, videos, submissions, comments and releases, and their latest figures. The read
+    acts only in the organization of the session (X-Current-Orgid, then the
+    selected organization). See docs/analytics-history-contract.md.
+  version: v1beta3
+  contact:
+    name: Meshery Maintainers
+    email: maintainers@meshery.io
+    url: https://meshery.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+security:
+  - jwt: []
+tags:
+  - name: analytics
+    description: The organization's analytics history.
+
+paths:
+  /api/analytics/activities:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: List activities
+      operationId: listActivities
+      x-mcp:
+        expose: true
+        title: List ranked posts and activities
+        scope: analytics:read
+        description: >-
+          Read-only. Returns the organization's posts, videos, submissions, comments and releases with their latest figures, newest first by `publishedAt`, or highest first by one figure when `rankBy` names it (which requires `since`). Filter by `subjectId`, `platform`, `kind`, `contentItemId`, `platformRef`, `since` and `until`. The plan's window applies: no activity published before `historyWindow.earliestShown` is returned, and `historyWindow` says how much more is kept. Send `nextCursor` back as `cursor`, with the same filters, until it is null; a ranked list can shift between pages.
+      description: |
+        Returns activities published in a range, newest first by (`publishedAt`,
+        `id`), rows with no `publishedAt` last. With `rankBy`, ordered instead by
+        that figure of `latestValues`, highest first, activities without it last,
+        then by `id`; `rankBy` requires `since`, which bounds the rows ranked.
+        Ranking is an order, never a filter. Paging is by cursor
+        (docs/http-api-design.md, cursor paging). A ranked read is not a snapshot:
+        its order follows figures that readings change, so a row whose figure
+        changes between two pages can be skipped or read twice. A client that
+        needs a stable list reads the unranked order or takes the top rows from one
+        page. Authorization: View Ledger Entries (Workflow Management / Ledgers) in
+        the session organization.
+        The plan windows this read (docs/analytics-history-contract.md, "The plan
+        window"): it answers no row dated before `historyWindow.earliestShown`,
+        whatever `since` asked for, and `historyWindow` says what happened. An
+        activity with no `publishedAt` is held to the UTC day its row was first
+        stored (`createdAt`).
+      parameters:
+        - $ref: "#/components/parameters/subjectId"
+        - $ref: "#/components/parameters/platform"
+        - $ref: "#/components/parameters/kind"
+        - $ref: "#/components/parameters/contentItemId"
+        - $ref: "#/components/parameters/platformRef"
+        - $ref: "#/components/parameters/since"
+        - $ref: "#/components/parameters/until"
+        - $ref: "#/components/parameters/rankBy"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: A page of activities
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityPage"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: Create or update activities
+      operationId: upsertActivities
+      description: |
+        Upserts each activity by (`subjectId`, `platformRef`) and answers the stored
+        rows in request order, with their IDs. An omitted optional field keeps its
+        stored value. A subject or content item that is not the organization's
+        answers 404. All rows are written or none; a row named twice in one batch
+        answers 400. Authorization: a live member of the session organization, the
+        rule of the ledger writes these replace.
+      parameters:
+        - $ref: "#/components/parameters/currentOrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActivitiesPayload"
+      responses:
+        "200":
+          description: The stored activities
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Activities"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/400"
+    MeshkitError401:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError401"
+    403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/403"
+    404:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
+    MeshkitError429:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
+    500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/500"
+
+  parameters:
+    subjectId:
+      name: subjectId
+      in: query
+      required: false
+      description: >-
+        Only rows of these subjects (repeatable).
+      schema:
+        type: array
+        maxItems: 200
+        items:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+    platform:
+      name: platform
+      in: query
+      required: false
+      description: >-
+        Only rows of subjects on this platform.
+      schema:
+        $ref: "../platform/api.yml#/components/schemas/Platform"
+        x-go-type: "platformv1beta3.Platform"
+        x-go-type-import:
+          path: github.com/meshery/schemas/models/v1beta3/platform
+          name: platformv1beta3
+    since:
+      name: since
+      in: query
+      required: false
+      description: >-
+        Only rows published on or after this day (inclusive); a day is a UTC calendar day.
+      schema:
+        type: string
+        format: date
+    until:
+      name: until
+      in: query
+      required: false
+      description: >-
+        Only rows published on or before this day (inclusive); a day is a UTC calendar day.
+      schema:
+        type: string
+        format: date
+    cursor:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/cursor"
+    limit:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/limit"
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
+    kind:
+      name: kind
+      in: query
+      required: false
+      description: >-
+        Only activities of this kind.
+      schema:
+        type: string
+        enum: [post, video, submission, comment, release]
+    contentItemId:
+      name: contentItemId
+      in: query
+      required: false
+      description: >-
+        Only activities this content item posted.
+      schema:
+        $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+    platformRef:
+      name: platformRef
+      in: query
+      required: false
+      description: >-
+        Only the activity with this identifier on its platform.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 512
+    rankBy:
+      name: rankBy
+      in: query
+      required: false
+      description: >-
+        Order by this figure of `latestValues` (a catalog key) instead of by
+        `publishedAt`. Requires `since`. A ranked read is not a snapshot: a row
+        whose figure changes between two pages can be skipped or read twice.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+        pattern: '^[a-z][A-Za-z0-9]*$'
+
+  schemas:
+    Activity:
+      $ref: "./activity.yaml"
+
+    ActivityPayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        One activity to write, upserted by (`subjectId`, `platformRef`). Its latest
+        figures come from its readings and are not client-settable.
+      required:
+        - subjectId
+        - platformRef
+        - kind
+      properties:
+        subjectId:
+          $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+          description: >-
+            The measured subject (`metric_subjects.id`).
+          x-go-name: SubjectID
+          x-oapi-codegen-extra-tags:
+            db: subject_id
+        platformRef:
+          type: string
+          minLength: 1
+          maxLength: 512
+          description: >-
+            The post's identifier on its platform: a LinkedIn URN
+            (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`),
+            `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`,
+            `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`,
+            `instagram:media:<id>`,
+            `github:comment:<repository id>:<comment id>` or, for a release,
+            `github:release:<repository id>:<release id>`.
+          x-oapi-codegen-extra-tags:
+            db: platform_ref
+        kind:
+          type: string
+          enum: [post, video, submission, comment, release]
+          description: >-
+            What the activity is. A message is a `post`; a published release of a repository is a `release`.
+          x-oapi-codegen-extra-tags:
+            db: kind
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+          x-go-type: core.NullTime
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          description: >-
+            When the activity was published; null when the source does not say.
+          x-oapi-codegen-extra-tags:
+            db: published_at
+            json: "publishedAt,omitempty"
+        contentItemId:
+          $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+          description: >-
+            The organization's content item that posted it (`content_items.id`); omitted
+            for an activity made outside the queue.
+          x-go-name: ContentItemID
+          x-oapi-codegen-extra-tags:
+            db: content_item_id
+            json: "contentItemId,omitempty"
+        title:
+          type: string
+          maxLength: 3000
+          description: >-
+            The post's title or opening text, for display; omitted when unknown.
+          x-oapi-codegen-extra-tags:
+            db: title
+            json: "title,omitempty"
+        link:
+          type: string
+          maxLength: 2048
+          description: >-
+            Address of the post, for display; omitted when unknown.
+          x-oapi-codegen-extra-tags:
+            db: link
+            json: "link,omitempty"
+        postType:
+          type: string
+          maxLength: 64
+          nullable: true
+          description: >-
+            The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value.
+          x-oapi-codegen-extra-tags:
+            db: post_type
+            json: "postType,omitempty"
+        postedBy:
+          type: string
+          maxLength: 255
+          nullable: true
+          description: >-
+            Who posted the activity, as the platform or export names them; omitted or null keeps the stored value.
+          x-oapi-codegen-extra-tags:
+            db: posted_by
+            json: "postedBy,omitempty"
+        audience:
+          type: string
+          maxLength: 255
+          nullable: true
+          description: >-
+            The audience the activity was shown to, as named by the platform or export; omitted or null keeps the stored value.
+          x-oapi-codegen-extra-tags:
+            db: audience
+            json: "audience,omitempty"
+        contentType:
+          type: string
+          maxLength: 64
+          nullable: true
+          description: >-
+            The content type of the activity as named by the platform or export; omitted or null keeps the stored value.
+          x-oapi-codegen-extra-tags:
+            db: content_type
+            json: "contentType,omitempty"
+        contentRow:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: >-
+            The content row the activity matched; omitted or null keeps the stored value.
+          x-oapi-codegen-extra-tags:
+            db: content_row
+            json: "contentRow,omitempty"
+        contentProfile:
+          type: string
+          maxLength: 255
+          nullable: true
+          description: >-
+            The profile whose promotion link matched, for an activity shared by several profiles; omitted or null keeps the stored value.
+          x-oapi-codegen-extra-tags:
+            db: content_profile
+            json: "contentProfile,omitempty"
+        sourceFile:
+          type: string
+          maxLength: 1024
+          description: >-
+            The export file the activity was read from; empty when it did not come from a file export.
+          x-oapi-codegen-extra-tags:
+            db: source_file
+            json: "sourceFile,omitempty"
+
+    ActivitiesPayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        Activities to write in one request.
+      required:
+        - activities
+      properties:
+        activities:
+          type: array
+          description: The rows.
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/ActivityPayload"
+            x-go-type: ActivityPayload
+
+    Activities:
+      type: object
+      additionalProperties: false
+      description: >-
+        The stored activities.
+      required:
+        - activities
+      properties:
+        activities:
+          type: array
+          description: The rows.
+          minItems: 0
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/Activity"
+            x-go-type: Activity
+
+    ActivityPage:
+      type: object
+      description: One cursor page of activities.
+      additionalProperties: false
+      required:
+        - activities
+        - nextCursor
+        - historyWindow
+      properties:
+        activities:
+          type: array
+          description: The rows on this page, in the order the operation states.
+          items:
+            $ref: "#/components/schemas/Activity"
+            x-go-type: Activity
+        historyWindow:
+          $ref: ../metric_definition/api.yml#/components/schemas/HistoryWindow
+          x-go-type: "metric_definitionv1beta3.HistoryWindow"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/metric_definition
+            name: metric_definitionv1beta3
+          description: >-
+            What the organization's plan let this read show; the answer carries no row
+            dated before `historyWindow.earliestShown`.
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: Send it back as `cursor`, with the same filters, for the next page; null on the last page.

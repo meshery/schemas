@@ -8,7 +8,14 @@ organization-level configuration key on.
 | --- | --- |
 | `user` | An ordinary environment. People create these to logically group Connections and their Credentials. This is what an environment is unless something says otherwise. |
 | `administrative` | An environment the platform itself provisions to hold organization-level configuration. Resolvers of that configuration trust it. |
+| `model-provider` | The environment the platform provisions to hold an organization's bring-your-own model-provider connections. Privileged, and separate from `administrative`: see [Privileged is wider than administrative](#privileged-is-wider-than-administrative). |
 | absent | Identical to `user`. Every environment written before the column existed is in this state. |
+
+An omitted purpose means `user` on create, and the server normalises it to `user` on write, as `EnvironmentPayload` specifies.
+
+Profiles are not environments. They are their own construct, [`schemas/constructs/v1beta3/profile`](../schemas/constructs/v1beta3/profile/api.yml), served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles` (see [docs/profile-contract.md](profile-contract.md)). The former `profile` value is removed from the enum with no migration: environments that carried it are discarded, and servers must not store or accept it.
+
+The former privileged `blowhorn` value is removed from the enum. Servers must not store it, and rows that carried it are discarded rather than migrated.
 
 The property is optional on the wire and omitted when empty. It is deliberately
 **not** in the entity's `required` list, and carries neither `default:` nor
@@ -38,24 +45,27 @@ about the environment rather than something inferred from how it was spelled.
 
 ## The requirement that makes this worth doing
 
-**Whoever can create an environment must not be able to make it administrative.**
+**Whoever can create an environment must not be able to give it a privileged
+purpose** - `administrative` or `model-provider`.
 If that does not hold, the original escalation ships again under a new spelling.
 
 Two independent things enforce it, and they are not substitutes for each other.
 
-### 1. Schema: `purpose` is off every client-supplied surface
+### 1. Schema: privileged purposes are off every client-supplied surface
 
-- `EnvironmentPayload` in `api.yml` has no `purpose` property, and it is the
-  schema every environment `POST` and `PUT` `requestBody` references. The
-  generated Go, TypeScript and RTK clients therefore have no field for it on the
-  environment create and update endpoints, and a body that supplies one decodes
-  to nothing.
+- `EnvironmentPayload` in `api.yml`, the schema every environment `POST` and
+  `PUT` `requestBody` references, carries `purpose` only as
+  `EnvironmentPayloadPurpose`, whose enum is the non-privileged value `user`. The generated Go, TypeScript and RTK clients therefore have
+  no way to spell a privileged value on the environment create and update
+  endpoints, and a server refuses any other value with `400`. A server also
+  never lets this field change an environment that already carries a
+  privileged purpose.
 - `forms/createOrEdit.json` (the RJSF create-or-edit modal) has no `purpose`
   field, so no UI control offers it.
 - The property description states the obligation, so it travels into every
   generated artifact and into the published OpenAPI documentation.
 
-`validation/environment_purpose_test.go` fails if the payload exclusion, the
+`validation/environment_purpose_test.go` fails if the payload restriction, the
 entity property's declared shape, or the form omission changes. It does not
 assert the wording of the description. The `blocking-validation` job in
 `.github/workflows/schema-audit.yml` runs it, the helper tests under `models/`,
@@ -98,19 +108,46 @@ Every consumer that persists environments must therefore, on its own side:
 3. On update, preserve the stored `Purpose` rather than rewriting it from the
    decoded payload - an ORM that saves the decoded struct whole will otherwise
    clear it.
-4. Gate the provisioning path on the privilege that actually corresponds to
-   administering an organization, not on the privilege to create an environment.
+4. Gate each provisioning path on the privilege that matches the purpose, never
+   on the privilege to create an environment: administering the organization for
+   `administrative`, and the Configure Model Connections key for
+   `model-provider` (see [Permission
+   keys](model-provider-connection-contract.md#permission-keys)).
 
 ## Reading the value
 
 Use the positive test. `EnvironmentPurpose` is a bare string type, so its zero
 value is `""` - the state of every row written before the column existed and of
 any consumer that has not yet migrated its storage. `Purpose != user` answers
-"administrative" for that empty value and for every purpose a later schema adds,
+"privileged" for that empty value and for every purpose a later schema adds,
 which grants authority by accident.
 
 Go consumers call `models/v1beta3/environment.Environment.IsAdministrative()`.
 TypeScript consumers compare against the literal `"administrative"`.
+
+### Privileged is wider than administrative
+
+`administrative` was once the only privileged purpose, so one predicate answered
+two questions. With `model-provider` they are separate:
+
+| Question | Go | True for |
+| --- | --- | --- |
+| Does this environment hold administrative configuration? | `Environment.IsAdministrative()` | `administrative` only |
+| Is this environment server-owned, so that a generic write must refuse to set, change or delete it? | `Environment.IsPrivileged()`, `EnvironmentPurpose.IsPrivileged()` | `administrative`, `model-provider` |
+
+`IsAdministrative()` keeps its exact meaning. A `model-provider` environment
+answers false, so a resolver of identity providers or the mail relay never
+selects one, and removing an organization's model providers cannot take its
+sign-in or mail configuration with it.
+
+A guard on generic environment writes that tests `IsAdministrative()`, or lists
+only `administrative`, leaves `model-provider` environments unprotected. Move it
+to `IsPrivileged()`. A resolver does the reverse: it selects on the one purpose
+it needs, never on `IsPrivileged()`.
+
+`TestEveryEnvironmentPurposeIsClientSettableOrPrivileged` in
+`validation/environment_purpose_test.go` fails when an enum value is neither
+client-settable nor privileged, or is both.
 
 This generalises beyond Go, and beyond reads. **Every predicate that selects
 privileged environments names the privileged values explicitly.** It holds for
@@ -121,7 +158,8 @@ resolver queries, for the database index predicate under
 ## Uniqueness
 
 **At most one live environment per organization may carry any single privileged
-purpose** - `administrative`, and each privileged value the enum later gains.
+purpose** - `administrative`, `model-provider`, and each privileged value the
+enum later gains. An organization may have one of each.
 
 The rule is stated over the privileged values rather than as "not `user`", for
 the reason given under [Reading the value](#reading-the-value): `''` is a real
@@ -132,9 +170,12 @@ stored value that means ordinary, and a negative predicate sweeps it in.
   description, and enforced nowhere in this repo.
 - **Database** is where it is enforced: a partial unique index over
   (`organization_id`, `purpose`) restricted to live rows carrying a privileged
-  purpose - `WHERE deleted_at IS NULL AND purpose = 'administrative'`, widened
-  to an `IN` list as further privileged values are added. Each consumer adds it
-  in its own migration. `WHERE purpose <> 'user'` is the predicate to avoid: it
+  purpose - `WHERE deleted_at IS NULL AND purpose IN ('administrative', 'model-provider')`,
+  widened further as additional privileged values are added.
+  Each consumer adds it in its own migration. A consumer that already has the
+  index with `administrative` alone must widen it before it provisions a
+  `model-provider` environment: until then nothing in the database stops a
+  second live one. `WHERE purpose <> 'user'` is the predicate to avoid: it
   indexes ordinary rows stored as `''`, so the second ordinary environment an
   organization creates collides with the first and fails to insert.
 - **Writers** must normalise. A consumer persisting an environment whose purpose
@@ -156,15 +197,19 @@ an error), and more than one match (which is an error).
 
 ## Extending the enum
 
-Additional administrative purposes are additional enum values, not additional
+Additional privileged purposes are additional enum values, not additional
 boolean columns. The uniqueness invariant generalises to each new value
 unchanged, and a resolver keyed on a specific value keeps selecting the right
-environment when a second administrative purpose appears - which a single
+environment when another privileged purpose appears - which a single
 boolean could not do, since it would leave the two indistinguishable and force
 a fall back to name matching.
 
 `x-enum-varnames` is positional, so a new value is appended and the existing
 order is not disturbed.
+
+A new privileged value is added to `EnvironmentPurpose.IsPrivileged()` in the
+same change, and each consumer widens its index predicate before it writes the
+value.
 
 ## Migration
 
@@ -179,18 +224,18 @@ each consumer, **never through the API**:
 
    Neither half of that constrains what later writes store. The `gorm` tag is
    inert outside GORM - a Pop-based consumer such as meshery-cloud names every
-   `db`-tagged column in its `INSERT`, so the column `DEFAULT` never fires and
-   an environment created through the API, correctly carrying no purpose
-   because `EnvironmentPayload` has no such field, stores `''`. `NOT NULL` does
-   not reject `''` either. Normalising on write is what keeps the column
-   holding `user`; see [Uniqueness](#uniqueness).
+   `db`-tagged column in its `INSERT`, so the column `DEFAULT` never fires.
+   An environment created through the API stores `user` when the client omits
+   `purpose`: an omitted value means `user` on create, and the server
+   normalises it on write. A consumer that writes the column itself must apply
+   the same normalisation. `NOT NULL` does not reject `''` either, so an
+   un-normalised write would store `''`; see [Uniqueness](#uniqueness).
 2. Set `purpose = 'administrative'` on the rows that the previous name-based
    convention selected, scoped per organization.
 3. Add the partial unique index over the privileged values -
-   `... WHERE deleted_at IS NULL AND purpose = 'administrative'`, not
-   `WHERE purpose <> 'user'`. If step 2 produced a duplicate for any
-   organization, the index creation fails - resolve that data before the
-   migration lands rather than dropping the index.
+   `... WHERE deleted_at IS NULL AND purpose IN ('administrative', 'model-provider')`, not `WHERE purpose <> 'user'`. If step 2 produced a
+   duplicate for any organization, the index creation fails - resolve that
+   data before the migration lands rather than dropping the index.
 4. Repoint the resolver at `purpose` and delete the name-based lookup. Until the
    resolver is repointed, the flag is inert and the name is still the
    enforcement point.
@@ -340,7 +385,13 @@ repository is public and the consumer change has not landed yet.
    `DEFAULT` fire on insert, so normalise an absent purpose to `user` on write
    with `EffectivePurpose()`; otherwise ordinary environments store `''` and
    land inside any `<> 'user'` index.
-5. **Gate provisioning on organization administration**, not on the privilege to
-   create an environment. Creating an environment and designating one
-   administrative are different capabilities and must be authorised separately -
-   this is the requirement the whole property exists to satisfy.
+5. **Treat `model-provider` as privileged before provisioning one.** Widen the
+   index predicate, and move each guard that names `administrative` as the only
+   privileged value to `IsPrivileged()`. Resolvers of administrative
+   configuration keep selecting on `administrative`.
+6. **Gate provisioning on the privilege that matches the purpose**, never on the
+   privilege to create an environment: organization administration for
+   `administrative`, and the Configure Model Connections key, which Workspace
+   Admins also hold, for `model-provider`. Creating an environment and giving
+   one a privileged purpose are different capabilities and must be authorised
+   separately - this is the requirement the whole property exists to satisfy.

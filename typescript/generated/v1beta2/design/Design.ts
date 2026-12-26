@@ -323,7 +323,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Share a resource */
+        /**
+         * Share a resource
+         * @description Grants access to the actors listed in grantAccess, revokes access from the actors listed in revokeAccess, and optionally notifies the affected actors. Both lists are carried on a single request so a caller can grant and revoke in the same call.
+         *
+         *     This one operation spans multiple resource types (design, filter, view), chosen at call time by resourceType, so the generated RTK Query client cannot auto-invalidate the affected resource's list cache the way a single-resource-type operation would: RTK Query cache tags are static per operation, derived from this operation's own OpenAPI tag, not from a runtime path parameter. A caller of the generated mutation must invalidate or refetch the relevant resource list itself after a successful share.
+         */
         post: operations["handleResourceShare"];
         delete?: never;
         options?: never;
@@ -498,12 +503,12 @@ export interface components {
                 model: {
                     /**
                      * Format: uuid
-                     * @description Uniquely identifies the entity (i.e. component) as defined in a declaration (i.e. design).
+                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                      */
                     id: string;
                     /**
                      * @description Specifies the version of the schema used for the definition.
-                     * @default models.meshery.io/v1beta1
+                     * @default models.meshery.io/v1beta2
                      * @example [
                      *       "v1",
                      *       "v1alpha1",
@@ -543,47 +548,284 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ignored" | "enabled" | "duplicate";
-                    /** @description Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections */
+                    /** @description Connection identifying the entity that registered this model. */
                     registrant: {
                         /**
                          * Format: uuid
-                         * @description Connection ID
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
                         id: string;
                         /** @description Connection Name */
                         name: string;
+                        /** @description Human-readable description of the connection and its purpose. */
+                        description?: string;
+                        /**
+                         * Format: uri
+                         * @description URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL).
+                         */
+                        url?: string;
                         /**
                          * Format: uuid
-                         * @description Associated Credential ID
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
                         credentialId?: string;
                         /** @description Connection Type (platform, telemetry, collaboration) */
                         type: string;
                         /** @description Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
                         subType: string;
-                        /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
+                        /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
                         kind: string;
+                        /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
+                        modelReference?: {
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            id: string;
+                            /**
+                             * @description The unique name for the model within the scope of a registrant.
+                             * @example cert-manager
+                             */
+                            name: string;
+                            /** @description Version of the model definition. */
+                            version: string;
+                            /**
+                             * @description Human-readable name for the model.
+                             * @example Cert Manager
+                             */
+                            displayName: string;
+                            /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                            model: {
+                                /** @description Version of the model as defined by the registrant. */
+                                version: string;
+                            };
+                            registrant: {
+                                /** @description Kind of the registrant. */
+                                kind: string;
+                            };
+                        };
                         /** @description Additional connection metadata */
                         metadata?: Record<string, never>;
+                        /** @description Schema for the credential Associated with the connection */
+                        credentialSchema?: Record<string, never>;
+                        /** @description Schema for the connection */
+                        connectionSchema?: Record<string, never>;
+                        /** @description Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
+                        styles?: ({
+                            /** @description Primary color of the component used for UI representation. */
+                            primaryColor: string;
+                            /** @description Secondary color of the entity used for UI representation. */
+                            secondaryColor?: string;
+                            /** @description White SVG of the entity used for UI representation on dark background. */
+                            svgWhite: string;
+                            /** @description Colored SVG of the entity used for UI representation on light background. */
+                            svgColor: string;
+                            /** @description Complete SVG of the entity used for UI representation, often inclusive of background. */
+                            svgComplete: string;
+                            /** @description The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
+                            color?: string;
+                            /** @description The opacity of the label text, including its outline. */
+                            textOpacity?: number;
+                            /** @description A comma-separated list of font names to use on the label text. */
+                            fontFamily?: string;
+                            /** @description The size of the label text. */
+                            fontSize?: string;
+                            /** @description A CSS font style to be applied to the label text. */
+                            fontStyle?: string;
+                            /** @description A CSS font weight to be applied to the label text. */
+                            fontWeight?: string;
+                            /**
+                             * @description A transformation to apply to the label text
+                             * @enum {string}
+                             */
+                            textTransform?: "none" | "uppercase" | "lowercase";
+                            /** @description The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
+                            opacity?: number;
+                            /** @description An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
+                            zIndex?: number;
+                            /** @description The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
+                            label?: string;
+                            /** @description The animation to apply to the element. example ripple,bounce,etc */
+                            animation?: Record<string, never>;
+                        } & {
+                            [key: string]: unknown;
+                        }) & {
+                            /**
+                             * @description The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes)
+                             * @enum {string}
+                             */
+                            shape: "ellipse" | "triangle" | "round-triangle" | "rectangle" | "round-rectangle" | "bottom-round-rectangle" | "cut-rectangle" | "barrel" | "rhomboid" | "diamond" | "round-diamond" | "pentagon" | "round-pentagon" | "hexagon" | "round-hexagon" | "concave-hexagon" | "heptagon" | "round-heptagon" | "octagon" | "round-octagon" | "star" | "tag" | "round-tag" | "vee" | "polygon";
+                            /** @description The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
+                            position?: {
+                                /** @description The x-coordinate of the node. */
+                                x: number;
+                                /** @description The y-coordinate of the node. */
+                                y: number;
+                            };
+                            /** @description The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
+                            bodyText?: string;
+                            /**
+                             * @description How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'.
+                             * @enum {string}
+                             */
+                            bodyTextWrap?: "none" | "wrap" | "ellipsis";
+                            /** @description The maximum width for wrapping text in the node. */
+                            bodyTextMaxWidth?: string;
+                            /** @description The opacity of the node's body text, including its outline. */
+                            bodyTextOpacity?: number;
+                            /** @description The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
+                            bodyTextBackgroundColor?: string;
+                            /** @description The size of the node's body text. */
+                            bodyTextFontSize?: number;
+                            /** @description The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
+                            bodyTextColor?: string;
+                            /** @description A CSS font weight to be applied to the node's body text. */
+                            bodyTextFontWeight?: string;
+                            /** @description A CSS horizontal alignment to be applied to the node's body text. */
+                            bodyTextHorizontalAlign?: string;
+                            /** @description A CSS text decoration to be applied to the node's body text. */
+                            bodyTextDecoration?: string;
+                            /** @description A CSS vertical alignment to be applied to the node's body text. */
+                            bodyTextVerticalAlign?: string;
+                            /** @description The width of the node's body or the width of an edge's line. */
+                            width?: number;
+                            /** @description The height of the node's body */
+                            height?: number;
+                            /**
+                             * Format: uri
+                             * @description The URL that points to the image to show in the node.
+                             */
+                            backgroundImage?: string;
+                            /** @description The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
+                            backgroundColor?: string;
+                            /** @description Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
+                            backgroundBlacken?: number;
+                            /** @description The opacity level of the node's background colour */
+                            backgroundOpacity?: number;
+                            /** @description The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                            backgroundPositionX?: string;
+                            /** @description The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                            backgroundPositionY?: string;
+                            /** @description The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                            backgroundOffsetX?: string;
+                            /** @description The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                            backgroundOffsetY?: string;
+                            /**
+                             * @description How the background image is fit to the node. Can be 'none', 'contain', or 'cover'.
+                             * @enum {string}
+                             */
+                            backgroundFit?: "none" | "contain" | "cover";
+                            /**
+                             * @description How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'.
+                             * @enum {string}
+                             */
+                            backgroundClip?: "none" | "node" | "node-border";
+                            /**
+                             * @description How the background image's width is determined. Can be 'none', 'inner', or 'outer'.
+                             * @enum {string}
+                             */
+                            backgroundWidthRelativeTo?: "none" | "inner" | "outer";
+                            /**
+                             * @description How the background image's height is determined. Can be 'none', 'inner', or 'outer'.
+                             * @enum {string}
+                             */
+                            backgroundHeightRelativeTo?: "none" | "inner" | "outer";
+                            /** @description The size of the node's border. */
+                            borderWidth?: number;
+                            /**
+                             * @description The style of the node's border
+                             * @enum {string}
+                             */
+                            borderStyle?: "solid" | "dotted" | "dashed" | "double";
+                            /** @description The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
+                            borderColor?: string;
+                            /** @description The opacity of the node's border */
+                            borderOpacity?: number;
+                            /** @description The amount of padding around all sides of the node. */
+                            padding?: number;
+                            /**
+                             * @description The horizontal alignment of a node's label
+                             * @enum {string}
+                             */
+                            textHalign?: "left" | "center" | "right";
+                            /**
+                             * @description The vertical alignment of a node's label
+                             * @enum {string}
+                             */
+                            textValign?: "top" | "center" | "bottom";
+                            /**
+                             * @description Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset.
+                             * @default no
+                             * @enum {string}
+                             */
+                            ghost: "yes" | "no";
+                            /** @description The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                            activeBgColor?: string;
+                            /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                            activeBgOpacity?: string;
+                            /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                            activeBgSize?: string;
+                            /** @description The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                            selectionBoxColor?: string;
+                            /** @description The size of the border on the selection box. Selector needs to be *core* */
+                            selectionBoxBorderWidth?: number;
+                            /** @description The opacity of the selection box. Selector needs to be *core* */
+                            selectionBoxOpacity?: number;
+                            /** @description The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                            outsideTextureBgColor?: string;
+                            /** @description The opacity of the area outside the viewport texture. Selector needs to be *core* */
+                            outsideTextureBgOpacity?: number;
+                            /** @description An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
+                            shapePolygonPoints?: string;
+                            /** @description The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                            menuBackgroundColor?: string;
+                            /** @description The opacity of the background of the component menu. */
+                            menuBackgroundOpacity?: number;
+                            /** @description The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                            menuForgroundColor?: string;
+                        };
                         /**
                          * @description Connection Status
                          * @enum {string}
                          */
                         status: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                        /** @description Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
+                        transitionMap?: {
+                            [key: string]: {
+                                /**
+                                 * @description The connection state reachable from the current state.
+                                 * @enum {string}
+                                 */
+                                nextState: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                /** @description Human-readable explanation of when or why this transition occurs. */
+                                description?: string;
+                            }[];
+                        };
                         /**
                          * Format: uuid
-                         * @description User ID who owns this connection
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
-                        user_id?: string;
-                        /** Format: date-time */
-                        created_at?: string;
-                        /** Format: date-time */
-                        updated_at?: string;
+                        owner?: string;
                         /**
                          * Format: date-time
-                         * @description SQL null Timestamp to handle null values of time.
+                         * @description Timestamp when the connection was created.
                          */
-                        deleted_at?: string;
+                        createdAt?: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp when the connection was last updated.
+                         */
+                        updatedAt?: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp when the connection was soft-deleted, if applicable.
+                         */
+                        deletedAt?: string | null;
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        organizationId: string;
                         /** @description Associated environments for this connection */
                         environments?: {
                             /**
@@ -593,7 +835,7 @@ export interface components {
                             id: string;
                             /**
                              * @description Specifies the version of the schema to which the environment conforms.
-                             * @default environments.meshery.io/v1beta1
+                             * @default environments.meshery.io/v1beta3
                              * @example [
                              *       "v1",
                              *       "v1alpha1",
@@ -612,7 +854,7 @@ export interface components {
                              * Format: uuid
                              * @description Environment organization ID
                              */
-                            organization_id: string;
+                            organizationId: string;
                             /**
                              * Format: uuid
                              * @description Environment owner
@@ -620,25 +862,38 @@ export interface components {
                             owner?: string;
                             /**
                              * Format: date-time
-                             * @description Timestamp when the resource was created.
+                             * @description Timestamp when the environment was created.
                              */
-                            created_at?: string;
+                            createdAt?: string;
                             /** @description Additional metadata associated with the environment. */
                             metadata?: Record<string, never>;
                             /**
                              * Format: date-time
-                             * @description Timestamp when the resource was updated.
+                             * @description Timestamp when the environment was last updated.
                              */
-                            updated_at?: string;
+                            updatedAt?: string;
                             /**
                              * Format: date-time
                              * @description Timestamp when the environment was soft deleted. Null while the environment remains active.
                              */
-                            deleted_at?: string | null;
+                            deletedAt?: string | null;
+                            /**
+                             * @description What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+                             *
+                             *     Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
+                             *
+                             *     At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+                             *
+                             *     Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
+                             *
+                             *     The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.
+                             * @enum {string}
+                             */
+                            purpose?: "user" | "administrative" | "model-provider";
                         }[];
                         /**
                          * @description Specifies the version of the schema used for the definition.
-                         * @default connections.meshery.io/v1beta1
+                         * @default connections.meshery.io/v1beta3
                          * @example [
                          *       "v1",
                          *       "v1alpha1",
@@ -652,15 +907,15 @@ export interface components {
                     };
                     /**
                      * Format: uuid
-                     * @description ID of the registrant.
+                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                      */
                     registrantId: string;
                     /**
                      * Format: uuid
-                     * @description ID of the category.
+                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                      */
                     categoryId: string;
-                    /** @description Category of the model. */
+                    /** @description Category the model belongs to. */
                     category: {
                         /**
                          * Format: uuid
@@ -678,7 +933,7 @@ export interface components {
                     };
                     /**
                      * SubCategory
-                     * @description Sub category of the model determines the secondary grouping.
+                     * @description Sub-category the model belongs to.
                      * @default Uncategorized
                      * @enum {string}
                      */
@@ -761,7 +1016,7 @@ export interface components {
                     } & {
                         [key: string]: unknown;
                     };
-                    /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                    /** @description Registrant-defined data associated with the model. */
                     model: {
                         /** @description Version of the model as defined by the registrant. */
                         version: string;
@@ -782,14 +1037,14 @@ export interface components {
                     relationshipsCount: number;
                     /**
                      * Format: date-time
-                     * @description Timestamp when the resource was created.
+                     * @description Timestamp when the model was created.
                      */
-                    created_at?: string;
+                    createdAt?: string;
                     /**
                      * Format: date-time
-                     * @description Timestamp when the resource was updated.
+                     * @description Timestamp when the model was last updated.
                      */
-                    updated_at?: string;
+                    updatedAt?: string;
                 };
                 /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
                 modelReference: {
@@ -1826,8 +2081,8 @@ export interface components {
             catalogData?: {
                 /** @description Tracks the specific content version that has been made available in the Catalog. */
                 publishedVersion?: string;
-                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                class?: string & ("official" | "verified" | "reference architecture");
+                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                contentClass?: string & ("official" | "verified" | "community");
                 /**
                  * Model
                  * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -1851,7 +2106,7 @@ export interface components {
                  */
                 type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                 /** @description Contains reference to the dark and light mode snapshots of the design. */
-                snapshotURL?: string[];
+                imageURL?: string[];
             };
             /** Format: date-time */
             created_at?: string;
@@ -1961,12 +2216,12 @@ export interface components {
                     model: {
                         /**
                          * Format: uuid
-                         * @description Uniquely identifies the entity (i.e. component) as defined in a declaration (i.e. design).
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
                         id: string;
                         /**
                          * @description Specifies the version of the schema used for the definition.
-                         * @default models.meshery.io/v1beta1
+                         * @default models.meshery.io/v1beta2
                          * @example [
                          *       "v1",
                          *       "v1alpha1",
@@ -2006,47 +2261,284 @@ export interface components {
                          * @enum {string}
                          */
                         status: "ignored" | "enabled" | "duplicate";
-                        /** @description Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections */
+                        /** @description Connection identifying the entity that registered this model. */
                         registrant: {
                             /**
                              * Format: uuid
-                             * @description Connection ID
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                              */
                             id: string;
                             /** @description Connection Name */
                             name: string;
+                            /** @description Human-readable description of the connection and its purpose. */
+                            description?: string;
+                            /**
+                             * Format: uri
+                             * @description URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL).
+                             */
+                            url?: string;
                             /**
                              * Format: uuid
-                             * @description Associated Credential ID
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                              */
                             credentialId?: string;
                             /** @description Connection Type (platform, telemetry, collaboration) */
                             type: string;
                             /** @description Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
                             subType: string;
-                            /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
+                            /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
                             kind: string;
+                            /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
+                            modelReference?: {
+                                /**
+                                 * Format: uuid
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                 */
+                                id: string;
+                                /**
+                                 * @description The unique name for the model within the scope of a registrant.
+                                 * @example cert-manager
+                                 */
+                                name: string;
+                                /** @description Version of the model definition. */
+                                version: string;
+                                /**
+                                 * @description Human-readable name for the model.
+                                 * @example Cert Manager
+                                 */
+                                displayName: string;
+                                /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                                model: {
+                                    /** @description Version of the model as defined by the registrant. */
+                                    version: string;
+                                };
+                                registrant: {
+                                    /** @description Kind of the registrant. */
+                                    kind: string;
+                                };
+                            };
                             /** @description Additional connection metadata */
                             metadata?: Record<string, never>;
+                            /** @description Schema for the credential Associated with the connection */
+                            credentialSchema?: Record<string, never>;
+                            /** @description Schema for the connection */
+                            connectionSchema?: Record<string, never>;
+                            /** @description Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
+                            styles?: ({
+                                /** @description Primary color of the component used for UI representation. */
+                                primaryColor: string;
+                                /** @description Secondary color of the entity used for UI representation. */
+                                secondaryColor?: string;
+                                /** @description White SVG of the entity used for UI representation on dark background. */
+                                svgWhite: string;
+                                /** @description Colored SVG of the entity used for UI representation on light background. */
+                                svgColor: string;
+                                /** @description Complete SVG of the entity used for UI representation, often inclusive of background. */
+                                svgComplete: string;
+                                /** @description The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
+                                color?: string;
+                                /** @description The opacity of the label text, including its outline. */
+                                textOpacity?: number;
+                                /** @description A comma-separated list of font names to use on the label text. */
+                                fontFamily?: string;
+                                /** @description The size of the label text. */
+                                fontSize?: string;
+                                /** @description A CSS font style to be applied to the label text. */
+                                fontStyle?: string;
+                                /** @description A CSS font weight to be applied to the label text. */
+                                fontWeight?: string;
+                                /**
+                                 * @description A transformation to apply to the label text
+                                 * @enum {string}
+                                 */
+                                textTransform?: "none" | "uppercase" | "lowercase";
+                                /** @description The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
+                                opacity?: number;
+                                /** @description An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
+                                zIndex?: number;
+                                /** @description The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
+                                label?: string;
+                                /** @description The animation to apply to the element. example ripple,bounce,etc */
+                                animation?: Record<string, never>;
+                            } & {
+                                [key: string]: unknown;
+                            }) & {
+                                /**
+                                 * @description The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes)
+                                 * @enum {string}
+                                 */
+                                shape: "ellipse" | "triangle" | "round-triangle" | "rectangle" | "round-rectangle" | "bottom-round-rectangle" | "cut-rectangle" | "barrel" | "rhomboid" | "diamond" | "round-diamond" | "pentagon" | "round-pentagon" | "hexagon" | "round-hexagon" | "concave-hexagon" | "heptagon" | "round-heptagon" | "octagon" | "round-octagon" | "star" | "tag" | "round-tag" | "vee" | "polygon";
+                                /** @description The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
+                                position?: {
+                                    /** @description The x-coordinate of the node. */
+                                    x: number;
+                                    /** @description The y-coordinate of the node. */
+                                    y: number;
+                                };
+                                /** @description The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
+                                bodyText?: string;
+                                /**
+                                 * @description How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'.
+                                 * @enum {string}
+                                 */
+                                bodyTextWrap?: "none" | "wrap" | "ellipsis";
+                                /** @description The maximum width for wrapping text in the node. */
+                                bodyTextMaxWidth?: string;
+                                /** @description The opacity of the node's body text, including its outline. */
+                                bodyTextOpacity?: number;
+                                /** @description The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
+                                bodyTextBackgroundColor?: string;
+                                /** @description The size of the node's body text. */
+                                bodyTextFontSize?: number;
+                                /** @description The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
+                                bodyTextColor?: string;
+                                /** @description A CSS font weight to be applied to the node's body text. */
+                                bodyTextFontWeight?: string;
+                                /** @description A CSS horizontal alignment to be applied to the node's body text. */
+                                bodyTextHorizontalAlign?: string;
+                                /** @description A CSS text decoration to be applied to the node's body text. */
+                                bodyTextDecoration?: string;
+                                /** @description A CSS vertical alignment to be applied to the node's body text. */
+                                bodyTextVerticalAlign?: string;
+                                /** @description The width of the node's body or the width of an edge's line. */
+                                width?: number;
+                                /** @description The height of the node's body */
+                                height?: number;
+                                /**
+                                 * Format: uri
+                                 * @description The URL that points to the image to show in the node.
+                                 */
+                                backgroundImage?: string;
+                                /** @description The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
+                                backgroundColor?: string;
+                                /** @description Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
+                                backgroundBlacken?: number;
+                                /** @description The opacity level of the node's background colour */
+                                backgroundOpacity?: number;
+                                /** @description The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                backgroundPositionX?: string;
+                                /** @description The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                backgroundPositionY?: string;
+                                /** @description The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                backgroundOffsetX?: string;
+                                /** @description The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                backgroundOffsetY?: string;
+                                /**
+                                 * @description How the background image is fit to the node. Can be 'none', 'contain', or 'cover'.
+                                 * @enum {string}
+                                 */
+                                backgroundFit?: "none" | "contain" | "cover";
+                                /**
+                                 * @description How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'.
+                                 * @enum {string}
+                                 */
+                                backgroundClip?: "none" | "node" | "node-border";
+                                /**
+                                 * @description How the background image's width is determined. Can be 'none', 'inner', or 'outer'.
+                                 * @enum {string}
+                                 */
+                                backgroundWidthRelativeTo?: "none" | "inner" | "outer";
+                                /**
+                                 * @description How the background image's height is determined. Can be 'none', 'inner', or 'outer'.
+                                 * @enum {string}
+                                 */
+                                backgroundHeightRelativeTo?: "none" | "inner" | "outer";
+                                /** @description The size of the node's border. */
+                                borderWidth?: number;
+                                /**
+                                 * @description The style of the node's border
+                                 * @enum {string}
+                                 */
+                                borderStyle?: "solid" | "dotted" | "dashed" | "double";
+                                /** @description The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
+                                borderColor?: string;
+                                /** @description The opacity of the node's border */
+                                borderOpacity?: number;
+                                /** @description The amount of padding around all sides of the node. */
+                                padding?: number;
+                                /**
+                                 * @description The horizontal alignment of a node's label
+                                 * @enum {string}
+                                 */
+                                textHalign?: "left" | "center" | "right";
+                                /**
+                                 * @description The vertical alignment of a node's label
+                                 * @enum {string}
+                                 */
+                                textValign?: "top" | "center" | "bottom";
+                                /**
+                                 * @description Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset.
+                                 * @default no
+                                 * @enum {string}
+                                 */
+                                ghost: "yes" | "no";
+                                /** @description The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                activeBgColor?: string;
+                                /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                                activeBgOpacity?: string;
+                                /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                                activeBgSize?: string;
+                                /** @description The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                selectionBoxColor?: string;
+                                /** @description The size of the border on the selection box. Selector needs to be *core* */
+                                selectionBoxBorderWidth?: number;
+                                /** @description The opacity of the selection box. Selector needs to be *core* */
+                                selectionBoxOpacity?: number;
+                                /** @description The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                outsideTextureBgColor?: string;
+                                /** @description The opacity of the area outside the viewport texture. Selector needs to be *core* */
+                                outsideTextureBgOpacity?: number;
+                                /** @description An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
+                                shapePolygonPoints?: string;
+                                /** @description The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                                menuBackgroundColor?: string;
+                                /** @description The opacity of the background of the component menu. */
+                                menuBackgroundOpacity?: number;
+                                /** @description The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                                menuForgroundColor?: string;
+                            };
                             /**
                              * @description Connection Status
                              * @enum {string}
                              */
                             status: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                            /** @description Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
+                            transitionMap?: {
+                                [key: string]: {
+                                    /**
+                                     * @description The connection state reachable from the current state.
+                                     * @enum {string}
+                                     */
+                                    nextState: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                    /** @description Human-readable explanation of when or why this transition occurs. */
+                                    description?: string;
+                                }[];
+                            };
                             /**
                              * Format: uuid
-                             * @description User ID who owns this connection
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                              */
-                            user_id?: string;
-                            /** Format: date-time */
-                            created_at?: string;
-                            /** Format: date-time */
-                            updated_at?: string;
+                            owner?: string;
                             /**
                              * Format: date-time
-                             * @description SQL null Timestamp to handle null values of time.
+                             * @description Timestamp when the connection was created.
                              */
-                            deleted_at?: string;
+                            createdAt?: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the connection was last updated.
+                             */
+                            updatedAt?: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the connection was soft-deleted, if applicable.
+                             */
+                            deletedAt?: string | null;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            organizationId: string;
                             /** @description Associated environments for this connection */
                             environments?: {
                                 /**
@@ -2056,7 +2548,7 @@ export interface components {
                                 id: string;
                                 /**
                                  * @description Specifies the version of the schema to which the environment conforms.
-                                 * @default environments.meshery.io/v1beta1
+                                 * @default environments.meshery.io/v1beta3
                                  * @example [
                                  *       "v1",
                                  *       "v1alpha1",
@@ -2075,7 +2567,7 @@ export interface components {
                                  * Format: uuid
                                  * @description Environment organization ID
                                  */
-                                organization_id: string;
+                                organizationId: string;
                                 /**
                                  * Format: uuid
                                  * @description Environment owner
@@ -2083,25 +2575,38 @@ export interface components {
                                 owner?: string;
                                 /**
                                  * Format: date-time
-                                 * @description Timestamp when the resource was created.
+                                 * @description Timestamp when the environment was created.
                                  */
-                                created_at?: string;
+                                createdAt?: string;
                                 /** @description Additional metadata associated with the environment. */
                                 metadata?: Record<string, never>;
                                 /**
                                  * Format: date-time
-                                 * @description Timestamp when the resource was updated.
+                                 * @description Timestamp when the environment was last updated.
                                  */
-                                updated_at?: string;
+                                updatedAt?: string;
                                 /**
                                  * Format: date-time
                                  * @description Timestamp when the environment was soft deleted. Null while the environment remains active.
                                  */
-                                deleted_at?: string | null;
+                                deletedAt?: string | null;
+                                /**
+                                 * @description What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+                                 *
+                                 *     Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
+                                 *
+                                 *     At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+                                 *
+                                 *     Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
+                                 *
+                                 *     The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.
+                                 * @enum {string}
+                                 */
+                                purpose?: "user" | "administrative" | "model-provider";
                             }[];
                             /**
                              * @description Specifies the version of the schema used for the definition.
-                             * @default connections.meshery.io/v1beta1
+                             * @default connections.meshery.io/v1beta3
                              * @example [
                              *       "v1",
                              *       "v1alpha1",
@@ -2115,15 +2620,15 @@ export interface components {
                         };
                         /**
                          * Format: uuid
-                         * @description ID of the registrant.
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
                         registrantId: string;
                         /**
                          * Format: uuid
-                         * @description ID of the category.
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
                         categoryId: string;
-                        /** @description Category of the model. */
+                        /** @description Category the model belongs to. */
                         category: {
                             /**
                              * Format: uuid
@@ -2141,7 +2646,7 @@ export interface components {
                         };
                         /**
                          * SubCategory
-                         * @description Sub category of the model determines the secondary grouping.
+                         * @description Sub-category the model belongs to.
                          * @default Uncategorized
                          * @enum {string}
                          */
@@ -2224,7 +2729,7 @@ export interface components {
                         } & {
                             [key: string]: unknown;
                         };
-                        /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                        /** @description Registrant-defined data associated with the model. */
                         model: {
                             /** @description Version of the model as defined by the registrant. */
                             version: string;
@@ -2245,14 +2750,14 @@ export interface components {
                         relationshipsCount: number;
                         /**
                          * Format: date-time
-                         * @description Timestamp when the resource was created.
+                         * @description Timestamp when the model was created.
                          */
-                        created_at?: string;
+                        createdAt?: string;
                         /**
                          * Format: date-time
-                         * @description Timestamp when the resource was updated.
+                         * @description Timestamp when the model was last updated.
                          */
-                        updated_at?: string;
+                        updatedAt?: string;
                     };
                     /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
                     modelReference: {
@@ -3301,8 +3806,8 @@ export interface components {
                 catalogData?: {
                     /** @description Tracks the specific content version that has been made available in the Catalog. */
                     publishedVersion?: string;
-                    /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                    class?: string & ("official" | "verified" | "reference architecture");
+                    /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                    contentClass?: string & ("official" | "verified" | "community");
                     /**
                      * Model
                      * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -3326,7 +3831,7 @@ export interface components {
                      */
                     type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                     /** @description Contains reference to the dark and light mode snapshots of the design. */
-                    snapshotURL?: string[];
+                    imageURL?: string[];
                 };
                 /** Format: date-time */
                 created_at?: string;
@@ -3436,12 +3941,12 @@ export interface components {
                         model: {
                             /**
                              * Format: uuid
-                             * @description Uniquely identifies the entity (i.e. component) as defined in a declaration (i.e. design).
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                              */
                             id: string;
                             /**
                              * @description Specifies the version of the schema used for the definition.
-                             * @default models.meshery.io/v1beta1
+                             * @default models.meshery.io/v1beta2
                              * @example [
                              *       "v1",
                              *       "v1alpha1",
@@ -3481,47 +3986,284 @@ export interface components {
                              * @enum {string}
                              */
                             status: "ignored" | "enabled" | "duplicate";
-                            /** @description Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections */
+                            /** @description Connection identifying the entity that registered this model. */
                             registrant: {
                                 /**
                                  * Format: uuid
-                                 * @description Connection ID
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                  */
                                 id: string;
                                 /** @description Connection Name */
                                 name: string;
+                                /** @description Human-readable description of the connection and its purpose. */
+                                description?: string;
+                                /**
+                                 * Format: uri
+                                 * @description URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL).
+                                 */
+                                url?: string;
                                 /**
                                  * Format: uuid
-                                 * @description Associated Credential ID
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                  */
                                 credentialId?: string;
                                 /** @description Connection Type (platform, telemetry, collaboration) */
                                 type: string;
                                 /** @description Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
                                 subType: string;
-                                /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
+                                /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
                                 kind: string;
+                                /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
+                                modelReference?: {
+                                    /**
+                                     * Format: uuid
+                                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                     */
+                                    id: string;
+                                    /**
+                                     * @description The unique name for the model within the scope of a registrant.
+                                     * @example cert-manager
+                                     */
+                                    name: string;
+                                    /** @description Version of the model definition. */
+                                    version: string;
+                                    /**
+                                     * @description Human-readable name for the model.
+                                     * @example Cert Manager
+                                     */
+                                    displayName: string;
+                                    /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                                    model: {
+                                        /** @description Version of the model as defined by the registrant. */
+                                        version: string;
+                                    };
+                                    registrant: {
+                                        /** @description Kind of the registrant. */
+                                        kind: string;
+                                    };
+                                };
                                 /** @description Additional connection metadata */
                                 metadata?: Record<string, never>;
+                                /** @description Schema for the credential Associated with the connection */
+                                credentialSchema?: Record<string, never>;
+                                /** @description Schema for the connection */
+                                connectionSchema?: Record<string, never>;
+                                /** @description Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
+                                styles?: ({
+                                    /** @description Primary color of the component used for UI representation. */
+                                    primaryColor: string;
+                                    /** @description Secondary color of the entity used for UI representation. */
+                                    secondaryColor?: string;
+                                    /** @description White SVG of the entity used for UI representation on dark background. */
+                                    svgWhite: string;
+                                    /** @description Colored SVG of the entity used for UI representation on light background. */
+                                    svgColor: string;
+                                    /** @description Complete SVG of the entity used for UI representation, often inclusive of background. */
+                                    svgComplete: string;
+                                    /** @description The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    color?: string;
+                                    /** @description The opacity of the label text, including its outline. */
+                                    textOpacity?: number;
+                                    /** @description A comma-separated list of font names to use on the label text. */
+                                    fontFamily?: string;
+                                    /** @description The size of the label text. */
+                                    fontSize?: string;
+                                    /** @description A CSS font style to be applied to the label text. */
+                                    fontStyle?: string;
+                                    /** @description A CSS font weight to be applied to the label text. */
+                                    fontWeight?: string;
+                                    /**
+                                     * @description A transformation to apply to the label text
+                                     * @enum {string}
+                                     */
+                                    textTransform?: "none" | "uppercase" | "lowercase";
+                                    /** @description The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
+                                    opacity?: number;
+                                    /** @description An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
+                                    zIndex?: number;
+                                    /** @description The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
+                                    label?: string;
+                                    /** @description The animation to apply to the element. example ripple,bounce,etc */
+                                    animation?: Record<string, never>;
+                                } & {
+                                    [key: string]: unknown;
+                                }) & {
+                                    /**
+                                     * @description The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes)
+                                     * @enum {string}
+                                     */
+                                    shape: "ellipse" | "triangle" | "round-triangle" | "rectangle" | "round-rectangle" | "bottom-round-rectangle" | "cut-rectangle" | "barrel" | "rhomboid" | "diamond" | "round-diamond" | "pentagon" | "round-pentagon" | "hexagon" | "round-hexagon" | "concave-hexagon" | "heptagon" | "round-heptagon" | "octagon" | "round-octagon" | "star" | "tag" | "round-tag" | "vee" | "polygon";
+                                    /** @description The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
+                                    position?: {
+                                        /** @description The x-coordinate of the node. */
+                                        x: number;
+                                        /** @description The y-coordinate of the node. */
+                                        y: number;
+                                    };
+                                    /** @description The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
+                                    bodyText?: string;
+                                    /**
+                                     * @description How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'.
+                                     * @enum {string}
+                                     */
+                                    bodyTextWrap?: "none" | "wrap" | "ellipsis";
+                                    /** @description The maximum width for wrapping text in the node. */
+                                    bodyTextMaxWidth?: string;
+                                    /** @description The opacity of the node's body text, including its outline. */
+                                    bodyTextOpacity?: number;
+                                    /** @description The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    bodyTextBackgroundColor?: string;
+                                    /** @description The size of the node's body text. */
+                                    bodyTextFontSize?: number;
+                                    /** @description The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    bodyTextColor?: string;
+                                    /** @description A CSS font weight to be applied to the node's body text. */
+                                    bodyTextFontWeight?: string;
+                                    /** @description A CSS horizontal alignment to be applied to the node's body text. */
+                                    bodyTextHorizontalAlign?: string;
+                                    /** @description A CSS text decoration to be applied to the node's body text. */
+                                    bodyTextDecoration?: string;
+                                    /** @description A CSS vertical alignment to be applied to the node's body text. */
+                                    bodyTextVerticalAlign?: string;
+                                    /** @description The width of the node's body or the width of an edge's line. */
+                                    width?: number;
+                                    /** @description The height of the node's body */
+                                    height?: number;
+                                    /**
+                                     * Format: uri
+                                     * @description The URL that points to the image to show in the node.
+                                     */
+                                    backgroundImage?: string;
+                                    /** @description The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    backgroundColor?: string;
+                                    /** @description Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
+                                    backgroundBlacken?: number;
+                                    /** @description The opacity level of the node's background colour */
+                                    backgroundOpacity?: number;
+                                    /** @description The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                    backgroundPositionX?: string;
+                                    /** @description The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                    backgroundPositionY?: string;
+                                    /** @description The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                    backgroundOffsetX?: string;
+                                    /** @description The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                    backgroundOffsetY?: string;
+                                    /**
+                                     * @description How the background image is fit to the node. Can be 'none', 'contain', or 'cover'.
+                                     * @enum {string}
+                                     */
+                                    backgroundFit?: "none" | "contain" | "cover";
+                                    /**
+                                     * @description How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'.
+                                     * @enum {string}
+                                     */
+                                    backgroundClip?: "none" | "node" | "node-border";
+                                    /**
+                                     * @description How the background image's width is determined. Can be 'none', 'inner', or 'outer'.
+                                     * @enum {string}
+                                     */
+                                    backgroundWidthRelativeTo?: "none" | "inner" | "outer";
+                                    /**
+                                     * @description How the background image's height is determined. Can be 'none', 'inner', or 'outer'.
+                                     * @enum {string}
+                                     */
+                                    backgroundHeightRelativeTo?: "none" | "inner" | "outer";
+                                    /** @description The size of the node's border. */
+                                    borderWidth?: number;
+                                    /**
+                                     * @description The style of the node's border
+                                     * @enum {string}
+                                     */
+                                    borderStyle?: "solid" | "dotted" | "dashed" | "double";
+                                    /** @description The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    borderColor?: string;
+                                    /** @description The opacity of the node's border */
+                                    borderOpacity?: number;
+                                    /** @description The amount of padding around all sides of the node. */
+                                    padding?: number;
+                                    /**
+                                     * @description The horizontal alignment of a node's label
+                                     * @enum {string}
+                                     */
+                                    textHalign?: "left" | "center" | "right";
+                                    /**
+                                     * @description The vertical alignment of a node's label
+                                     * @enum {string}
+                                     */
+                                    textValign?: "top" | "center" | "bottom";
+                                    /**
+                                     * @description Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset.
+                                     * @default no
+                                     * @enum {string}
+                                     */
+                                    ghost: "yes" | "no";
+                                    /** @description The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    activeBgColor?: string;
+                                    /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                                    activeBgOpacity?: string;
+                                    /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                                    activeBgSize?: string;
+                                    /** @description The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    selectionBoxColor?: string;
+                                    /** @description The size of the border on the selection box. Selector needs to be *core* */
+                                    selectionBoxBorderWidth?: number;
+                                    /** @description The opacity of the selection box. Selector needs to be *core* */
+                                    selectionBoxOpacity?: number;
+                                    /** @description The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    outsideTextureBgColor?: string;
+                                    /** @description The opacity of the area outside the viewport texture. Selector needs to be *core* */
+                                    outsideTextureBgOpacity?: number;
+                                    /** @description An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
+                                    shapePolygonPoints?: string;
+                                    /** @description The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    menuBackgroundColor?: string;
+                                    /** @description The opacity of the background of the component menu. */
+                                    menuBackgroundOpacity?: number;
+                                    /** @description The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    menuForgroundColor?: string;
+                                };
                                 /**
                                  * @description Connection Status
                                  * @enum {string}
                                  */
                                 status: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                /** @description Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
+                                transitionMap?: {
+                                    [key: string]: {
+                                        /**
+                                         * @description The connection state reachable from the current state.
+                                         * @enum {string}
+                                         */
+                                        nextState: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                        /** @description Human-readable explanation of when or why this transition occurs. */
+                                        description?: string;
+                                    }[];
+                                };
                                 /**
                                  * Format: uuid
-                                 * @description User ID who owns this connection
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                  */
-                                user_id?: string;
-                                /** Format: date-time */
-                                created_at?: string;
-                                /** Format: date-time */
-                                updated_at?: string;
+                                owner?: string;
                                 /**
                                  * Format: date-time
-                                 * @description SQL null Timestamp to handle null values of time.
+                                 * @description Timestamp when the connection was created.
                                  */
-                                deleted_at?: string;
+                                createdAt?: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp when the connection was last updated.
+                                 */
+                                updatedAt?: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp when the connection was soft-deleted, if applicable.
+                                 */
+                                deletedAt?: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                 */
+                                organizationId: string;
                                 /** @description Associated environments for this connection */
                                 environments?: {
                                     /**
@@ -3531,7 +4273,7 @@ export interface components {
                                     id: string;
                                     /**
                                      * @description Specifies the version of the schema to which the environment conforms.
-                                     * @default environments.meshery.io/v1beta1
+                                     * @default environments.meshery.io/v1beta3
                                      * @example [
                                      *       "v1",
                                      *       "v1alpha1",
@@ -3550,7 +4292,7 @@ export interface components {
                                      * Format: uuid
                                      * @description Environment organization ID
                                      */
-                                    organization_id: string;
+                                    organizationId: string;
                                     /**
                                      * Format: uuid
                                      * @description Environment owner
@@ -3558,25 +4300,38 @@ export interface components {
                                     owner?: string;
                                     /**
                                      * Format: date-time
-                                     * @description Timestamp when the resource was created.
+                                     * @description Timestamp when the environment was created.
                                      */
-                                    created_at?: string;
+                                    createdAt?: string;
                                     /** @description Additional metadata associated with the environment. */
                                     metadata?: Record<string, never>;
                                     /**
                                      * Format: date-time
-                                     * @description Timestamp when the resource was updated.
+                                     * @description Timestamp when the environment was last updated.
                                      */
-                                    updated_at?: string;
+                                    updatedAt?: string;
                                     /**
                                      * Format: date-time
                                      * @description Timestamp when the environment was soft deleted. Null while the environment remains active.
                                      */
-                                    deleted_at?: string | null;
+                                    deletedAt?: string | null;
+                                    /**
+                                     * @description What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+                                     *
+                                     *     Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
+                                     *
+                                     *     At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+                                     *
+                                     *     Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
+                                     *
+                                     *     The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.
+                                     * @enum {string}
+                                     */
+                                    purpose?: "user" | "administrative" | "model-provider";
                                 }[];
                                 /**
                                  * @description Specifies the version of the schema used for the definition.
-                                 * @default connections.meshery.io/v1beta1
+                                 * @default connections.meshery.io/v1beta3
                                  * @example [
                                  *       "v1",
                                  *       "v1alpha1",
@@ -3590,15 +4345,15 @@ export interface components {
                             };
                             /**
                              * Format: uuid
-                             * @description ID of the registrant.
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                              */
                             registrantId: string;
                             /**
                              * Format: uuid
-                             * @description ID of the category.
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                              */
                             categoryId: string;
-                            /** @description Category of the model. */
+                            /** @description Category the model belongs to. */
                             category: {
                                 /**
                                  * Format: uuid
@@ -3616,7 +4371,7 @@ export interface components {
                             };
                             /**
                              * SubCategory
-                             * @description Sub category of the model determines the secondary grouping.
+                             * @description Sub-category the model belongs to.
                              * @default Uncategorized
                              * @enum {string}
                              */
@@ -3699,7 +4454,7 @@ export interface components {
                             } & {
                                 [key: string]: unknown;
                             };
-                            /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                            /** @description Registrant-defined data associated with the model. */
                             model: {
                                 /** @description Version of the model as defined by the registrant. */
                                 version: string;
@@ -3720,14 +4475,14 @@ export interface components {
                             relationshipsCount: number;
                             /**
                              * Format: date-time
-                             * @description Timestamp when the resource was created.
+                             * @description Timestamp when the model was created.
                              */
-                            created_at?: string;
+                            createdAt?: string;
                             /**
                              * Format: date-time
-                             * @description Timestamp when the resource was updated.
+                             * @description Timestamp when the model was last updated.
                              */
-                            updated_at?: string;
+                            updatedAt?: string;
                         };
                         /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
                         modelReference: {
@@ -4785,8 +5540,8 @@ export interface components {
                 catalogData?: {
                     /** @description Tracks the specific content version that has been made available in the Catalog. */
                     publishedVersion?: string;
-                    /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                    class?: string & ("official" | "verified" | "reference architecture");
+                    /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                    contentClass?: string & ("official" | "verified" | "community");
                     /**
                      * Model
                      * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -4810,7 +5565,7 @@ export interface components {
                      */
                     type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                     /** @description Contains reference to the dark and light mode snapshots of the design. */
-                    snapshotURL?: string[];
+                    imageURL?: string[];
                 };
                 /** Format: date-time */
                 created_at?: string;
@@ -4920,12 +5675,12 @@ export interface components {
                         model: {
                             /**
                              * Format: uuid
-                             * @description Uniquely identifies the entity (i.e. component) as defined in a declaration (i.e. design).
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                              */
                             id: string;
                             /**
                              * @description Specifies the version of the schema used for the definition.
-                             * @default models.meshery.io/v1beta1
+                             * @default models.meshery.io/v1beta2
                              * @example [
                              *       "v1",
                              *       "v1alpha1",
@@ -4965,47 +5720,284 @@ export interface components {
                              * @enum {string}
                              */
                             status: "ignored" | "enabled" | "duplicate";
-                            /** @description Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections */
+                            /** @description Connection identifying the entity that registered this model. */
                             registrant: {
                                 /**
                                  * Format: uuid
-                                 * @description Connection ID
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                  */
                                 id: string;
                                 /** @description Connection Name */
                                 name: string;
+                                /** @description Human-readable description of the connection and its purpose. */
+                                description?: string;
+                                /**
+                                 * Format: uri
+                                 * @description URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL).
+                                 */
+                                url?: string;
                                 /**
                                  * Format: uuid
-                                 * @description Associated Credential ID
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                  */
                                 credentialId?: string;
                                 /** @description Connection Type (platform, telemetry, collaboration) */
                                 type: string;
                                 /** @description Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
                                 subType: string;
-                                /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
+                                /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
                                 kind: string;
+                                /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
+                                modelReference?: {
+                                    /**
+                                     * Format: uuid
+                                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                     */
+                                    id: string;
+                                    /**
+                                     * @description The unique name for the model within the scope of a registrant.
+                                     * @example cert-manager
+                                     */
+                                    name: string;
+                                    /** @description Version of the model definition. */
+                                    version: string;
+                                    /**
+                                     * @description Human-readable name for the model.
+                                     * @example Cert Manager
+                                     */
+                                    displayName: string;
+                                    /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                                    model: {
+                                        /** @description Version of the model as defined by the registrant. */
+                                        version: string;
+                                    };
+                                    registrant: {
+                                        /** @description Kind of the registrant. */
+                                        kind: string;
+                                    };
+                                };
                                 /** @description Additional connection metadata */
                                 metadata?: Record<string, never>;
+                                /** @description Schema for the credential Associated with the connection */
+                                credentialSchema?: Record<string, never>;
+                                /** @description Schema for the connection */
+                                connectionSchema?: Record<string, never>;
+                                /** @description Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
+                                styles?: ({
+                                    /** @description Primary color of the component used for UI representation. */
+                                    primaryColor: string;
+                                    /** @description Secondary color of the entity used for UI representation. */
+                                    secondaryColor?: string;
+                                    /** @description White SVG of the entity used for UI representation on dark background. */
+                                    svgWhite: string;
+                                    /** @description Colored SVG of the entity used for UI representation on light background. */
+                                    svgColor: string;
+                                    /** @description Complete SVG of the entity used for UI representation, often inclusive of background. */
+                                    svgComplete: string;
+                                    /** @description The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    color?: string;
+                                    /** @description The opacity of the label text, including its outline. */
+                                    textOpacity?: number;
+                                    /** @description A comma-separated list of font names to use on the label text. */
+                                    fontFamily?: string;
+                                    /** @description The size of the label text. */
+                                    fontSize?: string;
+                                    /** @description A CSS font style to be applied to the label text. */
+                                    fontStyle?: string;
+                                    /** @description A CSS font weight to be applied to the label text. */
+                                    fontWeight?: string;
+                                    /**
+                                     * @description A transformation to apply to the label text
+                                     * @enum {string}
+                                     */
+                                    textTransform?: "none" | "uppercase" | "lowercase";
+                                    /** @description The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
+                                    opacity?: number;
+                                    /** @description An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
+                                    zIndex?: number;
+                                    /** @description The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
+                                    label?: string;
+                                    /** @description The animation to apply to the element. example ripple,bounce,etc */
+                                    animation?: Record<string, never>;
+                                } & {
+                                    [key: string]: unknown;
+                                }) & {
+                                    /**
+                                     * @description The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes)
+                                     * @enum {string}
+                                     */
+                                    shape: "ellipse" | "triangle" | "round-triangle" | "rectangle" | "round-rectangle" | "bottom-round-rectangle" | "cut-rectangle" | "barrel" | "rhomboid" | "diamond" | "round-diamond" | "pentagon" | "round-pentagon" | "hexagon" | "round-hexagon" | "concave-hexagon" | "heptagon" | "round-heptagon" | "octagon" | "round-octagon" | "star" | "tag" | "round-tag" | "vee" | "polygon";
+                                    /** @description The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
+                                    position?: {
+                                        /** @description The x-coordinate of the node. */
+                                        x: number;
+                                        /** @description The y-coordinate of the node. */
+                                        y: number;
+                                    };
+                                    /** @description The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
+                                    bodyText?: string;
+                                    /**
+                                     * @description How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'.
+                                     * @enum {string}
+                                     */
+                                    bodyTextWrap?: "none" | "wrap" | "ellipsis";
+                                    /** @description The maximum width for wrapping text in the node. */
+                                    bodyTextMaxWidth?: string;
+                                    /** @description The opacity of the node's body text, including its outline. */
+                                    bodyTextOpacity?: number;
+                                    /** @description The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    bodyTextBackgroundColor?: string;
+                                    /** @description The size of the node's body text. */
+                                    bodyTextFontSize?: number;
+                                    /** @description The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    bodyTextColor?: string;
+                                    /** @description A CSS font weight to be applied to the node's body text. */
+                                    bodyTextFontWeight?: string;
+                                    /** @description A CSS horizontal alignment to be applied to the node's body text. */
+                                    bodyTextHorizontalAlign?: string;
+                                    /** @description A CSS text decoration to be applied to the node's body text. */
+                                    bodyTextDecoration?: string;
+                                    /** @description A CSS vertical alignment to be applied to the node's body text. */
+                                    bodyTextVerticalAlign?: string;
+                                    /** @description The width of the node's body or the width of an edge's line. */
+                                    width?: number;
+                                    /** @description The height of the node's body */
+                                    height?: number;
+                                    /**
+                                     * Format: uri
+                                     * @description The URL that points to the image to show in the node.
+                                     */
+                                    backgroundImage?: string;
+                                    /** @description The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    backgroundColor?: string;
+                                    /** @description Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
+                                    backgroundBlacken?: number;
+                                    /** @description The opacity level of the node's background colour */
+                                    backgroundOpacity?: number;
+                                    /** @description The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                    backgroundPositionX?: string;
+                                    /** @description The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                    backgroundPositionY?: string;
+                                    /** @description The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                    backgroundOffsetX?: string;
+                                    /** @description The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                    backgroundOffsetY?: string;
+                                    /**
+                                     * @description How the background image is fit to the node. Can be 'none', 'contain', or 'cover'.
+                                     * @enum {string}
+                                     */
+                                    backgroundFit?: "none" | "contain" | "cover";
+                                    /**
+                                     * @description How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'.
+                                     * @enum {string}
+                                     */
+                                    backgroundClip?: "none" | "node" | "node-border";
+                                    /**
+                                     * @description How the background image's width is determined. Can be 'none', 'inner', or 'outer'.
+                                     * @enum {string}
+                                     */
+                                    backgroundWidthRelativeTo?: "none" | "inner" | "outer";
+                                    /**
+                                     * @description How the background image's height is determined. Can be 'none', 'inner', or 'outer'.
+                                     * @enum {string}
+                                     */
+                                    backgroundHeightRelativeTo?: "none" | "inner" | "outer";
+                                    /** @description The size of the node's border. */
+                                    borderWidth?: number;
+                                    /**
+                                     * @description The style of the node's border
+                                     * @enum {string}
+                                     */
+                                    borderStyle?: "solid" | "dotted" | "dashed" | "double";
+                                    /** @description The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    borderColor?: string;
+                                    /** @description The opacity of the node's border */
+                                    borderOpacity?: number;
+                                    /** @description The amount of padding around all sides of the node. */
+                                    padding?: number;
+                                    /**
+                                     * @description The horizontal alignment of a node's label
+                                     * @enum {string}
+                                     */
+                                    textHalign?: "left" | "center" | "right";
+                                    /**
+                                     * @description The vertical alignment of a node's label
+                                     * @enum {string}
+                                     */
+                                    textValign?: "top" | "center" | "bottom";
+                                    /**
+                                     * @description Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset.
+                                     * @default no
+                                     * @enum {string}
+                                     */
+                                    ghost?: "yes" | "no";
+                                    /** @description The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    activeBgColor?: string;
+                                    /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                                    activeBgOpacity?: string;
+                                    /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                                    activeBgSize?: string;
+                                    /** @description The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    selectionBoxColor?: string;
+                                    /** @description The size of the border on the selection box. Selector needs to be *core* */
+                                    selectionBoxBorderWidth?: number;
+                                    /** @description The opacity of the selection box. Selector needs to be *core* */
+                                    selectionBoxOpacity?: number;
+                                    /** @description The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    outsideTextureBgColor?: string;
+                                    /** @description The opacity of the area outside the viewport texture. Selector needs to be *core* */
+                                    outsideTextureBgOpacity?: number;
+                                    /** @description An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
+                                    shapePolygonPoints?: string;
+                                    /** @description The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    menuBackgroundColor?: string;
+                                    /** @description The opacity of the background of the component menu. */
+                                    menuBackgroundOpacity?: number;
+                                    /** @description The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    menuForgroundColor?: string;
+                                };
                                 /**
                                  * @description Connection Status
                                  * @enum {string}
                                  */
                                 status: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                /** @description Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
+                                transitionMap?: {
+                                    [key: string]: {
+                                        /**
+                                         * @description The connection state reachable from the current state.
+                                         * @enum {string}
+                                         */
+                                        nextState: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                        /** @description Human-readable explanation of when or why this transition occurs. */
+                                        description?: string;
+                                    }[];
+                                };
                                 /**
                                  * Format: uuid
-                                 * @description User ID who owns this connection
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                  */
-                                user_id?: string;
-                                /** Format: date-time */
-                                created_at?: string;
-                                /** Format: date-time */
-                                updated_at?: string;
+                                owner?: string;
                                 /**
                                  * Format: date-time
-                                 * @description SQL null Timestamp to handle null values of time.
+                                 * @description Timestamp when the connection was created.
                                  */
-                                deleted_at?: string;
+                                createdAt?: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp when the connection was last updated.
+                                 */
+                                updatedAt?: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp when the connection was soft-deleted, if applicable.
+                                 */
+                                deletedAt?: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                 */
+                                organizationId: string;
                                 /** @description Associated environments for this connection */
                                 environments?: {
                                     /**
@@ -5015,7 +6007,7 @@ export interface components {
                                     id: string;
                                     /**
                                      * @description Specifies the version of the schema to which the environment conforms.
-                                     * @default environments.meshery.io/v1beta1
+                                     * @default environments.meshery.io/v1beta3
                                      * @example [
                                      *       "v1",
                                      *       "v1alpha1",
@@ -5034,7 +6026,7 @@ export interface components {
                                      * Format: uuid
                                      * @description Environment organization ID
                                      */
-                                    organization_id: string;
+                                    organizationId: string;
                                     /**
                                      * Format: uuid
                                      * @description Environment owner
@@ -5042,25 +6034,38 @@ export interface components {
                                     owner?: string;
                                     /**
                                      * Format: date-time
-                                     * @description Timestamp when the resource was created.
+                                     * @description Timestamp when the environment was created.
                                      */
-                                    created_at?: string;
+                                    createdAt?: string;
                                     /** @description Additional metadata associated with the environment. */
                                     metadata?: Record<string, never>;
                                     /**
                                      * Format: date-time
-                                     * @description Timestamp when the resource was updated.
+                                     * @description Timestamp when the environment was last updated.
                                      */
-                                    updated_at?: string;
+                                    updatedAt?: string;
                                     /**
                                      * Format: date-time
                                      * @description Timestamp when the environment was soft deleted. Null while the environment remains active.
                                      */
-                                    deleted_at?: string | null;
+                                    deletedAt?: string | null;
+                                    /**
+                                     * @description What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+                                     *
+                                     *     Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
+                                     *
+                                     *     At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+                                     *
+                                     *     Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
+                                     *
+                                     *     The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.
+                                     * @enum {string}
+                                     */
+                                    purpose?: "user" | "administrative" | "model-provider";
                                 }[];
                                 /**
                                  * @description Specifies the version of the schema used for the definition.
-                                 * @default connections.meshery.io/v1beta1
+                                 * @default connections.meshery.io/v1beta3
                                  * @example [
                                  *       "v1",
                                  *       "v1alpha1",
@@ -5074,15 +6079,15 @@ export interface components {
                             };
                             /**
                              * Format: uuid
-                             * @description ID of the registrant.
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                              */
                             registrantId: string;
                             /**
                              * Format: uuid
-                             * @description ID of the category.
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                              */
                             categoryId: string;
-                            /** @description Category of the model. */
+                            /** @description Category the model belongs to. */
                             category: {
                                 /**
                                  * Format: uuid
@@ -5100,7 +6105,7 @@ export interface components {
                             };
                             /**
                              * SubCategory
-                             * @description Sub category of the model determines the secondary grouping.
+                             * @description Sub-category the model belongs to.
                              * @default Uncategorized
                              * @enum {string}
                              */
@@ -5152,17 +6157,17 @@ export interface components {
                                  * @description Indicates whether the model and its entities should be treated as deployable entities or as logical representations.
                                  * @default false
                                  */
-                                isAnnotation: boolean;
+                                isAnnotation?: boolean;
                                 /**
                                  * @description Primary color associated with the model.
                                  * @default #00b39f
                                  */
-                                primaryColor: string;
+                                primaryColor?: string;
                                 /**
                                  * @description Secondary color associated with the model.
                                  * @default #00D3A9
                                  */
-                                secondaryColor: string;
+                                secondaryColor?: string;
                                 /**
                                  * @description SVG representation of the model in white color.
                                  * @default <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.405 8.732v6.57l5.694-3.297-5.694-3.273Zm0 7.942v6.602l5.747-3.285-5.747-3.317Z" fill="#fff"/><path d="M15.586 15.256v-6.47l-5.622 3.225 5.622 3.245ZM4.307 23.252a13.809 13.809 0 0 0 4.362 4.39v-6.914l-4.362 2.524Zm11.279-.008v-6.52L9.95 19.985l5.636 3.258Z" fill="#fff" fill-opacity=".8"/><path d="m9.49 27.23 5.707-3.263-5.707-3.3v6.563Z" fill="#fff"/><path d="M22.54 27.265v-6.553l-5.699 3.259 5.7 3.294Zm5.58-4.773a13.697 13.697 0 0 0 1.612-5.895l-5.934 3.397 4.323 2.498Z" fill="#fff" fill-opacity=".8"/><path d="m23.362 19.298 5.728-3.276-5.728-3.291v6.567Z" fill="#fff"/><path d="M22.541 11.315V4.8l-5.673 3.253 5.673 3.262Zm0 7.955v-6.574l-5.685 3.292 5.685 3.281Z" fill="#fff" fill-opacity=".8"/><path d="M9.49 12.684v6.622l5.728-3.316-5.728-3.306Z" fill="#fff"/><path d="M15.586 2.25a13.69 13.69 0 0 0-6.037 1.595l6.037 3.463V2.25Z" fill="#fff" fill-opacity=".8"/><path d="M9.49 4.756v6.583l5.732-3.288L9.49 4.756Z" fill="#fff"/><path d="M8.669 4.356a13.83 13.83 0 0 0-4.362 4.39l4.362 2.518V4.356Z" fill="#fff" fill-opacity=".8"/><path d="M22.504 3.88a13.695 13.695 0 0 0-6.099-1.63v5.123l6.1-3.493ZM2.25 16.483c.071 2.12.634 4.196 1.644 6.062l4.418-2.559-6.062-3.503Zm1.644-7.028a13.68 13.68 0 0 0-1.644 6.036l6.068-3.482-4.424-2.554Z" fill="#fff"/><path d="M9.539 28.147a13.673 13.673 0 0 0 6.047 1.603v-5.062L9.54 28.147Z" fill="#fff" fill-opacity=".8"/><path d="M27.697 8.768a13.83 13.83 0 0 0-4.335-4.383v6.889l4.335-2.506ZM23.362 27.62a13.851 13.851 0 0 0 4.351-4.417l-4.351-2.514v6.93Z" fill="#fff"/><path d="M29.75 15.452a13.659 13.659 0 0 0-1.63-5.979l-4.381 2.53 6.011 3.45Z" fill="#fff" fill-opacity=".8"/><path d="M16.405 29.75a13.673 13.673 0 0 0 6.036-1.595l-6.036-3.498v5.093Z" fill="#fff"/><path d="M8.669 19.247v-6.494L3.03 15.986l5.639 3.261Z" fill="#fff" fill-opacity=".8"/></svg>
@@ -5183,7 +6188,7 @@ export interface components {
                             } & {
                                 [key: string]: unknown;
                             };
-                            /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                            /** @description Registrant-defined data associated with the model. */
                             model: {
                                 /** @description Version of the model as defined by the registrant. */
                                 version: string;
@@ -5204,14 +6209,14 @@ export interface components {
                             relationshipsCount: number;
                             /**
                              * Format: date-time
-                             * @description Timestamp when the resource was created.
+                             * @description Timestamp when the model was created.
                              */
-                            created_at?: string;
+                            createdAt?: string;
                             /**
                              * Format: date-time
-                             * @description Timestamp when the resource was updated.
+                             * @description Timestamp when the model was last updated.
                              */
-                            updated_at?: string;
+                            updatedAt?: string;
                         };
                         /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
                         modelReference: {
@@ -5395,7 +6400,7 @@ export interface components {
                              * @default no
                              * @enum {string}
                              */
-                            ghost: "yes" | "no";
+                            ghost?: "yes" | "no";
                             /** @description The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
                             activeBgColor?: string;
                             /** @description The opacity of the active background indicator. Selector needs to be *core*. */
@@ -5548,7 +6553,7 @@ export interface components {
                          *       }
                          *     ]
                          */
-                        capabilities: {
+                        capabilities?: {
                             /**
                              * @description Specifies the version of the schema to which the capability definition conforms.
                              * @example [
@@ -5597,7 +6602,7 @@ export interface components {
                          * @default enabled
                          * @enum {string}
                          */
-                        status: "ignored" | "enabled" | "duplicate" | "resolved" | "open";
+                        status?: "ignored" | "enabled" | "duplicate" | "resolved" | "open";
                         /** @description Metadata contains additional information associated with the component. */
                         metadata: {
                             /** @description Genealogy represents the various representational states of the component. */
@@ -6273,7 +7278,7 @@ export interface components {
              * @description Provide a name for your design. This name will help you identify the design later. You can also change the name of your design after importing it.
              * @default Untitled Design
              */
-            name: string;
+            name?: string;
         } | {
             /**
              * Format: uri
@@ -6284,7 +7289,7 @@ export interface components {
              * @description Provide a name for your design. This name will help you identify the design later. You can also change the name of your design after importing it.
              * @default Untitled Design
              */
-            name: string;
+            name?: string;
         };
         /**
          * File Import
@@ -6302,7 +7307,7 @@ export interface components {
              * @description Provide a name for your design. This name will help you identify the design later. You can also change the name of your design after importing it.
              * @default Untitled Design
              */
-            name: string;
+            name?: string;
         };
         /**
          * URL Import
@@ -6318,7 +7323,7 @@ export interface components {
              * @description Provide a name for your design. This name will help you identify the design later. You can also change the name of your design after importing it.
              * @default Untitled Design
              */
-            name: string;
+            name?: string;
         };
         /** @description Design-level preferences */
         DesignPreferences: {
@@ -6340,8 +7345,8 @@ export interface components {
                 catalogData?: {
                     /** @description Tracks the specific content version that has been made available in the Catalog. */
                     publishedVersion?: string;
-                    /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                    class?: string & ("official" | "verified" | "reference architecture");
+                    /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                    contentClass?: string & ("official" | "verified" | "community");
                     /**
                      * Model
                      * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -6365,7 +7370,7 @@ export interface components {
                      */
                     type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                     /** @description Contains reference to the dark and light mode snapshots of the design. */
-                    snapshotURL?: string[];
+                    imageURL?: string[];
                 };
                 /** Format: date-time */
                 created_at?: string;
@@ -6475,12 +7480,12 @@ export interface components {
                         model: {
                             /**
                              * Format: uuid
-                             * @description Uniquely identifies the entity (i.e. component) as defined in a declaration (i.e. design).
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                              */
                             id: string;
                             /**
                              * @description Specifies the version of the schema used for the definition.
-                             * @default models.meshery.io/v1beta1
+                             * @default models.meshery.io/v1beta2
                              * @example [
                              *       "v1",
                              *       "v1alpha1",
@@ -6520,47 +7525,284 @@ export interface components {
                              * @enum {string}
                              */
                             status: "ignored" | "enabled" | "duplicate";
-                            /** @description Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections */
+                            /** @description Connection identifying the entity that registered this model. */
                             registrant: {
                                 /**
                                  * Format: uuid
-                                 * @description Connection ID
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                  */
                                 id: string;
                                 /** @description Connection Name */
                                 name: string;
+                                /** @description Human-readable description of the connection and its purpose. */
+                                description?: string;
+                                /**
+                                 * Format: uri
+                                 * @description URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL).
+                                 */
+                                url?: string;
                                 /**
                                  * Format: uuid
-                                 * @description Associated Credential ID
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                  */
                                 credentialId?: string;
                                 /** @description Connection Type (platform, telemetry, collaboration) */
                                 type: string;
                                 /** @description Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
                                 subType: string;
-                                /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
+                                /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
                                 kind: string;
+                                /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
+                                modelReference?: {
+                                    /**
+                                     * Format: uuid
+                                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                     */
+                                    id: string;
+                                    /**
+                                     * @description The unique name for the model within the scope of a registrant.
+                                     * @example cert-manager
+                                     */
+                                    name: string;
+                                    /** @description Version of the model definition. */
+                                    version: string;
+                                    /**
+                                     * @description Human-readable name for the model.
+                                     * @example Cert Manager
+                                     */
+                                    displayName: string;
+                                    /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                                    model: {
+                                        /** @description Version of the model as defined by the registrant. */
+                                        version: string;
+                                    };
+                                    registrant: {
+                                        /** @description Kind of the registrant. */
+                                        kind: string;
+                                    };
+                                };
                                 /** @description Additional connection metadata */
                                 metadata?: Record<string, never>;
+                                /** @description Schema for the credential Associated with the connection */
+                                credentialSchema?: Record<string, never>;
+                                /** @description Schema for the connection */
+                                connectionSchema?: Record<string, never>;
+                                /** @description Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
+                                styles?: ({
+                                    /** @description Primary color of the component used for UI representation. */
+                                    primaryColor: string;
+                                    /** @description Secondary color of the entity used for UI representation. */
+                                    secondaryColor?: string;
+                                    /** @description White SVG of the entity used for UI representation on dark background. */
+                                    svgWhite: string;
+                                    /** @description Colored SVG of the entity used for UI representation on light background. */
+                                    svgColor: string;
+                                    /** @description Complete SVG of the entity used for UI representation, often inclusive of background. */
+                                    svgComplete: string;
+                                    /** @description The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    color?: string;
+                                    /** @description The opacity of the label text, including its outline. */
+                                    textOpacity?: number;
+                                    /** @description A comma-separated list of font names to use on the label text. */
+                                    fontFamily?: string;
+                                    /** @description The size of the label text. */
+                                    fontSize?: string;
+                                    /** @description A CSS font style to be applied to the label text. */
+                                    fontStyle?: string;
+                                    /** @description A CSS font weight to be applied to the label text. */
+                                    fontWeight?: string;
+                                    /**
+                                     * @description A transformation to apply to the label text
+                                     * @enum {string}
+                                     */
+                                    textTransform?: "none" | "uppercase" | "lowercase";
+                                    /** @description The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
+                                    opacity?: number;
+                                    /** @description An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
+                                    zIndex?: number;
+                                    /** @description The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
+                                    label?: string;
+                                    /** @description The animation to apply to the element. example ripple,bounce,etc */
+                                    animation?: Record<string, never>;
+                                } & {
+                                    [key: string]: unknown;
+                                }) & {
+                                    /**
+                                     * @description The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes)
+                                     * @enum {string}
+                                     */
+                                    shape: "ellipse" | "triangle" | "round-triangle" | "rectangle" | "round-rectangle" | "bottom-round-rectangle" | "cut-rectangle" | "barrel" | "rhomboid" | "diamond" | "round-diamond" | "pentagon" | "round-pentagon" | "hexagon" | "round-hexagon" | "concave-hexagon" | "heptagon" | "round-heptagon" | "octagon" | "round-octagon" | "star" | "tag" | "round-tag" | "vee" | "polygon";
+                                    /** @description The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
+                                    position?: {
+                                        /** @description The x-coordinate of the node. */
+                                        x: number;
+                                        /** @description The y-coordinate of the node. */
+                                        y: number;
+                                    };
+                                    /** @description The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
+                                    bodyText?: string;
+                                    /**
+                                     * @description How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'.
+                                     * @enum {string}
+                                     */
+                                    bodyTextWrap?: "none" | "wrap" | "ellipsis";
+                                    /** @description The maximum width for wrapping text in the node. */
+                                    bodyTextMaxWidth?: string;
+                                    /** @description The opacity of the node's body text, including its outline. */
+                                    bodyTextOpacity?: number;
+                                    /** @description The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    bodyTextBackgroundColor?: string;
+                                    /** @description The size of the node's body text. */
+                                    bodyTextFontSize?: number;
+                                    /** @description The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    bodyTextColor?: string;
+                                    /** @description A CSS font weight to be applied to the node's body text. */
+                                    bodyTextFontWeight?: string;
+                                    /** @description A CSS horizontal alignment to be applied to the node's body text. */
+                                    bodyTextHorizontalAlign?: string;
+                                    /** @description A CSS text decoration to be applied to the node's body text. */
+                                    bodyTextDecoration?: string;
+                                    /** @description A CSS vertical alignment to be applied to the node's body text. */
+                                    bodyTextVerticalAlign?: string;
+                                    /** @description The width of the node's body or the width of an edge's line. */
+                                    width?: number;
+                                    /** @description The height of the node's body */
+                                    height?: number;
+                                    /**
+                                     * Format: uri
+                                     * @description The URL that points to the image to show in the node.
+                                     */
+                                    backgroundImage?: string;
+                                    /** @description The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    backgroundColor?: string;
+                                    /** @description Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
+                                    backgroundBlacken?: number;
+                                    /** @description The opacity level of the node's background colour */
+                                    backgroundOpacity?: number;
+                                    /** @description The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                    backgroundPositionX?: string;
+                                    /** @description The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                    backgroundPositionY?: string;
+                                    /** @description The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                    backgroundOffsetX?: string;
+                                    /** @description The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                    backgroundOffsetY?: string;
+                                    /**
+                                     * @description How the background image is fit to the node. Can be 'none', 'contain', or 'cover'.
+                                     * @enum {string}
+                                     */
+                                    backgroundFit?: "none" | "contain" | "cover";
+                                    /**
+                                     * @description How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'.
+                                     * @enum {string}
+                                     */
+                                    backgroundClip?: "none" | "node" | "node-border";
+                                    /**
+                                     * @description How the background image's width is determined. Can be 'none', 'inner', or 'outer'.
+                                     * @enum {string}
+                                     */
+                                    backgroundWidthRelativeTo?: "none" | "inner" | "outer";
+                                    /**
+                                     * @description How the background image's height is determined. Can be 'none', 'inner', or 'outer'.
+                                     * @enum {string}
+                                     */
+                                    backgroundHeightRelativeTo?: "none" | "inner" | "outer";
+                                    /** @description The size of the node's border. */
+                                    borderWidth?: number;
+                                    /**
+                                     * @description The style of the node's border
+                                     * @enum {string}
+                                     */
+                                    borderStyle?: "solid" | "dotted" | "dashed" | "double";
+                                    /** @description The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    borderColor?: string;
+                                    /** @description The opacity of the node's border */
+                                    borderOpacity?: number;
+                                    /** @description The amount of padding around all sides of the node. */
+                                    padding?: number;
+                                    /**
+                                     * @description The horizontal alignment of a node's label
+                                     * @enum {string}
+                                     */
+                                    textHalign?: "left" | "center" | "right";
+                                    /**
+                                     * @description The vertical alignment of a node's label
+                                     * @enum {string}
+                                     */
+                                    textValign?: "top" | "center" | "bottom";
+                                    /**
+                                     * @description Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset.
+                                     * @default no
+                                     * @enum {string}
+                                     */
+                                    ghost: "yes" | "no";
+                                    /** @description The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    activeBgColor?: string;
+                                    /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                                    activeBgOpacity?: string;
+                                    /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                                    activeBgSize?: string;
+                                    /** @description The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    selectionBoxColor?: string;
+                                    /** @description The size of the border on the selection box. Selector needs to be *core* */
+                                    selectionBoxBorderWidth?: number;
+                                    /** @description The opacity of the selection box. Selector needs to be *core* */
+                                    selectionBoxOpacity?: number;
+                                    /** @description The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    outsideTextureBgColor?: string;
+                                    /** @description The opacity of the area outside the viewport texture. Selector needs to be *core* */
+                                    outsideTextureBgOpacity?: number;
+                                    /** @description An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
+                                    shapePolygonPoints?: string;
+                                    /** @description The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    menuBackgroundColor?: string;
+                                    /** @description The opacity of the background of the component menu. */
+                                    menuBackgroundOpacity?: number;
+                                    /** @description The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                                    menuForgroundColor?: string;
+                                };
                                 /**
                                  * @description Connection Status
                                  * @enum {string}
                                  */
                                 status: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                /** @description Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
+                                transitionMap?: {
+                                    [key: string]: {
+                                        /**
+                                         * @description The connection state reachable from the current state.
+                                         * @enum {string}
+                                         */
+                                        nextState: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                        /** @description Human-readable explanation of when or why this transition occurs. */
+                                        description?: string;
+                                    }[];
+                                };
                                 /**
                                  * Format: uuid
-                                 * @description User ID who owns this connection
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                  */
-                                user_id?: string;
-                                /** Format: date-time */
-                                created_at?: string;
-                                /** Format: date-time */
-                                updated_at?: string;
+                                owner?: string;
                                 /**
                                  * Format: date-time
-                                 * @description SQL null Timestamp to handle null values of time.
+                                 * @description Timestamp when the connection was created.
                                  */
-                                deleted_at?: string;
+                                createdAt?: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp when the connection was last updated.
+                                 */
+                                updatedAt?: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp when the connection was soft-deleted, if applicable.
+                                 */
+                                deletedAt?: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                 */
+                                organizationId: string;
                                 /** @description Associated environments for this connection */
                                 environments?: {
                                     /**
@@ -6570,7 +7812,7 @@ export interface components {
                                     id: string;
                                     /**
                                      * @description Specifies the version of the schema to which the environment conforms.
-                                     * @default environments.meshery.io/v1beta1
+                                     * @default environments.meshery.io/v1beta3
                                      * @example [
                                      *       "v1",
                                      *       "v1alpha1",
@@ -6589,7 +7831,7 @@ export interface components {
                                      * Format: uuid
                                      * @description Environment organization ID
                                      */
-                                    organization_id: string;
+                                    organizationId: string;
                                     /**
                                      * Format: uuid
                                      * @description Environment owner
@@ -6597,25 +7839,38 @@ export interface components {
                                     owner?: string;
                                     /**
                                      * Format: date-time
-                                     * @description Timestamp when the resource was created.
+                                     * @description Timestamp when the environment was created.
                                      */
-                                    created_at?: string;
+                                    createdAt?: string;
                                     /** @description Additional metadata associated with the environment. */
                                     metadata?: Record<string, never>;
                                     /**
                                      * Format: date-time
-                                     * @description Timestamp when the resource was updated.
+                                     * @description Timestamp when the environment was last updated.
                                      */
-                                    updated_at?: string;
+                                    updatedAt?: string;
                                     /**
                                      * Format: date-time
                                      * @description Timestamp when the environment was soft deleted. Null while the environment remains active.
                                      */
-                                    deleted_at?: string | null;
+                                    deletedAt?: string | null;
+                                    /**
+                                     * @description What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+                                     *
+                                     *     Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
+                                     *
+                                     *     At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+                                     *
+                                     *     Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
+                                     *
+                                     *     The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.
+                                     * @enum {string}
+                                     */
+                                    purpose?: "user" | "administrative" | "model-provider";
                                 }[];
                                 /**
                                  * @description Specifies the version of the schema used for the definition.
-                                 * @default connections.meshery.io/v1beta1
+                                 * @default connections.meshery.io/v1beta3
                                  * @example [
                                  *       "v1",
                                  *       "v1alpha1",
@@ -6629,15 +7884,15 @@ export interface components {
                             };
                             /**
                              * Format: uuid
-                             * @description ID of the registrant.
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                              */
                             registrantId: string;
                             /**
                              * Format: uuid
-                             * @description ID of the category.
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                              */
                             categoryId: string;
-                            /** @description Category of the model. */
+                            /** @description Category the model belongs to. */
                             category: {
                                 /**
                                  * Format: uuid
@@ -6655,7 +7910,7 @@ export interface components {
                             };
                             /**
                              * SubCategory
-                             * @description Sub category of the model determines the secondary grouping.
+                             * @description Sub-category the model belongs to.
                              * @default Uncategorized
                              * @enum {string}
                              */
@@ -6738,7 +7993,7 @@ export interface components {
                             } & {
                                 [key: string]: unknown;
                             };
-                            /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                            /** @description Registrant-defined data associated with the model. */
                             model: {
                                 /** @description Version of the model as defined by the registrant. */
                                 version: string;
@@ -6759,14 +8014,14 @@ export interface components {
                             relationshipsCount: number;
                             /**
                              * Format: date-time
-                             * @description Timestamp when the resource was created.
+                             * @description Timestamp when the model was created.
                              */
-                            created_at?: string;
+                            createdAt?: string;
                             /**
                              * Format: date-time
-                             * @description Timestamp when the resource was updated.
+                             * @description Timestamp when the model was last updated.
                              */
-                            updated_at?: string;
+                            updatedAt?: string;
                         };
                         /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
                         modelReference: {
@@ -7844,6 +9099,51 @@ export interface components {
         MesheryFilter: {
             [key: string]: unknown;
         };
+        /** @description One grant or revoke target in a ResourceAccessMappingPayload. */
+        Actor: {
+            /**
+             * Format: uuid
+             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+             */
+            actorId: string;
+            /**
+             * @description Kind of actor, user or team. This version is superseded; v1beta3 design types the value.
+             * @example user
+             */
+            actorType: string;
+        };
+        /** @description Request body for POST /api/resource/{resourceType}/share/{resourceId}. Send all three fields. This version is superseded; v1beta3 design declares this request. */
+        ResourceAccessMappingPayload: {
+            /** @description Actors to grant access to. May be empty. */
+            grantAccess: {
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                actorId: string;
+                /**
+                 * @description Kind of actor, user or team. This version is superseded; v1beta3 design types the value.
+                 * @example user
+                 */
+                actorType: string;
+            }[];
+            /** @description Actors to revoke access from. May be empty. */
+            revokeAccess: {
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                actorId: string;
+                /**
+                 * @description Kind of actor, user or team. This version is superseded; v1beta3 design types the value.
+                 * @example user
+                 */
+                actorType: string;
+            }[];
+            /** @description Whether to notify the affected actors of the change. */
+            notifyUsers: boolean;
+        };
+        /** @description Response body for POST /api/resource/{resourceType}/share/{resourceId}. This version is superseded and leaves the body untyped; v1beta3 design declares the access records the server answers with. */
         ResourceAccessMapping: {
             [key: string]: unknown;
         };
@@ -7942,7 +9242,34 @@ export interface components {
         resourceSharePayload: {
             content: {
                 "application/json": {
-                    [key: string]: unknown;
+                    /** @description Actors to grant access to. May be empty. */
+                    grantAccess: {
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        actorId: string;
+                        /**
+                         * @description Kind of actor, user or team. This version is superseded; v1beta3 design types the value.
+                         * @example user
+                         */
+                        actorType: string;
+                    }[];
+                    /** @description Actors to revoke access from. May be empty. */
+                    revokeAccess: {
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        actorId: string;
+                        /**
+                         * @description Kind of actor, user or team. This version is superseded; v1beta3 design types the value.
+                         * @example user
+                         */
+                        actorType: string;
+                    }[];
+                    /** @description Whether to notify the affected actors of the change. */
+                    notifyUsers: boolean;
                 };
             };
         };
@@ -8022,8 +9349,8 @@ export interface operations {
                             catalogData?: {
                                 /** @description Tracks the specific content version that has been made available in the Catalog. */
                                 publishedVersion?: string;
-                                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                                class?: string & ("official" | "verified" | "reference architecture");
+                                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                                contentClass?: string & ("official" | "verified" | "community");
                                 /**
                                  * Model
                                  * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -8047,7 +9374,7 @@ export interface operations {
                                  */
                                 type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                                 /** @description Contains reference to the dark and light mode snapshots of the design. */
-                                snapshotURL?: string[];
+                                imageURL?: string[];
                             };
                             /** Format: date-time */
                             created_at?: string;
@@ -8157,12 +9484,12 @@ export interface operations {
                                     model: {
                                         /**
                                          * Format: uuid
-                                         * @description Uniquely identifies the entity (i.e. component) as defined in a declaration (i.e. design).
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                          */
                                         id: string;
                                         /**
                                          * @description Specifies the version of the schema used for the definition.
-                                         * @default models.meshery.io/v1beta1
+                                         * @default models.meshery.io/v1beta2
                                          * @example [
                                          *       "v1",
                                          *       "v1alpha1",
@@ -8202,47 +9529,284 @@ export interface operations {
                                          * @enum {string}
                                          */
                                         status: "ignored" | "enabled" | "duplicate";
-                                        /** @description Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections */
+                                        /** @description Connection identifying the entity that registered this model. */
                                         registrant: {
                                             /**
                                              * Format: uuid
-                                             * @description Connection ID
+                                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                              */
                                             id: string;
                                             /** @description Connection Name */
                                             name: string;
+                                            /** @description Human-readable description of the connection and its purpose. */
+                                            description?: string;
+                                            /**
+                                             * Format: uri
+                                             * @description URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL).
+                                             */
+                                            url?: string;
                                             /**
                                              * Format: uuid
-                                             * @description Associated Credential ID
+                                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                              */
                                             credentialId?: string;
                                             /** @description Connection Type (platform, telemetry, collaboration) */
                                             type: string;
                                             /** @description Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
                                             subType: string;
-                                            /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
+                                            /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
                                             kind: string;
+                                            /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
+                                            modelReference?: {
+                                                /**
+                                                 * Format: uuid
+                                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                                 */
+                                                id: string;
+                                                /**
+                                                 * @description The unique name for the model within the scope of a registrant.
+                                                 * @example cert-manager
+                                                 */
+                                                name: string;
+                                                /** @description Version of the model definition. */
+                                                version: string;
+                                                /**
+                                                 * @description Human-readable name for the model.
+                                                 * @example Cert Manager
+                                                 */
+                                                displayName: string;
+                                                /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                                                model: {
+                                                    /** @description Version of the model as defined by the registrant. */
+                                                    version: string;
+                                                };
+                                                registrant: {
+                                                    /** @description Kind of the registrant. */
+                                                    kind: string;
+                                                };
+                                            };
                                             /** @description Additional connection metadata */
                                             metadata?: Record<string, never>;
+                                            /** @description Schema for the credential Associated with the connection */
+                                            credentialSchema?: Record<string, never>;
+                                            /** @description Schema for the connection */
+                                            connectionSchema?: Record<string, never>;
+                                            /** @description Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
+                                            styles?: ({
+                                                /** @description Primary color of the component used for UI representation. */
+                                                primaryColor: string;
+                                                /** @description Secondary color of the entity used for UI representation. */
+                                                secondaryColor?: string;
+                                                /** @description White SVG of the entity used for UI representation on dark background. */
+                                                svgWhite: string;
+                                                /** @description Colored SVG of the entity used for UI representation on light background. */
+                                                svgColor: string;
+                                                /** @description Complete SVG of the entity used for UI representation, often inclusive of background. */
+                                                svgComplete: string;
+                                                /** @description The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
+                                                color?: string;
+                                                /** @description The opacity of the label text, including its outline. */
+                                                textOpacity?: number;
+                                                /** @description A comma-separated list of font names to use on the label text. */
+                                                fontFamily?: string;
+                                                /** @description The size of the label text. */
+                                                fontSize?: string;
+                                                /** @description A CSS font style to be applied to the label text. */
+                                                fontStyle?: string;
+                                                /** @description A CSS font weight to be applied to the label text. */
+                                                fontWeight?: string;
+                                                /**
+                                                 * @description A transformation to apply to the label text
+                                                 * @enum {string}
+                                                 */
+                                                textTransform?: "none" | "uppercase" | "lowercase";
+                                                /** @description The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
+                                                opacity?: number;
+                                                /** @description An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
+                                                zIndex?: number;
+                                                /** @description The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
+                                                label?: string;
+                                                /** @description The animation to apply to the element. example ripple,bounce,etc */
+                                                animation?: Record<string, never>;
+                                            } & {
+                                                [key: string]: unknown;
+                                            }) & {
+                                                /**
+                                                 * @description The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes)
+                                                 * @enum {string}
+                                                 */
+                                                shape: "ellipse" | "triangle" | "round-triangle" | "rectangle" | "round-rectangle" | "bottom-round-rectangle" | "cut-rectangle" | "barrel" | "rhomboid" | "diamond" | "round-diamond" | "pentagon" | "round-pentagon" | "hexagon" | "round-hexagon" | "concave-hexagon" | "heptagon" | "round-heptagon" | "octagon" | "round-octagon" | "star" | "tag" | "round-tag" | "vee" | "polygon";
+                                                /** @description The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
+                                                position?: {
+                                                    /** @description The x-coordinate of the node. */
+                                                    x: number;
+                                                    /** @description The y-coordinate of the node. */
+                                                    y: number;
+                                                };
+                                                /** @description The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
+                                                bodyText?: string;
+                                                /**
+                                                 * @description How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'.
+                                                 * @enum {string}
+                                                 */
+                                                bodyTextWrap?: "none" | "wrap" | "ellipsis";
+                                                /** @description The maximum width for wrapping text in the node. */
+                                                bodyTextMaxWidth?: string;
+                                                /** @description The opacity of the node's body text, including its outline. */
+                                                bodyTextOpacity?: number;
+                                                /** @description The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
+                                                bodyTextBackgroundColor?: string;
+                                                /** @description The size of the node's body text. */
+                                                bodyTextFontSize?: number;
+                                                /** @description The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
+                                                bodyTextColor?: string;
+                                                /** @description A CSS font weight to be applied to the node's body text. */
+                                                bodyTextFontWeight?: string;
+                                                /** @description A CSS horizontal alignment to be applied to the node's body text. */
+                                                bodyTextHorizontalAlign?: string;
+                                                /** @description A CSS text decoration to be applied to the node's body text. */
+                                                bodyTextDecoration?: string;
+                                                /** @description A CSS vertical alignment to be applied to the node's body text. */
+                                                bodyTextVerticalAlign?: string;
+                                                /** @description The width of the node's body or the width of an edge's line. */
+                                                width?: number;
+                                                /** @description The height of the node's body */
+                                                height?: number;
+                                                /**
+                                                 * Format: uri
+                                                 * @description The URL that points to the image to show in the node.
+                                                 */
+                                                backgroundImage?: string;
+                                                /** @description The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
+                                                backgroundColor?: string;
+                                                /** @description Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
+                                                backgroundBlacken?: number;
+                                                /** @description The opacity level of the node's background colour */
+                                                backgroundOpacity?: number;
+                                                /** @description The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                                backgroundPositionX?: string;
+                                                /** @description The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                                backgroundPositionY?: string;
+                                                /** @description The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                                backgroundOffsetX?: string;
+                                                /** @description The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                                backgroundOffsetY?: string;
+                                                /**
+                                                 * @description How the background image is fit to the node. Can be 'none', 'contain', or 'cover'.
+                                                 * @enum {string}
+                                                 */
+                                                backgroundFit?: "none" | "contain" | "cover";
+                                                /**
+                                                 * @description How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'.
+                                                 * @enum {string}
+                                                 */
+                                                backgroundClip?: "none" | "node" | "node-border";
+                                                /**
+                                                 * @description How the background image's width is determined. Can be 'none', 'inner', or 'outer'.
+                                                 * @enum {string}
+                                                 */
+                                                backgroundWidthRelativeTo?: "none" | "inner" | "outer";
+                                                /**
+                                                 * @description How the background image's height is determined. Can be 'none', 'inner', or 'outer'.
+                                                 * @enum {string}
+                                                 */
+                                                backgroundHeightRelativeTo?: "none" | "inner" | "outer";
+                                                /** @description The size of the node's border. */
+                                                borderWidth?: number;
+                                                /**
+                                                 * @description The style of the node's border
+                                                 * @enum {string}
+                                                 */
+                                                borderStyle?: "solid" | "dotted" | "dashed" | "double";
+                                                /** @description The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
+                                                borderColor?: string;
+                                                /** @description The opacity of the node's border */
+                                                borderOpacity?: number;
+                                                /** @description The amount of padding around all sides of the node. */
+                                                padding?: number;
+                                                /**
+                                                 * @description The horizontal alignment of a node's label
+                                                 * @enum {string}
+                                                 */
+                                                textHalign?: "left" | "center" | "right";
+                                                /**
+                                                 * @description The vertical alignment of a node's label
+                                                 * @enum {string}
+                                                 */
+                                                textValign?: "top" | "center" | "bottom";
+                                                /**
+                                                 * @description Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset.
+                                                 * @default no
+                                                 * @enum {string}
+                                                 */
+                                                ghost: "yes" | "no";
+                                                /** @description The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                                activeBgColor?: string;
+                                                /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                                                activeBgOpacity?: string;
+                                                /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                                                activeBgSize?: string;
+                                                /** @description The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                                selectionBoxColor?: string;
+                                                /** @description The size of the border on the selection box. Selector needs to be *core* */
+                                                selectionBoxBorderWidth?: number;
+                                                /** @description The opacity of the selection box. Selector needs to be *core* */
+                                                selectionBoxOpacity?: number;
+                                                /** @description The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                                outsideTextureBgColor?: string;
+                                                /** @description The opacity of the area outside the viewport texture. Selector needs to be *core* */
+                                                outsideTextureBgOpacity?: number;
+                                                /** @description An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
+                                                shapePolygonPoints?: string;
+                                                /** @description The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                                                menuBackgroundColor?: string;
+                                                /** @description The opacity of the background of the component menu. */
+                                                menuBackgroundOpacity?: number;
+                                                /** @description The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                                                menuForgroundColor?: string;
+                                            };
                                             /**
                                              * @description Connection Status
                                              * @enum {string}
                                              */
                                             status: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                            /** @description Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
+                                            transitionMap?: {
+                                                [key: string]: {
+                                                    /**
+                                                     * @description The connection state reachable from the current state.
+                                                     * @enum {string}
+                                                     */
+                                                    nextState: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                                    /** @description Human-readable explanation of when or why this transition occurs. */
+                                                    description?: string;
+                                                }[];
+                                            };
                                             /**
                                              * Format: uuid
-                                             * @description User ID who owns this connection
+                                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                              */
-                                            user_id?: string;
-                                            /** Format: date-time */
-                                            created_at?: string;
-                                            /** Format: date-time */
-                                            updated_at?: string;
+                                            owner?: string;
                                             /**
                                              * Format: date-time
-                                             * @description SQL null Timestamp to handle null values of time.
+                                             * @description Timestamp when the connection was created.
                                              */
-                                            deleted_at?: string;
+                                            createdAt?: string;
+                                            /**
+                                             * Format: date-time
+                                             * @description Timestamp when the connection was last updated.
+                                             */
+                                            updatedAt?: string;
+                                            /**
+                                             * Format: date-time
+                                             * @description Timestamp when the connection was soft-deleted, if applicable.
+                                             */
+                                            deletedAt?: string | null;
+                                            /**
+                                             * Format: uuid
+                                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                             */
+                                            organizationId: string;
                                             /** @description Associated environments for this connection */
                                             environments?: {
                                                 /**
@@ -8252,7 +9816,7 @@ export interface operations {
                                                 id: string;
                                                 /**
                                                  * @description Specifies the version of the schema to which the environment conforms.
-                                                 * @default environments.meshery.io/v1beta1
+                                                 * @default environments.meshery.io/v1beta3
                                                  * @example [
                                                  *       "v1",
                                                  *       "v1alpha1",
@@ -8271,7 +9835,7 @@ export interface operations {
                                                  * Format: uuid
                                                  * @description Environment organization ID
                                                  */
-                                                organization_id: string;
+                                                organizationId: string;
                                                 /**
                                                  * Format: uuid
                                                  * @description Environment owner
@@ -8279,25 +9843,38 @@ export interface operations {
                                                 owner?: string;
                                                 /**
                                                  * Format: date-time
-                                                 * @description Timestamp when the resource was created.
+                                                 * @description Timestamp when the environment was created.
                                                  */
-                                                created_at?: string;
+                                                createdAt?: string;
                                                 /** @description Additional metadata associated with the environment. */
                                                 metadata?: Record<string, never>;
                                                 /**
                                                  * Format: date-time
-                                                 * @description Timestamp when the resource was updated.
+                                                 * @description Timestamp when the environment was last updated.
                                                  */
-                                                updated_at?: string;
+                                                updatedAt?: string;
                                                 /**
                                                  * Format: date-time
                                                  * @description Timestamp when the environment was soft deleted. Null while the environment remains active.
                                                  */
-                                                deleted_at?: string | null;
+                                                deletedAt?: string | null;
+                                                /**
+                                                 * @description What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+                                                 *
+                                                 *     Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
+                                                 *
+                                                 *     At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+                                                 *
+                                                 *     Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
+                                                 *
+                                                 *     The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.
+                                                 * @enum {string}
+                                                 */
+                                                purpose?: "user" | "administrative" | "model-provider";
                                             }[];
                                             /**
                                              * @description Specifies the version of the schema used for the definition.
-                                             * @default connections.meshery.io/v1beta1
+                                             * @default connections.meshery.io/v1beta3
                                              * @example [
                                              *       "v1",
                                              *       "v1alpha1",
@@ -8311,15 +9888,15 @@ export interface operations {
                                         };
                                         /**
                                          * Format: uuid
-                                         * @description ID of the registrant.
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                          */
                                         registrantId: string;
                                         /**
                                          * Format: uuid
-                                         * @description ID of the category.
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                          */
                                         categoryId: string;
-                                        /** @description Category of the model. */
+                                        /** @description Category the model belongs to. */
                                         category: {
                                             /**
                                              * Format: uuid
@@ -8337,7 +9914,7 @@ export interface operations {
                                         };
                                         /**
                                          * SubCategory
-                                         * @description Sub category of the model determines the secondary grouping.
+                                         * @description Sub-category the model belongs to.
                                          * @default Uncategorized
                                          * @enum {string}
                                          */
@@ -8420,7 +9997,7 @@ export interface operations {
                                         } & {
                                             [key: string]: unknown;
                                         };
-                                        /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                                        /** @description Registrant-defined data associated with the model. */
                                         model: {
                                             /** @description Version of the model as defined by the registrant. */
                                             version: string;
@@ -8441,14 +10018,14 @@ export interface operations {
                                         relationshipsCount: number;
                                         /**
                                          * Format: date-time
-                                         * @description Timestamp when the resource was created.
+                                         * @description Timestamp when the model was created.
                                          */
-                                        created_at?: string;
+                                        createdAt?: string;
                                         /**
                                          * Format: date-time
-                                         * @description Timestamp when the resource was updated.
+                                         * @description Timestamp when the model was last updated.
                                          */
-                                        updated_at?: string;
+                                        updatedAt?: string;
                                     };
                                     /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
                                     modelReference: {
@@ -9529,8 +11106,8 @@ export interface operations {
                         catalogData?: {
                             /** @description Tracks the specific content version that has been made available in the Catalog. */
                             publishedVersion?: string;
-                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                            class?: string & ("official" | "verified" | "reference architecture");
+                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                            contentClass?: string & ("official" | "verified" | "community");
                             /**
                              * Model
                              * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -9554,7 +11131,7 @@ export interface operations {
                              */
                             type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                             /** @description Contains reference to the dark and light mode snapshots of the design. */
-                            snapshotURL?: string[];
+                            imageURL?: string[];
                         };
                         /** Format: date-time */
                         created_at?: string;
@@ -9664,12 +11241,12 @@ export interface operations {
                                 model: {
                                     /**
                                      * Format: uuid
-                                     * @description Uniquely identifies the entity (i.e. component) as defined in a declaration (i.e. design).
+                                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                      */
                                     id: string;
                                     /**
                                      * @description Specifies the version of the schema used for the definition.
-                                     * @default models.meshery.io/v1beta1
+                                     * @default models.meshery.io/v1beta2
                                      * @example [
                                      *       "v1",
                                      *       "v1alpha1",
@@ -9709,47 +11286,284 @@ export interface operations {
                                      * @enum {string}
                                      */
                                     status: "ignored" | "enabled" | "duplicate";
-                                    /** @description Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections */
+                                    /** @description Connection identifying the entity that registered this model. */
                                     registrant: {
                                         /**
                                          * Format: uuid
-                                         * @description Connection ID
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                          */
                                         id: string;
                                         /** @description Connection Name */
                                         name: string;
+                                        /** @description Human-readable description of the connection and its purpose. */
+                                        description?: string;
+                                        /**
+                                         * Format: uri
+                                         * @description URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL).
+                                         */
+                                        url?: string;
                                         /**
                                          * Format: uuid
-                                         * @description Associated Credential ID
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                          */
                                         credentialId?: string;
                                         /** @description Connection Type (platform, telemetry, collaboration) */
                                         type: string;
                                         /** @description Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
                                         subType: string;
-                                        /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
+                                        /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
                                         kind: string;
+                                        /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
+                                        modelReference?: {
+                                            /**
+                                             * Format: uuid
+                                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                             */
+                                            id: string;
+                                            /**
+                                             * @description The unique name for the model within the scope of a registrant.
+                                             * @example cert-manager
+                                             */
+                                            name: string;
+                                            /** @description Version of the model definition. */
+                                            version: string;
+                                            /**
+                                             * @description Human-readable name for the model.
+                                             * @example Cert Manager
+                                             */
+                                            displayName: string;
+                                            /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                                            model: {
+                                                /** @description Version of the model as defined by the registrant. */
+                                                version: string;
+                                            };
+                                            registrant: {
+                                                /** @description Kind of the registrant. */
+                                                kind: string;
+                                            };
+                                        };
                                         /** @description Additional connection metadata */
                                         metadata?: Record<string, never>;
+                                        /** @description Schema for the credential Associated with the connection */
+                                        credentialSchema?: Record<string, never>;
+                                        /** @description Schema for the connection */
+                                        connectionSchema?: Record<string, never>;
+                                        /** @description Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
+                                        styles?: ({
+                                            /** @description Primary color of the component used for UI representation. */
+                                            primaryColor: string;
+                                            /** @description Secondary color of the entity used for UI representation. */
+                                            secondaryColor?: string;
+                                            /** @description White SVG of the entity used for UI representation on dark background. */
+                                            svgWhite: string;
+                                            /** @description Colored SVG of the entity used for UI representation on light background. */
+                                            svgColor: string;
+                                            /** @description Complete SVG of the entity used for UI representation, often inclusive of background. */
+                                            svgComplete: string;
+                                            /** @description The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            color?: string;
+                                            /** @description The opacity of the label text, including its outline. */
+                                            textOpacity?: number;
+                                            /** @description A comma-separated list of font names to use on the label text. */
+                                            fontFamily?: string;
+                                            /** @description The size of the label text. */
+                                            fontSize?: string;
+                                            /** @description A CSS font style to be applied to the label text. */
+                                            fontStyle?: string;
+                                            /** @description A CSS font weight to be applied to the label text. */
+                                            fontWeight?: string;
+                                            /**
+                                             * @description A transformation to apply to the label text
+                                             * @enum {string}
+                                             */
+                                            textTransform?: "none" | "uppercase" | "lowercase";
+                                            /** @description The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
+                                            opacity?: number;
+                                            /** @description An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
+                                            zIndex?: number;
+                                            /** @description The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
+                                            label?: string;
+                                            /** @description The animation to apply to the element. example ripple,bounce,etc */
+                                            animation?: Record<string, never>;
+                                        } & {
+                                            [key: string]: unknown;
+                                        }) & {
+                                            /**
+                                             * @description The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes)
+                                             * @enum {string}
+                                             */
+                                            shape: "ellipse" | "triangle" | "round-triangle" | "rectangle" | "round-rectangle" | "bottom-round-rectangle" | "cut-rectangle" | "barrel" | "rhomboid" | "diamond" | "round-diamond" | "pentagon" | "round-pentagon" | "hexagon" | "round-hexagon" | "concave-hexagon" | "heptagon" | "round-heptagon" | "octagon" | "round-octagon" | "star" | "tag" | "round-tag" | "vee" | "polygon";
+                                            /** @description The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
+                                            position?: {
+                                                /** @description The x-coordinate of the node. */
+                                                x: number;
+                                                /** @description The y-coordinate of the node. */
+                                                y: number;
+                                            };
+                                            /** @description The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
+                                            bodyText?: string;
+                                            /**
+                                             * @description How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'.
+                                             * @enum {string}
+                                             */
+                                            bodyTextWrap?: "none" | "wrap" | "ellipsis";
+                                            /** @description The maximum width for wrapping text in the node. */
+                                            bodyTextMaxWidth?: string;
+                                            /** @description The opacity of the node's body text, including its outline. */
+                                            bodyTextOpacity?: number;
+                                            /** @description The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            bodyTextBackgroundColor?: string;
+                                            /** @description The size of the node's body text. */
+                                            bodyTextFontSize?: number;
+                                            /** @description The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            bodyTextColor?: string;
+                                            /** @description A CSS font weight to be applied to the node's body text. */
+                                            bodyTextFontWeight?: string;
+                                            /** @description A CSS horizontal alignment to be applied to the node's body text. */
+                                            bodyTextHorizontalAlign?: string;
+                                            /** @description A CSS text decoration to be applied to the node's body text. */
+                                            bodyTextDecoration?: string;
+                                            /** @description A CSS vertical alignment to be applied to the node's body text. */
+                                            bodyTextVerticalAlign?: string;
+                                            /** @description The width of the node's body or the width of an edge's line. */
+                                            width?: number;
+                                            /** @description The height of the node's body */
+                                            height?: number;
+                                            /**
+                                             * Format: uri
+                                             * @description The URL that points to the image to show in the node.
+                                             */
+                                            backgroundImage?: string;
+                                            /** @description The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            backgroundColor?: string;
+                                            /** @description Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
+                                            backgroundBlacken?: number;
+                                            /** @description The opacity level of the node's background colour */
+                                            backgroundOpacity?: number;
+                                            /** @description The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                            backgroundPositionX?: string;
+                                            /** @description The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                            backgroundPositionY?: string;
+                                            /** @description The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                            backgroundOffsetX?: string;
+                                            /** @description The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                            backgroundOffsetY?: string;
+                                            /**
+                                             * @description How the background image is fit to the node. Can be 'none', 'contain', or 'cover'.
+                                             * @enum {string}
+                                             */
+                                            backgroundFit?: "none" | "contain" | "cover";
+                                            /**
+                                             * @description How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'.
+                                             * @enum {string}
+                                             */
+                                            backgroundClip?: "none" | "node" | "node-border";
+                                            /**
+                                             * @description How the background image's width is determined. Can be 'none', 'inner', or 'outer'.
+                                             * @enum {string}
+                                             */
+                                            backgroundWidthRelativeTo?: "none" | "inner" | "outer";
+                                            /**
+                                             * @description How the background image's height is determined. Can be 'none', 'inner', or 'outer'.
+                                             * @enum {string}
+                                             */
+                                            backgroundHeightRelativeTo?: "none" | "inner" | "outer";
+                                            /** @description The size of the node's border. */
+                                            borderWidth?: number;
+                                            /**
+                                             * @description The style of the node's border
+                                             * @enum {string}
+                                             */
+                                            borderStyle?: "solid" | "dotted" | "dashed" | "double";
+                                            /** @description The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            borderColor?: string;
+                                            /** @description The opacity of the node's border */
+                                            borderOpacity?: number;
+                                            /** @description The amount of padding around all sides of the node. */
+                                            padding?: number;
+                                            /**
+                                             * @description The horizontal alignment of a node's label
+                                             * @enum {string}
+                                             */
+                                            textHalign?: "left" | "center" | "right";
+                                            /**
+                                             * @description The vertical alignment of a node's label
+                                             * @enum {string}
+                                             */
+                                            textValign?: "top" | "center" | "bottom";
+                                            /**
+                                             * @description Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset.
+                                             * @default no
+                                             * @enum {string}
+                                             */
+                                            ghost?: "yes" | "no";
+                                            /** @description The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            activeBgColor?: string;
+                                            /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                                            activeBgOpacity?: string;
+                                            /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                                            activeBgSize?: string;
+                                            /** @description The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            selectionBoxColor?: string;
+                                            /** @description The size of the border on the selection box. Selector needs to be *core* */
+                                            selectionBoxBorderWidth?: number;
+                                            /** @description The opacity of the selection box. Selector needs to be *core* */
+                                            selectionBoxOpacity?: number;
+                                            /** @description The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            outsideTextureBgColor?: string;
+                                            /** @description The opacity of the area outside the viewport texture. Selector needs to be *core* */
+                                            outsideTextureBgOpacity?: number;
+                                            /** @description An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
+                                            shapePolygonPoints?: string;
+                                            /** @description The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            menuBackgroundColor?: string;
+                                            /** @description The opacity of the background of the component menu. */
+                                            menuBackgroundOpacity?: number;
+                                            /** @description The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            menuForgroundColor?: string;
+                                        };
                                         /**
                                          * @description Connection Status
                                          * @enum {string}
                                          */
                                         status: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                        /** @description Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
+                                        transitionMap?: {
+                                            [key: string]: {
+                                                /**
+                                                 * @description The connection state reachable from the current state.
+                                                 * @enum {string}
+                                                 */
+                                                nextState: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                                /** @description Human-readable explanation of when or why this transition occurs. */
+                                                description?: string;
+                                            }[];
+                                        };
                                         /**
                                          * Format: uuid
-                                         * @description User ID who owns this connection
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                          */
-                                        user_id?: string;
-                                        /** Format: date-time */
-                                        created_at?: string;
-                                        /** Format: date-time */
-                                        updated_at?: string;
+                                        owner?: string;
                                         /**
                                          * Format: date-time
-                                         * @description SQL null Timestamp to handle null values of time.
+                                         * @description Timestamp when the connection was created.
                                          */
-                                        deleted_at?: string;
+                                        createdAt?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Timestamp when the connection was last updated.
+                                         */
+                                        updatedAt?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Timestamp when the connection was soft-deleted, if applicable.
+                                         */
+                                        deletedAt?: string | null;
+                                        /**
+                                         * Format: uuid
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                         */
+                                        organizationId: string;
                                         /** @description Associated environments for this connection */
                                         environments?: {
                                             /**
@@ -9759,7 +11573,7 @@ export interface operations {
                                             id: string;
                                             /**
                                              * @description Specifies the version of the schema to which the environment conforms.
-                                             * @default environments.meshery.io/v1beta1
+                                             * @default environments.meshery.io/v1beta3
                                              * @example [
                                              *       "v1",
                                              *       "v1alpha1",
@@ -9778,7 +11592,7 @@ export interface operations {
                                              * Format: uuid
                                              * @description Environment organization ID
                                              */
-                                            organization_id: string;
+                                            organizationId: string;
                                             /**
                                              * Format: uuid
                                              * @description Environment owner
@@ -9786,25 +11600,38 @@ export interface operations {
                                             owner?: string;
                                             /**
                                              * Format: date-time
-                                             * @description Timestamp when the resource was created.
+                                             * @description Timestamp when the environment was created.
                                              */
-                                            created_at?: string;
+                                            createdAt?: string;
                                             /** @description Additional metadata associated with the environment. */
                                             metadata?: Record<string, never>;
                                             /**
                                              * Format: date-time
-                                             * @description Timestamp when the resource was updated.
+                                             * @description Timestamp when the environment was last updated.
                                              */
-                                            updated_at?: string;
+                                            updatedAt?: string;
                                             /**
                                              * Format: date-time
                                              * @description Timestamp when the environment was soft deleted. Null while the environment remains active.
                                              */
-                                            deleted_at?: string | null;
+                                            deletedAt?: string | null;
+                                            /**
+                                             * @description What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+                                             *
+                                             *     Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
+                                             *
+                                             *     At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+                                             *
+                                             *     Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
+                                             *
+                                             *     The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.
+                                             * @enum {string}
+                                             */
+                                            purpose?: "user" | "administrative" | "model-provider";
                                         }[];
                                         /**
                                          * @description Specifies the version of the schema used for the definition.
-                                         * @default connections.meshery.io/v1beta1
+                                         * @default connections.meshery.io/v1beta3
                                          * @example [
                                          *       "v1",
                                          *       "v1alpha1",
@@ -9818,15 +11645,15 @@ export interface operations {
                                     };
                                     /**
                                      * Format: uuid
-                                     * @description ID of the registrant.
+                                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                      */
                                     registrantId: string;
                                     /**
                                      * Format: uuid
-                                     * @description ID of the category.
+                                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                      */
                                     categoryId: string;
-                                    /** @description Category of the model. */
+                                    /** @description Category the model belongs to. */
                                     category: {
                                         /**
                                          * Format: uuid
@@ -9844,7 +11671,7 @@ export interface operations {
                                     };
                                     /**
                                      * SubCategory
-                                     * @description Sub category of the model determines the secondary grouping.
+                                     * @description Sub-category the model belongs to.
                                      * @default Uncategorized
                                      * @enum {string}
                                      */
@@ -9927,7 +11754,7 @@ export interface operations {
                                     } & {
                                         [key: string]: unknown;
                                     };
-                                    /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                                    /** @description Registrant-defined data associated with the model. */
                                     model: {
                                         /** @description Version of the model as defined by the registrant. */
                                         version: string;
@@ -9948,14 +11775,14 @@ export interface operations {
                                     relationshipsCount: number;
                                     /**
                                      * Format: date-time
-                                     * @description Timestamp when the resource was created.
+                                     * @description Timestamp when the model was created.
                                      */
-                                    created_at?: string;
+                                    createdAt?: string;
                                     /**
                                      * Format: date-time
-                                     * @description Timestamp when the resource was updated.
+                                     * @description Timestamp when the model was last updated.
                                      */
-                                    updated_at?: string;
+                                    updatedAt?: string;
                                 };
                                 /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
                                 modelReference: {
@@ -11017,8 +12844,8 @@ export interface operations {
                         catalogData?: {
                             /** @description Tracks the specific content version that has been made available in the Catalog. */
                             publishedVersion?: string;
-                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                            class?: string & ("official" | "verified" | "reference architecture");
+                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                            contentClass?: string & ("official" | "verified" | "community");
                             /**
                              * Model
                              * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -11042,7 +12869,7 @@ export interface operations {
                              */
                             type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                             /** @description Contains reference to the dark and light mode snapshots of the design. */
-                            snapshotURL?: string[];
+                            imageURL?: string[];
                         };
                         /** Format: date-time */
                         created_at?: string;
@@ -11152,12 +12979,12 @@ export interface operations {
                                 model: {
                                     /**
                                      * Format: uuid
-                                     * @description Uniquely identifies the entity (i.e. component) as defined in a declaration (i.e. design).
+                                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                      */
                                     id: string;
                                     /**
                                      * @description Specifies the version of the schema used for the definition.
-                                     * @default models.meshery.io/v1beta1
+                                     * @default models.meshery.io/v1beta2
                                      * @example [
                                      *       "v1",
                                      *       "v1alpha1",
@@ -11197,47 +13024,284 @@ export interface operations {
                                      * @enum {string}
                                      */
                                     status: "ignored" | "enabled" | "duplicate";
-                                    /** @description Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections */
+                                    /** @description Connection identifying the entity that registered this model. */
                                     registrant: {
                                         /**
                                          * Format: uuid
-                                         * @description Connection ID
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                          */
                                         id: string;
                                         /** @description Connection Name */
                                         name: string;
+                                        /** @description Human-readable description of the connection and its purpose. */
+                                        description?: string;
+                                        /**
+                                         * Format: uri
+                                         * @description URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL).
+                                         */
+                                        url?: string;
                                         /**
                                          * Format: uuid
-                                         * @description Associated Credential ID
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                          */
                                         credentialId?: string;
                                         /** @description Connection Type (platform, telemetry, collaboration) */
                                         type: string;
                                         /** @description Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
                                         subType: string;
-                                        /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
+                                        /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
                                         kind: string;
+                                        /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
+                                        modelReference?: {
+                                            /**
+                                             * Format: uuid
+                                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                             */
+                                            id: string;
+                                            /**
+                                             * @description The unique name for the model within the scope of a registrant.
+                                             * @example cert-manager
+                                             */
+                                            name: string;
+                                            /** @description Version of the model definition. */
+                                            version: string;
+                                            /**
+                                             * @description Human-readable name for the model.
+                                             * @example Cert Manager
+                                             */
+                                            displayName: string;
+                                            /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                                            model: {
+                                                /** @description Version of the model as defined by the registrant. */
+                                                version: string;
+                                            };
+                                            registrant: {
+                                                /** @description Kind of the registrant. */
+                                                kind: string;
+                                            };
+                                        };
                                         /** @description Additional connection metadata */
                                         metadata?: Record<string, never>;
+                                        /** @description Schema for the credential Associated with the connection */
+                                        credentialSchema?: Record<string, never>;
+                                        /** @description Schema for the connection */
+                                        connectionSchema?: Record<string, never>;
+                                        /** @description Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
+                                        styles?: ({
+                                            /** @description Primary color of the component used for UI representation. */
+                                            primaryColor: string;
+                                            /** @description Secondary color of the entity used for UI representation. */
+                                            secondaryColor?: string;
+                                            /** @description White SVG of the entity used for UI representation on dark background. */
+                                            svgWhite: string;
+                                            /** @description Colored SVG of the entity used for UI representation on light background. */
+                                            svgColor: string;
+                                            /** @description Complete SVG of the entity used for UI representation, often inclusive of background. */
+                                            svgComplete: string;
+                                            /** @description The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            color?: string;
+                                            /** @description The opacity of the label text, including its outline. */
+                                            textOpacity?: number;
+                                            /** @description A comma-separated list of font names to use on the label text. */
+                                            fontFamily?: string;
+                                            /** @description The size of the label text. */
+                                            fontSize?: string;
+                                            /** @description A CSS font style to be applied to the label text. */
+                                            fontStyle?: string;
+                                            /** @description A CSS font weight to be applied to the label text. */
+                                            fontWeight?: string;
+                                            /**
+                                             * @description A transformation to apply to the label text
+                                             * @enum {string}
+                                             */
+                                            textTransform?: "none" | "uppercase" | "lowercase";
+                                            /** @description The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
+                                            opacity?: number;
+                                            /** @description An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
+                                            zIndex?: number;
+                                            /** @description The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
+                                            label?: string;
+                                            /** @description The animation to apply to the element. example ripple,bounce,etc */
+                                            animation?: Record<string, never>;
+                                        } & {
+                                            [key: string]: unknown;
+                                        }) & {
+                                            /**
+                                             * @description The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes)
+                                             * @enum {string}
+                                             */
+                                            shape: "ellipse" | "triangle" | "round-triangle" | "rectangle" | "round-rectangle" | "bottom-round-rectangle" | "cut-rectangle" | "barrel" | "rhomboid" | "diamond" | "round-diamond" | "pentagon" | "round-pentagon" | "hexagon" | "round-hexagon" | "concave-hexagon" | "heptagon" | "round-heptagon" | "octagon" | "round-octagon" | "star" | "tag" | "round-tag" | "vee" | "polygon";
+                                            /** @description The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
+                                            position?: {
+                                                /** @description The x-coordinate of the node. */
+                                                x: number;
+                                                /** @description The y-coordinate of the node. */
+                                                y: number;
+                                            };
+                                            /** @description The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
+                                            bodyText?: string;
+                                            /**
+                                             * @description How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'.
+                                             * @enum {string}
+                                             */
+                                            bodyTextWrap?: "none" | "wrap" | "ellipsis";
+                                            /** @description The maximum width for wrapping text in the node. */
+                                            bodyTextMaxWidth?: string;
+                                            /** @description The opacity of the node's body text, including its outline. */
+                                            bodyTextOpacity?: number;
+                                            /** @description The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            bodyTextBackgroundColor?: string;
+                                            /** @description The size of the node's body text. */
+                                            bodyTextFontSize?: number;
+                                            /** @description The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            bodyTextColor?: string;
+                                            /** @description A CSS font weight to be applied to the node's body text. */
+                                            bodyTextFontWeight?: string;
+                                            /** @description A CSS horizontal alignment to be applied to the node's body text. */
+                                            bodyTextHorizontalAlign?: string;
+                                            /** @description A CSS text decoration to be applied to the node's body text. */
+                                            bodyTextDecoration?: string;
+                                            /** @description A CSS vertical alignment to be applied to the node's body text. */
+                                            bodyTextVerticalAlign?: string;
+                                            /** @description The width of the node's body or the width of an edge's line. */
+                                            width?: number;
+                                            /** @description The height of the node's body */
+                                            height?: number;
+                                            /**
+                                             * Format: uri
+                                             * @description The URL that points to the image to show in the node.
+                                             */
+                                            backgroundImage?: string;
+                                            /** @description The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            backgroundColor?: string;
+                                            /** @description Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
+                                            backgroundBlacken?: number;
+                                            /** @description The opacity level of the node's background colour */
+                                            backgroundOpacity?: number;
+                                            /** @description The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                            backgroundPositionX?: string;
+                                            /** @description The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                            backgroundPositionY?: string;
+                                            /** @description The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                            backgroundOffsetX?: string;
+                                            /** @description The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                            backgroundOffsetY?: string;
+                                            /**
+                                             * @description How the background image is fit to the node. Can be 'none', 'contain', or 'cover'.
+                                             * @enum {string}
+                                             */
+                                            backgroundFit?: "none" | "contain" | "cover";
+                                            /**
+                                             * @description How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'.
+                                             * @enum {string}
+                                             */
+                                            backgroundClip?: "none" | "node" | "node-border";
+                                            /**
+                                             * @description How the background image's width is determined. Can be 'none', 'inner', or 'outer'.
+                                             * @enum {string}
+                                             */
+                                            backgroundWidthRelativeTo?: "none" | "inner" | "outer";
+                                            /**
+                                             * @description How the background image's height is determined. Can be 'none', 'inner', or 'outer'.
+                                             * @enum {string}
+                                             */
+                                            backgroundHeightRelativeTo?: "none" | "inner" | "outer";
+                                            /** @description The size of the node's border. */
+                                            borderWidth?: number;
+                                            /**
+                                             * @description The style of the node's border
+                                             * @enum {string}
+                                             */
+                                            borderStyle?: "solid" | "dotted" | "dashed" | "double";
+                                            /** @description The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            borderColor?: string;
+                                            /** @description The opacity of the node's border */
+                                            borderOpacity?: number;
+                                            /** @description The amount of padding around all sides of the node. */
+                                            padding?: number;
+                                            /**
+                                             * @description The horizontal alignment of a node's label
+                                             * @enum {string}
+                                             */
+                                            textHalign?: "left" | "center" | "right";
+                                            /**
+                                             * @description The vertical alignment of a node's label
+                                             * @enum {string}
+                                             */
+                                            textValign?: "top" | "center" | "bottom";
+                                            /**
+                                             * @description Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset.
+                                             * @default no
+                                             * @enum {string}
+                                             */
+                                            ghost: "yes" | "no";
+                                            /** @description The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            activeBgColor?: string;
+                                            /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                                            activeBgOpacity?: string;
+                                            /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                                            activeBgSize?: string;
+                                            /** @description The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            selectionBoxColor?: string;
+                                            /** @description The size of the border on the selection box. Selector needs to be *core* */
+                                            selectionBoxBorderWidth?: number;
+                                            /** @description The opacity of the selection box. Selector needs to be *core* */
+                                            selectionBoxOpacity?: number;
+                                            /** @description The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            outsideTextureBgColor?: string;
+                                            /** @description The opacity of the area outside the viewport texture. Selector needs to be *core* */
+                                            outsideTextureBgOpacity?: number;
+                                            /** @description An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
+                                            shapePolygonPoints?: string;
+                                            /** @description The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            menuBackgroundColor?: string;
+                                            /** @description The opacity of the background of the component menu. */
+                                            menuBackgroundOpacity?: number;
+                                            /** @description The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            menuForgroundColor?: string;
+                                        };
                                         /**
                                          * @description Connection Status
                                          * @enum {string}
                                          */
                                         status: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                        /** @description Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
+                                        transitionMap?: {
+                                            [key: string]: {
+                                                /**
+                                                 * @description The connection state reachable from the current state.
+                                                 * @enum {string}
+                                                 */
+                                                nextState: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                                /** @description Human-readable explanation of when or why this transition occurs. */
+                                                description?: string;
+                                            }[];
+                                        };
                                         /**
                                          * Format: uuid
-                                         * @description User ID who owns this connection
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                          */
-                                        user_id?: string;
-                                        /** Format: date-time */
-                                        created_at?: string;
-                                        /** Format: date-time */
-                                        updated_at?: string;
+                                        owner?: string;
                                         /**
                                          * Format: date-time
-                                         * @description SQL null Timestamp to handle null values of time.
+                                         * @description Timestamp when the connection was created.
                                          */
-                                        deleted_at?: string;
+                                        createdAt?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Timestamp when the connection was last updated.
+                                         */
+                                        updatedAt?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Timestamp when the connection was soft-deleted, if applicable.
+                                         */
+                                        deletedAt?: string | null;
+                                        /**
+                                         * Format: uuid
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                         */
+                                        organizationId: string;
                                         /** @description Associated environments for this connection */
                                         environments?: {
                                             /**
@@ -11247,7 +13311,7 @@ export interface operations {
                                             id: string;
                                             /**
                                              * @description Specifies the version of the schema to which the environment conforms.
-                                             * @default environments.meshery.io/v1beta1
+                                             * @default environments.meshery.io/v1beta3
                                              * @example [
                                              *       "v1",
                                              *       "v1alpha1",
@@ -11266,7 +13330,7 @@ export interface operations {
                                              * Format: uuid
                                              * @description Environment organization ID
                                              */
-                                            organization_id: string;
+                                            organizationId: string;
                                             /**
                                              * Format: uuid
                                              * @description Environment owner
@@ -11274,25 +13338,38 @@ export interface operations {
                                             owner?: string;
                                             /**
                                              * Format: date-time
-                                             * @description Timestamp when the resource was created.
+                                             * @description Timestamp when the environment was created.
                                              */
-                                            created_at?: string;
+                                            createdAt?: string;
                                             /** @description Additional metadata associated with the environment. */
                                             metadata?: Record<string, never>;
                                             /**
                                              * Format: date-time
-                                             * @description Timestamp when the resource was updated.
+                                             * @description Timestamp when the environment was last updated.
                                              */
-                                            updated_at?: string;
+                                            updatedAt?: string;
                                             /**
                                              * Format: date-time
                                              * @description Timestamp when the environment was soft deleted. Null while the environment remains active.
                                              */
-                                            deleted_at?: string | null;
+                                            deletedAt?: string | null;
+                                            /**
+                                             * @description What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+                                             *
+                                             *     Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
+                                             *
+                                             *     At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+                                             *
+                                             *     Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
+                                             *
+                                             *     The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.
+                                             * @enum {string}
+                                             */
+                                            purpose?: "user" | "administrative" | "model-provider";
                                         }[];
                                         /**
                                          * @description Specifies the version of the schema used for the definition.
-                                         * @default connections.meshery.io/v1beta1
+                                         * @default connections.meshery.io/v1beta3
                                          * @example [
                                          *       "v1",
                                          *       "v1alpha1",
@@ -11306,15 +13383,15 @@ export interface operations {
                                     };
                                     /**
                                      * Format: uuid
-                                     * @description ID of the registrant.
+                                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                      */
                                     registrantId: string;
                                     /**
                                      * Format: uuid
-                                     * @description ID of the category.
+                                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                      */
                                     categoryId: string;
-                                    /** @description Category of the model. */
+                                    /** @description Category the model belongs to. */
                                     category: {
                                         /**
                                          * Format: uuid
@@ -11332,7 +13409,7 @@ export interface operations {
                                     };
                                     /**
                                      * SubCategory
-                                     * @description Sub category of the model determines the secondary grouping.
+                                     * @description Sub-category the model belongs to.
                                      * @default Uncategorized
                                      * @enum {string}
                                      */
@@ -11415,7 +13492,7 @@ export interface operations {
                                     } & {
                                         [key: string]: unknown;
                                     };
-                                    /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                                    /** @description Registrant-defined data associated with the model. */
                                     model: {
                                         /** @description Version of the model as defined by the registrant. */
                                         version: string;
@@ -11436,14 +13513,14 @@ export interface operations {
                                     relationshipsCount: number;
                                     /**
                                      * Format: date-time
-                                     * @description Timestamp when the resource was created.
+                                     * @description Timestamp when the model was created.
                                      */
-                                    created_at?: string;
+                                    createdAt?: string;
                                     /**
                                      * Format: date-time
-                                     * @description Timestamp when the resource was updated.
+                                     * @description Timestamp when the model was last updated.
                                      */
-                                    updated_at?: string;
+                                    updatedAt?: string;
                                 };
                                 /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
                                 modelReference: {
@@ -12777,8 +14854,8 @@ export interface operations {
                         catalogData?: {
                             /** @description Tracks the specific content version that has been made available in the Catalog. */
                             publishedVersion?: string;
-                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                            class?: string & ("official" | "verified" | "reference architecture");
+                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                            contentClass?: string & ("official" | "verified" | "community");
                             /**
                              * Model
                              * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -12802,7 +14879,7 @@ export interface operations {
                              */
                             type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                             /** @description Contains reference to the dark and light mode snapshots of the design. */
-                            snapshotURL?: string[];
+                            imageURL?: string[];
                         };
                         /** Format: date-time */
                         created_at?: string;
@@ -12912,12 +14989,12 @@ export interface operations {
                                 model: {
                                     /**
                                      * Format: uuid
-                                     * @description Uniquely identifies the entity (i.e. component) as defined in a declaration (i.e. design).
+                                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                      */
                                     id: string;
                                     /**
                                      * @description Specifies the version of the schema used for the definition.
-                                     * @default models.meshery.io/v1beta1
+                                     * @default models.meshery.io/v1beta2
                                      * @example [
                                      *       "v1",
                                      *       "v1alpha1",
@@ -12957,47 +15034,284 @@ export interface operations {
                                      * @enum {string}
                                      */
                                     status: "ignored" | "enabled" | "duplicate";
-                                    /** @description Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections */
+                                    /** @description Connection identifying the entity that registered this model. */
                                     registrant: {
                                         /**
                                          * Format: uuid
-                                         * @description Connection ID
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                          */
                                         id: string;
                                         /** @description Connection Name */
                                         name: string;
+                                        /** @description Human-readable description of the connection and its purpose. */
+                                        description?: string;
+                                        /**
+                                         * Format: uri
+                                         * @description URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL).
+                                         */
+                                        url?: string;
                                         /**
                                          * Format: uuid
-                                         * @description Associated Credential ID
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                          */
                                         credentialId?: string;
                                         /** @description Connection Type (platform, telemetry, collaboration) */
                                         type: string;
                                         /** @description Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
                                         subType: string;
-                                        /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
+                                        /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
                                         kind: string;
+                                        /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
+                                        modelReference?: {
+                                            /**
+                                             * Format: uuid
+                                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                             */
+                                            id: string;
+                                            /**
+                                             * @description The unique name for the model within the scope of a registrant.
+                                             * @example cert-manager
+                                             */
+                                            name: string;
+                                            /** @description Version of the model definition. */
+                                            version: string;
+                                            /**
+                                             * @description Human-readable name for the model.
+                                             * @example Cert Manager
+                                             */
+                                            displayName: string;
+                                            /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                                            model: {
+                                                /** @description Version of the model as defined by the registrant. */
+                                                version: string;
+                                            };
+                                            registrant: {
+                                                /** @description Kind of the registrant. */
+                                                kind: string;
+                                            };
+                                        };
                                         /** @description Additional connection metadata */
                                         metadata?: Record<string, never>;
+                                        /** @description Schema for the credential Associated with the connection */
+                                        credentialSchema?: Record<string, never>;
+                                        /** @description Schema for the connection */
+                                        connectionSchema?: Record<string, never>;
+                                        /** @description Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
+                                        styles?: ({
+                                            /** @description Primary color of the component used for UI representation. */
+                                            primaryColor: string;
+                                            /** @description Secondary color of the entity used for UI representation. */
+                                            secondaryColor?: string;
+                                            /** @description White SVG of the entity used for UI representation on dark background. */
+                                            svgWhite: string;
+                                            /** @description Colored SVG of the entity used for UI representation on light background. */
+                                            svgColor: string;
+                                            /** @description Complete SVG of the entity used for UI representation, often inclusive of background. */
+                                            svgComplete: string;
+                                            /** @description The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            color?: string;
+                                            /** @description The opacity of the label text, including its outline. */
+                                            textOpacity?: number;
+                                            /** @description A comma-separated list of font names to use on the label text. */
+                                            fontFamily?: string;
+                                            /** @description The size of the label text. */
+                                            fontSize?: string;
+                                            /** @description A CSS font style to be applied to the label text. */
+                                            fontStyle?: string;
+                                            /** @description A CSS font weight to be applied to the label text. */
+                                            fontWeight?: string;
+                                            /**
+                                             * @description A transformation to apply to the label text
+                                             * @enum {string}
+                                             */
+                                            textTransform?: "none" | "uppercase" | "lowercase";
+                                            /** @description The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
+                                            opacity?: number;
+                                            /** @description An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
+                                            zIndex?: number;
+                                            /** @description The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
+                                            label?: string;
+                                            /** @description The animation to apply to the element. example ripple,bounce,etc */
+                                            animation?: Record<string, never>;
+                                        } & {
+                                            [key: string]: unknown;
+                                        }) & {
+                                            /**
+                                             * @description The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes)
+                                             * @enum {string}
+                                             */
+                                            shape: "ellipse" | "triangle" | "round-triangle" | "rectangle" | "round-rectangle" | "bottom-round-rectangle" | "cut-rectangle" | "barrel" | "rhomboid" | "diamond" | "round-diamond" | "pentagon" | "round-pentagon" | "hexagon" | "round-hexagon" | "concave-hexagon" | "heptagon" | "round-heptagon" | "octagon" | "round-octagon" | "star" | "tag" | "round-tag" | "vee" | "polygon";
+                                            /** @description The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
+                                            position?: {
+                                                /** @description The x-coordinate of the node. */
+                                                x: number;
+                                                /** @description The y-coordinate of the node. */
+                                                y: number;
+                                            };
+                                            /** @description The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
+                                            bodyText?: string;
+                                            /**
+                                             * @description How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'.
+                                             * @enum {string}
+                                             */
+                                            bodyTextWrap?: "none" | "wrap" | "ellipsis";
+                                            /** @description The maximum width for wrapping text in the node. */
+                                            bodyTextMaxWidth?: string;
+                                            /** @description The opacity of the node's body text, including its outline. */
+                                            bodyTextOpacity?: number;
+                                            /** @description The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            bodyTextBackgroundColor?: string;
+                                            /** @description The size of the node's body text. */
+                                            bodyTextFontSize?: number;
+                                            /** @description The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            bodyTextColor?: string;
+                                            /** @description A CSS font weight to be applied to the node's body text. */
+                                            bodyTextFontWeight?: string;
+                                            /** @description A CSS horizontal alignment to be applied to the node's body text. */
+                                            bodyTextHorizontalAlign?: string;
+                                            /** @description A CSS text decoration to be applied to the node's body text. */
+                                            bodyTextDecoration?: string;
+                                            /** @description A CSS vertical alignment to be applied to the node's body text. */
+                                            bodyTextVerticalAlign?: string;
+                                            /** @description The width of the node's body or the width of an edge's line. */
+                                            width?: number;
+                                            /** @description The height of the node's body */
+                                            height?: number;
+                                            /**
+                                             * Format: uri
+                                             * @description The URL that points to the image to show in the node.
+                                             */
+                                            backgroundImage?: string;
+                                            /** @description The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            backgroundColor?: string;
+                                            /** @description Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
+                                            backgroundBlacken?: number;
+                                            /** @description The opacity level of the node's background colour */
+                                            backgroundOpacity?: number;
+                                            /** @description The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                            backgroundPositionX?: string;
+                                            /** @description The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                            backgroundPositionY?: string;
+                                            /** @description The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                            backgroundOffsetX?: string;
+                                            /** @description The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                            backgroundOffsetY?: string;
+                                            /**
+                                             * @description How the background image is fit to the node. Can be 'none', 'contain', or 'cover'.
+                                             * @enum {string}
+                                             */
+                                            backgroundFit?: "none" | "contain" | "cover";
+                                            /**
+                                             * @description How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'.
+                                             * @enum {string}
+                                             */
+                                            backgroundClip?: "none" | "node" | "node-border";
+                                            /**
+                                             * @description How the background image's width is determined. Can be 'none', 'inner', or 'outer'.
+                                             * @enum {string}
+                                             */
+                                            backgroundWidthRelativeTo?: "none" | "inner" | "outer";
+                                            /**
+                                             * @description How the background image's height is determined. Can be 'none', 'inner', or 'outer'.
+                                             * @enum {string}
+                                             */
+                                            backgroundHeightRelativeTo?: "none" | "inner" | "outer";
+                                            /** @description The size of the node's border. */
+                                            borderWidth?: number;
+                                            /**
+                                             * @description The style of the node's border
+                                             * @enum {string}
+                                             */
+                                            borderStyle?: "solid" | "dotted" | "dashed" | "double";
+                                            /** @description The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            borderColor?: string;
+                                            /** @description The opacity of the node's border */
+                                            borderOpacity?: number;
+                                            /** @description The amount of padding around all sides of the node. */
+                                            padding?: number;
+                                            /**
+                                             * @description The horizontal alignment of a node's label
+                                             * @enum {string}
+                                             */
+                                            textHalign?: "left" | "center" | "right";
+                                            /**
+                                             * @description The vertical alignment of a node's label
+                                             * @enum {string}
+                                             */
+                                            textValign?: "top" | "center" | "bottom";
+                                            /**
+                                             * @description Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset.
+                                             * @default no
+                                             * @enum {string}
+                                             */
+                                            ghost: "yes" | "no";
+                                            /** @description The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            activeBgColor?: string;
+                                            /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                                            activeBgOpacity?: string;
+                                            /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                                            activeBgSize?: string;
+                                            /** @description The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            selectionBoxColor?: string;
+                                            /** @description The size of the border on the selection box. Selector needs to be *core* */
+                                            selectionBoxBorderWidth?: number;
+                                            /** @description The opacity of the selection box. Selector needs to be *core* */
+                                            selectionBoxOpacity?: number;
+                                            /** @description The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            outsideTextureBgColor?: string;
+                                            /** @description The opacity of the area outside the viewport texture. Selector needs to be *core* */
+                                            outsideTextureBgOpacity?: number;
+                                            /** @description An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
+                                            shapePolygonPoints?: string;
+                                            /** @description The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            menuBackgroundColor?: string;
+                                            /** @description The opacity of the background of the component menu. */
+                                            menuBackgroundOpacity?: number;
+                                            /** @description The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            menuForgroundColor?: string;
+                                        };
                                         /**
                                          * @description Connection Status
                                          * @enum {string}
                                          */
                                         status: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                        /** @description Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
+                                        transitionMap?: {
+                                            [key: string]: {
+                                                /**
+                                                 * @description The connection state reachable from the current state.
+                                                 * @enum {string}
+                                                 */
+                                                nextState: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                                /** @description Human-readable explanation of when or why this transition occurs. */
+                                                description?: string;
+                                            }[];
+                                        };
                                         /**
                                          * Format: uuid
-                                         * @description User ID who owns this connection
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                          */
-                                        user_id?: string;
-                                        /** Format: date-time */
-                                        created_at?: string;
-                                        /** Format: date-time */
-                                        updated_at?: string;
+                                        owner?: string;
                                         /**
                                          * Format: date-time
-                                         * @description SQL null Timestamp to handle null values of time.
+                                         * @description Timestamp when the connection was created.
                                          */
-                                        deleted_at?: string;
+                                        createdAt?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Timestamp when the connection was last updated.
+                                         */
+                                        updatedAt?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Timestamp when the connection was soft-deleted, if applicable.
+                                         */
+                                        deletedAt?: string | null;
+                                        /**
+                                         * Format: uuid
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                         */
+                                        organizationId: string;
                                         /** @description Associated environments for this connection */
                                         environments?: {
                                             /**
@@ -13007,7 +15321,7 @@ export interface operations {
                                             id: string;
                                             /**
                                              * @description Specifies the version of the schema to which the environment conforms.
-                                             * @default environments.meshery.io/v1beta1
+                                             * @default environments.meshery.io/v1beta3
                                              * @example [
                                              *       "v1",
                                              *       "v1alpha1",
@@ -13026,7 +15340,7 @@ export interface operations {
                                              * Format: uuid
                                              * @description Environment organization ID
                                              */
-                                            organization_id: string;
+                                            organizationId: string;
                                             /**
                                              * Format: uuid
                                              * @description Environment owner
@@ -13034,25 +15348,38 @@ export interface operations {
                                             owner?: string;
                                             /**
                                              * Format: date-time
-                                             * @description Timestamp when the resource was created.
+                                             * @description Timestamp when the environment was created.
                                              */
-                                            created_at?: string;
+                                            createdAt?: string;
                                             /** @description Additional metadata associated with the environment. */
                                             metadata?: Record<string, never>;
                                             /**
                                              * Format: date-time
-                                             * @description Timestamp when the resource was updated.
+                                             * @description Timestamp when the environment was last updated.
                                              */
-                                            updated_at?: string;
+                                            updatedAt?: string;
                                             /**
                                              * Format: date-time
                                              * @description Timestamp when the environment was soft deleted. Null while the environment remains active.
                                              */
-                                            deleted_at?: string | null;
+                                            deletedAt?: string | null;
+                                            /**
+                                             * @description What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+                                             *
+                                             *     Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
+                                             *
+                                             *     At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+                                             *
+                                             *     Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
+                                             *
+                                             *     The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.
+                                             * @enum {string}
+                                             */
+                                            purpose?: "user" | "administrative" | "model-provider";
                                         }[];
                                         /**
                                          * @description Specifies the version of the schema used for the definition.
-                                         * @default connections.meshery.io/v1beta1
+                                         * @default connections.meshery.io/v1beta3
                                          * @example [
                                          *       "v1",
                                          *       "v1alpha1",
@@ -13066,15 +15393,15 @@ export interface operations {
                                     };
                                     /**
                                      * Format: uuid
-                                     * @description ID of the registrant.
+                                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                      */
                                     registrantId: string;
                                     /**
                                      * Format: uuid
-                                     * @description ID of the category.
+                                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                      */
                                     categoryId: string;
-                                    /** @description Category of the model. */
+                                    /** @description Category the model belongs to. */
                                     category: {
                                         /**
                                          * Format: uuid
@@ -13092,7 +15419,7 @@ export interface operations {
                                     };
                                     /**
                                      * SubCategory
-                                     * @description Sub category of the model determines the secondary grouping.
+                                     * @description Sub-category the model belongs to.
                                      * @default Uncategorized
                                      * @enum {string}
                                      */
@@ -13175,7 +15502,7 @@ export interface operations {
                                     } & {
                                         [key: string]: unknown;
                                     };
-                                    /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                                    /** @description Registrant-defined data associated with the model. */
                                     model: {
                                         /** @description Version of the model as defined by the registrant. */
                                         version: string;
@@ -13196,14 +15523,14 @@ export interface operations {
                                     relationshipsCount: number;
                                     /**
                                      * Format: date-time
-                                     * @description Timestamp when the resource was created.
+                                     * @description Timestamp when the model was created.
                                      */
-                                    created_at?: string;
+                                    createdAt?: string;
                                     /**
                                      * Format: date-time
-                                     * @description Timestamp when the resource was updated.
+                                     * @description Timestamp when the model was last updated.
                                      */
-                                    updated_at?: string;
+                                    updatedAt?: string;
                                 };
                                 /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
                                 modelReference: {
@@ -14343,8 +16670,8 @@ export interface operations {
                         catalogData?: {
                             /** @description Tracks the specific content version that has been made available in the Catalog. */
                             publishedVersion?: string;
-                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                            class?: string & ("official" | "verified" | "reference architecture");
+                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                            contentClass?: string & ("official" | "verified" | "community");
                             /**
                              * Model
                              * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -14368,7 +16695,7 @@ export interface operations {
                              */
                             type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                             /** @description Contains reference to the dark and light mode snapshots of the design. */
-                            snapshotURL?: string[];
+                            imageURL?: string[];
                         };
                         /** Format: date-time */
                         created_at?: string;
@@ -14478,12 +16805,12 @@ export interface operations {
                                 model: {
                                     /**
                                      * Format: uuid
-                                     * @description Uniquely identifies the entity (i.e. component) as defined in a declaration (i.e. design).
+                                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                      */
                                     id: string;
                                     /**
                                      * @description Specifies the version of the schema used for the definition.
-                                     * @default models.meshery.io/v1beta1
+                                     * @default models.meshery.io/v1beta2
                                      * @example [
                                      *       "v1",
                                      *       "v1alpha1",
@@ -14523,47 +16850,284 @@ export interface operations {
                                      * @enum {string}
                                      */
                                     status: "ignored" | "enabled" | "duplicate";
-                                    /** @description Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections */
+                                    /** @description Connection identifying the entity that registered this model. */
                                     registrant: {
                                         /**
                                          * Format: uuid
-                                         * @description Connection ID
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                          */
                                         id: string;
                                         /** @description Connection Name */
                                         name: string;
+                                        /** @description Human-readable description of the connection and its purpose. */
+                                        description?: string;
+                                        /**
+                                         * Format: uri
+                                         * @description URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL).
+                                         */
+                                        url?: string;
                                         /**
                                          * Format: uuid
-                                         * @description Associated Credential ID
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                          */
                                         credentialId?: string;
                                         /** @description Connection Type (platform, telemetry, collaboration) */
                                         type: string;
                                         /** @description Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
                                         subType: string;
-                                        /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
+                                        /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
                                         kind: string;
+                                        /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
+                                        modelReference?: {
+                                            /**
+                                             * Format: uuid
+                                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                             */
+                                            id: string;
+                                            /**
+                                             * @description The unique name for the model within the scope of a registrant.
+                                             * @example cert-manager
+                                             */
+                                            name: string;
+                                            /** @description Version of the model definition. */
+                                            version: string;
+                                            /**
+                                             * @description Human-readable name for the model.
+                                             * @example Cert Manager
+                                             */
+                                            displayName: string;
+                                            /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                                            model: {
+                                                /** @description Version of the model as defined by the registrant. */
+                                                version: string;
+                                            };
+                                            registrant: {
+                                                /** @description Kind of the registrant. */
+                                                kind: string;
+                                            };
+                                        };
                                         /** @description Additional connection metadata */
                                         metadata?: Record<string, never>;
+                                        /** @description Schema for the credential Associated with the connection */
+                                        credentialSchema?: Record<string, never>;
+                                        /** @description Schema for the connection */
+                                        connectionSchema?: Record<string, never>;
+                                        /** @description Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
+                                        styles?: ({
+                                            /** @description Primary color of the component used for UI representation. */
+                                            primaryColor: string;
+                                            /** @description Secondary color of the entity used for UI representation. */
+                                            secondaryColor?: string;
+                                            /** @description White SVG of the entity used for UI representation on dark background. */
+                                            svgWhite: string;
+                                            /** @description Colored SVG of the entity used for UI representation on light background. */
+                                            svgColor: string;
+                                            /** @description Complete SVG of the entity used for UI representation, often inclusive of background. */
+                                            svgComplete: string;
+                                            /** @description The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            color?: string;
+                                            /** @description The opacity of the label text, including its outline. */
+                                            textOpacity?: number;
+                                            /** @description A comma-separated list of font names to use on the label text. */
+                                            fontFamily?: string;
+                                            /** @description The size of the label text. */
+                                            fontSize?: string;
+                                            /** @description A CSS font style to be applied to the label text. */
+                                            fontStyle?: string;
+                                            /** @description A CSS font weight to be applied to the label text. */
+                                            fontWeight?: string;
+                                            /**
+                                             * @description A transformation to apply to the label text
+                                             * @enum {string}
+                                             */
+                                            textTransform?: "none" | "uppercase" | "lowercase";
+                                            /** @description The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
+                                            opacity?: number;
+                                            /** @description An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
+                                            zIndex?: number;
+                                            /** @description The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
+                                            label?: string;
+                                            /** @description The animation to apply to the element. example ripple,bounce,etc */
+                                            animation?: Record<string, never>;
+                                        } & {
+                                            [key: string]: unknown;
+                                        }) & {
+                                            /**
+                                             * @description The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes)
+                                             * @enum {string}
+                                             */
+                                            shape: "ellipse" | "triangle" | "round-triangle" | "rectangle" | "round-rectangle" | "bottom-round-rectangle" | "cut-rectangle" | "barrel" | "rhomboid" | "diamond" | "round-diamond" | "pentagon" | "round-pentagon" | "hexagon" | "round-hexagon" | "concave-hexagon" | "heptagon" | "round-heptagon" | "octagon" | "round-octagon" | "star" | "tag" | "round-tag" | "vee" | "polygon";
+                                            /** @description The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
+                                            position?: {
+                                                /** @description The x-coordinate of the node. */
+                                                x: number;
+                                                /** @description The y-coordinate of the node. */
+                                                y: number;
+                                            };
+                                            /** @description The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
+                                            bodyText?: string;
+                                            /**
+                                             * @description How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'.
+                                             * @enum {string}
+                                             */
+                                            bodyTextWrap?: "none" | "wrap" | "ellipsis";
+                                            /** @description The maximum width for wrapping text in the node. */
+                                            bodyTextMaxWidth?: string;
+                                            /** @description The opacity of the node's body text, including its outline. */
+                                            bodyTextOpacity?: number;
+                                            /** @description The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            bodyTextBackgroundColor?: string;
+                                            /** @description The size of the node's body text. */
+                                            bodyTextFontSize?: number;
+                                            /** @description The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            bodyTextColor?: string;
+                                            /** @description A CSS font weight to be applied to the node's body text. */
+                                            bodyTextFontWeight?: string;
+                                            /** @description A CSS horizontal alignment to be applied to the node's body text. */
+                                            bodyTextHorizontalAlign?: string;
+                                            /** @description A CSS text decoration to be applied to the node's body text. */
+                                            bodyTextDecoration?: string;
+                                            /** @description A CSS vertical alignment to be applied to the node's body text. */
+                                            bodyTextVerticalAlign?: string;
+                                            /** @description The width of the node's body or the width of an edge's line. */
+                                            width?: number;
+                                            /** @description The height of the node's body */
+                                            height?: number;
+                                            /**
+                                             * Format: uri
+                                             * @description The URL that points to the image to show in the node.
+                                             */
+                                            backgroundImage?: string;
+                                            /** @description The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            backgroundColor?: string;
+                                            /** @description Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
+                                            backgroundBlacken?: number;
+                                            /** @description The opacity level of the node's background colour */
+                                            backgroundOpacity?: number;
+                                            /** @description The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                            backgroundPositionX?: string;
+                                            /** @description The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                            backgroundPositionY?: string;
+                                            /** @description The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                            backgroundOffsetX?: string;
+                                            /** @description The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                            backgroundOffsetY?: string;
+                                            /**
+                                             * @description How the background image is fit to the node. Can be 'none', 'contain', or 'cover'.
+                                             * @enum {string}
+                                             */
+                                            backgroundFit?: "none" | "contain" | "cover";
+                                            /**
+                                             * @description How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'.
+                                             * @enum {string}
+                                             */
+                                            backgroundClip?: "none" | "node" | "node-border";
+                                            /**
+                                             * @description How the background image's width is determined. Can be 'none', 'inner', or 'outer'.
+                                             * @enum {string}
+                                             */
+                                            backgroundWidthRelativeTo?: "none" | "inner" | "outer";
+                                            /**
+                                             * @description How the background image's height is determined. Can be 'none', 'inner', or 'outer'.
+                                             * @enum {string}
+                                             */
+                                            backgroundHeightRelativeTo?: "none" | "inner" | "outer";
+                                            /** @description The size of the node's border. */
+                                            borderWidth?: number;
+                                            /**
+                                             * @description The style of the node's border
+                                             * @enum {string}
+                                             */
+                                            borderStyle?: "solid" | "dotted" | "dashed" | "double";
+                                            /** @description The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            borderColor?: string;
+                                            /** @description The opacity of the node's border */
+                                            borderOpacity?: number;
+                                            /** @description The amount of padding around all sides of the node. */
+                                            padding?: number;
+                                            /**
+                                             * @description The horizontal alignment of a node's label
+                                             * @enum {string}
+                                             */
+                                            textHalign?: "left" | "center" | "right";
+                                            /**
+                                             * @description The vertical alignment of a node's label
+                                             * @enum {string}
+                                             */
+                                            textValign?: "top" | "center" | "bottom";
+                                            /**
+                                             * @description Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset.
+                                             * @default no
+                                             * @enum {string}
+                                             */
+                                            ghost: "yes" | "no";
+                                            /** @description The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            activeBgColor?: string;
+                                            /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                                            activeBgOpacity?: string;
+                                            /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                                            activeBgSize?: string;
+                                            /** @description The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            selectionBoxColor?: string;
+                                            /** @description The size of the border on the selection box. Selector needs to be *core* */
+                                            selectionBoxBorderWidth?: number;
+                                            /** @description The opacity of the selection box. Selector needs to be *core* */
+                                            selectionBoxOpacity?: number;
+                                            /** @description The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            outsideTextureBgColor?: string;
+                                            /** @description The opacity of the area outside the viewport texture. Selector needs to be *core* */
+                                            outsideTextureBgOpacity?: number;
+                                            /** @description An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
+                                            shapePolygonPoints?: string;
+                                            /** @description The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            menuBackgroundColor?: string;
+                                            /** @description The opacity of the background of the component menu. */
+                                            menuBackgroundOpacity?: number;
+                                            /** @description The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            menuForgroundColor?: string;
+                                        };
                                         /**
                                          * @description Connection Status
                                          * @enum {string}
                                          */
                                         status: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                        /** @description Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
+                                        transitionMap?: {
+                                            [key: string]: {
+                                                /**
+                                                 * @description The connection state reachable from the current state.
+                                                 * @enum {string}
+                                                 */
+                                                nextState: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                                /** @description Human-readable explanation of when or why this transition occurs. */
+                                                description?: string;
+                                            }[];
+                                        };
                                         /**
                                          * Format: uuid
-                                         * @description User ID who owns this connection
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                          */
-                                        user_id?: string;
-                                        /** Format: date-time */
-                                        created_at?: string;
-                                        /** Format: date-time */
-                                        updated_at?: string;
+                                        owner?: string;
                                         /**
                                          * Format: date-time
-                                         * @description SQL null Timestamp to handle null values of time.
+                                         * @description Timestamp when the connection was created.
                                          */
-                                        deleted_at?: string;
+                                        createdAt?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Timestamp when the connection was last updated.
+                                         */
+                                        updatedAt?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Timestamp when the connection was soft-deleted, if applicable.
+                                         */
+                                        deletedAt?: string | null;
+                                        /**
+                                         * Format: uuid
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                         */
+                                        organizationId: string;
                                         /** @description Associated environments for this connection */
                                         environments?: {
                                             /**
@@ -14573,7 +17137,7 @@ export interface operations {
                                             id: string;
                                             /**
                                              * @description Specifies the version of the schema to which the environment conforms.
-                                             * @default environments.meshery.io/v1beta1
+                                             * @default environments.meshery.io/v1beta3
                                              * @example [
                                              *       "v1",
                                              *       "v1alpha1",
@@ -14592,7 +17156,7 @@ export interface operations {
                                              * Format: uuid
                                              * @description Environment organization ID
                                              */
-                                            organization_id: string;
+                                            organizationId: string;
                                             /**
                                              * Format: uuid
                                              * @description Environment owner
@@ -14600,25 +17164,38 @@ export interface operations {
                                             owner?: string;
                                             /**
                                              * Format: date-time
-                                             * @description Timestamp when the resource was created.
+                                             * @description Timestamp when the environment was created.
                                              */
-                                            created_at?: string;
+                                            createdAt?: string;
                                             /** @description Additional metadata associated with the environment. */
                                             metadata?: Record<string, never>;
                                             /**
                                              * Format: date-time
-                                             * @description Timestamp when the resource was updated.
+                                             * @description Timestamp when the environment was last updated.
                                              */
-                                            updated_at?: string;
+                                            updatedAt?: string;
                                             /**
                                              * Format: date-time
                                              * @description Timestamp when the environment was soft deleted. Null while the environment remains active.
                                              */
-                                            deleted_at?: string | null;
+                                            deletedAt?: string | null;
+                                            /**
+                                             * @description What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+                                             *
+                                             *     Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
+                                             *
+                                             *     At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+                                             *
+                                             *     Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
+                                             *
+                                             *     The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.
+                                             * @enum {string}
+                                             */
+                                            purpose?: "user" | "administrative" | "model-provider";
                                         }[];
                                         /**
                                          * @description Specifies the version of the schema used for the definition.
-                                         * @default connections.meshery.io/v1beta1
+                                         * @default connections.meshery.io/v1beta3
                                          * @example [
                                          *       "v1",
                                          *       "v1alpha1",
@@ -14632,15 +17209,15 @@ export interface operations {
                                     };
                                     /**
                                      * Format: uuid
-                                     * @description ID of the registrant.
+                                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                      */
                                     registrantId: string;
                                     /**
                                      * Format: uuid
-                                     * @description ID of the category.
+                                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                      */
                                     categoryId: string;
-                                    /** @description Category of the model. */
+                                    /** @description Category the model belongs to. */
                                     category: {
                                         /**
                                          * Format: uuid
@@ -14658,7 +17235,7 @@ export interface operations {
                                     };
                                     /**
                                      * SubCategory
-                                     * @description Sub category of the model determines the secondary grouping.
+                                     * @description Sub-category the model belongs to.
                                      * @default Uncategorized
                                      * @enum {string}
                                      */
@@ -14741,7 +17318,7 @@ export interface operations {
                                     } & {
                                         [key: string]: unknown;
                                     };
-                                    /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                                    /** @description Registrant-defined data associated with the model. */
                                     model: {
                                         /** @description Version of the model as defined by the registrant. */
                                         version: string;
@@ -14762,14 +17339,14 @@ export interface operations {
                                     relationshipsCount: number;
                                     /**
                                      * Format: date-time
-                                     * @description Timestamp when the resource was created.
+                                     * @description Timestamp when the model was created.
                                      */
-                                    created_at?: string;
+                                    createdAt?: string;
                                     /**
                                      * Format: date-time
-                                     * @description Timestamp when the resource was updated.
+                                     * @description Timestamp when the model was last updated.
                                      */
-                                    updated_at?: string;
+                                    updatedAt?: string;
                                 };
                                 /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
                                 modelReference: {
@@ -16006,8 +18583,8 @@ export interface operations {
                         catalogData?: {
                             /** @description Tracks the specific content version that has been made available in the Catalog. */
                             publishedVersion?: string;
-                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                            class?: string & ("official" | "verified" | "reference architecture");
+                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                            contentClass?: string & ("official" | "verified" | "community");
                             /**
                              * Model
                              * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -16031,7 +18608,7 @@ export interface operations {
                              */
                             type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                             /** @description Contains reference to the dark and light mode snapshots of the design. */
-                            snapshotURL?: string[];
+                            imageURL?: string[];
                         };
                         /** Format: date-time */
                         created_at?: string;
@@ -16141,12 +18718,12 @@ export interface operations {
                                 model: {
                                     /**
                                      * Format: uuid
-                                     * @description Uniquely identifies the entity (i.e. component) as defined in a declaration (i.e. design).
+                                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                      */
                                     id: string;
                                     /**
                                      * @description Specifies the version of the schema used for the definition.
-                                     * @default models.meshery.io/v1beta1
+                                     * @default models.meshery.io/v1beta2
                                      * @example [
                                      *       "v1",
                                      *       "v1alpha1",
@@ -16186,47 +18763,284 @@ export interface operations {
                                      * @enum {string}
                                      */
                                     status: "ignored" | "enabled" | "duplicate";
-                                    /** @description Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections */
+                                    /** @description Connection identifying the entity that registered this model. */
                                     registrant: {
                                         /**
                                          * Format: uuid
-                                         * @description Connection ID
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                          */
                                         id: string;
                                         /** @description Connection Name */
                                         name: string;
+                                        /** @description Human-readable description of the connection and its purpose. */
+                                        description?: string;
+                                        /**
+                                         * Format: uri
+                                         * @description URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL).
+                                         */
+                                        url?: string;
                                         /**
                                          * Format: uuid
-                                         * @description Associated Credential ID
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                          */
                                         credentialId?: string;
                                         /** @description Connection Type (platform, telemetry, collaboration) */
                                         type: string;
                                         /** @description Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
                                         subType: string;
-                                        /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
+                                        /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
                                         kind: string;
+                                        /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
+                                        modelReference?: {
+                                            /**
+                                             * Format: uuid
+                                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                             */
+                                            id: string;
+                                            /**
+                                             * @description The unique name for the model within the scope of a registrant.
+                                             * @example cert-manager
+                                             */
+                                            name: string;
+                                            /** @description Version of the model definition. */
+                                            version: string;
+                                            /**
+                                             * @description Human-readable name for the model.
+                                             * @example Cert Manager
+                                             */
+                                            displayName: string;
+                                            /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                                            model: {
+                                                /** @description Version of the model as defined by the registrant. */
+                                                version: string;
+                                            };
+                                            registrant: {
+                                                /** @description Kind of the registrant. */
+                                                kind: string;
+                                            };
+                                        };
                                         /** @description Additional connection metadata */
                                         metadata?: Record<string, never>;
+                                        /** @description Schema for the credential Associated with the connection */
+                                        credentialSchema?: Record<string, never>;
+                                        /** @description Schema for the connection */
+                                        connectionSchema?: Record<string, never>;
+                                        /** @description Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
+                                        styles?: ({
+                                            /** @description Primary color of the component used for UI representation. */
+                                            primaryColor: string;
+                                            /** @description Secondary color of the entity used for UI representation. */
+                                            secondaryColor?: string;
+                                            /** @description White SVG of the entity used for UI representation on dark background. */
+                                            svgWhite: string;
+                                            /** @description Colored SVG of the entity used for UI representation on light background. */
+                                            svgColor: string;
+                                            /** @description Complete SVG of the entity used for UI representation, often inclusive of background. */
+                                            svgComplete: string;
+                                            /** @description The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            color?: string;
+                                            /** @description The opacity of the label text, including its outline. */
+                                            textOpacity?: number;
+                                            /** @description A comma-separated list of font names to use on the label text. */
+                                            fontFamily?: string;
+                                            /** @description The size of the label text. */
+                                            fontSize?: string;
+                                            /** @description A CSS font style to be applied to the label text. */
+                                            fontStyle?: string;
+                                            /** @description A CSS font weight to be applied to the label text. */
+                                            fontWeight?: string;
+                                            /**
+                                             * @description A transformation to apply to the label text
+                                             * @enum {string}
+                                             */
+                                            textTransform?: "none" | "uppercase" | "lowercase";
+                                            /** @description The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
+                                            opacity?: number;
+                                            /** @description An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
+                                            zIndex?: number;
+                                            /** @description The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
+                                            label?: string;
+                                            /** @description The animation to apply to the element. example ripple,bounce,etc */
+                                            animation?: Record<string, never>;
+                                        } & {
+                                            [key: string]: unknown;
+                                        }) & {
+                                            /**
+                                             * @description The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes)
+                                             * @enum {string}
+                                             */
+                                            shape: "ellipse" | "triangle" | "round-triangle" | "rectangle" | "round-rectangle" | "bottom-round-rectangle" | "cut-rectangle" | "barrel" | "rhomboid" | "diamond" | "round-diamond" | "pentagon" | "round-pentagon" | "hexagon" | "round-hexagon" | "concave-hexagon" | "heptagon" | "round-heptagon" | "octagon" | "round-octagon" | "star" | "tag" | "round-tag" | "vee" | "polygon";
+                                            /** @description The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
+                                            position?: {
+                                                /** @description The x-coordinate of the node. */
+                                                x: number;
+                                                /** @description The y-coordinate of the node. */
+                                                y: number;
+                                            };
+                                            /** @description The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
+                                            bodyText?: string;
+                                            /**
+                                             * @description How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'.
+                                             * @enum {string}
+                                             */
+                                            bodyTextWrap?: "none" | "wrap" | "ellipsis";
+                                            /** @description The maximum width for wrapping text in the node. */
+                                            bodyTextMaxWidth?: string;
+                                            /** @description The opacity of the node's body text, including its outline. */
+                                            bodyTextOpacity?: number;
+                                            /** @description The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            bodyTextBackgroundColor?: string;
+                                            /** @description The size of the node's body text. */
+                                            bodyTextFontSize?: number;
+                                            /** @description The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            bodyTextColor?: string;
+                                            /** @description A CSS font weight to be applied to the node's body text. */
+                                            bodyTextFontWeight?: string;
+                                            /** @description A CSS horizontal alignment to be applied to the node's body text. */
+                                            bodyTextHorizontalAlign?: string;
+                                            /** @description A CSS text decoration to be applied to the node's body text. */
+                                            bodyTextDecoration?: string;
+                                            /** @description A CSS vertical alignment to be applied to the node's body text. */
+                                            bodyTextVerticalAlign?: string;
+                                            /** @description The width of the node's body or the width of an edge's line. */
+                                            width?: number;
+                                            /** @description The height of the node's body */
+                                            height?: number;
+                                            /**
+                                             * Format: uri
+                                             * @description The URL that points to the image to show in the node.
+                                             */
+                                            backgroundImage?: string;
+                                            /** @description The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            backgroundColor?: string;
+                                            /** @description Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
+                                            backgroundBlacken?: number;
+                                            /** @description The opacity level of the node's background colour */
+                                            backgroundOpacity?: number;
+                                            /** @description The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                            backgroundPositionX?: string;
+                                            /** @description The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                            backgroundPositionY?: string;
+                                            /** @description The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                            backgroundOffsetX?: string;
+                                            /** @description The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                            backgroundOffsetY?: string;
+                                            /**
+                                             * @description How the background image is fit to the node. Can be 'none', 'contain', or 'cover'.
+                                             * @enum {string}
+                                             */
+                                            backgroundFit?: "none" | "contain" | "cover";
+                                            /**
+                                             * @description How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'.
+                                             * @enum {string}
+                                             */
+                                            backgroundClip?: "none" | "node" | "node-border";
+                                            /**
+                                             * @description How the background image's width is determined. Can be 'none', 'inner', or 'outer'.
+                                             * @enum {string}
+                                             */
+                                            backgroundWidthRelativeTo?: "none" | "inner" | "outer";
+                                            /**
+                                             * @description How the background image's height is determined. Can be 'none', 'inner', or 'outer'.
+                                             * @enum {string}
+                                             */
+                                            backgroundHeightRelativeTo?: "none" | "inner" | "outer";
+                                            /** @description The size of the node's border. */
+                                            borderWidth?: number;
+                                            /**
+                                             * @description The style of the node's border
+                                             * @enum {string}
+                                             */
+                                            borderStyle?: "solid" | "dotted" | "dashed" | "double";
+                                            /** @description The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            borderColor?: string;
+                                            /** @description The opacity of the node's border */
+                                            borderOpacity?: number;
+                                            /** @description The amount of padding around all sides of the node. */
+                                            padding?: number;
+                                            /**
+                                             * @description The horizontal alignment of a node's label
+                                             * @enum {string}
+                                             */
+                                            textHalign?: "left" | "center" | "right";
+                                            /**
+                                             * @description The vertical alignment of a node's label
+                                             * @enum {string}
+                                             */
+                                            textValign?: "top" | "center" | "bottom";
+                                            /**
+                                             * @description Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset.
+                                             * @default no
+                                             * @enum {string}
+                                             */
+                                            ghost: "yes" | "no";
+                                            /** @description The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            activeBgColor?: string;
+                                            /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                                            activeBgOpacity?: string;
+                                            /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                                            activeBgSize?: string;
+                                            /** @description The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            selectionBoxColor?: string;
+                                            /** @description The size of the border on the selection box. Selector needs to be *core* */
+                                            selectionBoxBorderWidth?: number;
+                                            /** @description The opacity of the selection box. Selector needs to be *core* */
+                                            selectionBoxOpacity?: number;
+                                            /** @description The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            outsideTextureBgColor?: string;
+                                            /** @description The opacity of the area outside the viewport texture. Selector needs to be *core* */
+                                            outsideTextureBgOpacity?: number;
+                                            /** @description An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
+                                            shapePolygonPoints?: string;
+                                            /** @description The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            menuBackgroundColor?: string;
+                                            /** @description The opacity of the background of the component menu. */
+                                            menuBackgroundOpacity?: number;
+                                            /** @description The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                                            menuForgroundColor?: string;
+                                        };
                                         /**
                                          * @description Connection Status
                                          * @enum {string}
                                          */
                                         status: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                        /** @description Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
+                                        transitionMap?: {
+                                            [key: string]: {
+                                                /**
+                                                 * @description The connection state reachable from the current state.
+                                                 * @enum {string}
+                                                 */
+                                                nextState: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                                /** @description Human-readable explanation of when or why this transition occurs. */
+                                                description?: string;
+                                            }[];
+                                        };
                                         /**
                                          * Format: uuid
-                                         * @description User ID who owns this connection
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                          */
-                                        user_id?: string;
-                                        /** Format: date-time */
-                                        created_at?: string;
-                                        /** Format: date-time */
-                                        updated_at?: string;
+                                        owner?: string;
                                         /**
                                          * Format: date-time
-                                         * @description SQL null Timestamp to handle null values of time.
+                                         * @description Timestamp when the connection was created.
                                          */
-                                        deleted_at?: string;
+                                        createdAt?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Timestamp when the connection was last updated.
+                                         */
+                                        updatedAt?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Timestamp when the connection was soft-deleted, if applicable.
+                                         */
+                                        deletedAt?: string | null;
+                                        /**
+                                         * Format: uuid
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                         */
+                                        organizationId: string;
                                         /** @description Associated environments for this connection */
                                         environments?: {
                                             /**
@@ -16236,7 +19050,7 @@ export interface operations {
                                             id: string;
                                             /**
                                              * @description Specifies the version of the schema to which the environment conforms.
-                                             * @default environments.meshery.io/v1beta1
+                                             * @default environments.meshery.io/v1beta3
                                              * @example [
                                              *       "v1",
                                              *       "v1alpha1",
@@ -16255,7 +19069,7 @@ export interface operations {
                                              * Format: uuid
                                              * @description Environment organization ID
                                              */
-                                            organization_id: string;
+                                            organizationId: string;
                                             /**
                                              * Format: uuid
                                              * @description Environment owner
@@ -16263,25 +19077,38 @@ export interface operations {
                                             owner?: string;
                                             /**
                                              * Format: date-time
-                                             * @description Timestamp when the resource was created.
+                                             * @description Timestamp when the environment was created.
                                              */
-                                            created_at?: string;
+                                            createdAt?: string;
                                             /** @description Additional metadata associated with the environment. */
                                             metadata?: Record<string, never>;
                                             /**
                                              * Format: date-time
-                                             * @description Timestamp when the resource was updated.
+                                             * @description Timestamp when the environment was last updated.
                                              */
-                                            updated_at?: string;
+                                            updatedAt?: string;
                                             /**
                                              * Format: date-time
                                              * @description Timestamp when the environment was soft deleted. Null while the environment remains active.
                                              */
-                                            deleted_at?: string | null;
+                                            deletedAt?: string | null;
+                                            /**
+                                             * @description What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+                                             *
+                                             *     Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
+                                             *
+                                             *     At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+                                             *
+                                             *     Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
+                                             *
+                                             *     The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.
+                                             * @enum {string}
+                                             */
+                                            purpose?: "user" | "administrative" | "model-provider";
                                         }[];
                                         /**
                                          * @description Specifies the version of the schema used for the definition.
-                                         * @default connections.meshery.io/v1beta1
+                                         * @default connections.meshery.io/v1beta3
                                          * @example [
                                          *       "v1",
                                          *       "v1alpha1",
@@ -16295,15 +19122,15 @@ export interface operations {
                                     };
                                     /**
                                      * Format: uuid
-                                     * @description ID of the registrant.
+                                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                      */
                                     registrantId: string;
                                     /**
                                      * Format: uuid
-                                     * @description ID of the category.
+                                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                      */
                                     categoryId: string;
-                                    /** @description Category of the model. */
+                                    /** @description Category the model belongs to. */
                                     category: {
                                         /**
                                          * Format: uuid
@@ -16321,7 +19148,7 @@ export interface operations {
                                     };
                                     /**
                                      * SubCategory
-                                     * @description Sub category of the model determines the secondary grouping.
+                                     * @description Sub-category the model belongs to.
                                      * @default Uncategorized
                                      * @enum {string}
                                      */
@@ -16404,7 +19231,7 @@ export interface operations {
                                     } & {
                                         [key: string]: unknown;
                                     };
-                                    /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                                    /** @description Registrant-defined data associated with the model. */
                                     model: {
                                         /** @description Version of the model as defined by the registrant. */
                                         version: string;
@@ -16425,14 +19252,14 @@ export interface operations {
                                     relationshipsCount: number;
                                     /**
                                      * Format: date-time
-                                     * @description Timestamp when the resource was created.
+                                     * @description Timestamp when the model was created.
                                      */
-                                    created_at?: string;
+                                    createdAt?: string;
                                     /**
                                      * Format: date-time
-                                     * @description Timestamp when the resource was updated.
+                                     * @description Timestamp when the model was last updated.
                                      */
-                                    updated_at?: string;
+                                    updatedAt?: string;
                                 };
                                 /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
                                 modelReference: {
@@ -17545,8 +20372,8 @@ export interface operations {
                             catalogData?: {
                                 /** @description Tracks the specific content version that has been made available in the Catalog. */
                                 publishedVersion?: string;
-                                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                                class?: string & ("official" | "verified" | "reference architecture");
+                                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                                contentClass?: string & ("official" | "verified" | "community");
                                 /**
                                  * Model
                                  * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -17570,7 +20397,7 @@ export interface operations {
                                  */
                                 type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                                 /** @description Contains reference to the dark and light mode snapshots of the design. */
-                                snapshotURL?: string[];
+                                imageURL?: string[];
                             };
                             /** Format: date-time */
                             created_at?: string;
@@ -17680,12 +20507,12 @@ export interface operations {
                                     model: {
                                         /**
                                          * Format: uuid
-                                         * @description Uniquely identifies the entity (i.e. component) as defined in a declaration (i.e. design).
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                          */
                                         id: string;
                                         /**
                                          * @description Specifies the version of the schema used for the definition.
-                                         * @default models.meshery.io/v1beta1
+                                         * @default models.meshery.io/v1beta2
                                          * @example [
                                          *       "v1",
                                          *       "v1alpha1",
@@ -17725,47 +20552,284 @@ export interface operations {
                                          * @enum {string}
                                          */
                                         status: "ignored" | "enabled" | "duplicate";
-                                        /** @description Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections */
+                                        /** @description Connection identifying the entity that registered this model. */
                                         registrant: {
                                             /**
                                              * Format: uuid
-                                             * @description Connection ID
+                                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                              */
                                             id: string;
                                             /** @description Connection Name */
                                             name: string;
+                                            /** @description Human-readable description of the connection and its purpose. */
+                                            description?: string;
+                                            /**
+                                             * Format: uri
+                                             * @description URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL).
+                                             */
+                                            url?: string;
                                             /**
                                              * Format: uuid
-                                             * @description Associated Credential ID
+                                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                              */
                                             credentialId?: string;
                                             /** @description Connection Type (platform, telemetry, collaboration) */
                                             type: string;
                                             /** @description Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
                                             subType: string;
-                                            /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
+                                            /** @description Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
                                             kind: string;
+                                            /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
+                                            modelReference?: {
+                                                /**
+                                                 * Format: uuid
+                                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                                 */
+                                                id: string;
+                                                /**
+                                                 * @description The unique name for the model within the scope of a registrant.
+                                                 * @example cert-manager
+                                                 */
+                                                name: string;
+                                                /** @description Version of the model definition. */
+                                                version: string;
+                                                /**
+                                                 * @description Human-readable name for the model.
+                                                 * @example Cert Manager
+                                                 */
+                                                displayName: string;
+                                                /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                                                model: {
+                                                    /** @description Version of the model as defined by the registrant. */
+                                                    version: string;
+                                                };
+                                                registrant: {
+                                                    /** @description Kind of the registrant. */
+                                                    kind: string;
+                                                };
+                                            };
                                             /** @description Additional connection metadata */
                                             metadata?: Record<string, never>;
+                                            /** @description Schema for the credential Associated with the connection */
+                                            credentialSchema?: Record<string, never>;
+                                            /** @description Schema for the connection */
+                                            connectionSchema?: Record<string, never>;
+                                            /** @description Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
+                                            styles?: ({
+                                                /** @description Primary color of the component used for UI representation. */
+                                                primaryColor: string;
+                                                /** @description Secondary color of the entity used for UI representation. */
+                                                secondaryColor?: string;
+                                                /** @description White SVG of the entity used for UI representation on dark background. */
+                                                svgWhite: string;
+                                                /** @description Colored SVG of the entity used for UI representation on light background. */
+                                                svgColor: string;
+                                                /** @description Complete SVG of the entity used for UI representation, often inclusive of background. */
+                                                svgComplete: string;
+                                                /** @description The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
+                                                color?: string;
+                                                /** @description The opacity of the label text, including its outline. */
+                                                textOpacity?: number;
+                                                /** @description A comma-separated list of font names to use on the label text. */
+                                                fontFamily?: string;
+                                                /** @description The size of the label text. */
+                                                fontSize?: string;
+                                                /** @description A CSS font style to be applied to the label text. */
+                                                fontStyle?: string;
+                                                /** @description A CSS font weight to be applied to the label text. */
+                                                fontWeight?: string;
+                                                /**
+                                                 * @description A transformation to apply to the label text
+                                                 * @enum {string}
+                                                 */
+                                                textTransform?: "none" | "uppercase" | "lowercase";
+                                                /** @description The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
+                                                opacity?: number;
+                                                /** @description An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
+                                                zIndex?: number;
+                                                /** @description The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
+                                                label?: string;
+                                                /** @description The animation to apply to the element. example ripple,bounce,etc */
+                                                animation?: Record<string, never>;
+                                            } & {
+                                                [key: string]: unknown;
+                                            }) & {
+                                                /**
+                                                 * @description The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes)
+                                                 * @enum {string}
+                                                 */
+                                                shape: "ellipse" | "triangle" | "round-triangle" | "rectangle" | "round-rectangle" | "bottom-round-rectangle" | "cut-rectangle" | "barrel" | "rhomboid" | "diamond" | "round-diamond" | "pentagon" | "round-pentagon" | "hexagon" | "round-hexagon" | "concave-hexagon" | "heptagon" | "round-heptagon" | "octagon" | "round-octagon" | "star" | "tag" | "round-tag" | "vee" | "polygon";
+                                                /** @description The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
+                                                position?: {
+                                                    /** @description The x-coordinate of the node. */
+                                                    x: number;
+                                                    /** @description The y-coordinate of the node. */
+                                                    y: number;
+                                                };
+                                                /** @description The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
+                                                bodyText?: string;
+                                                /**
+                                                 * @description How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'.
+                                                 * @enum {string}
+                                                 */
+                                                bodyTextWrap?: "none" | "wrap" | "ellipsis";
+                                                /** @description The maximum width for wrapping text in the node. */
+                                                bodyTextMaxWidth?: string;
+                                                /** @description The opacity of the node's body text, including its outline. */
+                                                bodyTextOpacity?: number;
+                                                /** @description The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
+                                                bodyTextBackgroundColor?: string;
+                                                /** @description The size of the node's body text. */
+                                                bodyTextFontSize?: number;
+                                                /** @description The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
+                                                bodyTextColor?: string;
+                                                /** @description A CSS font weight to be applied to the node's body text. */
+                                                bodyTextFontWeight?: string;
+                                                /** @description A CSS horizontal alignment to be applied to the node's body text. */
+                                                bodyTextHorizontalAlign?: string;
+                                                /** @description A CSS text decoration to be applied to the node's body text. */
+                                                bodyTextDecoration?: string;
+                                                /** @description A CSS vertical alignment to be applied to the node's body text. */
+                                                bodyTextVerticalAlign?: string;
+                                                /** @description The width of the node's body or the width of an edge's line. */
+                                                width?: number;
+                                                /** @description The height of the node's body */
+                                                height?: number;
+                                                /**
+                                                 * Format: uri
+                                                 * @description The URL that points to the image to show in the node.
+                                                 */
+                                                backgroundImage?: string;
+                                                /** @description The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
+                                                backgroundColor?: string;
+                                                /** @description Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
+                                                backgroundBlacken?: number;
+                                                /** @description The opacity level of the node's background colour */
+                                                backgroundOpacity?: number;
+                                                /** @description The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                                backgroundPositionX?: string;
+                                                /** @description The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                                backgroundPositionY?: string;
+                                                /** @description The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                                backgroundOffsetX?: string;
+                                                /** @description The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+                                                backgroundOffsetY?: string;
+                                                /**
+                                                 * @description How the background image is fit to the node. Can be 'none', 'contain', or 'cover'.
+                                                 * @enum {string}
+                                                 */
+                                                backgroundFit?: "none" | "contain" | "cover";
+                                                /**
+                                                 * @description How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'.
+                                                 * @enum {string}
+                                                 */
+                                                backgroundClip?: "none" | "node" | "node-border";
+                                                /**
+                                                 * @description How the background image's width is determined. Can be 'none', 'inner', or 'outer'.
+                                                 * @enum {string}
+                                                 */
+                                                backgroundWidthRelativeTo?: "none" | "inner" | "outer";
+                                                /**
+                                                 * @description How the background image's height is determined. Can be 'none', 'inner', or 'outer'.
+                                                 * @enum {string}
+                                                 */
+                                                backgroundHeightRelativeTo?: "none" | "inner" | "outer";
+                                                /** @description The size of the node's border. */
+                                                borderWidth?: number;
+                                                /**
+                                                 * @description The style of the node's border
+                                                 * @enum {string}
+                                                 */
+                                                borderStyle?: "solid" | "dotted" | "dashed" | "double";
+                                                /** @description The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
+                                                borderColor?: string;
+                                                /** @description The opacity of the node's border */
+                                                borderOpacity?: number;
+                                                /** @description The amount of padding around all sides of the node. */
+                                                padding?: number;
+                                                /**
+                                                 * @description The horizontal alignment of a node's label
+                                                 * @enum {string}
+                                                 */
+                                                textHalign?: "left" | "center" | "right";
+                                                /**
+                                                 * @description The vertical alignment of a node's label
+                                                 * @enum {string}
+                                                 */
+                                                textValign?: "top" | "center" | "bottom";
+                                                /**
+                                                 * @description Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset.
+                                                 * @default no
+                                                 * @enum {string}
+                                                 */
+                                                ghost: "yes" | "no";
+                                                /** @description The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                                activeBgColor?: string;
+                                                /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                                                activeBgOpacity?: string;
+                                                /** @description The opacity of the active background indicator. Selector needs to be *core*. */
+                                                activeBgSize?: string;
+                                                /** @description The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                                selectionBoxColor?: string;
+                                                /** @description The size of the border on the selection box. Selector needs to be *core* */
+                                                selectionBoxBorderWidth?: number;
+                                                /** @description The opacity of the selection box. Selector needs to be *core* */
+                                                selectionBoxOpacity?: number;
+                                                /** @description The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+                                                outsideTextureBgColor?: string;
+                                                /** @description The opacity of the area outside the viewport texture. Selector needs to be *core* */
+                                                outsideTextureBgOpacity?: number;
+                                                /** @description An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
+                                                shapePolygonPoints?: string;
+                                                /** @description The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                                                menuBackgroundColor?: string;
+                                                /** @description The opacity of the background of the component menu. */
+                                                menuBackgroundOpacity?: number;
+                                                /** @description The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+                                                menuForgroundColor?: string;
+                                            };
                                             /**
                                              * @description Connection Status
                                              * @enum {string}
                                              */
                                             status: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                            /** @description Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
+                                            transitionMap?: {
+                                                [key: string]: {
+                                                    /**
+                                                     * @description The connection state reachable from the current state.
+                                                     * @enum {string}
+                                                     */
+                                                    nextState: "discovered" | "registered" | "connected" | "ignored" | "maintenance" | "disconnected" | "deleted" | "not found";
+                                                    /** @description Human-readable explanation of when or why this transition occurs. */
+                                                    description?: string;
+                                                }[];
+                                            };
                                             /**
                                              * Format: uuid
-                                             * @description User ID who owns this connection
+                                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                              */
-                                            user_id?: string;
-                                            /** Format: date-time */
-                                            created_at?: string;
-                                            /** Format: date-time */
-                                            updated_at?: string;
+                                            owner?: string;
                                             /**
                                              * Format: date-time
-                                             * @description SQL null Timestamp to handle null values of time.
+                                             * @description Timestamp when the connection was created.
                                              */
-                                            deleted_at?: string;
+                                            createdAt?: string;
+                                            /**
+                                             * Format: date-time
+                                             * @description Timestamp when the connection was last updated.
+                                             */
+                                            updatedAt?: string;
+                                            /**
+                                             * Format: date-time
+                                             * @description Timestamp when the connection was soft-deleted, if applicable.
+                                             */
+                                            deletedAt?: string | null;
+                                            /**
+                                             * Format: uuid
+                                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                             */
+                                            organizationId: string;
                                             /** @description Associated environments for this connection */
                                             environments?: {
                                                 /**
@@ -17775,7 +20839,7 @@ export interface operations {
                                                 id: string;
                                                 /**
                                                  * @description Specifies the version of the schema to which the environment conforms.
-                                                 * @default environments.meshery.io/v1beta1
+                                                 * @default environments.meshery.io/v1beta3
                                                  * @example [
                                                  *       "v1",
                                                  *       "v1alpha1",
@@ -17794,7 +20858,7 @@ export interface operations {
                                                  * Format: uuid
                                                  * @description Environment organization ID
                                                  */
-                                                organization_id: string;
+                                                organizationId: string;
                                                 /**
                                                  * Format: uuid
                                                  * @description Environment owner
@@ -17802,25 +20866,38 @@ export interface operations {
                                                 owner?: string;
                                                 /**
                                                  * Format: date-time
-                                                 * @description Timestamp when the resource was created.
+                                                 * @description Timestamp when the environment was created.
                                                  */
-                                                created_at?: string;
+                                                createdAt?: string;
                                                 /** @description Additional metadata associated with the environment. */
                                                 metadata?: Record<string, never>;
                                                 /**
                                                  * Format: date-time
-                                                 * @description Timestamp when the resource was updated.
+                                                 * @description Timestamp when the environment was last updated.
                                                  */
-                                                updated_at?: string;
+                                                updatedAt?: string;
                                                 /**
                                                  * Format: date-time
                                                  * @description Timestamp when the environment was soft deleted. Null while the environment remains active.
                                                  */
-                                                deleted_at?: string | null;
+                                                deletedAt?: string | null;
+                                                /**
+                                                 * @description What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+                                                 *
+                                                 *     Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
+                                                 *
+                                                 *     At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+                                                 *
+                                                 *     Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
+                                                 *
+                                                 *     The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.
+                                                 * @enum {string}
+                                                 */
+                                                purpose?: "user" | "administrative" | "model-provider";
                                             }[];
                                             /**
                                              * @description Specifies the version of the schema used for the definition.
-                                             * @default connections.meshery.io/v1beta1
+                                             * @default connections.meshery.io/v1beta3
                                              * @example [
                                              *       "v1",
                                              *       "v1alpha1",
@@ -17834,15 +20911,15 @@ export interface operations {
                                         };
                                         /**
                                          * Format: uuid
-                                         * @description ID of the registrant.
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                          */
                                         registrantId: string;
                                         /**
                                          * Format: uuid
-                                         * @description ID of the category.
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                                          */
                                         categoryId: string;
-                                        /** @description Category of the model. */
+                                        /** @description Category the model belongs to. */
                                         category: {
                                             /**
                                              * Format: uuid
@@ -17860,7 +20937,7 @@ export interface operations {
                                         };
                                         /**
                                          * SubCategory
-                                         * @description Sub category of the model determines the secondary grouping.
+                                         * @description Sub-category the model belongs to.
                                          * @default Uncategorized
                                          * @enum {string}
                                          */
@@ -17943,7 +21020,7 @@ export interface operations {
                                         } & {
                                             [key: string]: unknown;
                                         };
-                                        /** @description Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+                                        /** @description Registrant-defined data associated with the model. */
                                         model: {
                                             /** @description Version of the model as defined by the registrant. */
                                             version: string;
@@ -17964,14 +21041,14 @@ export interface operations {
                                         relationshipsCount: number;
                                         /**
                                          * Format: date-time
-                                         * @description Timestamp when the resource was created.
+                                         * @description Timestamp when the model was created.
                                          */
-                                        created_at?: string;
+                                        createdAt?: string;
                                         /**
                                          * Format: date-time
-                                         * @description Timestamp when the resource was updated.
+                                         * @description Timestamp when the model was last updated.
                                          */
-                                        updated_at?: string;
+                                        updatedAt?: string;
                                     };
                                     /** @description Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
                                     modelReference: {
@@ -19506,7 +22583,34 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    [key: string]: unknown;
+                    /** @description Actors to grant access to. May be empty. */
+                    grantAccess: {
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        actorId: string;
+                        /**
+                         * @description Kind of actor, user or team. This version is superseded; v1beta3 design types the value.
+                         * @example user
+                         */
+                        actorType: string;
+                    }[];
+                    /** @description Actors to revoke access from. May be empty. */
+                    revokeAccess: {
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        actorId: string;
+                        /**
+                         * @description Kind of actor, user or team. This version is superseded; v1beta3 design types the value.
+                         * @example user
+                         */
+                        actorType: string;
+                    }[];
+                    /** @description Whether to notify the affected actors of the change. */
+                    notifyUsers: boolean;
                 };
             };
         };

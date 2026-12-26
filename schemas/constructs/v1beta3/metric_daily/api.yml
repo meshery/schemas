@@ -1,0 +1,358 @@
+openapi: 3.0.0
+info:
+  title: Metric Daily
+  description: |
+    Each subject's figures for each day. The read acts only in the organization
+    of the session (X-Current-Orgid, then the selected organization). See
+    docs/analytics-history-contract.md.
+  version: v1beta3
+  contact:
+    name: Meshery Maintainers
+    email: maintainers@meshery.io
+    url: https://meshery.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+security:
+  - jwt: []
+tags:
+  - name: analytics
+    description: The organization's analytics history.
+
+paths:
+  /api/analytics/metric-daily:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: List daily figures
+      operationId: listMetricDaily
+      description: |
+        Returns days in a range, ordered by (`subjectId`, `day`), the order of the
+        key. `platform` selects through the subject; no parameter reads inside
+        `values`. Paging is by cursor (docs/http-api-design.md, cursor paging).
+        Authorization: View Ledger Entries (Workflow Management / Ledgers) in the
+        session organization.
+        The plan windows this read (docs/analytics-history-contract.md, "The plan
+        window"): it answers no row dated before `historyWindow.earliestShown`,
+        whatever `since` asked for, and `historyWindow` says what happened.
+      parameters:
+        - $ref: "#/components/parameters/subjectId"
+        - $ref: "#/components/parameters/platform"
+        - $ref: "#/components/parameters/since"
+        - $ref: "#/components/parameters/until"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: A page of daily rows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MetricDailyPage"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: Write daily figures
+      operationId: upsertMetricDaily
+      description: |
+        Upserts each row by (`subjectId`, `day`), merging by figure and by top list:
+        a key the row carries is set, others are kept, and a row with an older `readAt`
+        than the stored one only adds keys the stored row lacks. A key the catalog does
+        not list for the subject's platform and kind, at scope `account`, answers 400,
+        as does a `topLists` key that is not a `topList` figure or a `values` key that
+        is not a `number` figure; a subject that is not the organization's answers 404. The
+        400 names each refused key, the document it sat in and why. All rows are written or
+        none; a row named twice in one batch answers 400. Authorization: a live
+        member of the session organization, the rule of the ledger writes these
+        replace.
+      parameters:
+        - $ref: "#/components/parameters/currentOrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MetricDailyRowsPayload"
+      responses:
+        "200":
+          description: The stored rows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MetricDailyRows"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/400"
+    MeshkitError401:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError401"
+    403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/403"
+    404:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
+    MeshkitError429:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
+    500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/500"
+
+  parameters:
+    subjectId:
+      name: subjectId
+      in: query
+      required: false
+      description: >-
+        Only rows of these subjects (repeatable).
+      schema:
+        type: array
+        maxItems: 200
+        items:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+    platform:
+      name: platform
+      in: query
+      required: false
+      description: >-
+        Only rows of subjects on this platform.
+      schema:
+        $ref: "../platform/api.yml#/components/schemas/Platform"
+        x-go-type: "platformv1beta3.Platform"
+        x-go-type-import:
+          path: github.com/meshery/schemas/models/v1beta3/platform
+          name: platformv1beta3
+    since:
+      name: since
+      in: query
+      required: false
+      description: >-
+        Only rows on or after this day (inclusive).
+      schema:
+        type: string
+        format: date
+    until:
+      name: until
+      in: query
+      required: false
+      description: >-
+        Only rows on or before this day (inclusive).
+      schema:
+        type: string
+        format: date
+    cursor:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/cursor"
+    limit:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/limit"
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
+
+  schemas:
+    MetricDaily:
+      $ref: "./metric_daily.yaml"
+
+    MetricDailyPayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        One subject's day to write, upserted by (`subjectId`, `day`).
+      required:
+        - subjectId
+        - day
+        - values
+        - source
+        - readAt
+      properties:
+        subjectId:
+          $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+          description: >-
+            The measured subject (`metric_subjects.id`).
+          x-go-name: SubjectID
+          x-oapi-codegen-extra-tags:
+            db: subject_id
+        day:
+          type: string
+          format: date
+          x-go-type: core.Date
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          description: >-
+            The platform's reporting day the figures are of.
+          x-oapi-codegen-extra-tags:
+            db: day
+        values:
+          type: object
+          x-go-type-skip-optional-pointer: true
+          maxProperties: 100
+          additionalProperties:
+            type: number
+            format: double
+          x-go-type: core.Map
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          description: >-
+            The figures, keyed by the catalog's `key` for the subject's platform and
+            kind. A figure that was not reported is absent, never zero. `values` is a
+            reserved word in SQL: quote the column.
+          x-oapi-codegen-extra-tags:
+            db: values
+        topLists:
+          type: object
+          maxProperties: 10
+          x-go-type-skip-optional-pointer: true
+          x-go-type: core.Map
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          additionalProperties:
+            $ref: ../metric_definition/api.yml#/components/schemas/MetricTopList
+          description: >-
+            The day's ranked lists, keyed by the catalog's `key` of a `topList`
+            figure. A list that was not reported is absent.
+          x-oapi-codegen-extra-tags:
+            db: top_lists
+            json: "topLists,omitempty"
+        source:
+          $ref: ../metric_definition/api.yml#/components/schemas/MetricSource
+          x-go-type: "metric_definitionv1beta3.MetricSource"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/metric_definition
+            name: metric_definitionv1beta3
+          description: >-
+            How the figures were obtained.
+          x-oapi-codegen-extra-tags:
+            db: source
+        collector:
+          $ref: ../metric_definition/api.yml#/components/schemas/MetricCollector
+          x-go-type: "metric_definitionv1beta3.MetricCollector"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/metric_definition
+            name: metric_definitionv1beta3
+          description: >-
+            Where the collector ran.
+          x-oapi-codegen-extra-tags:
+            db: collector
+            json: "collector,omitempty"
+        readAt:
+          $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+          description: >-
+            When the figures were read from the platform or the export. Of two writes to
+            one row, the later `readAt` wins a key both carry.
+          x-oapi-codegen-extra-tags:
+            db: read_at
+        runId:
+          type: string
+          maxLength: 255
+          description: >-
+            The collection run that wrote the row (the run record's `runId`); omitted
+            when none.
+          x-id-format: external
+          x-go-name: RunID
+          x-oapi-codegen-extra-tags:
+            db: run_id
+            json: "runId,omitempty"
+
+    MetricDailyRowsPayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        Days to write in one request.
+      required:
+        - metricDaily
+      properties:
+        metricDaily:
+          type: array
+          description: The rows.
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/MetricDailyPayload"
+            x-go-type: MetricDailyPayload
+
+    MetricDailyRows:
+      type: object
+      additionalProperties: false
+      description: >-
+        The stored days.
+      required:
+        - metricDaily
+      properties:
+        metricDaily:
+          type: array
+          description: The rows.
+          minItems: 0
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/MetricDaily"
+            x-go-type: MetricDaily
+
+    MetricDailyPage:
+      type: object
+      description: One cursor page of daily rows.
+      additionalProperties: false
+      required:
+        - metricDaily
+        - nextCursor
+        - historyWindow
+      properties:
+        metricDaily:
+          type: array
+          description: The rows on this page, in the order the operation states.
+          items:
+            $ref: "#/components/schemas/MetricDaily"
+            x-go-type: MetricDaily
+        historyWindow:
+          $ref: ../metric_definition/api.yml#/components/schemas/HistoryWindow
+          x-go-type: "metric_definitionv1beta3.HistoryWindow"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/metric_definition
+            name: metric_definitionv1beta3
+          description: >-
+            What the organization's plan let this read show; the answer carries no row
+            dated before `historyWindow.earliestShown`.
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: Send it back as `cursor`, with the same filters, for the next page; null on the last page.

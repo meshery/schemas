@@ -323,7 +323,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Share a resource */
+        /**
+         * Share a resource
+         * @description Grants access to the actors listed in grantAccess, revokes access from the actors listed in revokeAccess, and optionally notifies the affected actors. Both lists are carried on a single request so a caller can grant and revoke in the same call.
+         *
+         *     This one operation spans multiple resource types (design, filter, view), chosen at call time by resourceType, so the generated RTK Query client cannot auto-invalidate the affected resource's list cache the way a single-resource-type operation would: RTK Query cache tags are static per operation, derived from this operation's own OpenAPI tag, not from a runtime path parameter. A caller of the generated mutation must invalidate or refetch the relevant resource list itself after a successful share.
+         */
         post: operations["handleResourceShare"];
         delete?: never;
         options?: never;
@@ -557,6 +562,11 @@ export interface components {
                          * @description SQL null Timestamp to handle null values of time.
                          */
                         deleted_at?: string;
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        organizationId?: string;
                         /** @description Associated environments for this connection */
                         environments?: {
                             /**
@@ -1757,8 +1767,8 @@ export interface components {
             catalogData?: {
                 /** @description Tracks the specific content version that has been made available in the Catalog. */
                 publishedVersion?: string;
-                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                class?: string & ("official" | "verified" | "reference architecture");
+                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                contentClass?: string & ("official" | "verified" | "community");
                 /**
                  * Model
                  * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -1768,12 +1778,12 @@ export interface components {
                  * Caveats and Considerations
                  * @description Specific stipulations to consider and known behaviors to be aware of when using this design.
                  */
-                pattern_caveats: string;
+                patternCaveats: string;
                 /**
                  * Description
                  * @description Purpose of the design along with its intended and unintended uses.
                  */
-                pattern_info: string;
+                patternInfo: string;
                 /**
                  * Type
                  * @description Categorization of the type of design or operational flow depicted in this design.
@@ -1782,12 +1792,19 @@ export interface components {
                  */
                 type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                 /** @description Contains reference to the dark and light mode snapshots of the design. */
-                snapshotURL?: string[];
+                imageURL?: string[];
             };
             /** Format: date-time */
             created_at?: string;
             /** Format: uuid */
             user_id?: string;
+            /**
+             * Format: uuid
+             * @description The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.
+             */
+            readonly organizationId?: string;
+            /** @description Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it. */
+            readonly canEdit?: boolean;
             location?: {
                 [key: string]: string;
             };
@@ -1975,6 +1992,11 @@ export interface components {
                              * @description SQL null Timestamp to handle null values of time.
                              */
                             deleted_at?: string;
+                            /**
+                             * Format: uuid
+                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             */
+                            organizationId?: string;
                             /** @description Associated environments for this connection */
                             environments?: {
                                 /**
@@ -3184,8 +3206,8 @@ export interface components {
                 catalogData?: {
                     /** @description Tracks the specific content version that has been made available in the Catalog. */
                     publishedVersion?: string;
-                    /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                    class?: string & ("official" | "verified" | "reference architecture");
+                    /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                    contentClass?: string & ("official" | "verified" | "community");
                     /**
                      * Model
                      * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -3195,12 +3217,12 @@ export interface components {
                      * Caveats and Considerations
                      * @description Specific stipulations to consider and known behaviors to be aware of when using this design.
                      */
-                    pattern_caveats: string;
+                    patternCaveats: string;
                     /**
                      * Description
                      * @description Purpose of the design along with its intended and unintended uses.
                      */
-                    pattern_info: string;
+                    patternInfo: string;
                     /**
                      * Type
                      * @description Categorization of the type of design or operational flow depicted in this design.
@@ -3209,12 +3231,19 @@ export interface components {
                      */
                     type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                     /** @description Contains reference to the dark and light mode snapshots of the design. */
-                    snapshotURL?: string[];
+                    imageURL?: string[];
                 };
                 /** Format: date-time */
                 created_at?: string;
                 /** Format: uuid */
                 user_id?: string;
+                /**
+                 * Format: uuid
+                 * @description The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.
+                 */
+                readonly organizationId?: string;
+                /** @description Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it. */
+                readonly canEdit?: boolean;
                 location?: {
                     [key: string]: string;
                 };
@@ -3402,6 +3431,11 @@ export interface components {
                                  * @description SQL null Timestamp to handle null values of time.
                                  */
                                 deleted_at?: string;
+                                /**
+                                 * Format: uuid
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                 */
+                                organizationId?: string;
                                 /** @description Associated environments for this connection */
                                 environments?: {
                                     /**
@@ -4620,8 +4654,8 @@ export interface components {
                 catalogData?: {
                     /** @description Tracks the specific content version that has been made available in the Catalog. */
                     publishedVersion?: string;
-                    /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                    class?: string & ("official" | "verified" | "reference architecture");
+                    /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                    contentClass?: string & ("official" | "verified" | "community");
                     /**
                      * Model
                      * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -4631,12 +4665,12 @@ export interface components {
                      * Caveats and Considerations
                      * @description Specific stipulations to consider and known behaviors to be aware of when using this design.
                      */
-                    pattern_caveats: string;
+                    patternCaveats: string;
                     /**
                      * Description
                      * @description Purpose of the design along with its intended and unintended uses.
                      */
-                    pattern_info: string;
+                    patternInfo: string;
                     /**
                      * Type
                      * @description Categorization of the type of design or operational flow depicted in this design.
@@ -4645,12 +4679,19 @@ export interface components {
                      */
                     type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                     /** @description Contains reference to the dark and light mode snapshots of the design. */
-                    snapshotURL?: string[];
+                    imageURL?: string[];
                 };
                 /** Format: date-time */
                 created_at?: string;
                 /** Format: uuid */
                 user_id?: string;
+                /**
+                 * Format: uuid
+                 * @description The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.
+                 */
+                readonly organizationId?: string;
+                /** @description Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it. */
+                readonly canEdit?: boolean;
                 location?: {
                     [key: string]: string;
                 };
@@ -4838,6 +4879,11 @@ export interface components {
                                  * @description SQL null Timestamp to handle null values of time.
                                  */
                                 deleted_at?: string;
+                                /**
+                                 * Format: uuid
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                 */
+                                organizationId?: string;
                                 /** @description Associated environments for this connection */
                                 environments?: {
                                     /**
@@ -4984,17 +5030,17 @@ export interface components {
                                  * @description Indicates whether the model and its entities should be treated as deployable entities or as logical representations.
                                  * @default false
                                  */
-                                isAnnotation: boolean;
+                                isAnnotation?: boolean;
                                 /**
                                  * @description Primary color associated with the model.
                                  * @default #00b39f
                                  */
-                                primaryColor: string;
+                                primaryColor?: string;
                                 /**
                                  * @description Secondary color associated with the model.
                                  * @default #00D3A9
                                  */
-                                secondaryColor: string;
+                                secondaryColor?: string;
                                 /**
                                  * @description SVG representation of the model in white color.
                                  * @default <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.405 8.732v6.57l5.694-3.297-5.694-3.273Zm0 7.942v6.602l5.747-3.285-5.747-3.317Z" fill="#fff"/><path d="M15.586 15.256v-6.47l-5.622 3.225 5.622 3.245ZM4.307 23.252a13.809 13.809 0 0 0 4.362 4.39v-6.914l-4.362 2.524Zm11.279-.008v-6.52L9.95 19.985l5.636 3.258Z" fill="#fff" fill-opacity=".8"/><path d="m9.49 27.23 5.707-3.263-5.707-3.3v6.563Z" fill="#fff"/><path d="M22.54 27.265v-6.553l-5.699 3.259 5.7 3.294Zm5.58-4.773a13.697 13.697 0 0 0 1.612-5.895l-5.934 3.397 4.323 2.498Z" fill="#fff" fill-opacity=".8"/><path d="m23.362 19.298 5.728-3.276-5.728-3.291v6.567Z" fill="#fff"/><path d="M22.541 11.315V4.8l-5.673 3.253 5.673 3.262Zm0 7.955v-6.574l-5.685 3.292 5.685 3.281Z" fill="#fff" fill-opacity=".8"/><path d="M9.49 12.684v6.622l5.728-3.316-5.728-3.306Z" fill="#fff"/><path d="M15.586 2.25a13.69 13.69 0 0 0-6.037 1.595l6.037 3.463V2.25Z" fill="#fff" fill-opacity=".8"/><path d="M9.49 4.756v6.583l5.732-3.288L9.49 4.756Z" fill="#fff"/><path d="M8.669 4.356a13.83 13.83 0 0 0-4.362 4.39l4.362 2.518V4.356Z" fill="#fff" fill-opacity=".8"/><path d="M22.504 3.88a13.695 13.695 0 0 0-6.099-1.63v5.123l6.1-3.493ZM2.25 16.483c.071 2.12.634 4.196 1.644 6.062l4.418-2.559-6.062-3.503Zm1.644-7.028a13.68 13.68 0 0 0-1.644 6.036l6.068-3.482-4.424-2.554Z" fill="#fff"/><path d="M9.539 28.147a13.673 13.673 0 0 0 6.047 1.603v-5.062L9.54 28.147Z" fill="#fff" fill-opacity=".8"/><path d="M27.697 8.768a13.83 13.83 0 0 0-4.335-4.383v6.889l4.335-2.506ZM23.362 27.62a13.851 13.851 0 0 0 4.351-4.417l-4.351-2.514v6.93Z" fill="#fff"/><path d="M29.75 15.452a13.659 13.659 0 0 0-1.63-5.979l-4.381 2.53 6.011 3.45Z" fill="#fff" fill-opacity=".8"/><path d="M16.405 29.75a13.673 13.673 0 0 0 6.036-1.595l-6.036-3.498v5.093Z" fill="#fff"/><path d="M8.669 19.247v-6.494L3.03 15.986l5.639 3.261Z" fill="#fff" fill-opacity=".8"/></svg>
@@ -5209,7 +5255,7 @@ export interface components {
                              * @default no
                              * @enum {string}
                              */
-                            ghost: "yes" | "no";
+                            ghost?: "yes" | "no";
                             /** @description The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
                             "active-bg-color"?: string;
                             /** @description The opacity of the active background indicator. Selector needs to be *core*. */
@@ -5362,7 +5408,7 @@ export interface components {
                          *       }
                          *     ]
                          */
-                        capabilities: {
+                        capabilities?: {
                             /**
                              * @description Specifies the version of the schema to which the capability definition conforms.
                              * @example [
@@ -5411,7 +5457,7 @@ export interface components {
                          * @default enabled
                          * @enum {string}
                          */
-                        status: "ignored" | "enabled" | "duplicate" | "resolved" | "open";
+                        status?: "ignored" | "enabled" | "duplicate" | "resolved" | "open";
                         /** @description Metadata contains additional information associated with the component. */
                         metadata: {
                             /** @description Genealogy represents the various representational states of the component. */
@@ -6058,7 +6104,7 @@ export interface components {
              * @description Provide a name for your design. This name will help you identify the design later. You can also change the name of your design after importing it.
              * @default Untitled Design
              */
-            name: string;
+            name?: string;
         } | {
             /**
              * Format: uri
@@ -6069,7 +6115,7 @@ export interface components {
              * @description Provide a name for your design. This name will help you identify the design later. You can also change the name of your design after importing it.
              * @default Untitled Design
              */
-            name: string;
+            name?: string;
         };
         /**
          * File Import
@@ -6087,7 +6133,7 @@ export interface components {
              * @description Provide a name for your design. This name will help you identify the design later. You can also change the name of your design after importing it.
              * @default Untitled Design
              */
-            name: string;
+            name?: string;
         };
         /**
          * URL Import
@@ -6103,7 +6149,7 @@ export interface components {
              * @description Provide a name for your design. This name will help you identify the design later. You can also change the name of your design after importing it.
              * @default Untitled Design
              */
-            name: string;
+            name?: string;
         };
         /** @description Design-level preferences */
         DesignPreferences: {
@@ -6121,8 +6167,8 @@ export interface components {
                 catalogData?: {
                     /** @description Tracks the specific content version that has been made available in the Catalog. */
                     publishedVersion?: string;
-                    /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                    class?: string & ("official" | "verified" | "reference architecture");
+                    /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                    contentClass?: string & ("official" | "verified" | "community");
                     /**
                      * Model
                      * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -6132,12 +6178,12 @@ export interface components {
                      * Caveats and Considerations
                      * @description Specific stipulations to consider and known behaviors to be aware of when using this design.
                      */
-                    pattern_caveats: string;
+                    patternCaveats: string;
                     /**
                      * Description
                      * @description Purpose of the design along with its intended and unintended uses.
                      */
-                    pattern_info: string;
+                    patternInfo: string;
                     /**
                      * Type
                      * @description Categorization of the type of design or operational flow depicted in this design.
@@ -6146,12 +6192,19 @@ export interface components {
                      */
                     type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                     /** @description Contains reference to the dark and light mode snapshots of the design. */
-                    snapshotURL?: string[];
+                    imageURL?: string[];
                 };
                 /** Format: date-time */
                 created_at?: string;
                 /** Format: uuid */
                 user_id?: string;
+                /**
+                 * Format: uuid
+                 * @description The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.
+                 */
+                readonly organizationId?: string;
+                /** @description Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it. */
+                readonly canEdit?: boolean;
                 location?: {
                     [key: string]: string;
                 };
@@ -6339,6 +6392,11 @@ export interface components {
                                  * @description SQL null Timestamp to handle null values of time.
                                  */
                                 deleted_at?: string;
+                                /**
+                                 * Format: uuid
+                                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                 */
+                                organizationId?: string;
                                 /** @description Associated environments for this connection */
                                 environments?: {
                                     /**
@@ -7571,6 +7629,51 @@ export interface components {
         MesheryFilter: {
             [key: string]: unknown;
         };
+        /** @description One grant or revoke target in a ResourceAccessMappingPayload. */
+        Actor: {
+            /**
+             * Format: uuid
+             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+             */
+            actorId: string;
+            /**
+             * @description Kind of actor, user or team. This version is superseded; v1beta3 design types the value.
+             * @example user
+             */
+            actorType: string;
+        };
+        /** @description Request body for POST /api/resource/{resourceType}/share/{resourceId}. Send all three fields. This version is superseded; v1beta3 design declares this request. */
+        ResourceAccessMappingPayload: {
+            /** @description Actors to grant access to. May be empty. */
+            grantAccess: {
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                actorId: string;
+                /**
+                 * @description Kind of actor, user or team. This version is superseded; v1beta3 design types the value.
+                 * @example user
+                 */
+                actorType: string;
+            }[];
+            /** @description Actors to revoke access from. May be empty. */
+            revokeAccess: {
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                actorId: string;
+                /**
+                 * @description Kind of actor, user or team. This version is superseded; v1beta3 design types the value.
+                 * @example user
+                 */
+                actorType: string;
+            }[];
+            /** @description Whether to notify the affected actors of the change. */
+            notifyUsers: boolean;
+        };
+        /** @description Response body for POST /api/resource/{resourceType}/share/{resourceId}. This version is superseded and leaves the body untyped; v1beta3 design declares the access records the server answers with. */
         ResourceAccessMapping: {
             [key: string]: unknown;
         };
@@ -7641,7 +7744,34 @@ export interface components {
         resourceSharePayload: {
             content: {
                 "application/json": {
-                    [key: string]: unknown;
+                    /** @description Actors to grant access to. May be empty. */
+                    grantAccess: {
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        actorId: string;
+                        /**
+                         * @description Kind of actor, user or team. This version is superseded; v1beta3 design types the value.
+                         * @example user
+                         */
+                        actorType: string;
+                    }[];
+                    /** @description Actors to revoke access from. May be empty. */
+                    revokeAccess: {
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        actorId: string;
+                        /**
+                         * @description Kind of actor, user or team. This version is superseded; v1beta3 design types the value.
+                         * @example user
+                         */
+                        actorType: string;
+                    }[];
+                    /** @description Whether to notify the affected actors of the change. */
+                    notifyUsers: boolean;
                 };
             };
         };
@@ -7692,8 +7822,8 @@ export interface operations {
                             catalogData?: {
                                 /** @description Tracks the specific content version that has been made available in the Catalog. */
                                 publishedVersion?: string;
-                                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                                class?: string & ("official" | "verified" | "reference architecture");
+                                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                                contentClass?: string & ("official" | "verified" | "community");
                                 /**
                                  * Model
                                  * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -7703,12 +7833,12 @@ export interface operations {
                                  * Caveats and Considerations
                                  * @description Specific stipulations to consider and known behaviors to be aware of when using this design.
                                  */
-                                pattern_caveats: string;
+                                patternCaveats: string;
                                 /**
                                  * Description
                                  * @description Purpose of the design along with its intended and unintended uses.
                                  */
-                                pattern_info: string;
+                                patternInfo: string;
                                 /**
                                  * Type
                                  * @description Categorization of the type of design or operational flow depicted in this design.
@@ -7717,12 +7847,19 @@ export interface operations {
                                  */
                                 type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                                 /** @description Contains reference to the dark and light mode snapshots of the design. */
-                                snapshotURL?: string[];
+                                imageURL?: string[];
                             };
                             /** Format: date-time */
                             created_at?: string;
                             /** Format: uuid */
                             user_id?: string;
+                            /**
+                             * Format: uuid
+                             * @description The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.
+                             */
+                            readonly organizationId?: string;
+                            /** @description Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it. */
+                            readonly canEdit?: boolean;
                             location?: {
                                 [key: string]: string;
                             };
@@ -7910,6 +8047,11 @@ export interface operations {
                                              * @description SQL null Timestamp to handle null values of time.
                                              */
                                             deleted_at?: string;
+                                            /**
+                                             * Format: uuid
+                                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                             */
+                                            organizationId?: string;
                                             /** @description Associated environments for this connection */
                                             environments?: {
                                                 /**
@@ -9152,8 +9294,8 @@ export interface operations {
                         catalogData?: {
                             /** @description Tracks the specific content version that has been made available in the Catalog. */
                             publishedVersion?: string;
-                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                            class?: string & ("official" | "verified" | "reference architecture");
+                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                            contentClass?: string & ("official" | "verified" | "community");
                             /**
                              * Model
                              * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -9163,12 +9305,12 @@ export interface operations {
                              * Caveats and Considerations
                              * @description Specific stipulations to consider and known behaviors to be aware of when using this design.
                              */
-                            pattern_caveats: string;
+                            patternCaveats: string;
                             /**
                              * Description
                              * @description Purpose of the design along with its intended and unintended uses.
                              */
-                            pattern_info: string;
+                            patternInfo: string;
                             /**
                              * Type
                              * @description Categorization of the type of design or operational flow depicted in this design.
@@ -9177,12 +9319,19 @@ export interface operations {
                              */
                             type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                             /** @description Contains reference to the dark and light mode snapshots of the design. */
-                            snapshotURL?: string[];
+                            imageURL?: string[];
                         };
                         /** Format: date-time */
                         created_at?: string;
                         /** Format: uuid */
                         user_id?: string;
+                        /**
+                         * Format: uuid
+                         * @description The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.
+                         */
+                        readonly organizationId?: string;
+                        /** @description Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it. */
+                        readonly canEdit?: boolean;
                         location?: {
                             [key: string]: string;
                         };
@@ -9370,6 +9519,11 @@ export interface operations {
                                          * @description SQL null Timestamp to handle null values of time.
                                          */
                                         deleted_at?: string;
+                                        /**
+                                         * Format: uuid
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                         */
+                                        organizationId?: string;
                                         /** @description Associated environments for this connection */
                                         environments?: {
                                             /**
@@ -10590,8 +10744,8 @@ export interface operations {
                         catalogData?: {
                             /** @description Tracks the specific content version that has been made available in the Catalog. */
                             publishedVersion?: string;
-                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                            class?: string & ("official" | "verified" | "reference architecture");
+                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                            contentClass?: string & ("official" | "verified" | "community");
                             /**
                              * Model
                              * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -10601,12 +10755,12 @@ export interface operations {
                              * Caveats and Considerations
                              * @description Specific stipulations to consider and known behaviors to be aware of when using this design.
                              */
-                            pattern_caveats: string;
+                            patternCaveats: string;
                             /**
                              * Description
                              * @description Purpose of the design along with its intended and unintended uses.
                              */
-                            pattern_info: string;
+                            patternInfo: string;
                             /**
                              * Type
                              * @description Categorization of the type of design or operational flow depicted in this design.
@@ -10615,12 +10769,19 @@ export interface operations {
                              */
                             type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                             /** @description Contains reference to the dark and light mode snapshots of the design. */
-                            snapshotURL?: string[];
+                            imageURL?: string[];
                         };
                         /** Format: date-time */
                         created_at?: string;
                         /** Format: uuid */
                         user_id?: string;
+                        /**
+                         * Format: uuid
+                         * @description The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.
+                         */
+                        readonly organizationId?: string;
+                        /** @description Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it. */
+                        readonly canEdit?: boolean;
                         location?: {
                             [key: string]: string;
                         };
@@ -10808,6 +10969,11 @@ export interface operations {
                                          * @description SQL null Timestamp to handle null values of time.
                                          */
                                         deleted_at?: string;
+                                        /**
+                                         * Format: uuid
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                         */
+                                        organizationId?: string;
                                         /** @description Associated environments for this connection */
                                         environments?: {
                                             /**
@@ -12304,8 +12470,8 @@ export interface operations {
                         catalogData?: {
                             /** @description Tracks the specific content version that has been made available in the Catalog. */
                             publishedVersion?: string;
-                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                            class?: string & ("official" | "verified" | "reference architecture");
+                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                            contentClass?: string & ("official" | "verified" | "community");
                             /**
                              * Model
                              * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -12315,12 +12481,12 @@ export interface operations {
                              * Caveats and Considerations
                              * @description Specific stipulations to consider and known behaviors to be aware of when using this design.
                              */
-                            pattern_caveats: string;
+                            patternCaveats: string;
                             /**
                              * Description
                              * @description Purpose of the design along with its intended and unintended uses.
                              */
-                            pattern_info: string;
+                            patternInfo: string;
                             /**
                              * Type
                              * @description Categorization of the type of design or operational flow depicted in this design.
@@ -12329,12 +12495,19 @@ export interface operations {
                              */
                             type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                             /** @description Contains reference to the dark and light mode snapshots of the design. */
-                            snapshotURL?: string[];
+                            imageURL?: string[];
                         };
                         /** Format: date-time */
                         created_at?: string;
                         /** Format: uuid */
                         user_id?: string;
+                        /**
+                         * Format: uuid
+                         * @description The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.
+                         */
+                        readonly organizationId?: string;
+                        /** @description Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it. */
+                        readonly canEdit?: boolean;
                         location?: {
                             [key: string]: string;
                         };
@@ -12522,6 +12695,11 @@ export interface operations {
                                          * @description SQL null Timestamp to handle null values of time.
                                          */
                                         deleted_at?: string;
+                                        /**
+                                         * Format: uuid
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                         */
+                                        organizationId?: string;
                                         /** @description Associated environments for this connection */
                                         environments?: {
                                             /**
@@ -13825,8 +14003,8 @@ export interface operations {
                         catalogData?: {
                             /** @description Tracks the specific content version that has been made available in the Catalog. */
                             publishedVersion?: string;
-                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                            class?: string & ("official" | "verified" | "reference architecture");
+                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                            contentClass?: string & ("official" | "verified" | "community");
                             /**
                              * Model
                              * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -13836,12 +14014,12 @@ export interface operations {
                              * Caveats and Considerations
                              * @description Specific stipulations to consider and known behaviors to be aware of when using this design.
                              */
-                            pattern_caveats: string;
+                            patternCaveats: string;
                             /**
                              * Description
                              * @description Purpose of the design along with its intended and unintended uses.
                              */
-                            pattern_info: string;
+                            patternInfo: string;
                             /**
                              * Type
                              * @description Categorization of the type of design or operational flow depicted in this design.
@@ -13850,12 +14028,19 @@ export interface operations {
                              */
                             type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                             /** @description Contains reference to the dark and light mode snapshots of the design. */
-                            snapshotURL?: string[];
+                            imageURL?: string[];
                         };
                         /** Format: date-time */
                         created_at?: string;
                         /** Format: uuid */
                         user_id?: string;
+                        /**
+                         * Format: uuid
+                         * @description The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.
+                         */
+                        readonly organizationId?: string;
+                        /** @description Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it. */
+                        readonly canEdit?: boolean;
                         location?: {
                             [key: string]: string;
                         };
@@ -14043,6 +14228,11 @@ export interface operations {
                                          * @description SQL null Timestamp to handle null values of time.
                                          */
                                         deleted_at?: string;
+                                        /**
+                                         * Format: uuid
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                         */
+                                        organizationId?: string;
                                         /** @description Associated environments for this connection */
                                         environments?: {
                                             /**
@@ -15443,8 +15633,8 @@ export interface operations {
                         catalogData?: {
                             /** @description Tracks the specific content version that has been made available in the Catalog. */
                             publishedVersion?: string;
-                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                            class?: string & ("official" | "verified" | "reference architecture");
+                            /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                            contentClass?: string & ("official" | "verified" | "community");
                             /**
                              * Model
                              * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -15454,12 +15644,12 @@ export interface operations {
                              * Caveats and Considerations
                              * @description Specific stipulations to consider and known behaviors to be aware of when using this design.
                              */
-                            pattern_caveats: string;
+                            patternCaveats: string;
                             /**
                              * Description
                              * @description Purpose of the design along with its intended and unintended uses.
                              */
-                            pattern_info: string;
+                            patternInfo: string;
                             /**
                              * Type
                              * @description Categorization of the type of design or operational flow depicted in this design.
@@ -15468,12 +15658,19 @@ export interface operations {
                              */
                             type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                             /** @description Contains reference to the dark and light mode snapshots of the design. */
-                            snapshotURL?: string[];
+                            imageURL?: string[];
                         };
                         /** Format: date-time */
                         created_at?: string;
                         /** Format: uuid */
                         user_id?: string;
+                        /**
+                         * Format: uuid
+                         * @description The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.
+                         */
+                        readonly organizationId?: string;
+                        /** @description Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it. */
+                        readonly canEdit?: boolean;
                         location?: {
                             [key: string]: string;
                         };
@@ -15661,6 +15858,11 @@ export interface operations {
                                          * @description SQL null Timestamp to handle null values of time.
                                          */
                                         deleted_at?: string;
+                                        /**
+                                         * Format: uuid
+                                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                         */
+                                        organizationId?: string;
                                         /** @description Associated environments for this connection */
                                         environments?: {
                                             /**
@@ -16933,8 +17135,8 @@ export interface operations {
                             catalogData?: {
                                 /** @description Tracks the specific content version that has been made available in the Catalog. */
                                 publishedVersion?: string;
-                                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
-                                class?: string & ("official" | "verified" | "reference architecture");
+                                /** @description Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
+                                contentClass?: string & ("official" | "verified" | "community");
                                 /**
                                  * Model
                                  * @description One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential.
@@ -16944,12 +17146,12 @@ export interface operations {
                                  * Caveats and Considerations
                                  * @description Specific stipulations to consider and known behaviors to be aware of when using this design.
                                  */
-                                pattern_caveats: string;
+                                patternCaveats: string;
                                 /**
                                  * Description
                                  * @description Purpose of the design along with its intended and unintended uses.
                                  */
-                                pattern_info: string;
+                                patternInfo: string;
                                 /**
                                  * Type
                                  * @description Categorization of the type of design or operational flow depicted in this design.
@@ -16958,12 +17160,19 @@ export interface operations {
                                  */
                                 type: "Deployment" | "Observability" | "Resiliency" | "Scaling" | "Security" | "Traffic-management" | "Troubleshooting" | "Workloads";
                                 /** @description Contains reference to the dark and light mode snapshots of the design. */
-                                snapshotURL?: string[];
+                                imageURL?: string[];
                             };
                             /** Format: date-time */
                             created_at?: string;
                             /** Format: uuid */
                             user_id?: string;
+                            /**
+                             * Format: uuid
+                             * @description The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.
+                             */
+                            readonly organizationId?: string;
+                            /** @description Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it. */
+                            readonly canEdit?: boolean;
                             location?: {
                                 [key: string]: string;
                             };
@@ -17151,6 +17360,11 @@ export interface operations {
                                              * @description SQL null Timestamp to handle null values of time.
                                              */
                                             deleted_at?: string;
+                                            /**
+                                             * Format: uuid
+                                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                                             */
+                                            organizationId?: string;
                                             /** @description Associated environments for this connection */
                                             environments?: {
                                                 /**
@@ -18844,7 +19058,34 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    [key: string]: unknown;
+                    /** @description Actors to grant access to. May be empty. */
+                    grantAccess: {
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        actorId: string;
+                        /**
+                         * @description Kind of actor, user or team. This version is superseded; v1beta3 design types the value.
+                         * @example user
+                         */
+                        actorType: string;
+                    }[];
+                    /** @description Actors to revoke access from. May be empty. */
+                    revokeAccess: {
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        actorId: string;
+                        /**
+                         * @description Kind of actor, user or team. This version is superseded; v1beta3 design types the value.
+                         * @example user
+                         */
+                        actorType: string;
+                    }[];
+                    /** @description Whether to notify the affected actors of the change. */
+                    notifyUsers: boolean;
                 };
             };
         };
