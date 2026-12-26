@@ -64,7 +64,7 @@ one is committed. See [`docs/superseded-construct-consumer-verification.md`](doc
     architecture, workflows, or contracts change.
 - **Schema-aware changes**: run `make validate-schemas && make consumer-audit` before pushing.
 - **Sign off every commit** (`git commit -s`).
-- **No AI attribution** in commits, PR descriptions, comments, or code.
+- **No AI attribution** in commits, PR and issue descriptions, or comments. It is enforced for Claude Code sessions, local and cloud, by `.claude/hooks/no-ai-attribution.sh` and the `attribution` keys in `.claude/settings.json`. The hook checks only that text: files may mention or link to any vendor.
 
 Always run `make build`, `go test ./...`, and `npm run build` before committing schema changes. See [Common Mistakes](docs/schema-review-checklist.md#common-mistakes-to-avoid) and the [Checklist for Schema Changes](docs/schema-review-checklist.md#checklist-for-schema-changes) for the full pre-PR list.
 
