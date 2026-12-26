@@ -3640,9 +3640,11 @@ components:
         credential. The token never appears in the connection's `metadata`
         (see `LinkedInConnectionMetadata`) or in any other response. The
         credential's `type` is `linkedin-oauth`, a v1beta2
-        `ManagedCredentialType`, so the generic credential operations leave
-        it to this connection's own operations (see "Managed credentials" in
-        `docs/credential-contract.md`).
+        `ManagedCredentialType`, so the generic credential operations are to
+        leave it to this connection's own operations (see "Managed
+        credentials" in `docs/credential-contract.md`). Planned and not yet
+        served (layer5io/meshery-cloud#6856): Meshery Cloud does not refuse
+        `linkedin-oauth` on those operations yet.
       required:
         - accessToken
         - expiresAt

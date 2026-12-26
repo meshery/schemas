@@ -192,9 +192,16 @@ func TestLinkedInCredentialIsManaged(t *testing.T) {
 
 	connection := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta3/connection/api.yml"))
 	credential := mustLookup(t, connection, "components", "schemas", "LinkedInCredential")
-	wantType := "The credential's `type` is `" + linkedinCredentialType + "`, a v1beta2 `ManagedCredentialType`"
-	if got := flatDescription(credential); !strings.Contains(got, wantType) {
-		t.Errorf("LinkedInCredential must state %q; description is %q", wantType, got)
+	gotCredential := flatDescription(credential)
+	for _, want := range []string{
+		"The credential's `type` is `" + linkedinCredentialType + "`, a v1beta2 `ManagedCredentialType`",
+		// This description reaches the generated connection types, where the
+		// enum's own not-served sentence does not stand beside it.
+		"Planned and not yet served (layer5io/meshery-cloud#6856): Meshery Cloud does not refuse `" + linkedinCredentialType + "` on those operations yet.",
+	} {
+		if !strings.Contains(gotCredential, want) {
+			t.Errorf("LinkedInCredential must state %q; description is %q", want, gotCredential)
+		}
 	}
 
 	linkedinDoc := readDoc(t, filepath.Join(root, "docs/linkedin-connection-contract.md"))
