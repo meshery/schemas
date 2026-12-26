@@ -90,6 +90,10 @@ func (p *PatternFile) ConvertFrom(pattern conversion.Hub) error {
 	services := patternFile.Services
 
 	for _, service := range services {
+		if service == nil {
+			continue
+		}
+
 		// definition version
 		compDefVersion := service.Version
 		if compDefVersion == "" {
@@ -125,7 +129,7 @@ func (p *PatternFile) ConvertFrom(pattern conversion.Hub) error {
 }
 
 func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, service *v1alpha2.Service) error {
-	extensionsMetadata, err := utils.Cast[map[string]interface{}](service.Traits["meshmap"])
+	extensionsMetadata, err := castIfPresent[map[string]interface{}](service.Traits["meshmap"])
 	if err != nil {
 		return errors.Wrapf(err, "failed to extract meshmap traits for the design file")
 	}
