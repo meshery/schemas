@@ -1706,7 +1706,9 @@ paths:
         The call reads no other connection: a `connectionId` that is not the
         caller's own `youtube` connection of sub-type `oauth`, including a
         connection of another sub-type, answers `404`. A
-        `connectionId` that is not a UUID is refused with `400`. An
+        `connectionId` that is not a UUID is refused with `400`. A
+        `registered` placeholder from a connect address is not yet a sign-in
+        and answers `404` until `handleYouTubeCallback` stores one. An
         unauthenticated caller is refused with `401`. A guest (anonymous)
         session is refused with a MeshKit `403`.
       parameters:
@@ -1760,7 +1762,9 @@ paths:
         `disconnected` with `metadata.disconnectedReason` `consent-lapsed`: the person
         connects again. A `connectionId` that is not the caller's own
         `youtube` connection of sub-type `oauth`, or a profile that is not
-        linked to it, answers `404`. A body that is not valid, or a
+        linked to it, answers `404`, as does a `registered` placeholder from
+        a connect address, which holds no sign-in until
+        `handleYouTubeCallback` stores one. A body that is not valid, or a
         `connectionId` that is not a UUID, answers `400`. A guest session
         answers a MeshKit `403`. A rate limit answers `429`.
       parameters:
@@ -1823,9 +1827,10 @@ paths:
 
         The call reads no other connection: a `connectionId` that is not the
         caller's own `youtube` connection of sub-type `oauth` answers `404`.
-        A `connectionId` that is not a UUID is refused with `400`. An
-        unauthenticated caller is refused with `401`. A guest (anonymous)
-        session is refused with a MeshKit `403`.
+        A `connectionId` that is not a UUID is refused with `400`. A
+        `registered` placeholder from a connect address holds no sign-in to
+        revoke and answers `404`. An unauthenticated caller is refused with
+        `401`. A guest (anonymous) session is refused with a MeshKit `403`.
       parameters:
         - $ref: "#/components/parameters/connectionId"
       responses:

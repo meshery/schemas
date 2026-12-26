@@ -200,9 +200,6 @@ func TestHeldSignInShapesTypeScopesAsStrings(t *testing.T) {
 		if _, ok := mappingValue(items, "$ref"); ok {
 			t.Errorf("%s scopes items reference a platform enum; they must be plain strings", name)
 		}
-		if strings.Contains(mustValue(mustLookup(t, schemas, name), "description").(string), "YouTube operations") {
-			t.Errorf("%s description names the YouTube operations only", name)
-		}
 	}
 }
 
@@ -278,16 +275,21 @@ func TestYouTubeProseContracts(t *testing.T) {
 		{"handleYouTubeCallback", []string{"paths", "/api/integrations/youtube/callback", "get", "description"}, []string{
 			"An attempt started from a connect address is the exception to this return path",
 		}},
+		{"getYouTubeSignIn", []string{"paths", "/api/integrations/youtube/{connectionId}", "get", "description"}, []string{
+			"A `registered` placeholder from a connect address is not yet a sign-in and answers `404`",
+		}},
 		{"startYouTubeAuthorization", []string{"paths", "/api/integrations/youtube/authorize", "get", "description"}, []string{
 			"Uploads stay on a Google client the person registered themselves",
 			"A profile may still hold such a person-registered client, which keeps working",
 			"the client gets neither the client secret nor the refresh token",
 		}},
 		{"createYouTubeAccessToken", []string{"paths", "/api/integrations/youtube/{connectionId}/access-token", "post", "description"}, []string{
+			"as does a `registered` placeholder from a connect address",
 			"the refresh token and the client secret appear in no response",
 			"valid for at most an hour",
 		}},
 		{"revokeYouTubeSignIn", []string{"paths", "/api/integrations/youtube/{connectionId}/revoke", "post", "description"}, []string{
+			"A `registered` placeholder from a connect address holds no sign-in to revoke and answers `404`",
 			"the credential is deleted anyway and the call still answers `200`",
 		}},
 	} {

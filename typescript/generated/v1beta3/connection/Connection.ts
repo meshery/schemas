@@ -585,7 +585,7 @@ export interface paths {
          * Read a YouTube connection's state
          * @description Reads the state of the caller's own `youtube` connection of sub-type `oauth`: the channel it covers, the scopes Google granted, when the sign-in was granted and when the server last checked with Google that the consent still holds. It reads from what the account service holds and does not call Google; the answer carries no token of any kind. `status` is `disconnected` after `revokeYouTubeSignIn` and after a consent check finds the consent gone (`disconnectedReason` `consent-lapsed`), and the stored credential is deleted then. `disconnectedReason` is the connection's `metadata.disconnectedReason` (`HeldSignInConnectionMetadata`).
          *
-         *     The call reads no other connection: a `connectionId` that is not the caller's own `youtube` connection of sub-type `oauth`, including a connection of another sub-type, answers `404`. A `connectionId` that is not a UUID is refused with `400`. An unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`.
+         *     The call reads no other connection: a `connectionId` that is not the caller's own `youtube` connection of sub-type `oauth`, including a connection of another sub-type, answers `404`. A `connectionId` that is not a UUID is refused with `400`. A `registered` placeholder from a connect address is not yet a sign-in and answers `404` until `handleYouTubeCallback` stores one. An unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`.
          */
         get: operations["getYouTubeSignIn"];
         put?: never;
@@ -611,7 +611,7 @@ export interface paths {
          *
          *     `profileId` must name a live profile of the acting organization that is linked to this connection; the token is for that connection's channel. The caller must own the connection or be allowed to use it through the profile. Each call mints a new token, so the answer is marked `Cache-Control: no-store` and a client keeps the token in memory only until `expiresAt`.
          *
-         *     A connection that is `disconnected`, or whose consent Google reports gone, answers `409` (a MeshKit error) and sets the connection to `disconnected` with `metadata.disconnectedReason` `consent-lapsed`: the person connects again. A `connectionId` that is not the caller's own `youtube` connection of sub-type `oauth`, or a profile that is not linked to it, answers `404`. A body that is not valid, or a `connectionId` that is not a UUID, answers `400`. A guest session answers a MeshKit `403`. A rate limit answers `429`.
+         *     A connection that is `disconnected`, or whose consent Google reports gone, answers `409` (a MeshKit error) and sets the connection to `disconnected` with `metadata.disconnectedReason` `consent-lapsed`: the person connects again. A `connectionId` that is not the caller's own `youtube` connection of sub-type `oauth`, or a profile that is not linked to it, answers `404`, as does a `registered` placeholder from a connect address, which holds no sign-in until `handleYouTubeCallback` stores one. A body that is not valid, or a `connectionId` that is not a UUID, answers `400`. A guest session answers a MeshKit `403`. A rate limit answers `429`.
          */
         post: operations["createYouTubeAccessToken"];
         delete?: never;
@@ -633,7 +633,7 @@ export interface paths {
          * Revoke a YouTube connection
          * @description Ends the caller's own `youtube` connection of sub-type `oauth`: the server asks Google to revoke the grant, deletes the stored `youtube-oauth` credential, with its refresh token, and sets the connection's status to `disconnected` with `metadata.disconnectedReason` `revoked`, removes `metadata.scopes` and `metadata.consentCheckedAt` and keeps `metadata.accountId` and `metadata.accountName`. The connection and its links to profiles stay, so connecting again restores them. Removing the stored token does not wait on Google: when Google cannot be reached or refuses the revocation the credential is deleted anyway and the call still answers `200`. Revoking a connection that is already `disconnected` answers `200` and changes nothing. A person-registered Google client on a profile is not touched.
          *
-         *     The call reads no other connection: a `connectionId` that is not the caller's own `youtube` connection of sub-type `oauth` answers `404`. A `connectionId` that is not a UUID is refused with `400`. An unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`.
+         *     The call reads no other connection: a `connectionId` that is not the caller's own `youtube` connection of sub-type `oauth` answers `404`. A `connectionId` that is not a UUID is refused with `400`. A `registered` placeholder from a connect address holds no sign-in to revoke and answers `404`. An unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`.
          */
         post: operations["revokeYouTubeSignIn"];
         delete?: never;

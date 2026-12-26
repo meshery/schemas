@@ -69,6 +69,10 @@ client opens where the person is signed in to Google. See
 `registerConnection` refuses (`409`) any other registration naming `youtube`
 with sub-type `oauth`.
 
+The `registered` placeholder holds no sign-in yet, so `getYouTubeSignIn`,
+`createYouTubeAccessToken` and `revokeYouTubeSignIn` answer `404` for it until
+`handleYouTubeCallback` stores one.
+
 ## Disconnecting
 
 `revokeYouTubeSignIn` and a lapsed consent (found by a consent check or by a
