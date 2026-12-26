@@ -4,8 +4,8 @@
 content: fingerprinted values keyed by organization and row number, with
 conditional updates. The posting client is its consumer. This page records
 what `data` holds and who may write each key, the three ways an item changes
-(replace, merge, retract), what is deliberately not in the contract, and the
-approval rules.
+(replace, merge, retract), the thread fields, what is deliberately not in the
+contract, and the approval rules.
 
 ## The `data` blob
 
@@ -179,33 +179,84 @@ published stays published, and a posting run that read the item before the
 retraction may still publish it and record `date_promoted`. The caller reads
 the item afterwards to see which happened.
 
-## Not in the contract: per-item rules of engagement and threads
+## Threads
+
+An item may belong to a thread through three fields: `threadId` (the root
+item), `replyToId` (the item it answers directly) and `threadIndex` (its
+position, the root counting as 0). A client posts a reply or a split thread by
+sending them on `insertContentItem`. The posting run holds a reply until its
+parent has posted, so it needs them.
+
+- **Set at insert, fixed afterwards.** `updateContentItem` keeps them when they
+  are omitted or equal to the stored values and refuses any other value with a
+  `400`. `updateContentItemFields` and `retractContentItem` do not take them.
+  They are not part of the fingerprint and a change to them is not a content
+  edit.
+- **Checked on insert** against the organization's live items, in the same
+  transaction as the insert. `threadId` must name a live item that has no
+  `threadId` of its own. `replyToId` is optional when `threadId` is
+  given and never allowed without it. When given, it must name the root or a
+  live item of the same thread. When omitted, the item answers the root, so
+  the reader takes `threadId` as its parent. `threadIndex` is required exactly
+  when `threadId` is given and must exceed the position of the item it
+  answers: the one `replyToId` names, or the root (position 0) when
+  `replyToId` is omitted. An item of another organization, a deleted item and a
+  missing one all get the same `400`. A `threadIndex` another live item of the
+  thread already holds answers `409` with `code` `thread_index_taken`.
+- **`threadIndex` range.** 1 to 2147483647, so the value fits the 32-bit
+  integer column Cloud stores it in.
+- **Deleting a thread root freezes the thread.** Insert needs `threadId` to
+  name a live item, so once the root is deleted no new item can join the
+  thread. The replies already inserted stay live and keep naming the root.
+  This is intended: a deleted root has no link to reply under, and letting an
+  insert name a deleted item would drop the check that makes `threadId` refer
+  to something real. Meshery Cloud adds no exception for a deleted root.
+- **Deleting a parent** leaves the references of the items that name it as
+  they are. A reply whose parent was deleted before the posting run read the
+  parent's link cannot post: its readiness check needs that link, and no write
+  reparents a reply or restores a parent. It stays queued, unposted, and the
+  recovery is a person's: `retractContentItem` takes it out of the queue and
+  keeps it, `deleteContentItem` removes it, and a new insert under a live
+  parent replaces it. The posting client must treat such a reply as not ready
+  rather than posting it on its own.
+- **Turning threads on and off.** Cloud accepts and serves the thread fields
+  only once the posting run that waits for a parent's link is deployed. A
+  posting run that does not read threads would post a reply as a standalone
+  post, and the claim service grants exclusion, not readiness, so nothing else
+  keeps it away. Meshery Cloud therefore has an operator switch that
+  withholds threaded items: while it is on, `listContentItems` leaves out
+  every item that carries a `threadId` (from its rows and its `totalCount`)
+  and `getContentItem` answers `404` for one. Every other read that serves
+  content items as `listContentItems` answers them does the same: the Blowhorn
+  desktop activity read's `posts` view (`listBlowhornDesktopActivity`) and
+  the shell's `counts.posts` (`getBlowhornDesktopShell`). This holds for
+  every caller, because Cloud cannot tell the posting run's reads from anyone
+  else's. Inserts and other writes are unchanged. Before rolling
+  the posting run back to a version that does not read threads, turn the
+  switch on, and keep it on until a posting run that reads threads is back.
+  Retracting or deleting the queued threaded items once is not enough on its
+  own: a writer can insert a ready reply after the cleanup, and a person can
+  undo a retraction, and the old run would post either one standalone. The
+  two services' operators make that call together; the schema cannot enforce
+  it.
+- **No list filter.** `listContentItems` takes no `threadId` parameter. A
+  client reads a thread by listing and grouping on the three fields. A filter
+  can be added later without breaking a client; it needs the server's index
+  and a decision on its ordering, so it is not in the contract.
+
+## Not in the contract: per-item rules of engagement
 
 Earlier releases declared `rulesOfEngagement` (a per-item Posture preset and
-dials) and the thread fields `threadId`, `replyToId` and `threadIndex` (a
-root item plus replies), with a `threadId` filter on `listContentItems` and a
-`thread_index_taken` insert conflict. No server ever stored them: Cloud
-accepted the fields and dropped them silently, and answered an unfiltered
-list for `threadId`. They are removed from the payloads, the entity, the list
-filter and the conflict codes, and the write bodies are closed, so a write
-that sends one now answers `400` instead of losing it.
+dials). No server ever stored them: Cloud accepted the field and dropped it
+silently. It is removed from the payloads and the entity, and
+the write bodies are closed, so a write that sends it answers `400` instead of
+losing it.
 
-Removed rather than implemented, because the posting client cannot run them:
-
-- **Threads.** The posting run (the Rust engine) never reads an item's
-  thread: it does not wait for a parent's link and cannot post a reply under
-  it, so a stored `replyToId` would have gone out as a standalone post. The
-  engine only shows thread grouping, and its one thread writer (the desktop
-  radio net) stays disabled until a server serves threads. A split thread on
-  X and Bluesky is one item split at post time and never needed the fields.
-- **Rules of engagement.** No posting client reads or sends per-item rules;
-  the rules come from the profile and platform settings and the schedule's
-  `posture`.
-
-When the posting run can post a reply under its parent, and apply per-item
-rules, they come back as a new design with the server work in the same change
-set: storage, the insert checks against other rows, the list filter and the
-fingerprint.
+It is removed rather than implemented because no posting client reads or sends
+per-item rules; the rules come from the profile and platform settings and the
+schedule's `posture`. When the posting run applies per-item rules, they come
+back as a new design with the server work in the same change set: storage, the
+insert checks, and the fingerprint.
 
 ## Deleting
 
@@ -406,7 +457,8 @@ compared with the stored value. They are the fields the fingerprint covers:
 
 **Bookkeeping fields.** These never make a write a content edit: `approvalPolicy`
 (a change to it alone is handled in its own section below), `expectedFingerprint`
-(a precondition, not stored), `id` (ignored on update) and the result and
+(a precondition, not stored), `id` (ignored on update), the
+[thread fields](#threads) (fixed at insert) and the result and
 record keys `date_promoted`, `promotion_link` and `extra["Approved by"]`
 ([Result and record keys](#result-and-record-keys-are-not-an-ai-apps-to-write)),
 except a write that empties a `date_promoted` that was set, which puts the
@@ -541,8 +593,8 @@ nothing. The in-flight claim of a request that never finished expires 24 hours
 after it was taken, the same TTL as the stored response, and a retry after that
 is processed as new. Which responses are stored, and what a `5xx` does to the
 key, is set out in [`mcp-operation-contract.md`](mcp-operation-contract.md#idempotency-key).
-The permanent `409` of insert carries `row_number_taken`, so the in-flight case
-is told apart by its `code`.
+The permanent `409`s of insert carry `row_number_taken` and
+`thread_index_taken`, so the in-flight case is told apart by its `code`.
 
 **The daily limit.** The daily limit is the plan's `ContentItemsPerDay`
 quantity ("Content items created per day", see
@@ -588,10 +640,17 @@ backfill is the only time `Approved?` sets `approved`.
   `fallback`, null on rows inserted before those fields shipped), `superseded`
   in the request status check constraint, and add `retracted_at` timestamptz,
   `retracted_by` uuid, `retracted_by_client` text and `retraction_reason`
-  text, all nullable. It needs no thread or rules column. It must also enforce
-  the insert and update rules above:
-  - Decode every write body strictly (an undeclared field, the thread fields
-    and `rulesOfEngagement` included, answers `400`), validate each changed
+  text, all nullable, and the thread columns `thread_id` uuid, `reply_to_id`
+  uuid and `thread_index` integer, all nullable (a unique index on
+  `thread_id, thread_index` over live rows backs `thread_index_taken`). It
+  needs no rules column. It must also enforce the insert and update rules
+  above:
+  - Decode every write body strictly (an undeclared field, `rulesOfEngagement`
+    included, answers `400`), validate the [thread fields](#threads) on insert
+    and refuse a changed one on update, provide the operator switch that
+    withholds threaded items from `listContentItems`, `getContentItem`, the
+    Blowhorn desktop activity `posts` view and `counts.posts` (see
+    [Turning threads on and off](#threads)), validate each changed
     `data` key against `ContentItemData` and a changed `profile` against the
     organization's live profiles.
   - Normalize stored `data` once, as in
@@ -627,6 +686,6 @@ backfill is the only time `Approved?` sets `approved`.
     own `data["Approved?"]` while it is mirrored; and answer `409` with `code`
     `idempotency_key_in_flight` to an `Idempotency-Key` still in flight.
 - **The posting client** vendors the release, reads `data` by
-  `ContentItemData`, stops sending the thread fields (Cloud now answers `400`
-  for them) and drops `rulesOfEngagement` from its `ContentItemPayload`
+  `ContentItemData`, sends the thread fields on a reply or a split thread and
+  drops `rulesOfEngagement` from its `ContentItemPayload`
   projection, and may use `updateContentItemFields` for its result write-back.
