@@ -336,6 +336,13 @@
     "extension": true
   },
   {
+    "construct": "model_provider",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/model_provider/model_provider.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "oauth_consent",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/oauth_consent/oauth_consent.yaml",
@@ -523,6 +530,13 @@
     "construct": "token",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/token/token.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "usage",
+    "version": "v1beta1",
+    "href": "/schemas/constructs/v1beta1/usage/api.yml",
     "core": false,
     "extension": true
   },

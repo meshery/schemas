@@ -336,7 +336,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                         },
                         "$schema": "http://json-schema.org/draft-07/schema#",
                         "title": "Metric Daily Schema",
-                        "description": "A subject's account figures for one day. Stored in `metric_daily`, keyed by (`organizationId`,\n`subjectId`, `day`) and partitioned by month on `day`. A write merges by figure: the keys it carries\nare set and the others are kept. A write whose `readAt` is older than the row's only adds keys the row\nlacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.\n",
+                        "description": "A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by\n(`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure\nand by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older\nthan the row's only adds keys the row lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.\n",
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
@@ -497,6 +497,89 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             "type": "string",
                             "format": "date-time",
                             "x-go-type-skip-optional-pointer": true
+                          },
+                          "topLists": {
+                            "type": "object",
+                            "maxProperties": 10,
+                            "x-go-type-skip-optional-pointer": true,
+                            "x-go-type": "core.Map",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/core",
+                              "name": "core"
+                            },
+                            "additionalProperties": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "description": "A platform's ranked list for a window, such as the sites that sent the most visitors. It is a window figure: it never adds across days or readings, and a write that carries a key replaces the whole list, subject to the row's `readAt` rule. See docs/analytics-history-contract.md.",
+                              "required": [
+                                "windowStart",
+                                "windowEnd",
+                                "entries"
+                              ],
+                              "properties": {
+                                "windowStart": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "x-go-type": "core.Date",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/core",
+                                    "name": "core"
+                                  },
+                                  "description": "The first day the list covers."
+                                },
+                                "windowEnd": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "x-go-type": "core.Date",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/core",
+                                    "name": "core"
+                                  },
+                                  "description": "The last day the list covers."
+                                },
+                                "entries": {
+                                  "type": "array",
+                                  "maxItems": 10,
+                                  "description": "The ranked entries, the largest `count` first; at most 10.",
+                                  "items": {
+                                    "x-go-type": "MetricTopListEntry",
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "description": "One ranked entry of a top list.",
+                                    "required": [
+                                      "name",
+                                      "count"
+                                    ],
+                                    "properties": {
+                                      "name": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 512,
+                                        "description": "What is ranked, as the platform names it, such as a site or a path."
+                                      },
+                                      "count": {
+                                        "type": "number",
+                                        "format": "double",
+                                        "minimum": 0,
+                                        "description": "The entry's total over the window."
+                                      },
+                                      "uniqueCount": {
+                                        "type": "number",
+                                        "format": "double",
+                                        "minimum": 0,
+                                        "description": "The entry's distinct count over the window, omitted when the platform reports none."
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "description": "The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "top_lists",
+                              "json": "topLists,omitempty"
+                            },
+                            "x-order": 11
                           }
                         }
                       }
@@ -513,7 +596,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                         },
                         "$schema": "http://json-schema.org/draft-07/schema#",
                         "title": "Activity Schema",
-                        "description": "A post, video, submission or comment of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
+                        "description": "A post, video, submission, comment or release of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
@@ -573,7 +656,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 512,
-                            "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`.",
+                            "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "platform_ref"
                             },
@@ -585,9 +668,10 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                               "post",
                               "video",
                               "submission",
-                              "comment"
+                              "comment",
+                              "release"
                             ],
-                            "description": "What the activity is. A message is a `post`.",
+                            "description": "What the activity is. A message is a `post`; a published release of a repository is a `release`.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "kind"
                             },
@@ -643,6 +727,76 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             },
                             "x-order": 9
                           },
+                          "postType": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "nullable": true,
+                            "description": "The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "post_type"
+                            },
+                            "x-order": 10
+                          },
+                          "postedBy": {
+                            "type": "string",
+                            "maxLength": 255,
+                            "nullable": true,
+                            "description": "Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "posted_by"
+                            },
+                            "x-order": 11
+                          },
+                          "audience": {
+                            "type": "string",
+                            "maxLength": 255,
+                            "nullable": true,
+                            "description": "The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "audience"
+                            },
+                            "x-order": 12
+                          },
+                          "contentType": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "nullable": true,
+                            "description": "The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "content_type"
+                            },
+                            "x-order": 13
+                          },
+                          "contentRow": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 0,
+                            "description": "The content row the activity matched; null until a match is recorded, then the last matched row is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "content_row"
+                            },
+                            "x-order": 14
+                          },
+                          "contentProfile": {
+                            "type": "string",
+                            "maxLength": 255,
+                            "nullable": true,
+                            "description": "The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "content_profile"
+                            },
+                            "x-order": 15
+                          },
+                          "sourceFile": {
+                            "type": "string",
+                            "maxLength": 1024,
+                            "description": "The export file the activity was read from; empty when it did not come from a file export.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "source_file",
+                              "json": "sourceFile,omitempty"
+                            },
+                            "x-order": 16
+                          },
                           "latestValues": {
                             "type": "object",
                             "x-go-type-skip-optional-pointer": true,
@@ -660,7 +814,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "latest_values"
                             },
-                            "x-order": 10
+                            "x-order": 17
                           },
                           "latestReadingDate": {
                             "type": "string",
@@ -675,14 +829,14 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "latest_reading_date"
                             },
-                            "x-order": 11
+                            "x-order": 18
                           },
                           "createdAt": {
                             "description": "Timestamp of row creation.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "created_at"
                             },
-                            "x-order": 12,
+                            "x-order": 19,
                             "type": "string",
                             "format": "date-time",
                             "x-go-type-skip-optional-pointer": true
@@ -692,7 +846,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "updated_at"
                             },
-                            "x-order": 13,
+                            "x-order": 20,
                             "type": "string",
                             "format": "date-time",
                             "x-go-type-skip-optional-pointer": true
@@ -2082,7 +2236,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
               },
               "$schema": "http://json-schema.org/draft-07/schema#",
               "title": "Metric Daily Schema",
-              "description": "A subject's account figures for one day. Stored in `metric_daily`, keyed by (`organizationId`,\n`subjectId`, `day`) and partitioned by month on `day`. A write merges by figure: the keys it carries\nare set and the others are kept. A write whose `readAt` is older than the row's only adds keys the row\nlacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.\n",
+              "description": "A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by\n(`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure\nand by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older\nthan the row's only adds keys the row lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.\n",
               "type": "object",
               "additionalProperties": false,
               "required": [
@@ -2243,6 +2397,89 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   "type": "string",
                   "format": "date-time",
                   "x-go-type-skip-optional-pointer": true
+                },
+                "topLists": {
+                  "type": "object",
+                  "maxProperties": 10,
+                  "x-go-type-skip-optional-pointer": true,
+                  "x-go-type": "core.Map",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/core",
+                    "name": "core"
+                  },
+                  "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "A platform's ranked list for a window, such as the sites that sent the most visitors. It is a window figure: it never adds across days or readings, and a write that carries a key replaces the whole list, subject to the row's `readAt` rule. See docs/analytics-history-contract.md.",
+                    "required": [
+                      "windowStart",
+                      "windowEnd",
+                      "entries"
+                    ],
+                    "properties": {
+                      "windowStart": {
+                        "type": "string",
+                        "format": "date",
+                        "x-go-type": "core.Date",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/core",
+                          "name": "core"
+                        },
+                        "description": "The first day the list covers."
+                      },
+                      "windowEnd": {
+                        "type": "string",
+                        "format": "date",
+                        "x-go-type": "core.Date",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/core",
+                          "name": "core"
+                        },
+                        "description": "The last day the list covers."
+                      },
+                      "entries": {
+                        "type": "array",
+                        "maxItems": 10,
+                        "description": "The ranked entries, the largest `count` first; at most 10.",
+                        "items": {
+                          "x-go-type": "MetricTopListEntry",
+                          "type": "object",
+                          "additionalProperties": false,
+                          "description": "One ranked entry of a top list.",
+                          "required": [
+                            "name",
+                            "count"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 512,
+                              "description": "What is ranked, as the platform names it, such as a site or a path."
+                            },
+                            "count": {
+                              "type": "number",
+                              "format": "double",
+                              "minimum": 0,
+                              "description": "The entry's total over the window."
+                            },
+                            "uniqueCount": {
+                              "type": "number",
+                              "format": "double",
+                              "minimum": 0,
+                              "description": "The entry's distinct count over the window, omitted when the platform reports none."
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "description": "The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "top_lists",
+                    "json": "topLists,omitempty"
+                  },
+                  "x-order": 11
                 }
               }
             }
@@ -2259,7 +2496,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
               },
               "$schema": "http://json-schema.org/draft-07/schema#",
               "title": "Activity Schema",
-              "description": "A post, video, submission or comment of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
+              "description": "A post, video, submission, comment or release of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
               "type": "object",
               "additionalProperties": false,
               "required": [
@@ -2319,7 +2556,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 512,
-                  "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`.",
+                  "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "platform_ref"
                   },
@@ -2331,9 +2568,10 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                     "post",
                     "video",
                     "submission",
-                    "comment"
+                    "comment",
+                    "release"
                   ],
-                  "description": "What the activity is. A message is a `post`.",
+                  "description": "What the activity is. A message is a `post`; a published release of a repository is a `release`.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "kind"
                   },
@@ -2389,6 +2627,76 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   },
                   "x-order": 9
                 },
+                "postType": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "nullable": true,
+                  "description": "The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "post_type"
+                  },
+                  "x-order": 10
+                },
+                "postedBy": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "nullable": true,
+                  "description": "Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "posted_by"
+                  },
+                  "x-order": 11
+                },
+                "audience": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "nullable": true,
+                  "description": "The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "audience"
+                  },
+                  "x-order": 12
+                },
+                "contentType": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "nullable": true,
+                  "description": "The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "content_type"
+                  },
+                  "x-order": 13
+                },
+                "contentRow": {
+                  "type": "integer",
+                  "nullable": true,
+                  "minimum": 0,
+                  "description": "The content row the activity matched; null until a match is recorded, then the last matched row is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "content_row"
+                  },
+                  "x-order": 14
+                },
+                "contentProfile": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "nullable": true,
+                  "description": "The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "content_profile"
+                  },
+                  "x-order": 15
+                },
+                "sourceFile": {
+                  "type": "string",
+                  "maxLength": 1024,
+                  "description": "The export file the activity was read from; empty when it did not come from a file export.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "source_file",
+                    "json": "sourceFile,omitempty"
+                  },
+                  "x-order": 16
+                },
                 "latestValues": {
                   "type": "object",
                   "x-go-type-skip-optional-pointer": true,
@@ -2406,7 +2714,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "latest_values"
                   },
-                  "x-order": 10
+                  "x-order": 17
                 },
                 "latestReadingDate": {
                   "type": "string",
@@ -2421,14 +2729,14 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "latest_reading_date"
                   },
-                  "x-order": 11
+                  "x-order": 18
                 },
                 "createdAt": {
                   "description": "Timestamp of row creation.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "created_at"
                   },
-                  "x-order": 12,
+                  "x-order": 19,
                   "type": "string",
                   "format": "date-time",
                   "x-go-type-skip-optional-pointer": true
@@ -2438,7 +2746,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "updated_at"
                   },
-                  "x-order": 13,
+                  "x-order": 20,
                   "type": "string",
                   "format": "date-time",
                   "x-go-type-skip-optional-pointer": true

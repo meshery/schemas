@@ -7,7 +7,7 @@ const ActivitySchema: Record<string, unknown> = {
   "openapi": "3.0.0",
   "info": {
     "title": "Activity",
-    "description": "Posts, videos, submissions and comments, and their latest figures. The read\nacts only in the organization of the session (X-Current-Orgid, then the\nselected organization). See docs/analytics-history-contract.md.\n",
+    "description": "Posts, videos, submissions, comments and releases, and their latest figures. The read\nacts only in the organization of the session (X-Current-Orgid, then the\nselected organization). See docs/analytics-history-contract.md.\n",
     "version": "v1beta3",
     "contact": {
       "name": "Meshery Maintainers",
@@ -45,7 +45,7 @@ const ActivitySchema: Record<string, unknown> = {
           "expose": true,
           "title": "List ranked posts and activities",
           "scope": "analytics:read",
-          "description": "Read-only. Returns the organization's posts, videos, submissions and comments with their latest figures, newest first by `publishedAt`, or highest first by one figure when `rankBy` names it (which requires `since`). Filter by `subjectId`, `platform`, `kind`, `contentItemId`, `platformRef`, `since` and `until`. The plan's window applies: no activity published before `historyWindow.earliestShown` is returned, and `historyWindow` says how much more is kept. Send `nextCursor` back as `cursor`, with the same filters, until it is null; a ranked list can shift between pages."
+          "description": "Read-only. Returns the organization's posts, videos, submissions, comments and releases with their latest figures, newest first by `publishedAt`, or highest first by one figure when `rankBy` names it (which requires `since`). Filter by `subjectId`, `platform`, `kind`, `contentItemId`, `platformRef`, `since` and `until`. The plan's window applies: no activity published before `historyWindow.earliestShown` is returned, and `historyWindow` says how much more is kept. Send `nextCursor` back as `cursor`, with the same filters, until it is null; a ranked list can shift between pages."
         },
         "description": "Returns activities published in a range, newest first by (`publishedAt`,\n`id`), rows with no `publishedAt` last. With `rankBy`, ordered instead by\nthat figure of `latestValues`, highest first, activities without it last,\nthen by `id`; `rankBy` requires `since`, which bounds the rows ranked.\nRanking is an order, never a filter. Paging is by cursor\n(docs/http-api-design.md, cursor paging). A ranked read is not a snapshot:\nits order follows figures that readings change, so a row whose figure\nchanges between two pages can be skipped or read twice. A client that\nneeds a stable list reads the unranked order or takes the top rows from one\npage. Authorization: View Ledger Entries (Workflow Management / Ledgers) in\nthe session organization.\nThe plan windows this read (docs/analytics-history-contract.md, \"The plan\nwindow\"): it answers no row dated before `historyWindow.earliestShown`,\nwhatever `since` asked for, and `historyWindow` says what happened. An\nactivity with no `publishedAt` is held to the UTC day its row was first\nstored (`createdAt`).\n",
         "parameters": [
@@ -131,7 +131,8 @@ const ActivitySchema: Record<string, unknown> = {
                 "post",
                 "video",
                 "submission",
-                "comment"
+                "comment",
+                "release"
               ]
             }
           },
@@ -251,7 +252,7 @@ const ActivitySchema: Record<string, unknown> = {
                         "x-go-type": "Activity",
                         "$schema": "http://json-schema.org/draft-07/schema#",
                         "title": "Activity Schema",
-                        "description": "A post, video, submission or comment of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
+                        "description": "A post, video, submission, comment or release of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
@@ -311,7 +312,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 512,
-                            "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`.",
+                            "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "platform_ref"
                             },
@@ -323,9 +324,10 @@ const ActivitySchema: Record<string, unknown> = {
                               "post",
                               "video",
                               "submission",
-                              "comment"
+                              "comment",
+                              "release"
                             ],
-                            "description": "What the activity is. A message is a `post`.",
+                            "description": "What the activity is. A message is a `post`; a published release of a repository is a `release`.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "kind"
                             },
@@ -381,6 +383,76 @@ const ActivitySchema: Record<string, unknown> = {
                             },
                             "x-order": 9
                           },
+                          "postType": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "nullable": true,
+                            "description": "The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "post_type"
+                            },
+                            "x-order": 10
+                          },
+                          "postedBy": {
+                            "type": "string",
+                            "maxLength": 255,
+                            "nullable": true,
+                            "description": "Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "posted_by"
+                            },
+                            "x-order": 11
+                          },
+                          "audience": {
+                            "type": "string",
+                            "maxLength": 255,
+                            "nullable": true,
+                            "description": "The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "audience"
+                            },
+                            "x-order": 12
+                          },
+                          "contentType": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "nullable": true,
+                            "description": "The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "content_type"
+                            },
+                            "x-order": 13
+                          },
+                          "contentRow": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 0,
+                            "description": "The content row the activity matched; null until a match is recorded, then the last matched row is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "content_row"
+                            },
+                            "x-order": 14
+                          },
+                          "contentProfile": {
+                            "type": "string",
+                            "maxLength": 255,
+                            "nullable": true,
+                            "description": "The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "content_profile"
+                            },
+                            "x-order": 15
+                          },
+                          "sourceFile": {
+                            "type": "string",
+                            "maxLength": 1024,
+                            "description": "The export file the activity was read from; empty when it did not come from a file export.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "source_file",
+                              "json": "sourceFile,omitempty"
+                            },
+                            "x-order": 16
+                          },
                           "latestValues": {
                             "type": "object",
                             "x-go-type-skip-optional-pointer": true,
@@ -398,7 +470,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "latest_values"
                             },
-                            "x-order": 10
+                            "x-order": 17
                           },
                           "latestReadingDate": {
                             "type": "string",
@@ -413,14 +485,14 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "latest_reading_date"
                             },
-                            "x-order": 11
+                            "x-order": 18
                           },
                           "createdAt": {
                             "description": "Timestamp of row creation.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "created_at"
                             },
-                            "x-order": 12,
+                            "x-order": 19,
                             "type": "string",
                             "format": "date-time",
                             "x-go-type-skip-optional-pointer": true
@@ -430,7 +502,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "updated_at"
                             },
-                            "x-order": 13,
+                            "x-order": 20,
                             "type": "string",
                             "format": "date-time",
                             "x-go-type-skip-optional-pointer": true
@@ -921,7 +993,7 @@ const ActivitySchema: Record<string, unknown> = {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 512,
-                          "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`.",
+                          "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`.",
                           "x-oapi-codegen-extra-tags": {
                             "db": "platform_ref"
                           }
@@ -932,9 +1004,10 @@ const ActivitySchema: Record<string, unknown> = {
                             "post",
                             "video",
                             "submission",
-                            "comment"
+                            "comment",
+                            "release"
                           ],
-                          "description": "What the activity is. A message is a `post`.",
+                          "description": "What the activity is. A message is a `post`; a published release of a repository is a `release`.",
                           "x-oapi-codegen-extra-tags": {
                             "db": "kind"
                           }
@@ -985,6 +1058,75 @@ const ActivitySchema: Record<string, unknown> = {
                             "db": "link",
                             "json": "link,omitempty"
                           }
+                        },
+                        "postType": {
+                          "type": "string",
+                          "maxLength": 64,
+                          "nullable": true,
+                          "description": "The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value.",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "post_type",
+                            "json": "postType,omitempty"
+                          }
+                        },
+                        "postedBy": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "nullable": true,
+                          "description": "Who posted the activity, as the platform or export names them; omitted or null keeps the stored value.",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "posted_by",
+                            "json": "postedBy,omitempty"
+                          }
+                        },
+                        "audience": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "nullable": true,
+                          "description": "The audience the activity was shown to, as named by the platform or export; omitted or null keeps the stored value.",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "audience",
+                            "json": "audience,omitempty"
+                          }
+                        },
+                        "contentType": {
+                          "type": "string",
+                          "maxLength": 64,
+                          "nullable": true,
+                          "description": "The content type of the activity as named by the platform or export; omitted or null keeps the stored value.",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "content_type",
+                            "json": "contentType,omitempty"
+                          }
+                        },
+                        "contentRow": {
+                          "type": "integer",
+                          "nullable": true,
+                          "minimum": 0,
+                          "description": "The content row the activity matched; omitted or null keeps the stored value.",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "content_row",
+                            "json": "contentRow,omitempty"
+                          }
+                        },
+                        "contentProfile": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "nullable": true,
+                          "description": "The profile whose promotion link matched, for an activity shared by several profiles; omitted or null keeps the stored value.",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "content_profile",
+                            "json": "contentProfile,omitempty"
+                          }
+                        },
+                        "sourceFile": {
+                          "type": "string",
+                          "maxLength": 1024,
+                          "description": "The export file the activity was read from; empty when it did not come from a file export.",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "source_file",
+                            "json": "sourceFile,omitempty"
+                          }
                         }
                       }
                     }
@@ -1016,7 +1158,7 @@ const ActivitySchema: Record<string, unknown> = {
                         "x-go-type": "Activity",
                         "$schema": "http://json-schema.org/draft-07/schema#",
                         "title": "Activity Schema",
-                        "description": "A post, video, submission or comment of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
+                        "description": "A post, video, submission, comment or release of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
@@ -1076,7 +1218,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 512,
-                            "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`.",
+                            "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "platform_ref"
                             },
@@ -1088,9 +1230,10 @@ const ActivitySchema: Record<string, unknown> = {
                               "post",
                               "video",
                               "submission",
-                              "comment"
+                              "comment",
+                              "release"
                             ],
-                            "description": "What the activity is. A message is a `post`.",
+                            "description": "What the activity is. A message is a `post`; a published release of a repository is a `release`.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "kind"
                             },
@@ -1146,6 +1289,76 @@ const ActivitySchema: Record<string, unknown> = {
                             },
                             "x-order": 9
                           },
+                          "postType": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "nullable": true,
+                            "description": "The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "post_type"
+                            },
+                            "x-order": 10
+                          },
+                          "postedBy": {
+                            "type": "string",
+                            "maxLength": 255,
+                            "nullable": true,
+                            "description": "Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "posted_by"
+                            },
+                            "x-order": 11
+                          },
+                          "audience": {
+                            "type": "string",
+                            "maxLength": 255,
+                            "nullable": true,
+                            "description": "The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "audience"
+                            },
+                            "x-order": 12
+                          },
+                          "contentType": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "nullable": true,
+                            "description": "The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "content_type"
+                            },
+                            "x-order": 13
+                          },
+                          "contentRow": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 0,
+                            "description": "The content row the activity matched; null until a match is recorded, then the last matched row is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "content_row"
+                            },
+                            "x-order": 14
+                          },
+                          "contentProfile": {
+                            "type": "string",
+                            "maxLength": 255,
+                            "nullable": true,
+                            "description": "The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "content_profile"
+                            },
+                            "x-order": 15
+                          },
+                          "sourceFile": {
+                            "type": "string",
+                            "maxLength": 1024,
+                            "description": "The export file the activity was read from; empty when it did not come from a file export.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "source_file",
+                              "json": "sourceFile,omitempty"
+                            },
+                            "x-order": 16
+                          },
                           "latestValues": {
                             "type": "object",
                             "x-go-type-skip-optional-pointer": true,
@@ -1163,7 +1376,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "latest_values"
                             },
-                            "x-order": 10
+                            "x-order": 17
                           },
                           "latestReadingDate": {
                             "type": "string",
@@ -1178,14 +1391,14 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "latest_reading_date"
                             },
-                            "x-order": 11
+                            "x-order": 18
                           },
                           "createdAt": {
                             "description": "Timestamp of row creation.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "created_at"
                             },
-                            "x-order": 12,
+                            "x-order": 19,
                             "type": "string",
                             "format": "date-time",
                             "x-go-type-skip-optional-pointer": true
@@ -1195,7 +1408,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "updated_at"
                             },
-                            "x-order": 13,
+                            "x-order": 20,
                             "type": "string",
                             "format": "date-time",
                             "x-go-type-skip-optional-pointer": true
@@ -2048,7 +2261,8 @@ const ActivitySchema: Record<string, unknown> = {
             "post",
             "video",
             "submission",
-            "comment"
+            "comment",
+            "release"
           ]
         }
       },
@@ -2095,7 +2309,7 @@ const ActivitySchema: Record<string, unknown> = {
       "Activity": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "title": "Activity Schema",
-        "description": "A post, video, submission or comment of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
+        "description": "A post, video, submission, comment or release of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -2155,7 +2369,7 @@ const ActivitySchema: Record<string, unknown> = {
             "type": "string",
             "minLength": 1,
             "maxLength": 512,
-            "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`.",
+            "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`.",
             "x-oapi-codegen-extra-tags": {
               "db": "platform_ref"
             },
@@ -2167,9 +2381,10 @@ const ActivitySchema: Record<string, unknown> = {
               "post",
               "video",
               "submission",
-              "comment"
+              "comment",
+              "release"
             ],
-            "description": "What the activity is. A message is a `post`.",
+            "description": "What the activity is. A message is a `post`; a published release of a repository is a `release`.",
             "x-oapi-codegen-extra-tags": {
               "db": "kind"
             },
@@ -2225,6 +2440,76 @@ const ActivitySchema: Record<string, unknown> = {
             },
             "x-order": 9
           },
+          "postType": {
+            "type": "string",
+            "maxLength": 64,
+            "nullable": true,
+            "description": "The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "post_type"
+            },
+            "x-order": 10
+          },
+          "postedBy": {
+            "type": "string",
+            "maxLength": 255,
+            "nullable": true,
+            "description": "Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "posted_by"
+            },
+            "x-order": 11
+          },
+          "audience": {
+            "type": "string",
+            "maxLength": 255,
+            "nullable": true,
+            "description": "The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "audience"
+            },
+            "x-order": 12
+          },
+          "contentType": {
+            "type": "string",
+            "maxLength": 64,
+            "nullable": true,
+            "description": "The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "content_type"
+            },
+            "x-order": 13
+          },
+          "contentRow": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "description": "The content row the activity matched; null until a match is recorded, then the last matched row is kept.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "content_row"
+            },
+            "x-order": 14
+          },
+          "contentProfile": {
+            "type": "string",
+            "maxLength": 255,
+            "nullable": true,
+            "description": "The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "content_profile"
+            },
+            "x-order": 15
+          },
+          "sourceFile": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "The export file the activity was read from; empty when it did not come from a file export.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "source_file",
+              "json": "sourceFile,omitempty"
+            },
+            "x-order": 16
+          },
           "latestValues": {
             "type": "object",
             "x-go-type-skip-optional-pointer": true,
@@ -2242,7 +2527,7 @@ const ActivitySchema: Record<string, unknown> = {
             "x-oapi-codegen-extra-tags": {
               "db": "latest_values"
             },
-            "x-order": 10
+            "x-order": 17
           },
           "latestReadingDate": {
             "type": "string",
@@ -2257,14 +2542,14 @@ const ActivitySchema: Record<string, unknown> = {
             "x-oapi-codegen-extra-tags": {
               "db": "latest_reading_date"
             },
-            "x-order": 11
+            "x-order": 18
           },
           "createdAt": {
             "description": "Timestamp of row creation.",
             "x-oapi-codegen-extra-tags": {
               "db": "created_at"
             },
-            "x-order": 12,
+            "x-order": 19,
             "type": "string",
             "format": "date-time",
             "x-go-type-skip-optional-pointer": true
@@ -2274,7 +2559,7 @@ const ActivitySchema: Record<string, unknown> = {
             "x-oapi-codegen-extra-tags": {
               "db": "updated_at"
             },
-            "x-order": 13,
+            "x-order": 20,
             "type": "string",
             "format": "date-time",
             "x-go-type-skip-optional-pointer": true
@@ -2308,7 +2593,7 @@ const ActivitySchema: Record<string, unknown> = {
             "type": "string",
             "minLength": 1,
             "maxLength": 512,
-            "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`.",
+            "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`.",
             "x-oapi-codegen-extra-tags": {
               "db": "platform_ref"
             }
@@ -2319,9 +2604,10 @@ const ActivitySchema: Record<string, unknown> = {
               "post",
               "video",
               "submission",
-              "comment"
+              "comment",
+              "release"
             ],
-            "description": "What the activity is. A message is a `post`.",
+            "description": "What the activity is. A message is a `post`; a published release of a repository is a `release`.",
             "x-oapi-codegen-extra-tags": {
               "db": "kind"
             }
@@ -2372,6 +2658,75 @@ const ActivitySchema: Record<string, unknown> = {
               "db": "link",
               "json": "link,omitempty"
             }
+          },
+          "postType": {
+            "type": "string",
+            "maxLength": 64,
+            "nullable": true,
+            "description": "The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "post_type",
+              "json": "postType,omitempty"
+            }
+          },
+          "postedBy": {
+            "type": "string",
+            "maxLength": 255,
+            "nullable": true,
+            "description": "Who posted the activity, as the platform or export names them; omitted or null keeps the stored value.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "posted_by",
+              "json": "postedBy,omitempty"
+            }
+          },
+          "audience": {
+            "type": "string",
+            "maxLength": 255,
+            "nullable": true,
+            "description": "The audience the activity was shown to, as named by the platform or export; omitted or null keeps the stored value.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "audience",
+              "json": "audience,omitempty"
+            }
+          },
+          "contentType": {
+            "type": "string",
+            "maxLength": 64,
+            "nullable": true,
+            "description": "The content type of the activity as named by the platform or export; omitted or null keeps the stored value.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "content_type",
+              "json": "contentType,omitempty"
+            }
+          },
+          "contentRow": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "description": "The content row the activity matched; omitted or null keeps the stored value.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "content_row",
+              "json": "contentRow,omitempty"
+            }
+          },
+          "contentProfile": {
+            "type": "string",
+            "maxLength": 255,
+            "nullable": true,
+            "description": "The profile whose promotion link matched, for an activity shared by several profiles; omitted or null keeps the stored value.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "content_profile",
+              "json": "contentProfile,omitempty"
+            }
+          },
+          "sourceFile": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "The export file the activity was read from; empty when it did not come from a file export.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "source_file",
+              "json": "sourceFile,omitempty"
+            }
           }
         }
       },
@@ -2416,7 +2771,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 512,
-                  "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`.",
+                  "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "platform_ref"
                   }
@@ -2427,9 +2782,10 @@ const ActivitySchema: Record<string, unknown> = {
                     "post",
                     "video",
                     "submission",
-                    "comment"
+                    "comment",
+                    "release"
                   ],
-                  "description": "What the activity is. A message is a `post`.",
+                  "description": "What the activity is. A message is a `post`; a published release of a repository is a `release`.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "kind"
                   }
@@ -2480,6 +2836,75 @@ const ActivitySchema: Record<string, unknown> = {
                     "db": "link",
                     "json": "link,omitempty"
                   }
+                },
+                "postType": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "nullable": true,
+                  "description": "The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "post_type",
+                    "json": "postType,omitempty"
+                  }
+                },
+                "postedBy": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "nullable": true,
+                  "description": "Who posted the activity, as the platform or export names them; omitted or null keeps the stored value.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "posted_by",
+                    "json": "postedBy,omitempty"
+                  }
+                },
+                "audience": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "nullable": true,
+                  "description": "The audience the activity was shown to, as named by the platform or export; omitted or null keeps the stored value.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "audience",
+                    "json": "audience,omitempty"
+                  }
+                },
+                "contentType": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "nullable": true,
+                  "description": "The content type of the activity as named by the platform or export; omitted or null keeps the stored value.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "content_type",
+                    "json": "contentType,omitempty"
+                  }
+                },
+                "contentRow": {
+                  "type": "integer",
+                  "nullable": true,
+                  "minimum": 0,
+                  "description": "The content row the activity matched; omitted or null keeps the stored value.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "content_row",
+                    "json": "contentRow,omitempty"
+                  }
+                },
+                "contentProfile": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "nullable": true,
+                  "description": "The profile whose promotion link matched, for an activity shared by several profiles; omitted or null keeps the stored value.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "content_profile",
+                    "json": "contentProfile,omitempty"
+                  }
+                },
+                "sourceFile": {
+                  "type": "string",
+                  "maxLength": 1024,
+                  "description": "The export file the activity was read from; empty when it did not come from a file export.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "source_file",
+                    "json": "sourceFile,omitempty"
+                  }
                 }
               }
             }
@@ -2503,7 +2928,7 @@ const ActivitySchema: Record<string, unknown> = {
               "x-go-type": "Activity",
               "$schema": "http://json-schema.org/draft-07/schema#",
               "title": "Activity Schema",
-              "description": "A post, video, submission or comment of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
+              "description": "A post, video, submission, comment or release of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
               "type": "object",
               "additionalProperties": false,
               "required": [
@@ -2563,7 +2988,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 512,
-                  "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`.",
+                  "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "platform_ref"
                   },
@@ -2575,9 +3000,10 @@ const ActivitySchema: Record<string, unknown> = {
                     "post",
                     "video",
                     "submission",
-                    "comment"
+                    "comment",
+                    "release"
                   ],
-                  "description": "What the activity is. A message is a `post`.",
+                  "description": "What the activity is. A message is a `post`; a published release of a repository is a `release`.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "kind"
                   },
@@ -2633,6 +3059,76 @@ const ActivitySchema: Record<string, unknown> = {
                   },
                   "x-order": 9
                 },
+                "postType": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "nullable": true,
+                  "description": "The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "post_type"
+                  },
+                  "x-order": 10
+                },
+                "postedBy": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "nullable": true,
+                  "description": "Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "posted_by"
+                  },
+                  "x-order": 11
+                },
+                "audience": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "nullable": true,
+                  "description": "The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "audience"
+                  },
+                  "x-order": 12
+                },
+                "contentType": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "nullable": true,
+                  "description": "The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "content_type"
+                  },
+                  "x-order": 13
+                },
+                "contentRow": {
+                  "type": "integer",
+                  "nullable": true,
+                  "minimum": 0,
+                  "description": "The content row the activity matched; null until a match is recorded, then the last matched row is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "content_row"
+                  },
+                  "x-order": 14
+                },
+                "contentProfile": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "nullable": true,
+                  "description": "The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "content_profile"
+                  },
+                  "x-order": 15
+                },
+                "sourceFile": {
+                  "type": "string",
+                  "maxLength": 1024,
+                  "description": "The export file the activity was read from; empty when it did not come from a file export.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "source_file",
+                    "json": "sourceFile,omitempty"
+                  },
+                  "x-order": 16
+                },
                 "latestValues": {
                   "type": "object",
                   "x-go-type-skip-optional-pointer": true,
@@ -2650,7 +3146,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "latest_values"
                   },
-                  "x-order": 10
+                  "x-order": 17
                 },
                 "latestReadingDate": {
                   "type": "string",
@@ -2665,14 +3161,14 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "latest_reading_date"
                   },
-                  "x-order": 11
+                  "x-order": 18
                 },
                 "createdAt": {
                   "description": "Timestamp of row creation.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "created_at"
                   },
-                  "x-order": 12,
+                  "x-order": 19,
                   "type": "string",
                   "format": "date-time",
                   "x-go-type-skip-optional-pointer": true
@@ -2682,7 +3178,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "updated_at"
                   },
-                  "x-order": 13,
+                  "x-order": 20,
                   "type": "string",
                   "format": "date-time",
                   "x-go-type-skip-optional-pointer": true
@@ -2709,7 +3205,7 @@ const ActivitySchema: Record<string, unknown> = {
               "x-go-type": "Activity",
               "$schema": "http://json-schema.org/draft-07/schema#",
               "title": "Activity Schema",
-              "description": "A post, video, submission or comment of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
+              "description": "A post, video, submission, comment or release of a subject, with its latest figures. Stored in\n`activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,\n`platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the\nactivity's readings, so ranking posts never reads `activity_readings`.\n",
               "type": "object",
               "additionalProperties": false,
               "required": [
@@ -2769,7 +3265,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 512,
-                  "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`.",
+                  "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "platform_ref"
                   },
@@ -2781,9 +3277,10 @@ const ActivitySchema: Record<string, unknown> = {
                     "post",
                     "video",
                     "submission",
-                    "comment"
+                    "comment",
+                    "release"
                   ],
-                  "description": "What the activity is. A message is a `post`.",
+                  "description": "What the activity is. A message is a `post`; a published release of a repository is a `release`.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "kind"
                   },
@@ -2839,6 +3336,76 @@ const ActivitySchema: Record<string, unknown> = {
                   },
                   "x-order": 9
                 },
+                "postType": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "nullable": true,
+                  "description": "The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "post_type"
+                  },
+                  "x-order": 10
+                },
+                "postedBy": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "nullable": true,
+                  "description": "Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "posted_by"
+                  },
+                  "x-order": 11
+                },
+                "audience": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "nullable": true,
+                  "description": "The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "audience"
+                  },
+                  "x-order": 12
+                },
+                "contentType": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "nullable": true,
+                  "description": "The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "content_type"
+                  },
+                  "x-order": 13
+                },
+                "contentRow": {
+                  "type": "integer",
+                  "nullable": true,
+                  "minimum": 0,
+                  "description": "The content row the activity matched; null until a match is recorded, then the last matched row is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "content_row"
+                  },
+                  "x-order": 14
+                },
+                "contentProfile": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "nullable": true,
+                  "description": "The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "content_profile"
+                  },
+                  "x-order": 15
+                },
+                "sourceFile": {
+                  "type": "string",
+                  "maxLength": 1024,
+                  "description": "The export file the activity was read from; empty when it did not come from a file export.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "source_file",
+                    "json": "sourceFile,omitempty"
+                  },
+                  "x-order": 16
+                },
                 "latestValues": {
                   "type": "object",
                   "x-go-type-skip-optional-pointer": true,
@@ -2856,7 +3423,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "latest_values"
                   },
-                  "x-order": 10
+                  "x-order": 17
                 },
                 "latestReadingDate": {
                   "type": "string",
@@ -2871,14 +3438,14 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "latest_reading_date"
                   },
-                  "x-order": 11
+                  "x-order": 18
                 },
                 "createdAt": {
                   "description": "Timestamp of row creation.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "created_at"
                   },
-                  "x-order": 12,
+                  "x-order": 19,
                   "type": "string",
                   "format": "date-time",
                   "x-go-type-skip-optional-pointer": true
@@ -2888,7 +3455,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "updated_at"
                   },
-                  "x-order": 13,
+                  "x-order": 20,
                   "type": "string",
                   "format": "date-time",
                   "x-go-type-skip-optional-pointer": true

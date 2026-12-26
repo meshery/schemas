@@ -74,11 +74,13 @@ paths:
       summary: Write daily figures
       operationId: upsertMetricDaily
       description: |
-        Upserts each row by (`subjectId`, `day`), merging by figure: a key the row
-        carries is set, others are kept, and a row with an older `readAt` than the
-        stored one only adds keys the stored row lacks. A key the catalog does not
-        list for the subject's platform and kind, at scope `account`, answers 400; a
-        subject that is not the organization's answers 404. All rows are written or
+        Upserts each row by (`subjectId`, `day`), merging by figure and by top list:
+        a key the row carries is set, others are kept, and a row with an older `readAt`
+        than the stored one only adds keys the stored row lacks. A key the catalog does
+        not list for the subject's platform and kind, at scope `account`, answers 400,
+        as does a `topLists` key that is not a `topList` figure or a `values` key that
+        is not a `number` figure; a subject that is not the organization's answers 404. The
+        400 names each refused key, the document it sat in and why. All rows are written or
         none; a row named twice in one batch answers 400. Authorization: a live
         member of the session organization, the rule of the ledger writes these
         replace.
@@ -235,6 +237,22 @@ components:
             reserved word in SQL: quote the column.
           x-oapi-codegen-extra-tags:
             db: values
+        topLists:
+          type: object
+          maxProperties: 10
+          x-go-type-skip-optional-pointer: true
+          x-go-type: core.Map
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          additionalProperties:
+            $ref: ../metric_definition/api.yml#/components/schemas/MetricTopList
+          description: >-
+            The day's ranked lists, keyed by the catalog's `key` of a `topList`
+            figure. A list that was not reported is absent.
+          x-oapi-codegen-extra-tags:
+            db: top_lists
+            json: "topLists,omitempty"
         source:
           $ref: ../metric_definition/api.yml#/components/schemas/MetricSource
           x-go-type: "metric_definitionv1beta3.MetricSource"

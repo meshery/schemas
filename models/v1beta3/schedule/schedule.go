@@ -180,8 +180,8 @@ type PublicActivityFeedPage struct {
 // (`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and
 // its outcome. Schedules belong to an organization and may be linked to a
 // workspace. A worker takes a schedule through the generic `claim`
-// construct (`POST /api/claims` with `resourceType` `schedule`); there is
-// no schedule-specific claim route. While the claim is live no other worker
+// construct (`POST /api/claims` with `resourceType` `schedule`), or creates
+// and claims one in a single call with `POST /api/schedules/claims`. While the claim is live no other worker
 // can take the schedule, and a claim past its `expiresAt` is stale so the
 // schedule is claimable again. Releasing the claim records the run's
 // outcome on the schedule in the same transaction (see `status`,
@@ -665,6 +665,69 @@ type ScheduleArgsWithdraw struct {
 	Verbose *bool `json:"verbose,omitempty" yaml:"verbose,omitempty"`
 }
 
+// ScheduleClaim A schedule created and claimed in one call: the schedule as `getScheduleById` answers it (`status` `running`, its live claim in `claim`) and the claim as `createClaim` answers it.
+type ScheduleClaim struct {
+	// Claim Server-returned claim: a time-bound hold that one connection takes on one
+	// resource so that competing workers never act on it twice. A claim is
+	// generic: it names the resource it holds by type and ID, and any construct
+	// can be claimed. A claim is held by a connection (`claimantConnectionId`,
+	// for example the connection a desktop client registered for its machine)
+	// on behalf of the user whose session took it (`claimantUserId`). At most
+	// one claim per resource is `active` in an organization. A claim whose
+	// `expiresAt` has passed reads as `expired` and the resource may be claimed
+	// again, so a holder that disappears never strands the resource. Released
+	// and expired claims are kept as history: a handoff is an `expired` claim
+	// followed by an `active` claim on the same resource. The holder reports
+	// what happened (`outcome`) when it releases the claim. The race between
+	// claimants is decided server-side in a single statement.
+	Claim claimv1beta3.Claim `json:"claim" yaml:"claim"`
+
+	// Schedule Server-returned schedule. A schedule is a job: an action to run, what it
+	// acts on (`targetType`, `targetId`) and its parameters, when it is due
+	// (`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and
+	// its outcome. Schedules belong to an organization and may be linked to a
+	// workspace. A worker takes a schedule through the generic `claim`
+	// construct (`POST /api/claims` with `resourceType` `schedule`), or creates
+	// and claims one in a single call with `POST /api/schedules/claims`. While the claim is live no other worker
+	// can take the schedule, and a claim past its `expiresAt` is stale so the
+	// schedule is claimable again. Releasing the claim records the run's
+	// outcome on the schedule in the same transaction (see `status`,
+	// `lastOutcome` and `lastOutcomeEventId`). The `claim` and the status
+	// values `assigned`, `claimed` and `running` are server-managed; taking the
+	// claim sets `running`. Pausing is data, not an operation: a client sets
+	// `paused` (and optionally `pauseReason`) on create or update, and the
+	// server records `pausedAt` and `pausedBy`. Cancelling is data too: a
+	// client sets `status` `cancelled`, and the schedule is never claimed
+	// again until it is re-armed. Server-managed fields are absent from
+	// SchedulePayload, so a write that carries one is refused
+	// (docs/schedule-contract.md).
+	Schedule Schedule `json:"schedule" yaml:"schedule"`
+}
+
+// ScheduleClaimPayload Payload for creating a schedule and taking its claim in one call: the
+// `createSchedule` body and the `createClaim` holder. The owning
+// `organizationId`, `claimantUserId`, `status` and timestamps are
+// server-managed.
+type ScheduleClaimPayload struct {
+	// ConnectionId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ConnectionID core.Uuid `json:"connectionId" yaml:"connectionId"`
+
+	// DurationMinutes Requested claim duration in minutes; the server applies its default (30) when omitted and may cap it.
+	DurationMinutes *int `json:"durationMinutes,omitempty" yaml:"durationMinutes,omitempty"`
+
+	// Schedule Payload for creating or updating a schedule. Contains only
+	// client-settable fields; the owning `organizationId`, `createdBy`, the
+	// claim, `pausedAt`, `pausedBy`, `lastRunAt`, `lastError` and the
+	// timestamps are server-managed and refused as unknown fields, as are
+	// `createdByClient`, `lastOutcome`, `lastOutcomeEventId` and
+	// `params.rowNumber`. Pausing is a field, not an operation: `paused`
+	// pauses or resumes the schedule. `status` accepts only `pending`,
+	// `scheduled` and `cancelled` here (otherwise 400); the other values
+	// are set by the server as the schedule is claimed and released.
+	// `expectedUpdatedAt` is a precondition, not a stored field.
+	Schedule SchedulePayload `json:"schedule" yaml:"schedule"`
+}
+
 // ScheduleDriverMode How the desktop app drives the browser for the run. `default` (the
 // value an omitted `params.driverMode` reads as) lets the app choose.
 type ScheduleDriverMode string
@@ -1051,6 +1114,11 @@ type CoreMeshkitError429 = core.MeshkitError
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
 type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError
 
+// ScheduleClaimConflict defines model for ScheduleClaimConflict.
+type ScheduleClaimConflict struct {
+	union json.RawMessage
+}
+
 // AsExternalRef0IdempotencyKeyInFlightError returns the union data inside the CreateConflict as a core.IdempotencyKeyInFlightError
 func (t CreateConflict) AsExternalRef0IdempotencyKeyInFlightError() (core.IdempotencyKeyInFlightError, error) {
 	var body core.IdempotencyKeyInFlightError
@@ -1109,6 +1177,94 @@ func (t CreateConflict) MarshalJSON() ([]byte, error) {
 }
 
 func (t *CreateConflict) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsExternalRef0IdempotencyKeyInFlightError returns the union data inside the ScheduleClaimConflict as a core.IdempotencyKeyInFlightError
+func (t ScheduleClaimConflict) AsExternalRef0IdempotencyKeyInFlightError() (core.IdempotencyKeyInFlightError, error) {
+	var body core.IdempotencyKeyInFlightError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExternalRef0IdempotencyKeyInFlightError overwrites any union data inside the ScheduleClaimConflict as the provided core.IdempotencyKeyInFlightError
+func (t *ScheduleClaimConflict) FromExternalRef0IdempotencyKeyInFlightError(v core.IdempotencyKeyInFlightError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExternalRef0IdempotencyKeyInFlightError performs a merge with any union data inside the ScheduleClaimConflict, using the provided core.IdempotencyKeyInFlightError
+func (t *ScheduleClaimConflict) MergeExternalRef0IdempotencyKeyInFlightError(v core.IdempotencyKeyInFlightError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsExternalRef0OrganizationSelectionRequiredError returns the union data inside the ScheduleClaimConflict as a core.OrganizationSelectionRequiredError
+func (t ScheduleClaimConflict) AsExternalRef0OrganizationSelectionRequiredError() (core.OrganizationSelectionRequiredError, error) {
+	var body core.OrganizationSelectionRequiredError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExternalRef0OrganizationSelectionRequiredError overwrites any union data inside the ScheduleClaimConflict as the provided core.OrganizationSelectionRequiredError
+func (t *ScheduleClaimConflict) FromExternalRef0OrganizationSelectionRequiredError(v core.OrganizationSelectionRequiredError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExternalRef0OrganizationSelectionRequiredError performs a merge with any union data inside the ScheduleClaimConflict, using the provided core.OrganizationSelectionRequiredError
+func (t *ScheduleClaimConflict) MergeExternalRef0OrganizationSelectionRequiredError(v core.OrganizationSelectionRequiredError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsExternalRef0MeshkitError returns the union data inside the ScheduleClaimConflict as a core.MeshkitError
+func (t ScheduleClaimConflict) AsExternalRef0MeshkitError() (core.MeshkitError, error) {
+	var body core.MeshkitError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExternalRef0MeshkitError overwrites any union data inside the ScheduleClaimConflict as the provided core.MeshkitError
+func (t *ScheduleClaimConflict) FromExternalRef0MeshkitError(v core.MeshkitError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExternalRef0MeshkitError performs a merge with any union data inside the ScheduleClaimConflict, using the provided core.MeshkitError
+func (t *ScheduleClaimConflict) MergeExternalRef0MeshkitError(v core.MeshkitError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ScheduleClaimConflict) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ScheduleClaimConflict) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

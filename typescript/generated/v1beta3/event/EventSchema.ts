@@ -29,8 +29,7 @@ const EventSchema: Record<string, unknown> = {
     "/api/events/{eventId}": {
       "delete": {
         "x-internal": [
-          "cloud",
-          "meshery"
+          "cloud"
         ],
         "tags": [
           "events"
@@ -328,8 +327,7 @@ const EventSchema: Record<string, unknown> = {
     "/api/events/delete": {
       "post": {
         "x-internal": [
-          "cloud",
-          "meshery"
+          "cloud"
         ],
         "tags": [
           "events"
@@ -849,8 +847,7 @@ const EventSchema: Record<string, unknown> = {
     "/api/events/status": {
       "put": {
         "x-internal": [
-          "cloud",
-          "meshery"
+          "cloud"
         ],
         "tags": [
           "events"
@@ -1180,8 +1177,7 @@ const EventSchema: Record<string, unknown> = {
     "/api/events/{eventId}/status": {
       "put": {
         "x-internal": [
-          "cloud",
-          "meshery"
+          "cloud"
         ],
         "tags": [
           "events"
@@ -2848,8 +2844,7 @@ const EventSchema: Record<string, unknown> = {
       },
       "post": {
         "x-internal": [
-          "cloud",
-          "meshery"
+          "cloud"
         ],
         "tags": [
           "events"

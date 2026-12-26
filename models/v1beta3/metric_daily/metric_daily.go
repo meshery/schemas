@@ -10,10 +10,10 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
-// MetricDaily A subject's account figures for one day. Stored in `metric_daily`, keyed by (`organizationId`,
-// `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure: the keys it carries
-// are set and the others are kept. A write whose `readAt` is older than the row's only adds keys the row
-// lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.
+// MetricDaily A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by
+// (`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure
+// and by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older
+// than the row's only adds keys the row lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.
 type MetricDaily struct {
 	// OrganizationId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	OrganizationID core.Uuid `db:"organization_id" json:"organizationId" yaml:"organizationId"`
@@ -38,6 +38,9 @@ type MetricDaily struct {
 	RunID     *string   `db:"run_id" json:"runId,omitempty" yaml:"runId,omitempty"`
 	CreatedAt core.Time `db:"created_at" json:"createdAt" yaml:"createdAt"`
 	UpdatedAt core.Time `db:"updated_at" json:"updatedAt" yaml:"updatedAt"`
+
+	// TopLists The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent.
+	TopLists core.Map `db:"top_lists" json:"topLists,omitempty" yaml:"topLists,omitempty"`
 }
 
 // MetricDailyPage One cursor page of daily rows.
@@ -69,6 +72,9 @@ type MetricDailyPayload struct {
 
 	// SubjectId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	SubjectID core.Uuid `db:"subject_id" json:"subjectId" yaml:"subjectId"`
+
+	// TopLists The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent.
+	TopLists core.Map `db:"top_lists" json:"topLists,omitempty" yaml:"topLists,omitempty"`
 
 	// Values The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column.
 	Values core.Map `db:"values" json:"values" yaml:"values"`

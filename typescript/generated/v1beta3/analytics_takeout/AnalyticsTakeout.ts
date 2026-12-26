@@ -145,6 +145,36 @@ export interface components {
                  * @description Timestamp of the last write to the row.
                  */
                 updatedAt: string;
+                /** @description The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent. */
+                topLists?: {
+                    [key: string]: {
+                        /**
+                         * Format: date
+                         * @description The first day the list covers.
+                         */
+                        windowStart: string;
+                        /**
+                         * Format: date
+                         * @description The last day the list covers.
+                         */
+                        windowEnd: string;
+                        /** @description The ranked entries, the largest `count` first; at most 10. */
+                        entries: {
+                            /** @description What is ranked, as the platform names it, such as a site or a path. */
+                            name: string;
+                            /**
+                             * Format: double
+                             * @description The entry's total over the window.
+                             */
+                            count: number;
+                            /**
+                             * Format: double
+                             * @description The entry's distinct count over the window, omitted when the platform reports none.
+                             */
+                            uniqueCount?: number;
+                        }[];
+                    };
+                };
             }[];
             /** @description The rows when `table` is `activities`. */
             activities?: {
@@ -163,13 +193,13 @@ export interface components {
                  * @description The measured subject (`metric_subjects.id`).
                  */
                 subjectId: string;
-                /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+                /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
                 platformRef: string;
                 /**
-                 * @description What the activity is. A message is a `post`.
+                 * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
                  * @enum {string}
                  */
-                kind: "post" | "video" | "submission" | "comment";
+                kind: "post" | "video" | "submission" | "comment" | "release";
                 /**
                  * Format: date-time
                  * @description When the activity was published; null when the source does not say.
@@ -184,6 +214,20 @@ export interface components {
                 title?: string;
                 /** @description Address of the post, for display; omitted when unknown. */
                 link?: string;
+                /** @description The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
+                postType?: string | null;
+                /** @description Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept. */
+                postedBy?: string | null;
+                /** @description The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept. */
+                audience?: string | null;
+                /** @description The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept. */
+                contentType?: string | null;
+                /** @description The content row the activity matched; null until a match is recorded, then the last matched row is kept. */
+                contentRow?: number | null;
+                /** @description The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept. */
+                contentProfile?: string | null;
+                /** @description The export file the activity was read from; empty when it did not come from a file export. */
+                sourceFile?: string;
                 /** @description Each figure's value in the newest reading that carries it; empty before the first reading. */
                 latestValues: {
                     [key: string]: number;
@@ -621,6 +665,36 @@ export interface operations {
                              * @description Timestamp of the last write to the row.
                              */
                             updatedAt: string;
+                            /** @description The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent. */
+                            topLists?: {
+                                [key: string]: {
+                                    /**
+                                     * Format: date
+                                     * @description The first day the list covers.
+                                     */
+                                    windowStart: string;
+                                    /**
+                                     * Format: date
+                                     * @description The last day the list covers.
+                                     */
+                                    windowEnd: string;
+                                    /** @description The ranked entries, the largest `count` first; at most 10. */
+                                    entries: {
+                                        /** @description What is ranked, as the platform names it, such as a site or a path. */
+                                        name: string;
+                                        /**
+                                         * Format: double
+                                         * @description The entry's total over the window.
+                                         */
+                                        count: number;
+                                        /**
+                                         * Format: double
+                                         * @description The entry's distinct count over the window, omitted when the platform reports none.
+                                         */
+                                        uniqueCount?: number;
+                                    }[];
+                                };
+                            };
                         }[];
                         /** @description The rows when `table` is `activities`. */
                         activities?: {
@@ -639,13 +713,13 @@ export interface operations {
                              * @description The measured subject (`metric_subjects.id`).
                              */
                             subjectId: string;
-                            /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+                            /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
                             platformRef: string;
                             /**
-                             * @description What the activity is. A message is a `post`.
+                             * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
                              * @enum {string}
                              */
-                            kind: "post" | "video" | "submission" | "comment";
+                            kind: "post" | "video" | "submission" | "comment" | "release";
                             /**
                              * Format: date-time
                              * @description When the activity was published; null when the source does not say.
@@ -660,6 +734,20 @@ export interface operations {
                             title?: string;
                             /** @description Address of the post, for display; omitted when unknown. */
                             link?: string;
+                            /** @description The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
+                            postType?: string | null;
+                            /** @description Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept. */
+                            postedBy?: string | null;
+                            /** @description The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept. */
+                            audience?: string | null;
+                            /** @description The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept. */
+                            contentType?: string | null;
+                            /** @description The content row the activity matched; null until a match is recorded, then the last matched row is kept. */
+                            contentRow?: number | null;
+                            /** @description The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept. */
+                            contentProfile?: string | null;
+                            /** @description The export file the activity was read from; empty when it did not come from a file export. */
+                            sourceFile?: string;
                             /** @description Each figure's value in the newest reading that carries it; empty before the first reading. */
                             latestValues: {
                                 [key: string]: number;

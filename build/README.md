@@ -111,6 +111,7 @@ import ModelSchema from "@meshery/schemas/constructs/v1beta1/model/ModelSchema";
 | `convert-openapi-yml-to-json.js` | Converts OpenAPI YAML to TypeScript JSON |
 | `filterOpenapiByTag.js` | Filters OpenAPI specs by x-internal tag |
 | `latest_release.sh` | Gets git version/release info (shell) |
+| `no-mistakes.js` | Runs `no-mistakes` with its pushes and reads pinned to the current worktree's own gate; see [`docs/schema-tooling.md`](../docs/schema-tooling.md#running-no-mistakes-from-a-worktree) |
 
 ## Shared Libraries
 
@@ -409,6 +410,7 @@ go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest
 | `make generate-golang` | Generate Go code (auto-runs bundle, then `test-gofmt` and `test-generate-golang`) |
 | `make test-gofmt` | Run the `lib/gofmt.js` regression tests |
 | `make test-generate-golang` | Run the Go generator regression tests |
+| `make test-no-mistakes-worktree` | Run the `no-mistakes.js` tests |
 | `make generate-rtk` | Generate RTK clients after bundling and generating construct types |
 | `make generate-ts` | Generate TypeScript types and schema exports |
 | `make build-ts` | Build the TypeScript distribution from a clean checkout after `npm ci` |

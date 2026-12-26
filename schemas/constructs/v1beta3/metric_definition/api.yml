@@ -4,8 +4,9 @@ info:
   description: |
     The catalog of figures a platform can report, the same for every
     organization and seeded from catalog.json in this construct. It also
-    defines the value types the analytics history constructs share. See
-    docs/analytics-history-contract.md.
+    defines the value types the analytics history constructs share, and
+    write_examples.json in this construct holds worked writes of the figures.
+    See docs/analytics-history-contract.md.
   version: v1beta3
   contact:
     name: Meshery Maintainers
@@ -160,6 +161,78 @@ components:
         person's profile.
       enum: [page, profile]
       x-enum-varnames: [MetricSubjectKindPage, MetricSubjectKindProfile]
+
+    MetricShape:
+      type: string
+      description: >-
+        What a figure's value is: a `number` kept in a row's `values`, or a
+        `topList` kept in its `topLists`.
+      enum: [number, topList]
+      x-enum-varnames: [MetricShapeNumber, MetricShapeTopList]
+
+    MetricTopList:
+      type: object
+      additionalProperties: false
+      description: >-
+        A platform's ranked list for a window, such as the sites that sent the
+        most visitors. It is a window figure: it never adds across days or
+        readings, and a write that carries a key replaces the whole list, subject to the
+        row's `readAt` rule. See
+        docs/analytics-history-contract.md.
+      required:
+        - windowStart
+        - windowEnd
+        - entries
+      properties:
+        windowStart:
+          type: string
+          format: date
+          x-go-type: core.Date
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          description: The first day the list covers.
+        windowEnd:
+          type: string
+          format: date
+          x-go-type: core.Date
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          description: The last day the list covers.
+        entries:
+          type: array
+          maxItems: 10
+          description: The ranked entries, the largest `count` first; at most 10.
+          items:
+            $ref: "#/components/schemas/MetricTopListEntry"
+            x-go-type: MetricTopListEntry
+
+    MetricTopListEntry:
+      type: object
+      additionalProperties: false
+      description: One ranked entry of a top list.
+      required:
+        - name
+        - count
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 512
+          description: >-
+            What is ranked, as the platform names it, such as a site or a path.
+        count:
+          type: number
+          format: double
+          minimum: 0
+          description: The entry's total over the window.
+        uniqueCount:
+          type: number
+          format: double
+          minimum: 0
+          description: >-
+            The entry's distinct count over the window, omitted when the platform reports none.
 
     MetricSource:
       type: string

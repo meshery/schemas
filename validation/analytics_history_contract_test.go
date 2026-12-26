@@ -106,6 +106,183 @@ func TestMetricCatalogCoversFigures(t *testing.T) {
 	}
 }
 
+// The rows for a GitHub repository, Hacker News, Slack, Bluesky post views and
+// Instagram each have the kind and the platform's own word the contract fixes,
+// and a level never borrows the followers key.
+func TestMetricCatalogNewPlatformFigures(t *testing.T) {
+	rows, err := metric_definition.Catalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	type row struct {
+		kind metric_definition.MetricDefinitionKind
+		name string
+	}
+	got := map[string]row{}
+	for _, r := range rows {
+		got[strings.Join([]string{string(r.Platform), string(r.SubjectKind), string(r.Scope), r.Key}, "/")] = row{r.Kind, r.PlatformName}
+	}
+	const (
+		flow, stock, cum, window = metric_definition.MetricKindFlow, metric_definition.MetricKindStock, metric_definition.MetricKindCumulative, metric_definition.MetricKindWindow
+	)
+	want := map[string]row{
+		"github/page/account/stars":            {stock, "Stars"},
+		"github/page/account/starsGained":      {flow, "Stars gained"},
+		"github/page/account/visits":           {flow, "Views"},
+		"github/page/account/clones":           {flow, "Clones"},
+		"github/page/account/uniqueVisitors":   {window, "Unique visitors"},
+		"github/page/account/uniqueCloners":    {window, "Unique cloners"},
+		"github/page/account/releaseDownloads": {stock, "Downloads"},
+		"github/page/activity/downloads":       {cum, "Downloads"},
+		"hn/profile/account/karma":             {stock, "Karma"},
+		"slack/page/account/members":           {stock, "Members"},
+	}
+	for _, sk := range []string{"page", "profile"} {
+		want["bluesky/"+sk+"/activity/views"] = row{cum, "Views (approximate)"}
+		want["instagram/"+sk+"/account/followers"] = row{stock, "Followers"}
+		want["instagram/"+sk+"/account/views"] = row{flow, "Views"}
+		want["instagram/"+sk+"/account/totalInteractions"] = row{flow, "Total interactions"}
+		want["instagram/"+sk+"/account/reach"] = row{window, "Reach"}
+		want["instagram/"+sk+"/account/accountsEngaged"] = row{window, "Accounts engaged"}
+		want["instagram/"+sk+"/activity/reach"] = row{window, "Reach"}
+		for key, name := range map[string]string{"views": "Views", "likes": "Likes", "comments": "Comments", "shares": "Shares", "bookmarks": "Saves", "totalInteractions": "Total interactions"} {
+			want["instagram/"+sk+"/activity/"+key] = row{cum, name}
+		}
+	}
+	for id, w := range want {
+		if g, ok := got[id]; !ok {
+			t.Errorf("the catalog has no %s row", id)
+		} else if g != w {
+			t.Errorf("%s = %v, want %v", id, g, w)
+		}
+	}
+	for _, id := range []string{"hn/profile/account/followers", "slack/page/account/followers"} {
+		if _, ok := got[id]; ok {
+			t.Errorf("%s exists; karma and members have their own keys", id)
+		}
+	}
+}
+
+// The GitHub repository, profile and comment figures the contract fixes: each
+// has its kind, its unit and GitHub's own word in platformName.
+func TestMetricCatalogGitHubFigures(t *testing.T) {
+	rows, err := metric_definition.Catalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	type row struct {
+		kind metric_definition.MetricDefinitionKind
+		unit metric_definition.MetricDefinitionUnit
+		name string
+	}
+	got := map[string]row{}
+	for _, r := range rows {
+		got[strings.Join([]string{string(r.Platform), string(r.SubjectKind), string(r.Scope), r.Key}, "/")] = row{r.Kind, r.Unit, r.PlatformName}
+	}
+	const (
+		flow, stock, cum, window = metric_definition.MetricKindFlow, metric_definition.MetricKindStock, metric_definition.MetricKindCumulative, metric_definition.MetricKindWindow
+		count, ratio             = metric_definition.MetricUnitCount, metric_definition.MetricUnitRatio
+	)
+	want := map[string]row{
+		"github/page/account/forks":                       {stock, count, "Forks"},
+		"github/page/account/forksGained":                 {flow, count, "Forks gained"},
+		"github/page/account/watchers":                    {stock, count, "Watchers"},
+		"github/page/account/openIssues":                  {stock, count, "Open issues"},
+		"github/page/account/openPullRequests":            {stock, count, "Open pull requests"},
+		"github/page/account/issuesOpened":                {flow, count, "Issues opened"},
+		"github/page/account/issuesClosed":                {flow, count, "Issues closed"},
+		"github/page/account/pullRequestsOpened":          {flow, count, "Pull requests opened"},
+		"github/page/account/pullRequestsMerged":          {flow, count, "Pull requests merged"},
+		"github/page/account/commits":                     {flow, count, "Commits"},
+		"github/page/account/contributors":                {stock, count, "Contributors"},
+		"github/page/account/communityHealth":             {stock, ratio, "Community health percentage"},
+		"github/page/account/referrers":                   {window, count, "Referring sites"},
+		"github/page/account/popularPaths":                {window, count, "Popular content"},
+		"github/profile/account/publicRepos":              {stock, count, "Public repositories"},
+		"github/profile/account/contributions":            {flow, count, "Contributions"},
+		"github/profile/account/commitContributions":      {flow, count, "Commits"},
+		"github/profile/account/pullRequestContributions": {flow, count, "Pull requests"},
+		"github/profile/account/reviewContributions":      {flow, count, "Pull request reviews"},
+		"github/profile/account/issueContributions":       {flow, count, "Issues"},
+		"github/profile/account/sponsors":                 {stock, count, "Sponsors"},
+		"github/page/activity/reactions":                  {cum, count, "Reactions"},
+		"github/profile/activity/reactions":               {cum, count, "Reactions"},
+	}
+	for id, w := range want {
+		if g, ok := got[id]; !ok {
+			t.Errorf("the catalog has no %s row", id)
+		} else if g != w {
+			t.Errorf("%s = %v, want %v", id, g, w)
+		}
+	}
+}
+
+// A top list is a window figure kept in topLists: the catalog marks exactly the
+// repository's referrers and popularPaths as topList, every other row is a
+// number, and the shape caps a list at ten entries so a write cannot store an
+// unbounded one.
+func TestMetricCatalogTopLists(t *testing.T) {
+	rows, err := metric_definition.Catalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lists []string
+	for _, r := range rows {
+		if r.Shape != nil && *r.Shape == metric_definition.MetricShapeTopList {
+			if r.Kind != metric_definition.MetricKindWindow {
+				t.Errorf("%s/%s is a top list but its kind is %s, not window", r.Platform, r.Key, r.Kind)
+			}
+			lists = append(lists, string(r.Platform)+"/"+string(r.SubjectKind)+"/"+string(r.Scope)+"/"+r.Key)
+		}
+	}
+	slices.Sort(lists)
+	want := []string{"github/page/account/popularPaths", "github/page/account/referrers"}
+	if !slices.Equal(lists, want) {
+		t.Errorf("top list rows = %v, want %v", lists, want)
+	}
+
+	spec := mustLoadAPISpec(t, analyticsHistoryRoot+"/metric_definition/api.yml")
+	list := spec.Components.Schemas["MetricTopList"].Value
+	entry := func(n int) []any {
+		var out []any
+		for i := 0; i < n; i++ {
+			out = append(out, map[string]any{"name": "github.com", "count": 120, "uniqueCount": 40})
+		}
+		return out
+	}
+	doc := func(n int) map[string]any {
+		return map[string]any{"windowStart": "2026-12-09", "windowEnd": "2026-12-22", "entries": entry(n)}
+	}
+	if err := list.VisitJSON(doc(10)); err != nil {
+		t.Errorf("a list of ten entries is refused: %v", err)
+	}
+	if err := list.VisitJSON(doc(11)); err == nil {
+		t.Error("a list of eleven entries is accepted")
+	}
+	noEnd := doc(1)
+	delete(noEnd, "windowEnd")
+	if err := list.VisitJSON(noEnd); err == nil {
+		t.Error("a list with no windowEnd is accepted")
+	}
+}
+
+// A release is an activity kind: the entity and both request and response specs
+// list it, so a release write is not refused.
+func TestActivityKindsIncludeRelease(t *testing.T) {
+	root := repoRootDir(t)
+	check := func(label string, enum any) {
+		list, _ := enum.([]any)
+		if !slices.Contains(list, any("release")) {
+			t.Errorf("%s does not list release: %v", label, list)
+		}
+	}
+	entity := loadOpenAPIDocument(t, filepath.Join(root, analyticsHistoryRoot, "activity", "activity.yaml"))
+	check("activity.yaml kind", mustLookup(t, entity, "properties", "kind", "enum"))
+	spec := loadOpenAPIDocument(t, historySpec(root, "activity"))
+	check("api.yml kind filter", mustLookup(t, spec, "components", "parameters", "kind", "schema", "enum"))
+	check("api.yml ActivityPayload kind", mustLookup(t, spec, "components", "schemas", "ActivityPayload", "properties", "kind", "enum"))
+}
+
 // The catalog's key is (platform, subjectKind, scope, key), and every row is a
 // valid MetricDefinition.
 func TestMetricCatalogRowsAreValidAndUnique(t *testing.T) {

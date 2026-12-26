@@ -28,7 +28,8 @@ export interface paths {
          * @description Upserts each reading by (`activityId`, `readingDate`), merging by figure as
          *     daily rows do, and updates the activity's `latestValues` and
          *     `latestReadingDate`. A key the catalog does not list for the subject's
-         *     platform and kind, at scope `activity`, answers 400; an activity that is not
+         *     platform and kind, at scope `activity`, answers 400, and the 400 names each
+         *     refused key; an activity that is not
          *     the organization's answers 404. All rows are written or none; a row named
          *     twice in one batch answers 400. Authorization: a live member of the session
          *     organization, the rule of the ledger writes these replace.
