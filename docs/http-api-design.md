@@ -101,8 +101,8 @@ is returned uniformly whether the organization exists or not when the caller is 
 (direct, live-team, or Provider Organization membership satisfies it; provider admins and the existing
 all-organizations key path are exempt). Deprecated `v1beta1/workspace` declares no `orgId` or
 `X-Current-Orgid` selector parameters, so its descriptions refer to the active organization context;
-`getEnvironments` and `getEnvironmentById` declare only the required `orgId` query parameter and no
-`X-Current-Orgid`. For a live member, `getWorkspaceById`, `getEnvironmentById`, and the six workspace
+`getEnvironments` and `getEnvironmentById` select the organization with the required `orgId` query
+parameter alone (no `X-Current-Orgid`). For a live member, `getWorkspaceById`, `getEnvironmentById`, and the six workspace
 sub-read `GET` operations (`getTeamsOfWorkspace`, `getEnvironmentsOfWorkspace`,
 `getDesignsOfWorkspace`, `getProfilesOfWorkspace`, `getViewsOfWorkspace`, and
 `getSchedulesOfWorkspace`) preserve their existing uniform `404` responses for a resource outside the

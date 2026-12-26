@@ -582,7 +582,9 @@ not a live member of the organization named by `X-Current-Orgid` receives `403`
 (`MeshkitError403`) uniformly whether the organization exists or not; for a
 live member, a workspace outside it still answers the same `404` as an unknown
 one, and the workspace sub-read `GET` operations keep their uniform `404`
-responses.
+responses (of the six listed in
+[HTTP response codes](http-api-design.md#http-response-codes), only
+`getProfilesOfWorkspace` declares `X-Current-Orgid`).
 
 A UUID-constrained parameter that is not a UUID answers `400` on every hosted
 read: `X-Current-Orgid` on every x-mcp read, `profileId`, `workspaceId`,
@@ -599,11 +601,9 @@ not declare the header checks instead that the caller is a live member of the
 organization in its path: a caller who is not receives `404`, the same answer
 as an unknown resource, and the operation's permission check runs in that
 organization. Separately, `getEnvironments` and `getEnvironmentById` are not
-`x-mcp` operations and do not declare `X-Current-Orgid`; they accept the
-required `orgId` query parameter and answer `403` (`MeshkitError403`) uniformly
-when the caller is not a live member of the named organization (and for a live
-member, `getEnvironmentById` answers `404` for an environment outside it or an
-unknown one).
+`x-mcp` operations and do not declare `X-Current-Orgid`; they take the required
+`orgId` query parameter and follow the `MeshkitError403`/`404` rules in
+[HTTP response codes](http-api-design.md#http-response-codes).
 
 ## `Idempotency-Key`
 
