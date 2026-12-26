@@ -65,6 +65,20 @@ alone:
 | `getUserCredentials` | Lists the credential without its `secret`. | Not yet (layer5io/meshery-cloud#6856) |
 | `transferCredentialOwnership` | `409` (`ManagedCredentialConflict`); the owner stays the owner of the connection. | Not yet: Cloud does not serve this operation (layer5io/meshery-cloud#6856) |
 
+The generic connection delete keeps the same promise from the other side.
+`deleteConnection` (`v1beta3/connection`) never deletes a connection from under
+the sign-in that stored its credential: it ends the sign-in first, then removes
+the connection and the credential together.
+
+| Connection | What `deleteConnection` does | Served by Cloud |
+| --- | --- | --- |
+| `gdrive` holding a `gdrive-oauth` credential | Asks Google to revoke the grant when no other live connection holds that Google account, then deletes the connection and the credential. This is how a Drive connection is disconnected. When Google cannot be reached or refuses, `502` (MeshKit error body) and both stay. | Yes |
+| `linkedin` of sub-type `oauth`, `connected` | Does what `disconnectLinkedIn` does (asks LinkedIn to revoke, deletes the credential without waiting on LinkedIn), then deletes the connection: `204`. | Not yet: Cloud does not serve the LinkedIn sign-in operations |
+| Any other connection | Deleted as before. A credential that is not managed stays, as it may serve other connections. | Yes |
+
+A connection kind whose sign-in flow stores a credential states its own row in
+`deleteConnection` in the change that declares the flow.
+
 One more rule is planned with the transfer: its `200` carries no `secret` for
 any credential, managed or not, so the right to transfer a credential never
 reads it.
@@ -100,5 +114,10 @@ None of the consumers lives in this repository.
 - **Cloud server** refuses a managed credential on save, update and delete
   with a MeshKit `409`, and owes the list omission and the transfer rules
   above (layer5io/meshery-cloud#6856).
+- **Cloud server** ends the sign-in on `deleteConnection` as the table above
+  says: it does so for Drive today and owes it for LinkedIn when it serves the
+  LinkedIn sign-in operations.
+- **Meshery server** also serves `deleteConnection` and must relay Cloud's
+  `502` for a Drive delete Google did not confirm, not map it to a `500`.
 - **Clients** read `ManagedCredentialType` to hide edit, delete and transfer
   for a managed credential and send the person to the connection instead.

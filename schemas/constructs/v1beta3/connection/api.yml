@@ -378,7 +378,40 @@ paths:
         - Connections
       operationId: deleteConnection
       summary: Delete a connection
-      description: Delete a specific connection. Deleting a connection that has a `metadata.tokenId` revokes that token, unless another live connection of the same owner still links it.
+      description: >
+        Delete a specific connection. Deleting a connection that has a
+        `metadata.tokenId` revokes that token, unless another live connection
+        of the same owner still links it.
+
+
+        A connection whose sign-in flow stored its credential is never
+        deleted from under that sign-in: the delete first ends the sign-in,
+        then removes the connection and its credential together, so no stored
+        token and no grant at the provider is left without a connection to
+        end it through. This covers a connection whose `credentialId` names a
+        managed credential (`ManagedCredentialType` in the v1beta2
+        `credential` construct) and a `linkedin` connection of sub-type
+        `oauth`.
+
+
+        Deleting a `gdrive` connection that holds a `gdrive-oauth` credential
+        asks Google to revoke the grant when no other live connection holds
+        that Google account, then deletes the connection and the credential.
+        When Google cannot be reached, or answers anything other than success
+        or a token it has already forgotten, the call answers a `502` MeshKit
+        error and the connection and its credential stay, so the delete can
+        be repeated.
+
+
+        Deleting a `linkedin` connection of sub-type `oauth` whose status is
+        `connected` does what `disconnectLinkedIn` does before the row goes:
+        the server asks LinkedIn to revoke the access token and deletes the
+        stored `LinkedInCredential` without waiting on LinkedIn, then deletes
+        the connection and answers `204`. One that is `disconnected`, or the
+        `registered` placeholder `registerConnection` accepts, holds no
+        credential and is deleted as any other connection. Meshery Cloud
+        does not serve the LinkedIn sign-in operations yet; this rule is part
+        of serving them.
       parameters:
         - $ref: "#/components/parameters/connectionId"
       responses:
@@ -390,6 +423,8 @@ paths:
           $ref: "#/components/responses/404"
         "500":
           $ref: "#/components/responses/500"
+        "502":
+          $ref: "#/components/responses/MeshkitError502"
 
   /api/integrations/connections/{connectionId}/actions:
     post:
@@ -1519,6 +1554,8 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
     MeshkitError409:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError409"
+    MeshkitError502:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError502"
 
   securitySchemes:
     jwt:
