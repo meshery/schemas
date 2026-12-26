@@ -155,13 +155,12 @@ func TestManagedCredentialIsRefusedOnDelete(t *testing.T) {
 	}
 }
 
-// linkedinCredentialType is the type the LinkedIn sign-in stores its
-// LinkedInCredential under; Meshery Cloud takes it from this schema.
+// linkedinCredentialType is the type Meshery Cloud's LinkedIn sign-in must
+// store its LinkedInCredential under.
 const linkedinCredentialType = "linkedin-oauth"
 
-// Intent: the LinkedIn sign-in credential (pull request 1536) is a managed
-// credential, so the managed rules of pull request 1587 cover it and the
-// LinkedIn contract points at them.
+// Intent: the LinkedIn sign-in credential is a managed credential, so the
+// managed credential rules cover it and the LinkedIn contract points at them.
 func TestLinkedInCredentialIsManaged(t *testing.T) {
 	root := repoRootDir(t)
 	doc := loadOpenAPIDocument(t, filepath.Join(root, credentialSpec))
