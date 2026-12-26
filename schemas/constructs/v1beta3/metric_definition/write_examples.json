@@ -286,5 +286,87 @@
         ]
       }
     ]
+  },
+  {
+    "name": "linkedinPage",
+    "description": "A LinkedIn page's views, unique visitors and premium button clicks for a day, and a post held under its activity address with the share address beside it, so a read by either finds the one row.",
+    "subjectId": "7d1a4e62-93b0-4c58-a1f7-0e2b6c8d3f94",
+    "subject": {
+      "platform": "linkedin",
+      "kind": "page",
+      "externalRef": "urn:li:organization:2414183",
+      "displayName": "Meshery"
+    },
+    "metricDaily": [
+      {
+        "subjectId": "7d1a4e62-93b0-4c58-a1f7-0e2b6c8d3f94",
+        "day": "2026-12-22",
+        "values": {
+          "followers": 8120,
+          "pageViews": 143,
+          "uniqueVisitors": 97,
+          "premiumButtonClicks": 6,
+          "impressions": 2210
+        },
+        "source": "api",
+        "collector": "service",
+        "readAt": "2026-12-23T06:40:00Z"
+      }
+    ],
+    "activities": [
+      {
+        "activityId": "b3f8d0a5-26c1-4e79-9d4a-5a7c1e8f2b63",
+        "activity": {
+          "subjectId": "7d1a4e62-93b0-4c58-a1f7-0e2b6c8d3f94",
+          "platformRef": "urn:li:activity:7276540912833769472",
+          "platformRefAliases": [
+            "urn:li:share:7276540911925657600"
+          ],
+          "kind": "post",
+          "publishedAt": "2026-12-20T15:02:11Z"
+        },
+        "readings": [
+          {
+            "activityId": "b3f8d0a5-26c1-4e79-9d4a-5a7c1e8f2b63",
+            "readingDate": "2026-12-22",
+            "values": {
+              "impressions": 1840,
+              "uniqueImpressions": 1312,
+              "clicks": 57,
+              "likes": 34
+            },
+            "source": "api",
+            "collector": "service",
+            "readAt": "2026-12-23T06:41:00Z"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "linkedinProfile",
+    "description": "A member's profile views that came from their posts, read with their own post figures.",
+    "subjectId": "4c9e2b17-d853-4a06-8f1d-7b3a0c5e9d28",
+    "subject": {
+      "platform": "linkedin",
+      "kind": "profile",
+      "externalRef": "urn:li:person:Q1w2E3r4T5",
+      "displayName": "Meshery maintainer"
+    },
+    "metricDaily": [
+      {
+        "subjectId": "4c9e2b17-d853-4a06-8f1d-7b3a0c5e9d28",
+        "day": "2026-12-22",
+        "values": {
+          "profileViewsFromPosts": 12,
+          "impressions": 530,
+          "reach": 401
+        },
+        "source": "api",
+        "collector": "service",
+        "readAt": "2026-12-23T06:42:00Z"
+      }
+    ],
+    "activities": []
   }
 ]

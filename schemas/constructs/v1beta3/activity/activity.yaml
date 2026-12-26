@@ -57,6 +57,25 @@ properties:
     x-oapi-codegen-extra-tags:
       db: platform_ref
     x-order: 4
+  platformRefAliases:
+    type: array
+    maxItems: 8
+    uniqueItems: true
+    description: >-
+      Other identifiers of the same post on its platform, each in the form of
+      `platformRef`, so a post one platform names two ways is one row found by
+      either. A LinkedIn post holds its `urn:li:activity:<id>` address as
+      `platformRef` and its `urn:li:share:<id>` or `urn:li:ugcPost:<id>` address
+      here. Never repeats `platformRef`. Empty when the post has no other
+      address.
+    items:
+      type: string
+      minLength: 1
+      maxLength: 512
+    x-go-type-skip-optional-pointer: true
+    x-oapi-codegen-extra-tags:
+      db: platform_ref_aliases
+    x-order: 5
   kind:
     type: string
     enum: [post, video, submission, comment, release]
@@ -64,7 +83,7 @@ properties:
       What the activity is. A message is a `post`; a published release of a repository is a `release`.
     x-oapi-codegen-extra-tags:
       db: kind
-    x-order: 5
+    x-order: 6
   publishedAt:
     type: string
     format: date-time
@@ -77,7 +96,7 @@ properties:
       When the activity was published; null when the source does not say.
     x-oapi-codegen-extra-tags:
       db: published_at
-    x-order: 6
+    x-order: 7
   contentItemId:
     $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
     description: >-
@@ -87,7 +106,7 @@ properties:
     x-oapi-codegen-extra-tags:
       db: content_item_id
       json: "contentItemId,omitempty"
-    x-order: 7
+    x-order: 8
   title:
     type: string
     maxLength: 3000
@@ -96,7 +115,7 @@ properties:
     x-oapi-codegen-extra-tags:
       db: title
       json: "title,omitempty"
-    x-order: 8
+    x-order: 9
   link:
     type: string
     maxLength: 2048
@@ -105,7 +124,7 @@ properties:
     x-oapi-codegen-extra-tags:
       db: link
       json: "link,omitempty"
-    x-order: 9
+    x-order: 10
   postType:
     type: string
     maxLength: 64
@@ -114,7 +133,7 @@ properties:
       The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept.
     x-oapi-codegen-extra-tags:
       db: post_type
-    x-order: 10
+    x-order: 11
   postedBy:
     type: string
     maxLength: 255
@@ -123,7 +142,7 @@ properties:
       Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept.
     x-oapi-codegen-extra-tags:
       db: posted_by
-    x-order: 11
+    x-order: 12
   audience:
     type: string
     maxLength: 255
@@ -132,7 +151,7 @@ properties:
       The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept.
     x-oapi-codegen-extra-tags:
       db: audience
-    x-order: 12
+    x-order: 13
   contentType:
     type: string
     maxLength: 64
@@ -141,7 +160,7 @@ properties:
       The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept.
     x-oapi-codegen-extra-tags:
       db: content_type
-    x-order: 13
+    x-order: 14
   contentRow:
     type: integer
     nullable: true
@@ -150,7 +169,7 @@ properties:
       The content row the activity matched; null until a match is recorded, then the last matched row is kept.
     x-oapi-codegen-extra-tags:
       db: content_row
-    x-order: 14
+    x-order: 15
   contentProfile:
     type: string
     maxLength: 255
@@ -159,7 +178,7 @@ properties:
       The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept.
     x-oapi-codegen-extra-tags:
       db: content_profile
-    x-order: 15
+    x-order: 16
   sourceFile:
     type: string
     maxLength: 1024
@@ -168,7 +187,7 @@ properties:
     x-oapi-codegen-extra-tags:
       db: source_file
       json: "sourceFile,omitempty"
-    x-order: 16
+    x-order: 17
   latestValues:
     type: object
     x-go-type-skip-optional-pointer: true
@@ -185,7 +204,7 @@ properties:
       first reading.
     x-oapi-codegen-extra-tags:
       db: latest_values
-    x-order: 17
+    x-order: 18
   latestReadingDate:
     type: string
     format: date
@@ -198,18 +217,18 @@ properties:
       Day of the newest reading; null before the first reading.
     x-oapi-codegen-extra-tags:
       db: latest_reading_date
-    x-order: 18
+    x-order: 19
   createdAt:
     $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
     description: >-
       Timestamp of row creation.
     x-oapi-codegen-extra-tags:
       db: created_at
-    x-order: 19
+    x-order: 20
   updatedAt:
     $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
     description: >-
       Timestamp of the last write to the row.
     x-oapi-codegen-extra-tags:
       db: updated_at
-    x-order: 20
+    x-order: 21

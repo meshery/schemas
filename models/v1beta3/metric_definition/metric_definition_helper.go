@@ -4,11 +4,15 @@ package metric_definition
 import (
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/meshery/schemas"
 )
 
-const catalogPath = "schemas/constructs/v1beta3/metric_definition/catalog.json"
+const (
+	catalogPath       = "schemas/constructs/v1beta3/metric_definition/catalog.json"
+	storageLimitsPath = "schemas/constructs/v1beta3/metric_definition/storage_limits.json"
+)
 
 // TableName is the table the store keeps this construct in.
 func (MetricDefinition) TableName() string {
@@ -27,4 +31,37 @@ func Catalog() ([]MetricDefinition, error) {
 		return nil, fmt.Errorf("decode metric catalog: %w", err)
 	}
 	return rows, nil
+}
+
+// StorageLimits returns the storage limits of this schemas release: how long a
+// platform lets what it reported be kept, by platform, subject kind, source and
+// kind of data. A server reads them to decide what a daily deletion removes.
+func StorageLimits() ([]StorageLimit, error) {
+	raw, err := schemas.Schemas.ReadFile(storageLimitsPath)
+	if err != nil {
+		return nil, fmt.Errorf("read storage limits: %w", err)
+	}
+	var rows []StorageLimit
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		return nil, fmt.Errorf("decode storage limits: %w", err)
+	}
+	return rows, nil
+}
+
+// Cutoff is the instant before which the limit no longer lets the data be kept
+// when a deletion runs at now. Months and years are calendar units counted
+// back from now's own date, never a fixed number of days; a day the earlier
+// month lacks rolls into the next month, as time.AddDate does.
+func (l StorageLimit) Cutoff(now time.Time) (time.Time, error) {
+	switch l.Unit {
+	case StorageLimitUnitHours:
+		return now.Add(-time.Duration(l.Amount) * time.Hour), nil
+	case StorageLimitUnitDays:
+		return now.AddDate(0, 0, -l.Amount), nil
+	case StorageLimitUnitMonths:
+		return now.AddDate(0, -l.Amount, 0), nil
+	case StorageLimitUnitYears:
+		return now.AddDate(-l.Amount, 0, 0), nil
+	}
+	return time.Time{}, fmt.Errorf("storage limit unit %q is not one of hours, days, months, years", l.Unit)
 }

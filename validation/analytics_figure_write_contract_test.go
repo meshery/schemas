@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -81,6 +82,7 @@ func TestFigureWriteExamplesAreRowsOfTheTypedWrites(t *testing.T) {
 		"github/comment": regexp.MustCompile(`^github:comment:[0-9]+:[0-9]+$`),
 		"instagram/post": regexp.MustCompile(`^instagram:media:[0-9]+$`),
 		"bluesky/post":   regexp.MustCompile(`^at://did:[a-z0-9:]+/app\.bsky\.feed\.post/[a-z0-9]+$`),
+		"linkedin/post":  regexp.MustCompile(`^urn:li:(activity|share|ugcPost):[0-9]+$`),
 	}
 
 	for _, ex := range examples {
@@ -111,6 +113,21 @@ func TestFigureWriteExamplesAreRowsOfTheTypedWrites(t *testing.T) {
 					t.Errorf("activity %s is a %s, a form this test does not know", act.PlatformRef, form)
 				} else if !re.MatchString(act.PlatformRef) {
 					t.Errorf("platformRef %q is not in the form %s", act.PlatformRef, re)
+				}
+				// Intent (the LinkedIn schemas goal: a post holds its activity
+				// address and its share or ugcPost address in one row): an alias
+				// is in the form of a platformRef and never repeats it.
+				var aliases []string
+				if act.PlatformRefAliases != nil {
+					aliases = *act.PlatformRefAliases
+				}
+				for _, alias := range aliases {
+					if alias == act.PlatformRef {
+						t.Errorf("alias %q repeats the platformRef", alias)
+					}
+					if re := platformRef[form]; re != nil && !re.MatchString(alias) {
+						t.Errorf("alias %q is not in the form %s", alias, re)
+					}
 				}
 				for i, raw := range a.Readings {
 					visitRow(t, "reading", readingSchema, raw)
@@ -158,6 +175,11 @@ func TestFigureWriteExamplesCarryEveryFigureAndPassTheCatalogCheck(t *testing.T)
 			readings: []string{"bookmarks", "comments", "likes", "reach", "shares", "totalInteractions", "views"},
 		},
 		"blueskyPost": {readings: []string{"likes", "reposts", "views"}},
+		"linkedinPage": {
+			daily:    []string{"followers", "impressions", "pageViews", "premiumButtonClicks", "uniqueVisitors"},
+			readings: []string{"clicks", "impressions", "likes", "uniqueImpressions"},
+		},
+		"linkedinProfile": {daily: []string{"impressions", "profileViewsFromPosts", "reach"}},
 	}
 	bothKinds := map[string]bool{"instagramAccount": true, "blueskyPost": true}
 
@@ -281,4 +303,31 @@ func TestFigureWritePayloadsRefuseAKeyOfAnotherWrite(t *testing.T) {
 			t.Errorf("refused = %v, want %v", got, want)
 		}
 	})
+}
+
+// Intent (the LinkedIn schemas goal): one generic optional place on an
+// activity for other addresses of the same post, found by either. It is on the
+// stored row and on the write, never required, and names no platform.
+func TestActivityPlatformRefAliases(t *testing.T) {
+	for _, c := range []struct{ construct, schema string }{
+		{"activity", "Activity"},
+		{"activity", "ActivityPayload"},
+	} {
+		s := payloadSchema(t, c.construct, c.schema)
+		prop := s.Properties["platformRefAliases"]
+		if prop == nil || prop.Value == nil {
+			t.Errorf("%s has no platformRefAliases", c.schema)
+			continue
+		}
+		if !prop.Value.Type.Is("array") || !prop.Value.UniqueItems {
+			t.Errorf("%s platformRefAliases must be an array with unique items", c.schema)
+		}
+		if slices.Contains(s.Required, "platformRefAliases") {
+			t.Errorf("%s requires platformRefAliases; it is optional", c.schema)
+		}
+	}
+	filter := mustLoadAPISpec(t, analyticsHistoryRoot+"/activity/api.yml").Components.Parameters["platformRef"]
+	if filter == nil || !strings.Contains(filter.Value.Description, "`platformRefAliases`") {
+		t.Error("the platformRef filter must say it matches an alias")
+	}
 }

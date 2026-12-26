@@ -33,7 +33,7 @@ paths:
         title: List ranked posts and activities
         scope: analytics:read
         description: >-
-          Read-only. Returns the organization's posts, videos, submissions, comments and releases with their latest figures, newest first by `publishedAt`, or highest first by one figure when `rankBy` names it (which requires `since`). Filter by `subjectId`, `platform`, `kind`, `contentItemId`, `platformRef`, `since` and `until`. The plan's window applies: no activity published before `historyWindow.earliestShown` is returned, and `historyWindow` says how much more is kept. Send `nextCursor` back as `cursor`, with the same filters, until it is null; a ranked list can shift between pages.
+          Read-only. Returns the organization's posts, videos, submissions, comments and releases with their latest figures, newest first by `publishedAt`, or highest first by one figure when `rankBy` names it (which requires `since`). Filter by `subjectId`, `platform`, `kind`, `contentItemId`, `platformRef` (which matches an activity's `platformRefAliases` too), `since` and `until`. The plan's window applies: no activity published before `historyWindow.earliestShown` is returned, and `historyWindow` says how much more is kept. Send `nextCursor` back as `cursor`, with the same filters, until it is null; a ranked list can shift between pages.
       description: |
         Returns activities published in a range, newest first by (`publishedAt`,
         `id`), rows with no `publishedAt` last. With `rankBy`, ordered instead by
@@ -93,7 +93,12 @@ paths:
       operationId: upsertActivities
       description: |
         Upserts each activity by (`subjectId`, `platformRef`) and answers the stored
-        rows in request order, with their IDs. An omitted optional field keeps its
+        rows in request order, with their IDs. A row is the stored activity of the
+        subject whose `platformRef` or any alias equals the write's `platformRef`
+        or any of its `platformRefAliases`; the stored row keeps its
+        `platformRef`, and gains the addresses the write adds. A write whose
+        addresses match two stored activities answers `409`, and so does one that
+        names a `platformRef` among its own `platformRefAliases`. An omitted optional field keeps its
         stored value. A subject or content item that is not the organization's
         answers 404. All rows are written or none; a row named twice in one batch
         answers 400. Authorization: a live member of the session organization, the
@@ -221,7 +226,8 @@ components:
       in: query
       required: false
       description: >-
-        Only the activity with this identifier on its platform.
+        Only the activity with this identifier on its platform: the one whose
+        `platformRef` or one of whose `platformRefAliases` it is.
       schema:
         type: string
         minLength: 1
@@ -248,7 +254,10 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        One activity to write, upserted by (`subjectId`, `platformRef`). Its latest
+        One activity to write, upserted by (`subjectId`, `platformRef`), or by
+        any `platformRefAliases` address the subject's stored activity holds,
+        so the write that names a post by its other address updates the same
+        row. Its latest
         figures come from its readings and are not client-settable.
       required:
         - subjectId
@@ -276,6 +285,22 @@ components:
             `github:release:<repository id>:<release id>`.
           x-oapi-codegen-extra-tags:
             db: platform_ref
+        platformRefAliases:
+          type: array
+          maxItems: 8
+          uniqueItems: true
+          description: >-
+            Other identifiers of the same post, each in the form of
+            `platformRef` and never `platformRef` itself. The addresses of a
+            post only accumulate: the stored row keeps every alias it has and
+            gains those the write carries, so a write cannot remove one.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 512
+          x-oapi-codegen-extra-tags:
+            db: platform_ref_aliases
+            json: "platformRefAliases,omitempty"
         kind:
           type: string
           enum: [post, video, submission, comment, release]
