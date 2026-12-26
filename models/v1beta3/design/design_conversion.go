@@ -169,6 +169,7 @@ func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, serv
 		}
 	}
 
+	metadata = maps.Clone(metadata)
 	delete(metadata, "isNamespaced")
 	// Handle component metadata: traits.meshmap.meshmodel-metadata
 	_compMetadata, err := utils.MarshalAndUnmarshal[map[string]interface{}, component.ComponentDefinition_Metadata](metadata)
@@ -238,29 +239,39 @@ func (p *PatternFile) convertToTraits(service *v1alpha2.Service, cmp *component.
 }
 
 func (p *PatternFile) convertFromSettings(cmp *component.ComponentDefinition, service *v1alpha2.Service) error {
-	metadata := make(map[string]interface{})
-
-	if service.Labels != nil {
-		metadata["labels"] = service.Labels
+	configuration := maps.Clone(service.Settings)
+	if configuration == nil {
+		configuration = make(map[string]interface{})
+	}
+	originalMetadata, err := castIfPresent[map[string]interface{}](configuration["metadata"])
+	if err != nil {
+		return errors.Wrap(err, "unable to extract service settings metadata")
+	}
+	metadata := maps.Clone(originalMetadata)
+	if metadata == nil {
+		metadata = make(map[string]interface{})
 	}
 
-	if service.Annotations != nil {
-		metadata["annotations"] = service.Annotations
+	// Legacy service fields override matching keys while retaining other
+	// configuration metadata. Copy maps before writing to preserve the source.
+	for key, values := range map[string]map[string]string{"labels": service.Labels, "annotations": service.Annotations} {
+		if values == nil {
+			continue
+		}
+		existing, err := toStringMap(metadata[key])
+		if err != nil {
+			return errors.Wrapf(err, "unable to extract service settings metadata.%s", key)
+		}
+		merged := make(map[string]string, len(existing)+len(values))
+		maps.Copy(merged, existing)
+		maps.Copy(merged, values)
+		metadata[key] = merged
 	}
-
 	if service.Namespace != "" {
 		metadata["namespace"] = service.Namespace
 	}
-
-	cmp.Configuration = service.Settings
-	if cmp.Configuration == nil {
-		cmp.Configuration = make(map[string]interface{}, 0)
-	}
-
-	if cmp.Configuration["metadata"] == nil {
-		cmp.Configuration["metadata"] = make(map[string]interface{})
-	}
-	cmp.Configuration["metadata"] = metadata
+	configuration["metadata"] = metadata
+	cmp.Configuration = configuration
 	return nil
 }
 
