@@ -237,6 +237,18 @@ posts, in posting order. An item refers to an asset by id, never by URL.
 - On update an omitted `mediaAssetIds` keeps the stored list and `[]` clears
   it: old clients send the whole item without it, and omission must never
   clear it.
+- A write files the item's assets. A `gdrive` asset still in
+  `Blowhorn/drafts/` that the list names moves under
+  `Blowhorn/activity/<item id>/media/` in the same call; one already filed
+  under another item answers `400` naming the asset (`copyMediaAsset` makes
+  the copy this item needs). An asset the list drops is deleted at once when
+  the caller holds Delete Content Item, and otherwise unfiled (its copy moving
+  back to `Blowhorn/drafts/`) so it lapses `defaultRetentionDays` later (a
+  hosted tool never holds that key); either way nothing is removed while
+  another unposted, unretracted item still names it: no versions are kept.
+  Once the item is written back as posted, the organization's
+  `removeMediaAfterPosting` setting applies to its assets
+  (see `docs/media-asset-contract.md`).
 - The fingerprint covers it when set; an item without it hashes as before.
 - The generated Go payload omits an empty `mediaAssetIds`, so a Go client cannot clear the list through it, while TypeScript clients can send `[]`.
 

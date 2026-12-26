@@ -16,6 +16,20 @@ description: |
   whose retention ended, read as `expired` from `expiresAt` on: expiry is
   evaluated when the asset is read, so an asset never reads `pending` or
   `ready` past its `expiresAt`.
+  A `gdrive` asset is a copy Blowhorn owns in the Drive connection owner's
+  My Drive, in `Blowhorn/drafts/` while no content item names it, and in
+  `Blowhorn/activity/<content item id>/media/` once one does: at once when
+  the create, import or copy names it, or when a later content item write
+  does. While an unposted,
+  unretracted content item names it, the asset does not expire
+  (`expiresAt` is null). Once the item is written back as posted, the
+  organization's `removeMediaAfterPosting` setting applies. An asset that
+  no unposted, unretracted item names lapses `defaultRetentionDays` after it stopped being named (after `completedAt` when none ever did), and an
+  asset dropped from an item's `mediaAssetIds` by a caller who holds Delete
+  Content Item is deleted at once: no versions are kept; for any other
+  caller it is unfiled, its copy moving back to `Blowhorn/drafts/`, and lapses on the clock above. A drop, or a post under `rightAfter`, removes an asset only when no
+  other unposted, unretracted item still names it. Deleting or expiring a `gdrive` asset moves Blowhorn's copy to Drive
+  trash; the person's original is never touched.
   No field carries a storage credential, a bucket name, an object key or a
   signed URL. The bytes live in the backend `backend` names, under a
   location only the server knows.
@@ -83,7 +97,8 @@ properties:
       Identifier of the file in the person's own storage: the Google Drive
       file ID when `backend` is `gdrive`. Server-written once the upload is
       completed, or at import (`importMediaAsset`), where it names the
-      server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the
+      server's copy of the picked file in the person's My Drive (always a copy
+      Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the
       wire, and while a `gdrive` asset is `pending`.
     x-id-format: external
     minLength: 1
@@ -197,15 +212,30 @@ properties:
       db: completed_at
     x-order: 16
   expiresAt:
-    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    type: string
+    format: date-time
+    nullable: true
+    x-go-type: core.NullTime
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
     description: >
-      Time the asset stops being usable. Always set by the server. While
-      `pending` it is the end of the upload window (`uploadWindowSeconds`
-      of the quota after creation). Once `ready` it is `retainUntil` when
-      the client set one, otherwise `completedAt` plus the organization's
-      `defaultRetentionDays`. Past it the asset reads `expired`, no
-      download is minted, and the stored bytes of an `r2` asset are
-      removed.
+      Time the asset stops being usable, set by the server; null when it
+      never expires. While `pending` it is the end of the upload window
+      (`uploadWindowSeconds` of the quota after creation). Once `ready` and
+      no unposted, unretracted content item names it, it is `retainUntil`
+      when the client set one, otherwise the time it stopped being named (or
+      `completedAt` for one never named) plus the organization's
+      `defaultRetentionDays`.
+      While an unposted, unretracted content item names it, it is null: the
+      asset does not expire before the post. Once that item is written back
+      as posted, the organization's `removeMediaAfterPosting` decides:
+      `rightAfter` deletes the asset, `after30Days` sets it to the posting
+      time plus 30 days, and `never` leaves it null; an asset another
+      unposted, unretracted item still names is not removed or given an
+      expiry by this one. Past it the asset
+      reads `expired`, no download is minted, the stored bytes of an `r2`
+      asset are removed and a `gdrive` copy moves to Drive trash.
     x-oapi-codegen-extra-tags:
       db: expires_at
     x-order: 17
@@ -247,3 +277,20 @@ properties:
       db: created_by_client
       json: "createdByClient,omitempty"
     x-order: 21
+  contentItemId:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >
+      The content item (post, comment or repost) the asset is filed under:
+      its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`.
+      Server-set when the asset is created or imported with a
+      `contentItemId`, when `copyMediaAsset` makes it, or when a content
+      item write that names a drafts asset files it. Omitted while the asset
+      is in `Blowhorn/drafts/` (where an asset dropped by a caller without
+      Delete Content Item returns), and for `r2`. An asset filed under one item
+      is refused by name when another item names it: `copyMediaAsset` makes
+      the copy that item needs.
+    x-go-name: ContentItemID
+    x-oapi-codegen-extra-tags:
+      db: content_item_id
+      json: "contentItemId,omitempty"
+    x-order: 22
