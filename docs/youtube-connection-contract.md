@@ -97,7 +97,7 @@ A `connectionId` that is not the caller's own `youtube` connection of sub-type
 - Never log or store an access token beyond its `expiresAt`; never ask for a refresh token.
 - Treat `disconnected`, or an `expiresAt` in the past, as no access: connect again.
 - Never replace or delete a `youtube` connection whose sub-type is not `oauth`.
-- Serve `deleteConnection` for a `connected` `youtube` `oauth` connection as `revokeYouTubeSignIn` does before the row goes: ask Google to revoke only when no other live `youtube` `oauth` connection of that person holds the channel, delete the credential without waiting on Google, then delete the connection (`204`).
+- Serve `deleteConnection` for a `connected` `youtube` `oauth` connection as `revokeYouTubeSignIn` does before the row goes: ask Google to revoke only when no other live `youtube` `oauth` connection of any person holds the channel, delete the credential without waiting on Google, then delete the connection (`204`).
 - Reuse the `HeldSignIn` shapes for the next platform sign-in held this way, with its own paths and its own scope enum. The shapes type scopes as plain strings, so a new platform's scopes need no change to them.
 
 Pinned by `validation/youtube_connection_contract_test.go`, and for the `deleteConnection` rule by `validation/connection_delete_contract_test.go`.
