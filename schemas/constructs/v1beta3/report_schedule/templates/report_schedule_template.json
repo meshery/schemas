@@ -1,0 +1,17 @@
+{
+  "id": "00000000-0000-0000-0000-000000000000",
+  "organizationId": "00000000-0000-0000-0000-000000000000",
+  "cadence": "monthly",
+  "sendDay": 5,
+  "format": "both",
+  "scope": {
+    "kind": "workspace"
+  },
+  "recipients": [
+    "reports@example.com"
+  ],
+  "enabled": true,
+  "unsubscribed": [],
+  "createdAt": "0001-01-01T00:00:00Z",
+  "updatedAt": "0001-01-01T00:00:00Z"
+}

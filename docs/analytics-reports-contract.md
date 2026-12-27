@@ -1,0 +1,135 @@
+# Analytics reports contract
+
+Formatted analytics reports, the snapshots that freeze them, scheduled delivery
+by email, sharing a snapshot with named addresses, and the early warning when a
+profile goes unread. Five `v1beta3` pieces, all additive to the
+[analytics history](analytics-history-contract.md) they read from. Every route is
+Cloud-only except where it says otherwise.
+
+| Construct | Route | What it is |
+| --- | --- | --- |
+| `analytics_report` | `GET /api/analytics/reports` (`getAnalyticsReport`) | The report document, built at request time from stored periods; JSON, CSV or PDF |
+| `analytics_snapshot` | `GET /api/analytics/snapshots` (`listAnalyticsSnapshots`), `GET /api/analytics/snapshots/{snapshotId}` (`getAnalyticsSnapshot`) | The report of one closed month or quarter, frozen |
+| `report_schedule` | `/api/analytics/report-schedules` (`listReportSchedules`, `createReportSchedule`) and `/{reportScheduleId}` (`getReportSchedule`, `updateReportSchedule`, `deleteReportSchedule`) | A standing order to email a report |
+| `snapshot_share` | `/api/analytics/snapshot-shares` (`listSnapshotShares`, `createSnapshotShare`), `PUT /{snapshotShareId}` (`revokeSnapshotShare`), `GET /api/analytics/shared-snapshots/{snapshotShareId}` (`openSharedSnapshot`) | One named address that may open one snapshot |
+| `metric_definition` | `lookbackDays` on each catalog row | How long a platform keeps a figure readable |
+| `user` | `Preference.unreadProfileEmail` | The switch for the unread-profile email |
+
+Nothing here changes an existing field, enum value or route. The only addition to
+an existing schema is `MetricDefinition.lookbackDays`, required on a catalog
+row, and `unreadProfileEmail`, optional on a preference.
+
+## The report document
+
+`AnalyticsReport` is not stored. One request reads the stored periods and totals
+once, so the JSON, CSV and PDF of a request agree.
+
+- `grain` is `month`, `quarter` or `year`; the periods are those starting from
+  `since` to `until`, at most 40.
+- `scope.kind` is `workspace` (every subject of the organization) or `profile`
+  (the subjects of `scope.profileId`, with `profileName`).
+- `subjects[]` is one row per subject with its stored periods. Each period cites
+  the `revision` of the `computed` rollup it was read from and whether that
+  revision was `closed`. A period a subject has no rollup for is absent, never
+  zero.
+- `coverage` counts subjects, periods (closed and open) and days covered over
+  days expected, so a reader sees what the figures rest on.
+- `totals[]` is one `MetricTotal` per period, summed by the rules of
+  `listMetricTotals`; figures that cannot add are named in `unaddable`.
+- `topActivities` lists at most 10 posts per subject and nothing of a post beyond
+  its identifier, title, link, ranking key and value.
+- `historyWindow` says what the plan let the read show. A report never shows a
+  period starting before `historyWindow.earliestShown`.
+
+CSV is a header, then one line per subject and period: `platform`,
+`displayName`, `periodStart`, `revision`, `closed`, `daysCovered`,
+`daysExpected`, then one column per figure key in the report, sorted by key. A
+figure a period lacks is an empty cell. The `format` query chooses the format;
+`Accept` does not.
+
+Plan gates: the read needs `BlowhornAnalyticsReports` above 0 (403 with
+`planRequirement`); `workspace` scope also needs `BlowhornAnalyticsRollup` above
+0. Authorization is View Ledger Entries in the session organization.
+
+## Snapshots
+
+When a month or a quarter closes, the account service freezes its report in the
+pass that closes the period and keeps it. A snapshot is taken once and never
+rewritten: a later revision of a stored period leaves the snapshot citing the
+revision it froze, which is how a report sent in January reads the same in June.
+
+- `grain` is `month` or `quarter`. The service takes months where the plan's
+  `BlowhornAnalyticsReports` quantity is above 0 and quarters where it is 2.
+- `report` is the frozen document with every period closed and no
+  `historyWindow`; `revisions[]` repeats each subject's cited revision.
+- A snapshot is not windowed by the plan's history days, and no operation writes
+  one, so it has no payload schema.
+- Rows are unique on (`organizationId`, `scope`, `grain`, `periodStart`).
+
+## Report schedules
+
+A schedule has a `cadence` (`monthly` or `quarterly`), a `sendDay` (1 to 28, UTC),
+a `format` (`pdf`, `csv` or `both`), a `scope` and 1 to 10 `recipients`, each
+address once. Each send is the report of the period that ended before the send
+day. The service checks schedules hourly and sends over the product mail path
+only, never the marketing sender.
+
+`lastSend` records the latest send as `sent` or `failed`, with the period and
+the failure reason. Each report mail carries an unsubscribe link; an address that
+followed it is listed in `unsubscribed`, stays in `recipients` (so it still
+counts toward the limit) and receives nothing. A schedule is created with
+`ReportSchedulePayload`, which carries none of the server-owned fields. An
+organization keeps at most 20 schedules (409 past that). Scheduled delivery needs
+`BlowhornAnalyticsReports` of 2.
+
+## Snapshot shares
+
+A share names one address and one snapshot. The server mails that address a link
+carrying a secret; the secret is returned by no read, is stored only as a digest
+and is sent back in the `X-Snapshot-Share-Token` header, never in a path or
+query. A share ends at `expiresAt`, at most 30 days after it was created, or when
+it is revoked (`revokeSnapshotShare`, a state change that cannot be undone; a new
+share is the way back).
+
+`openSharedSnapshot` is the one route that needs no session. It answers a
+`SharedSnapshot`: the period, its figures, profile names and top posts. It
+carries no credential, run record, other period, later day, organization or
+recipient. A wrong token, an expired share, a revoked share and an unknown id all
+answer the same 404. The route is rate limited by caller address.
+
+Each consumer must hold these: compare the token in constant time; never log it;
+return nothing from `openSharedSnapshot` that is not in `SharedSnapshot`.
+
+## Lookback and the unread-profile email
+
+`MetricDefinition.lookbackDays` says how many days back a platform still serves a
+figure, so how long a day nobody collected can be filled in. `0` means the platform
+keeps no past value, so a day nobody read is a gap no later read fills. `3650` is the
+catalog's value for a platform that states no limit. The catalog values are:
+
+| Figures | `lookbackDays` |
+| --- | --- |
+| GitHub `visits`, `clones`, `uniqueVisitors`, `uniqueCloners`, `referrers`, `popularPaths` | 14 |
+| Instagram account figures reported per day | 30 |
+| X post `views`, `clicks`, `bookmarks` (non-public figures) | 30 |
+| LinkedIn daily flows, `uniqueImpressions` and `engagementRate*` | 365 |
+| GitHub flows from timestamped events, YouTube daily flows | 3650 |
+| Levels, running totals, 30 day windows and other post figures | 0 |
+
+These are the catalog's reading of each platform, changed by a catalog release
+when a platform changes.
+
+The account service checks daily each subject's latest day row against the
+lookbacks of its figures. When a profile has gone unread for 3 days it emails the
+account owner the figures at risk and the date each is lost; one reminder
+follows. `Preference.unreadProfileEmail` turns the email off. If absent it is on,
+on every plan. Turning it off sends no further warning and recalls nothing sent.
+
+## Authorization and what is not here
+
+Reads need View Ledger Entries (Workflow Management / Ledgers). Creating,
+updating or deleting a schedule and creating or revoking a share need a live
+member of the session organization who holds the same key; this change adds no
+permission key. The routes carry no `x-mcp`: a report goes through the app and
+the CLI, and a tool that emails or shares figures would be one an AI app could
+trigger without the person.

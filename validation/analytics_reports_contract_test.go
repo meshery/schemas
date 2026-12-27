@@ -1,0 +1,286 @@
+package validation
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/getkin/kin-openapi/openapi3"
+)
+
+// The analytics report, snapshot, report schedule and snapshot share
+// (docs/analytics-reports-contract.md). They read generated-free: the specs
+// and the catalog file are parsed as written, so a change here fails without
+// the generated models.
+
+func reportsSpec(t *testing.T, construct string) *openapi3.T {
+	t.Helper()
+	return mustLoadAPISpec(t, analyticsHistoryRoot+"/"+construct+"/api.yml")
+}
+
+func reportSchema(t *testing.T, spec *openapi3.T, name string) *openapi3.Schema {
+	t.Helper()
+	ref := spec.Components.Schemas[name]
+	if ref == nil || ref.Value == nil {
+		t.Fatalf("schema %s is not declared", name)
+	}
+	return ref.Value
+}
+
+func hasReportOperation(spec *openapi3.T, path, method, operationID string) bool {
+	item := spec.Paths.Value(path)
+	if item == nil {
+		return false
+	}
+	op := item.GetOperation(method)
+	return op != nil && op.OperationID == operationID
+}
+
+// The routes of the goal sit under /api/analytics/, each with the operationId
+// a generated client names its call by.
+func TestAnalyticsReportRoutes(t *testing.T) {
+	for _, r := range []struct{ construct, path, method, operationID string }{
+		{"analytics_report", "/api/analytics/reports", "GET", "getAnalyticsReport"},
+		{"analytics_snapshot", "/api/analytics/snapshots", "GET", "listAnalyticsSnapshots"},
+		{"analytics_snapshot", "/api/analytics/snapshots/{snapshotId}", "GET", "getAnalyticsSnapshot"},
+		{"report_schedule", "/api/analytics/report-schedules", "GET", "listReportSchedules"},
+		{"report_schedule", "/api/analytics/report-schedules", "POST", "createReportSchedule"},
+		{"report_schedule", "/api/analytics/report-schedules/{reportScheduleId}", "GET", "getReportSchedule"},
+		{"report_schedule", "/api/analytics/report-schedules/{reportScheduleId}", "PUT", "updateReportSchedule"},
+		{"report_schedule", "/api/analytics/report-schedules/{reportScheduleId}", "DELETE", "deleteReportSchedule"},
+		{"snapshot_share", "/api/analytics/snapshot-shares", "GET", "listSnapshotShares"},
+		{"snapshot_share", "/api/analytics/snapshot-shares", "POST", "createSnapshotShare"},
+		{"snapshot_share", "/api/analytics/snapshot-shares/{snapshotShareId}", "PUT", "revokeSnapshotShare"},
+		{"snapshot_share", "/api/analytics/shared-snapshots/{snapshotShareId}", "GET", "openSharedSnapshot"},
+	} {
+		if !hasReportOperation(reportsSpec(t, r.construct), r.path, r.method, r.operationID) {
+			t.Errorf("%s %s must be %s in %s", r.method, r.path, r.operationID, r.construct)
+		}
+	}
+}
+
+// A snapshot is taken by the service and no operation writes one; the report is
+// a read. Neither is an MCP tool: a tool could email or share figures without
+// the person.
+func TestAnalyticsReportAndSnapshotAreReadOnlyAndOffMCP(t *testing.T) {
+	for _, construct := range []string{"analytics_report", "analytics_snapshot"} {
+		spec := reportsSpec(t, construct)
+		for path, item := range spec.Paths.Map() {
+			for method, op := range item.Operations() {
+				if method != "GET" {
+					t.Errorf("%s %s: %s must only read", construct, path, method)
+				}
+				if _, ok := op.Extensions["x-mcp"]; ok {
+					t.Errorf("%s %s must not be an MCP tool", construct, path)
+				}
+			}
+		}
+	}
+}
+
+// The report document names its period, grain and scope, and each per-subject
+// period cites the stored revision and whether it was closed.
+func TestAnalyticsReportDocumentShape(t *testing.T) {
+	spec := reportsSpec(t, "analytics_report")
+	report := reportSchema(t, spec, "AnalyticsReport")
+	for _, name := range []string{"grain", "periodStart", "periodEnd", "scope", "subjects", "coverage", "totals"} {
+		if report.Properties[name] == nil || !slices.Contains(report.Required, name) {
+			t.Errorf("a report must always carry %s", name)
+		}
+	}
+	if got, want := report.Properties["grain"].Value.Enum, []any{"month", "quarter", "year"}; !slices.Equal(got, want) {
+		t.Errorf("report grains = %v, want %v", got, want)
+	}
+	if got, want := reportSchema(t, spec, "AnalyticsReportScope").Properties["kind"].Value.Enum, []any{"profile", "workspace"}; !slices.Equal(got, want) {
+		t.Errorf("scope kinds = %v, want %v", got, want)
+	}
+	period := reportSchema(t, spec, "AnalyticsReportPeriod")
+	for _, name := range []string{"periodStart", "revision", "closed", "daysCovered", "daysExpected", "values"} {
+		if period.Properties[name] == nil || !slices.Contains(period.Required, name) {
+			t.Errorf("a cited period must always carry %s", name)
+		}
+	}
+	coverage := reportSchema(t, spec, "AnalyticsReportCoverage")
+	for _, name := range []string{"subjects", "periods", "periodsClosed", "periodsOpen", "daysCovered", "daysExpected"} {
+		if coverage.Properties[name] == nil || !slices.Contains(coverage.Required, name) {
+			t.Errorf("coverage must always carry %s", name)
+		}
+	}
+	if top := reportSchema(t, spec, "AnalyticsReportSubject").Properties["topActivities"].Value; top.MaxItems == nil || *top.MaxItems != 10 {
+		t.Error("top posts are at most 10 a subject")
+	}
+	content := spec.Paths.Value("/api/analytics/reports").Get.Responses.Status(200).Value.Content
+	for _, mediaType := range []string{"application/json", "text/csv", "application/pdf"} {
+		if content.Get(mediaType) == nil {
+			t.Errorf("the report must answer %s", mediaType)
+		}
+	}
+}
+
+// A snapshot freezes one closed month or quarter and cites the revisions it
+// read, and carries no payload because nothing writes it.
+func TestAnalyticsSnapshotShape(t *testing.T) {
+	spec := reportsSpec(t, "analytics_snapshot")
+	snap := reportSchema(t, spec, "AnalyticsSnapshot")
+	for _, name := range []string{"id", "organizationId", "grain", "periodStart", "periodEnd", "scope", "report", "revisions", "takenAt", "createdAt", "updatedAt"} {
+		if snap.Properties[name] == nil || !slices.Contains(snap.Required, name) {
+			t.Errorf("a snapshot must always carry %s", name)
+		}
+	}
+	if got, want := snap.Properties["grain"].Value.Enum, []any{"month", "quarter"}; !slices.Equal(got, want) {
+		t.Errorf("snapshot grains = %v, want %v", got, want)
+	}
+	if _, ok := spec.Components.Schemas["AnalyticsSnapshotPayload"]; ok {
+		t.Error("nothing writes a snapshot, so it has no payload")
+	}
+	revision := reportSchema(t, spec, "AnalyticsSnapshotRevision")
+	for _, name := range []string{"subjectId", "periodStart", "revision"} {
+		if !slices.Contains(revision.Required, name) {
+			t.Errorf("a cited revision must always carry %s", name)
+		}
+	}
+}
+
+// A schedule is monthly or quarterly, sends in pdf, csv or both, and names at
+// most 10 recipients; the payload leaves every server-owned field out.
+func TestReportScheduleShape(t *testing.T) {
+	spec := reportsSpec(t, "report_schedule")
+	if got, want := reportSchema(t, spec, "ReportScheduleCadence").Enum, []any{"monthly", "quarterly"}; !slices.Equal(got, want) {
+		t.Errorf("cadences = %v, want %v", got, want)
+	}
+	if got, want := reportSchema(t, spec, "ReportScheduleFormat").Enum, []any{"pdf", "csv", "both"}; !slices.Equal(got, want) {
+		t.Errorf("formats = %v, want %v", got, want)
+	}
+	if day := reportSchema(t, spec, "ReportScheduleSendDay"); day.Min == nil || *day.Min != 1 || day.Max == nil || *day.Max != 28 {
+		t.Error("a send day is 1 to 28, so every month has it")
+	}
+	recipients := reportSchema(t, spec, "ReportScheduleRecipients")
+	if recipients.MaxItems == nil || *recipients.MaxItems != 10 {
+		t.Error("a schedule has at most 10 recipients")
+	}
+	if recipients.MinItems != 1 {
+		t.Error("a schedule needs a recipient")
+	}
+	payload := reportSchema(t, spec, "ReportSchedulePayload")
+	for _, name := range []string{"id", "organizationId", "createdAt", "updatedAt", "unsubscribed", "lastSend", "nextSendAt"} {
+		if payload.Properties[name] != nil {
+			t.Errorf("the payload must not carry the server-owned %s", name)
+		}
+	}
+	for _, name := range []string{"cadence", "sendDay", "format", "scope", "recipients"} {
+		if !slices.Contains(payload.Required, name) {
+			t.Errorf("a schedule needs %s", name)
+		}
+	}
+	for _, id := range []string{"createReportSchedule", "updateReportSchedule"} {
+		var found bool
+		for _, item := range spec.Paths.Map() {
+			for _, op := range item.Operations() {
+				if op.OperationID == id {
+					found = true
+					ref := op.RequestBody.Value.Content.Get("application/json").Schema.Ref
+					if ref != "#/components/schemas/ReportSchedulePayload" {
+						t.Errorf("%s must take ReportSchedulePayload, takes %s", id, ref)
+					}
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%s is not declared", id)
+		}
+	}
+}
+
+// A share names one address, expires, and can be revoked; opening it needs no
+// session, takes its secret in a header and answers only what SharedSnapshot
+// carries.
+func TestSnapshotShareShape(t *testing.T) {
+	spec := reportsSpec(t, "snapshot_share")
+	share := reportSchema(t, spec, "SnapshotShare")
+	for _, name := range []string{"snapshotId", "recipientEmail", "expiresAt", "revoked"} {
+		if share.Properties[name] == nil || !slices.Contains(share.Required, name) {
+			t.Errorf("a share must always carry %s", name)
+		}
+	}
+	for name := range share.Properties {
+		switch name {
+		case "token", "secret", "link", "url", "tokenDigest":
+			t.Errorf("a share read must never return %s", name)
+		}
+	}
+	revoke := reportSchema(t, spec, "SnapshotShareRevokePayload")
+	if revoked := revoke.Properties["revoked"].Value; !slices.Equal(revoked.Enum, []any{true}) {
+		t.Error("revoking is a one-way change: the payload only accepts true")
+	}
+	open := spec.Paths.Value("/api/analytics/shared-snapshots/{snapshotShareId}").Get
+	if open.Security == nil || len(*open.Security) != 0 {
+		t.Error("opening a shared snapshot needs no session, so it declares security: []")
+	}
+	if open.Parameters.GetByInAndName("header", "X-Snapshot-Share-Token") == nil {
+		t.Error("the share's secret travels in X-Snapshot-Share-Token")
+	}
+	for _, p := range open.Parameters {
+		if p.Value.In == "query" {
+			t.Errorf("opening a share takes no query parameter %s: a secret must stay out of logs", p.Value.Name)
+		}
+	}
+	shared := reportSchema(t, spec, "SharedSnapshot")
+	for _, name := range []string{"organizationId", "recipientEmail", "id", "revisions", "scope"} {
+		if shared.Properties[name] != nil {
+			t.Errorf("a shared snapshot must not expose %s", name)
+		}
+	}
+	if shared.AdditionalProperties.Has != nil && *shared.AdditionalProperties.Has {
+		t.Error("a shared snapshot is a closed shape")
+	}
+}
+
+// Each catalog row says how many days back its platform serves the figure.
+func TestEveryCatalogRowCarriesLookbackDays(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(repoRootDir(t), analyticsHistoryRoot, "metric_definition", "catalog.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []map[string]any
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		t.Fatal(err)
+	}
+	traffic := []string{"visits", "clones", "uniqueVisitors", "uniqueCloners", "referrers", "popularPaths"}
+	for _, row := range rows {
+		id := row["platform"].(string) + "/" + row["subjectKind"].(string) + "/" + row["scope"].(string) + "/" + row["key"].(string)
+		days, ok := row["lookbackDays"].(float64)
+		if !ok || days != float64(int(days)) || days < 0 || days > 3650 {
+			t.Errorf("%s: lookbackDays = %v, want a whole number of days from 0 to 3650", id, row["lookbackDays"])
+			continue
+		}
+		// GitHub reports traffic for the last 14 days only (analytics-history-contract.md).
+		if row["platform"] == "github" && row["scope"] == "account" && slices.Contains(traffic, row["key"].(string)) && days != 14 {
+			t.Errorf("%s: GitHub traffic is served for 14 days, got %v", id, days)
+		}
+	}
+	definition := mustLoadAPISpec(t, analyticsHistoryRoot+"/metric_definition/api.yml")
+	row := reportSchema(t, definition, "MetricDefinition")
+	if row.Properties["lookbackDays"] == nil || !slices.Contains(row.Required, "lookbackDays") {
+		t.Error("a catalog row must always carry lookbackDays")
+	}
+}
+
+// The unread-profile email switch is optional in the preference and its
+// payload: absent means on, so it cannot be a required field or have a default
+// that hides absence.
+func TestUnreadProfileEmailPreference(t *testing.T) {
+	spec := mustLoadAPISpec(t, analyticsHistoryRoot+"/user/api.yml")
+	for _, name := range []string{"Preference", "PreferencePayload"} {
+		schema := reportSchema(t, spec, name)
+		prop := schema.Properties["unreadProfileEmail"]
+		if prop == nil || !prop.Value.Type.Is("boolean") {
+			t.Errorf("%s must carry a boolean unreadProfileEmail", name)
+			continue
+		}
+		if slices.Contains(schema.Required, "unreadProfileEmail") || prop.Value.Default != nil {
+			t.Errorf("%s: unreadProfileEmail must be optional with no default", name)
+		}
+	}
+}

@@ -61,6 +61,11 @@ reported is absent from `values`, never zero.
 | `cumulative` | A running total | The latest reading wins |
 | `window` | A period as the platform measured it (a distinct count, a rate, a 30 day total) | Never adds |
 
+Each catalog row also carries `lookbackDays`, how many days back the platform
+still serves the figure (0: only as it stands now). It lets a server tell an
+account which figures a profile left unread will lose, and by when; see
+[analytics-reports-contract.md](analytics-reports-contract.md#lookback-and-the-unread-profile-email).
+
 `newTotal` stays the net change. `gainedTotal` and `lostTotal` are the gross
 gains and losses where the platform reports them.
 

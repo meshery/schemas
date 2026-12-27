@@ -1,0 +1,382 @@
+openapi: 3.0.0
+info:
+  title: Analytics Report
+  description: |
+    The analytics report document and its read: the figures of one scope (a
+    profile or the workspace) over a run of stored months, quarters or years, as
+    JSON, CSV or PDF. Every route is Cloud-only and acts only in the organization
+    of the session (X-Current-Orgid, then the selected organization). See
+    docs/analytics-reports-contract.md.
+  version: v1beta3
+  contact:
+    name: Meshery Maintainers
+    email: maintainers@meshery.io
+    url: https://meshery.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+security:
+  - jwt: []
+tags:
+  - name: analytics
+    description: The organization's analytics history.
+
+paths:
+  /api/analytics/reports:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: Read an analytics report
+      operationId: getAnalyticsReport
+      description: |
+        Reads the stored periods of one scope into one report document and
+        answers it in the requested `format`: `json` (the default) is an
+        `AnalyticsReport`, `csv` is its rows, one line per subject and period,
+        and `pdf` is the formatted report. One request reads the stored periods
+        and totals once, so the three formats of one request agree.
+
+        `scope` is `workspace` (every subject of the organization) or `profile`
+        (the subjects of the profile named by `profileId`, which is then
+        required). The periods are the `grain` periods that start in `since` to
+        `until`, both inclusive; a period a subject has no stored rollup for is
+        absent from its row. A row cites the latest stored `computed` revision of
+        the period and whether it is closed. A report never shows a period the
+        plan window hides: no period starts before `historyWindow.earliestShown`.
+
+        Needs `BlowhornAnalyticsReports` above 0 on the organization's plan,
+        else 403 with `planRequirement`; `workspace` scope also needs
+        `BlowhornAnalyticsRollup` above 0. A range of more than 40 periods, a
+        `profileId` that names no profile of the organization, or a `profileId`
+        with `scope=workspace` answers 400. Authorization: View Ledger Entries
+        (Workflow Management / Ledgers) in the session organization.
+      parameters:
+        - $ref: "#/components/parameters/grain"
+        - $ref: "#/components/parameters/scope"
+        - $ref: "#/components/parameters/profileId"
+        - $ref: "#/components/parameters/since"
+        - $ref: "#/components/parameters/until"
+        - $ref: "#/components/parameters/format"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: The report, in the requested format
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsReport"
+            text/csv:
+              schema:
+                type: string
+                maxLength: 4194304
+                description: >-
+                  One header line, then one line per subject and period:
+                  `platform`, `displayName`, `periodStart`, `revision`,
+                  `closed`, `daysCovered`, `daysExpected`, then one column per
+                  figure key present in the report, sorted by key. A figure a
+                  period lacks is an empty cell, never 0.
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/400"
+    MeshkitError401:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError401"
+    403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/403"
+    404:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
+    MeshkitError429:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
+    500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/500"
+
+  parameters:
+    grain:
+      name: grain
+      in: query
+      required: true
+      description: Length of each period in the report.
+      schema:
+        type: string
+        enum: [month, quarter, year]
+    scope:
+      name: scope
+      in: query
+      required: true
+      description: >-
+        `workspace` reports every subject of the organization; `profile`
+        reports the subjects of one profile and needs `profileId`.
+      schema:
+        type: string
+        enum: [profile, workspace]
+    profileId:
+      name: profileId
+      in: query
+      required: false
+      description: >-
+        The profile to report when `scope` is `profile`; refused with
+        `scope=workspace`.
+      schema:
+        $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+    since:
+      name: since
+      in: query
+      required: true
+      description: Only periods starting on or after this day (inclusive).
+      schema:
+        type: string
+        format: date
+    until:
+      name: until
+      in: query
+      required: true
+      description: Only periods starting on or before this day (inclusive).
+      schema:
+        type: string
+        format: date
+    format:
+      name: format
+      in: query
+      required: false
+      description: >-
+        How the report is answered. Absent means `json`. The `Accept` header
+        does not choose the format.
+      schema:
+        type: string
+        enum: [json, csv, pdf]
+        default: json
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
+
+  schemas:
+    AnalyticsReport:
+      $ref: "./analytics_report.yaml"
+
+    AnalyticsReportScope:
+      type: object
+      additionalProperties: false
+      description: >-
+        What a report covers. A `profile` scope names the profile; a `workspace`
+        scope is every subject of the organization and names none.
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          enum: [profile, workspace]
+          x-enum-varnames: [AnalyticsReportScopeKindProfile, AnalyticsReportScopeKindWorkspace]
+          description: Whether the report covers one profile or the whole workspace.
+        profileId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: The profile reported; present when `kind` is `profile`.
+          x-go-name: ProfileID
+        profileName:
+          type: string
+          maxLength: 200
+          description: The profile's name when the report was made; present when `kind` is `profile`.
+
+    AnalyticsReportSubject:
+      type: object
+      additionalProperties: false
+      description: >-
+        One subject's row: the subject and each stored period of the range.
+      required:
+        - subjectId
+        - platform
+        - kind
+        - displayName
+        - periods
+      properties:
+        subjectId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: The measured subject (`metric_subjects.id`).
+          x-go-name: SubjectID
+        platform:
+          $ref: "../platform/api.yml#/components/schemas/Platform"
+          x-go-type: "platformv1beta3.Platform"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/platform
+            name: platformv1beta3
+          description: The platform of the subject.
+        kind:
+          $ref: ../metric_definition/api.yml#/components/schemas/MetricSubjectKind
+          x-go-type: "metric_definitionv1beta3.MetricSubjectKind"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/metric_definition
+            name: metric_definitionv1beta3
+          description: Whether the subject is a page or a profile.
+        displayName:
+          type: string
+          maxLength: 200
+          description: The subject's name when the report was made.
+        periods:
+          type: array
+          maxItems: 40
+          description: >-
+            The stored periods of the range for this subject, oldest first.
+          items:
+            $ref: "#/components/schemas/AnalyticsReportPeriod"
+            x-go-type: AnalyticsReportPeriod
+        topActivities:
+          type: array
+          maxItems: 10
+          description: >-
+            The subject's most active posts of the range, largest `value`
+            first; empty when the platform reports none. A snapshot share shows
+            these and nothing of a post beyond them.
+          items:
+            $ref: "#/components/schemas/AnalyticsReportActivity"
+            x-go-type: AnalyticsReportActivity
+
+    AnalyticsReportPeriod:
+      type: object
+      additionalProperties: false
+      description: >-
+        One stored period of one subject, cited by the revision it was read from.
+      required:
+        - periodStart
+        - revision
+        - closed
+        - daysCovered
+        - daysExpected
+        - values
+      properties:
+        periodStart:
+          type: string
+          format: date
+          x-go-type: core.Date
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          description: First day of the period.
+        revision:
+          type: integer
+          minimum: 1
+          description: >-
+            The revision of the stored `computed` rollup this row was read from.
+            A later revision of the period does not change a snapshot that cites
+            this one.
+        closed:
+          type: boolean
+          description: >-
+            True when that revision was closed (its `closedAt` was set) when the
+            report was made; false while it could still change.
+        daysCovered:
+          type: integer
+          minimum: 0
+          description: Days of the period with collected figures.
+        daysExpected:
+          type: integer
+          minimum: 1
+          description: Days the period has.
+        values:
+          type: object
+          x-go-type-skip-optional-pointer: true
+          maxProperties: 100
+          additionalProperties:
+            type: number
+            format: double
+          x-go-type: core.Map
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          description: >-
+            The figures of the revision, keyed by the catalog's `key`. A figure
+            that was not reported is absent, never zero.
+
+    AnalyticsReportActivity:
+      type: object
+      additionalProperties: false
+      description: One post in a subject's top activities.
+      required:
+        - platformRef
+        - key
+        - value
+      properties:
+        platformRef:
+          type: string
+          maxLength: 512
+          description: The post's identifier on its platform (`activity.platformRef`).
+        title:
+          type: string
+          maxLength: 500
+          description: The post's title or first line, when the platform gives one.
+        link:
+          type: string
+          maxLength: 2048
+          description: The post's public link, when it has one.
+        key:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The catalog `activity` key the post is ranked by.
+        value:
+          type: number
+          format: double
+          description: The post's latest value of `key`.
+
+    AnalyticsReportCoverage:
+      type: object
+      additionalProperties: false
+      description: >-
+        How complete the report is, so a reader sees what the figures rest on.
+      required:
+        - subjects
+        - periods
+        - periodsClosed
+        - periodsOpen
+        - daysCovered
+        - daysExpected
+      properties:
+        subjects:
+          type: integer
+          minimum: 0
+          description: Subjects with at least one stored period in the report.
+        periods:
+          type: integer
+          minimum: 0
+          description: Stored subject periods in the report.
+        periodsClosed:
+          type: integer
+          minimum: 0
+          description: Of `periods`, those whose cited revision was closed.
+        periodsOpen:
+          type: integer
+          minimum: 0
+          description: Of `periods`, those whose cited revision was still open.
+        daysCovered:
+          type: integer
+          minimum: 0
+          description: Days with collected figures, summed over every subject period.
+        daysExpected:
+          type: integer
+          minimum: 0
+          description: Days the periods have, summed over every subject period.

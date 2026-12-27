@@ -1,0 +1,96 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Analytics Report Schema
+description: |
+  The analytics report document: the figures of one scope over a run of stored
+  periods, as one document that renders as JSON, CSV or PDF. It is built at
+  request time from stored `metric_rollups` and is never stored by itself, so it
+  has no identity or timestamps of its own; a snapshot (`analytics_snapshot`)
+  keeps a frozen copy. Each row cites the stored period it was read from by its
+  `revision` and whether that revision was closed, so a report stays
+  reproducible. See docs/analytics-reports-contract.md.
+type: object
+additionalProperties: false
+required:
+  - grain
+  - periodStart
+  - periodEnd
+  - scope
+  - generatedAt
+  - subjects
+  - coverage
+  - totals
+properties:
+  grain:
+    type: string
+    enum: [month, quarter, year]
+    x-enum-varnames: [AnalyticsReportGrainMonth, AnalyticsReportGrainQuarter, AnalyticsReportGrainYear]
+    description: >-
+      Length of each period in the report. Calendar months, quarters and years;
+      a week is not offered because a report is read by months and longer.
+    x-order: 1
+  periodStart:
+    type: string
+    format: date
+    x-go-type: core.Date
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    description: >-
+      First day of the first period in the report.
+    x-order: 2
+  periodEnd:
+    type: string
+    format: date
+    x-go-type: core.Date
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    description: >-
+      Last day of the last period in the report.
+    x-order: 3
+  scope:
+    $ref: ./api.yml#/components/schemas/AnalyticsReportScope
+    x-order: 4
+  generatedAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: >-
+      When the server read the stored periods into this document.
+    x-order: 5
+  subjects:
+    type: array
+    maxItems: 200
+    description: >-
+      One row per subject of the scope that has a stored period in the range,
+      ordered by `platform`, then `displayName`.
+    items:
+      $ref: ./api.yml#/components/schemas/AnalyticsReportSubject
+      x-go-type: AnalyticsReportSubject
+    x-order: 6
+  coverage:
+    $ref: ./api.yml#/components/schemas/AnalyticsReportCoverage
+    x-order: 7
+  totals:
+    type: array
+    maxItems: 40
+    description: >-
+      One row per period, summed across `subjects` by the same rules as
+      `listMetricTotals`: figures that add are in `values`, and the keys of
+      figures that cannot add are in `unaddable`, never summed.
+    items:
+      $ref: ../metric_total/api.yml#/components/schemas/MetricTotal
+      x-go-type: "metric_totalv1beta3.MetricTotal"
+      x-go-type-import:
+        path: github.com/meshery/schemas/models/v1beta3/metric_total
+        name: metric_totalv1beta3
+    x-order: 8
+  historyWindow:
+    $ref: ../metric_definition/api.yml#/components/schemas/HistoryWindow
+    x-go-type: "metric_definitionv1beta3.HistoryWindow"
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/v1beta3/metric_definition
+      name: metric_definitionv1beta3
+    description: >-
+      What the plan let this report show; no period starting before
+      `historyWindow.earliestShown` is in it. Omitted in a snapshot, which keeps
+      what it froze whatever the plan has since become.
+    x-order: 9
