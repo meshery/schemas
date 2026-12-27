@@ -56,8 +56,11 @@ func ConfigurationFromService(service *v1alpha2.Service) (map[string]interface{}
 // ConfigurationToService copies component configuration into legacy settings.
 // It promotes nonempty labels, annotations, and namespace to top-level service
 // fields. Explicit empty maps and an empty namespace stay in settings.metadata
-// because serialization omits their empty top-level fields. Other metadata
-// keys stay in settings. Malformed metadata, labels, annotations, or namespace,
+// because serialization omits their empty top-level fields. The top-level empty
+// maps are writable and independent of the retained maps. For a typed nil
+// map[string]interface{} used as labels or annotations, export creates a writable
+// top-level map and omits that key from settings.metadata. Other metadata keys
+// stay in settings. Malformed metadata, labels, annotations, or namespace,
 // including explicit YAML or JSON null, causes a conversion error.
 func ConfigurationToService(configuration map[string]interface{}, service *v1alpha2.Service) error {
 	settings := CloneConfiguration(configuration)
@@ -81,7 +84,6 @@ func ConfigurationToService(configuration map[string]interface{}, service *v1alp
 		return errors.Wrap(err, "unable to extract metdata.namespace")
 	}
 
-	// Preserve writable promoted maps for typed-nil decoded metadata.
 	rawLabels, decodedLabels := metadata["labels"].(map[string]interface{})
 	rawAnnotations, decodedAnnotations := metadata["annotations"].(map[string]interface{})
 
