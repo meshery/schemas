@@ -1817,7 +1817,7 @@ paths:
         - Connections
         - youtube
       summary: Get a short-lived YouTube access token for a profile's channel
-      operationId: createYouTubeAccessToken
+      operationId: issueYouTubeAccessToken
       description: >
         Hands the caller a Google access token, valid for at most an hour, for
         the channel of the named profile, so a client reads that channel's
@@ -4429,7 +4429,7 @@ components:
     HeldSignInAccessTokenPayload:
       type: object
       additionalProperties: false
-      description: The body of an account-held sign-in's access-token operation (`createYouTubeAccessToken` for YouTube).
+      description: The body of an account-held sign-in's access-token operation (`issueYouTubeAccessToken` for YouTube).
       required:
         - profileId
       properties:
@@ -4447,7 +4447,7 @@ components:
       description: >-
         A short-lived access token for one profile's account, handed to the
         caller by the platform's access-token operation
-        (`createYouTubeAccessToken` for YouTube). It is not the refresh token and
+        (`issueYouTubeAccessToken` for YouTube). It is not the refresh token and
         no response carries the refresh token. Keep it in memory only and
         never log it.
       required:

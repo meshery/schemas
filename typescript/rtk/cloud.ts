@@ -1536,7 +1536,7 @@ const injectedRtkApi = api
         query: (queryArg) => ({ url: `/api/integrations/youtube/${queryArg.connectionId}` }),
         providesTags: ["Connection_API_Connections", "Connection_API_youtube"],
       }),
-      createYouTubeAccessToken: build.mutation<CreateYouTubeAccessTokenApiResponse, CreateYouTubeAccessTokenApiArg>({
+      issueYouTubeAccessToken: build.mutation<IssueYouTubeAccessTokenApiResponse, IssueYouTubeAccessTokenApiArg>({
         query: (queryArg) => ({
           url: `/api/integrations/youtube/${queryArg.connectionId}/access-token`,
           method: "POST",
@@ -17855,7 +17855,7 @@ export type GetYouTubeSignInApiArg = {
   /** Connection ID */
   connectionId: string;
 };
-export type CreateYouTubeAccessTokenApiResponse =
+export type IssueYouTubeAccessTokenApiResponse =
   /** status 200 A short-lived access token for the profile's channel. */ {
     /** The bearer access token. A secret; never log, show or store it. */
     accessToken: string;
@@ -17871,7 +17871,7 @@ export type CreateYouTubeAccessTokenApiResponse =
       name: string;
     };
   };
-export type CreateYouTubeAccessTokenApiArg = {
+export type IssueYouTubeAccessTokenApiArg = {
   /** Connection ID */
   connectionId: string;
   body: {
@@ -35916,7 +35916,7 @@ export const {
   useLazyHandleYouTubeCallbackQuery,
   useGetYouTubeSignInQuery,
   useLazyGetYouTubeSignInQuery,
-  useCreateYouTubeAccessTokenMutation,
+  useIssueYouTubeAccessTokenMutation,
   useRevokeYouTubeSignInMutation,
   useListContentItemsQuery,
   useLazyListContentItemsQuery,

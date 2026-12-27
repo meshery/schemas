@@ -30,7 +30,7 @@ func TestYouTubeOperationsContract(t *testing.T) {
 		{"/api/integrations/youtube/authorize", "get", "startYouTubeAuthorization", []string{"youtube"}, []string{"signInReturnTo"}, "", "", []string{"302", "401", "403", "500"}},
 		{"/api/integrations/youtube/callback", "get", "handleYouTubeCallback", []string{"youtube"}, []string{"signInState", "signInCode", "signInProviderError"}, "", "", []string{"302", "401", "403", "500"}},
 		{"/api/integrations/youtube/{connectionId}", "get", "getYouTubeSignIn", []string{"Connections", "youtube"}, []string{"connectionId"}, "", "HeldSignInState", []string{"200", "400", "401", "403", "404", "500"}},
-		{"/api/integrations/youtube/{connectionId}/access-token", "post", "createYouTubeAccessToken", []string{"Connections", "youtube"}, []string{"connectionId"}, "HeldSignInAccessTokenPayload", "HeldSignInAccessToken", []string{"200", "400", "401", "403", "404", "409", "429", "500"}},
+		{"/api/integrations/youtube/{connectionId}/access-token", "post", "issueYouTubeAccessToken", []string{"Connections", "youtube"}, []string{"connectionId"}, "HeldSignInAccessTokenPayload", "HeldSignInAccessToken", []string{"200", "400", "401", "403", "404", "409", "429", "500"}},
 		{"/api/integrations/youtube/{connectionId}/revoke", "post", "revokeYouTubeSignIn", []string{"Connections", "youtube"}, []string{"connectionId"}, "", "Connection", []string{"200", "400", "401", "403", "404", "500"}},
 	}
 
@@ -101,7 +101,7 @@ func TestYouTubeScopesAreReadOnly(t *testing.T) {
 // schema reachable from the 200 response of the state, access-token and
 // revoke operations (revoke answers a Connection, so its metadata projection
 // is a root too) and the callback landing, and fails on a property that names a secret other than
-// the short-lived accessToken that createYouTubeAccessToken exists to hand out.
+// the short-lived accessToken that issueYouTubeAccessToken exists to hand out.
 func TestYouTubeResponsesCarryNoRefreshTokenOrClientSecret(t *testing.T) {
 	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
 	schemas := mustLookup(t, doc, "components", "schemas")
@@ -283,7 +283,7 @@ func TestYouTubeProseContracts(t *testing.T) {
 			"A profile may still hold such a person-registered client, which keeps working",
 			"the client gets neither the client secret nor the refresh token",
 		}},
-		{"createYouTubeAccessToken", []string{"paths", "/api/integrations/youtube/{connectionId}/access-token", "post", "description"}, []string{
+		{"issueYouTubeAccessToken", []string{"paths", "/api/integrations/youtube/{connectionId}/access-token", "post", "description"}, []string{
 			"as does a `registered` placeholder from a connect address",
 			"the refresh token and the client secret appear in no response",
 			"valid for at most an hour",

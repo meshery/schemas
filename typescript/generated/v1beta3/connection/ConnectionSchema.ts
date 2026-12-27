@@ -20528,7 +20528,7 @@ const ConnectionSchema: Record<string, unknown> = {
           "youtube"
         ],
         "summary": "Get a short-lived YouTube access token for a profile's channel",
-        "operationId": "createYouTubeAccessToken",
+        "operationId": "issueYouTubeAccessToken",
         "description": "Hands the caller a Google access token, valid for at most an hour, for the channel of the named profile, so a client reads that channel's figures itself without holding the refresh token. The account service spends the refresh token it holds and returns only the new access token; the refresh token and the client secret appear in no response. The token carries only the two read-only scopes and is never stored by the server beyond the call.\n\n`profileId` must name a live profile of the acting organization that is linked to this connection; the token is for that connection's channel. The caller must own the connection or be allowed to use it through the profile. Each call mints a new token, so the answer is marked `Cache-Control: no-store` and a client keeps the token in memory only until `expiresAt`.\n\nA connection that is `disconnected`, or whose consent Google reports gone, answers `409` (a MeshKit error) and sets the connection to `disconnected` with `metadata.disconnectedReason` `consent-lapsed`: the person connects again. A `connectionId` that is not the caller's own `youtube` connection of sub-type `oauth`, or a profile that is not linked to it, answers `404`, as does a `registered` placeholder from a connect address, which holds no sign-in until `handleYouTubeCallback` stores one. A body that is not valid, or a `connectionId` that is not a UUID, answers `400`. A guest session answers a MeshKit `403`. A rate limit answers `429`.\n",
         "parameters": [
           {
@@ -20549,7 +20549,7 @@ const ConnectionSchema: Record<string, unknown> = {
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
-                "description": "The body of an account-held sign-in's access-token operation (`createYouTubeAccessToken` for YouTube).",
+                "description": "The body of an account-held sign-in's access-token operation (`issueYouTubeAccessToken` for YouTube).",
                 "required": [
                   "profileId"
                 ],
@@ -20582,7 +20582,7 @@ const ConnectionSchema: Record<string, unknown> = {
                 "schema": {
                   "type": "object",
                   "additionalProperties": false,
-                  "description": "A short-lived access token for one profile's account, handed to the caller by the platform's access-token operation (`createYouTubeAccessToken` for YouTube). It is not the refresh token and no response carries the refresh token. Keep it in memory only and never log it.",
+                  "description": "A short-lived access token for one profile's account, handed to the caller by the platform's access-token operation (`issueYouTubeAccessToken` for YouTube). It is not the refresh token and no response carries the refresh token. Keep it in memory only and never log it.",
                   "required": [
                     "accessToken",
                     "expiresAt",
@@ -31243,7 +31243,7 @@ const ConnectionSchema: Record<string, unknown> = {
       "HeldSignInAccessTokenPayload": {
         "type": "object",
         "additionalProperties": false,
-        "description": "The body of an account-held sign-in's access-token operation (`createYouTubeAccessToken` for YouTube).",
+        "description": "The body of an account-held sign-in's access-token operation (`issueYouTubeAccessToken` for YouTube).",
         "required": [
           "profileId"
         ],
@@ -31260,7 +31260,7 @@ const ConnectionSchema: Record<string, unknown> = {
       "HeldSignInAccessToken": {
         "type": "object",
         "additionalProperties": false,
-        "description": "A short-lived access token for one profile's account, handed to the caller by the platform's access-token operation (`createYouTubeAccessToken` for YouTube). It is not the refresh token and no response carries the refresh token. Keep it in memory only and never log it.",
+        "description": "A short-lived access token for one profile's account, handed to the caller by the platform's access-token operation (`issueYouTubeAccessToken` for YouTube). It is not the refresh token and no response carries the refresh token. Keep it in memory only and never log it.",
         "required": [
           "accessToken",
           "expiresAt",

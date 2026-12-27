@@ -623,7 +623,7 @@ export interface paths {
          *
          *     A connection that is `disconnected`, or whose consent Google reports gone, answers `409` (a MeshKit error) and sets the connection to `disconnected` with `metadata.disconnectedReason` `consent-lapsed`: the person connects again. A `connectionId` that is not the caller's own `youtube` connection of sub-type `oauth`, or a profile that is not linked to it, answers `404`, as does a `registered` placeholder from a connect address, which holds no sign-in until `handleYouTubeCallback` stores one. A body that is not valid, or a `connectionId` that is not a UUID, answers `400`. A guest session answers a MeshKit `403`. A rate limit answers `429`.
          */
-        post: operations["createYouTubeAccessToken"];
+        post: operations["issueYouTubeAccessToken"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3418,7 +3418,7 @@ export interface components {
              */
             consentCheckedAt?: string;
         };
-        /** @description The body of an account-held sign-in's access-token operation (`createYouTubeAccessToken` for YouTube). */
+        /** @description The body of an account-held sign-in's access-token operation (`issueYouTubeAccessToken` for YouTube). */
         HeldSignInAccessTokenPayload: {
             /**
              * Format: uuid
@@ -3426,7 +3426,7 @@ export interface components {
              */
             profileId: string;
         };
-        /** @description A short-lived access token for one profile's account, handed to the caller by the platform's access-token operation (`createYouTubeAccessToken` for YouTube). It is not the refresh token and no response carries the refresh token. Keep it in memory only and never log it. */
+        /** @description A short-lived access token for one profile's account, handed to the caller by the platform's access-token operation (`issueYouTubeAccessToken` for YouTube). It is not the refresh token and no response carries the refresh token. Keep it in memory only and never log it. */
         HeldSignInAccessToken: {
             /** @description The bearer access token. A secret; never log, show or store it. */
             accessToken: string;
@@ -11830,7 +11830,7 @@ export interface operations {
             };
         };
     };
-    createYouTubeAccessToken: {
+    issueYouTubeAccessToken: {
         parameters: {
             query?: never;
             header?: never;

@@ -40,7 +40,7 @@ The refresh token and the client secret of the Blowhorn-owned application.
 response. `getCredentialById` answers `404` for a `youtube-oauth` credential,
 `getUserCredentials` lists it without its `secret`, and the generic credential
 writes refuse it (`ManagedCredentialType`). A client holds only what
-`createYouTubeAccessToken` returns: an access token for at most an hour, in
+`issueYouTubeAccessToken` returns: an access token for at most an hour, in
 memory, never logged.
 
 ## The operations
@@ -56,7 +56,7 @@ single-use state bound to user, organization and host; sealed same-site
 | `startYouTubeAuthorization` | redirects to Google's consent for the two read-only scopes with offline access |
 | `handleYouTubeCallback` | exchanges the code, reads the chosen channel, stores the sign-in, records `consentCheckedAt`; `account-identity` when the Google account has no channel, `scopes-not-granted` when either scope is missing (nothing is stored) |
 | `getYouTubeSignIn` | the state: channel, scopes granted, `grantedAt`, `consentCheckedAt`, and `disconnectedReason` (`revoked` or `consent-lapsed`) when disconnected; it does not call Google |
-| `createYouTubeAccessToken` | `profileId` in, a short-lived `HeldSignInAccessToken` for that profile's channel out; `409` when the connection is disconnected or Google no longer honors the consent |
+| `issueYouTubeAccessToken` | `profileId` in, a short-lived `HeldSignInAccessToken` for that profile's channel out; `409` when the connection is disconnected or Google no longer honors the consent |
 | `revokeYouTubeSignIn` | revokes the grant at Google only when no other live `youtube` `oauth` connection of that person holds the channel, deletes the credential even when Google cannot be reached, sets `disconnected`; the connection and its profile links stay |
 
 ## Connecting without a browser session
@@ -70,7 +70,7 @@ client opens where the person is signed in to Google. See
 with sub-type `oauth`.
 
 The `registered` placeholder holds no sign-in yet, so `getYouTubeSignIn`,
-`createYouTubeAccessToken` and `revokeYouTubeSignIn` answer `404` for it until
+`issueYouTubeAccessToken` and `revokeYouTubeSignIn` answer `404` for it until
 `handleYouTubeCallback` stores one.
 
 ## Disconnecting

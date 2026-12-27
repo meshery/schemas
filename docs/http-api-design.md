@@ -471,7 +471,7 @@ The contract is [`youtube-connection-contract.md`](youtube-connection-contract.m
   and landing keys, except that the landing keys are `kind`, `connectionId`,
   `signInConnected` and `signInError` (`HeldSignInCallbackLanding`).
 - `getYouTubeSignIn` (`GET /api/integrations/youtube/{connectionId}`) reads the
-  state, `createYouTubeAccessToken` (`POST .../access-token`) mints the token
+  state, `issueYouTubeAccessToken` (`POST .../access-token`) mints the token
   and `revokeYouTubeSignIn` (`POST .../revoke`) ends the sign-in, asking Google to revoke the grant only when no other live YouTube connection of that person holds the channel.
 - No response carries the refresh token or the client secret.
 

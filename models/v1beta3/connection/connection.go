@@ -767,7 +767,7 @@ type GDriveCallbackLandingKind string
 // GDriveCallbackLandingGdriveConnected Set to `1` when a Google Drive connection was stored.
 type GDriveCallbackLandingGdriveConnected string
 
-// HeldSignInAccessToken A short-lived access token for one profile's account, handed to the caller by the platform's access-token operation (`createYouTubeAccessToken` for YouTube). It is not the refresh token and no response carries the refresh token. Keep it in memory only and never log it.
+// HeldSignInAccessToken A short-lived access token for one profile's account, handed to the caller by the platform's access-token operation (`issueYouTubeAccessToken` for YouTube). It is not the refresh token and no response carries the refresh token. Keep it in memory only and never log it.
 type HeldSignInAccessToken struct {
 	// AccessToken The bearer access token. A secret; never log, show or store it.
 	AccessToken string `json:"accessToken" yaml:"accessToken"`
@@ -782,7 +782,7 @@ type HeldSignInAccessToken struct {
 	Account HeldSignInAccount `json:"account" yaml:"account"`
 }
 
-// HeldSignInAccessTokenPayload The body of an account-held sign-in's access-token operation (`createYouTubeAccessToken` for YouTube).
+// HeldSignInAccessTokenPayload The body of an account-held sign-in's access-token operation (`issueYouTubeAccessToken` for YouTube).
 type HeldSignInAccessTokenPayload struct {
 	// ProfileID The profile whose account the token is for. It must be a live profile of the acting organization linked to the connection.
 	ProfileID uuid.UUID `json:"profileId" yaml:"profileId"`
