@@ -161,7 +161,9 @@ paths:
         (at most 1800). While a lease taken by `holder` holds, taking again
         with the same `holder` returns the same runs with the same claim and
         the same token scope (`claims`), never a second run or a second
-        claim; the token string may be reissued with those claims. Taking again
+        claim for a schedule it already holds; the token string may be
+        reissued with those claims. Schedules that have become due since are
+        still taken in the same call, up to `limit`. Taking again
         never extends the lease or the token's `expiresAt`: the answer keeps the
         original `leaseExpiresAt`, whatever `leaseSeconds` the repeat asks for,
         so a run cannot be kept past its first lease by re-taking it. A
