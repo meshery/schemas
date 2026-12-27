@@ -2,7 +2,7 @@ package conversion
 
 import "reflect"
 
-// CloneConfiguration recursively copies configuration maps and slices while
+// CloneConfiguration recursively copies configuration values while
 // preserving their concrete Go types, including scalar values and typed nils.
 func CloneConfiguration(configuration map[string]interface{}) map[string]interface{} {
 	return cloneConfigurationValue(reflect.ValueOf(configuration)).Interface().(map[string]interface{})
@@ -29,6 +29,27 @@ func cloneConfigurationValue(value reflect.Value) reflect.Value {
 			for i := 0; i < value.Len(); i++ {
 				clone.Index(i).Set(cloneConfigurationValue(value.Index(i)))
 			}
+			return clone
+		}
+	case reflect.Array:
+		clone := reflect.New(value.Type()).Elem()
+		for i := 0; i < value.Len(); i++ {
+			clone.Index(i).Set(cloneConfigurationValue(value.Index(i)))
+		}
+		return clone
+	case reflect.Struct:
+		clone := reflect.New(value.Type()).Elem()
+		clone.Set(value)
+		for i := 0; i < value.NumField(); i++ {
+			if value.Type().Field(i).IsExported() {
+				clone.Field(i).Set(cloneConfigurationValue(value.Field(i)))
+			}
+		}
+		return clone
+	case reflect.Pointer:
+		if !value.IsNil() {
+			clone := reflect.New(value.Type().Elem()).Convert(value.Type())
+			clone.Elem().Set(cloneConfigurationValue(value.Elem()))
 			return clone
 		}
 	}

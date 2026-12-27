@@ -9,6 +9,12 @@ import (
 	"github.com/meshery/schemas/models/v1alpha2"
 )
 
+type typedConfiguration struct {
+	Env map[string]string
+}
+
+type typedConfigurationPointer *typedConfiguration
+
 func nestedConfiguration() map[string]interface{} {
 	return map[string]interface{}{
 		"metadata": map[string]interface{}{
@@ -22,6 +28,7 @@ func nestedConfiguration() map[string]interface{} {
 				"ports": []int{80},
 				"env":   map[string]string{"name": "nginx"},
 			}},
+			"typed":      [1]typedConfigurationPointer{{Env: map[string]string{"name": "nginx"}}},
 			"nilMap":     map[string]string(nil),
 			"nilSlice":   []string(nil),
 			"emptyMap":   map[string]string{},
@@ -38,6 +45,7 @@ func mutateNestedConfiguration(configuration map[string]interface{}) {
 	container := spec["containers"].([]map[string]interface{})[0]
 	container["ports"].([]int)[0] = 443
 	container["env"].(map[string]string)["name"] = "changed"
+	spec["typed"].([1]typedConfigurationPointer)[0].Env["name"] = "changed"
 }
 
 func TestConvertFromPreservesExistingMetadata(t *testing.T) {
@@ -221,6 +229,61 @@ func TestConvertFromRejectsInvalidMetadata(t *testing.T) {
 						t.Fatalf("ConvertFrom error = %v, want %q", err, tc.wantErr)
 					}
 				})
+			}
+		})
+	}
+}
+
+func TestConvertPreservesExplicitEmptyMetadata(t *testing.T) {
+	source := &v1alpha2.PatternFile{Services: map[string]*v1alpha2.Service{
+		"nginx": {
+			Settings: map[string]interface{}{"metadata": map[string]interface{}{
+				"labels":      map[string]string{},
+				"annotations": map[string]interface{}{},
+				"namespace":   "",
+			}},
+			Traits: map[string]interface{}{"meshmap": map[string]interface{}{}},
+		},
+	}}
+	var design PatternFile
+	if err := design.ConvertFrom(source); err != nil {
+		t.Fatal(err)
+	}
+	legacy := &v1alpha2.PatternFile{Services: map[string]*v1alpha2.Service{}}
+	if err := design.ConvertTo(legacy); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded v1alpha2.PatternFile
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name   string
+		legacy *v1alpha2.PatternFile
+	}{
+		{"in memory", legacy},
+		{"via JSON", &decoded},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var restored PatternFile
+			if err := restored.ConvertFrom(tc.legacy); err != nil {
+				t.Fatal(err)
+			}
+			if len(restored.Components) != 1 {
+				t.Fatalf("restored %d components, want 1", len(restored.Components))
+			}
+			want := map[string]interface{}{
+				"labels":      map[string]interface{}{},
+				"annotations": map[string]interface{}{},
+				"namespace":   "",
+			}
+			if got := restored.Components[0].Configuration["metadata"]; !reflect.DeepEqual(got, want) {
+				t.Errorf("restored metadata = %#v, want %#v", got, want)
 			}
 		})
 	}
