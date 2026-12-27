@@ -262,13 +262,16 @@ components:
                   maxLength: 255
                 svgColor:
                   type: string
-                  description: 'Colored SVG icon of the model.'
+                  description: 'Colored SVG icon of the model, as inline SVG markup or a path to an SVG file.'
+                  maxLength: 1048576
                 svgWhite:
                   type: string
-                  description: 'White SVG icon of the model.'
+                  description: 'White SVG icon of the model, as inline SVG markup or a path to an SVG file.'
+                  maxLength: 1048576
                 svgComplete:
                   type: string
-                  description: 'Complete SVG icon of the model.'
+                  description: 'Complete SVG icon of the model, as inline SVG markup or a path to an SVG file.'
+                  maxLength: 1048576
                 isAnnotation:
                   type: boolean
                   description: 'Whether the model''s components are annotations only and are never deployed.'

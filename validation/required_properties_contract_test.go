@@ -12,9 +12,18 @@ import (
 func TestRequiredPropertiesAreDefined(t *testing.T) {
 	root := repoRootDir(t)
 	checked := 0
-	err := filepath.WalkDir(filepath.Join(root, "schemas", "constructs"), func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || d.Name() != "api.yml" {
+	err := filepath.WalkDir(filepath.Join(root, "schemas"), func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
 			return err
+		}
+		if d.IsDir() {
+			if d.Name() == "templates" { // sample data, not schemas
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if ext := filepath.Ext(path); ext != ".yml" && ext != ".yaml" {
+			return nil
 		}
 		checked++
 		rel, err := filepath.Rel(root, path)
@@ -30,7 +39,7 @@ func TestRequiredPropertiesAreDefined(t *testing.T) {
 		t.Fatal(err)
 	}
 	if checked == 0 {
-		t.Fatal("no api.yml found")
+		t.Fatal("no schema files found")
 	}
 }
 
@@ -46,6 +55,11 @@ func TestUndefinedRequired(t *testing.T) {
 		"not defined":              {object("url", "model"), "/model"},
 		"nested in a list":         {map[string]any{"oneOf": []any{object("model")}}, "/oneOf/model"},
 		"must be absent":           {map[string]any{"not": object("window")}, ""},
+		"property called not":      {map[string]any{"properties": map[string]any{"not": object("model")}}, "/properties/not/model"},
+		"default response":         {map[string]any{"responses": map[string]any{"default": object("model")}}, "/responses/default/model"},
+		"example data":             {map[string]any{"example": object("model")}, ""},
+		"default data":             {map[string]any{"default": object("model")}, ""},
+		"extension data":           {map[string]any{"x-sample": object("model")}, ""},
 		"no properties of its own": {map[string]any{"required": []any{"model"}}, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -58,8 +72,7 @@ func TestUndefinedRequired(t *testing.T) {
 
 // undefinedRequired returns the path of every required name that the same
 // schema does not define. A schema without properties of its own is skipped,
-// since it may take them from allOf, and so is not, which names properties that
-// must be absent.
+// since it may take them from allOf.
 func undefinedRequired(node any, path string) []string {
 	var missing []string
 	if list, ok := node.([]any); ok {
@@ -83,10 +96,30 @@ func undefinedRequired(node any, path string) []string {
 		}
 	}
 	for _, key := range mappingKeys(node) {
-		if key != "not" {
-			value, _ := mappingValue(node, key)
+		value, _ := mappingValue(node, key)
+		switch {
+		case namedEntries[key] && isMapping(value):
+			// The keys below are names chosen by the author, so one called not or
+			// example is an entry like any other.
+			for _, name := range mappingKeys(value) {
+				entry, _ := mappingValue(value, name)
+				missing = append(missing, undefinedRequired(entry, path+"/"+key+"/"+name)...)
+			}
+		case notSchemas[key] || strings.HasPrefix(key, "x-"):
+		default:
 			missing = append(missing, undefinedRequired(value, path+"/"+key)...)
 		}
 	}
 	return missing
 }
+
+// namedEntries are the keywords whose value maps free names to schemas or to
+// objects that hold schemas.
+var namedEntries = map[string]bool{
+	"properties": true, "patternProperties": true, "definitions": true, "$defs": true,
+	"schemas": true, "responses": true, "parameters": true, "requestBodies": true, "headers": true,
+}
+
+// notSchemas are the keywords that hold data, and not, which is about properties
+// that must be absent.
+var notSchemas = map[string]bool{"not": true, "example": true, "examples": true, "default": true, "enum": true, "const": true}
