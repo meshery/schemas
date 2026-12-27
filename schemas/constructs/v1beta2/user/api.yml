@@ -26,11 +26,18 @@ paths:
         - users
       operationId: getUsersForOrg
       summary: Get organization users
-      description: Returns organization users, optionally filtered by team membership.
+      description: >-
+        Returns organization users, optionally filtered by team membership.
+        Optional keyset paging (`cursor` and `limit`, docs/http-api-design.md)
+        orders rows by `lastLoginTime DESC NULLS LAST, id ASC` and returns
+        `nextCursor`; omitting both keeps offset paging unchanged. Combining
+        `cursor` or `limit` with `page`, `pageSize`, or `order` answers 400.
       parameters:
         - $ref: "#/components/parameters/orgId"
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
         - $ref: "#/components/parameters/search"
         - $ref: "#/components/parameters/order"
         - $ref: "#/components/parameters/filter"
@@ -482,6 +489,10 @@ components:
   parameters:
     currentOrgId:
       $ref: "../core/api.yml#/components/parameters/currentOrgId"
+    cursor:
+      $ref: "../core/api.yml#/components/parameters/cursor"
+    limit:
+      $ref: "../core/api.yml#/components/parameters/limit"
     id:
       name: id
       in: path
@@ -1182,6 +1193,14 @@ components:
           items:
             $ref: "#/components/schemas/User"
           description: The data of the userspageforadmin.
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: >-
+            Opaque keyset cursor for the next page when paged with `cursor` or
+            `limit`. Send it back unchanged as `cursor` with the same filters;
+            null or omitted on the last cursor page, and omitted in offset mode.
 
     UsersPageForNonAdmin:
       type: object

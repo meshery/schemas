@@ -1,0 +1,203 @@
+openapi: 3.0.0
+info:
+  title: Metric Total
+  description: |
+    Workspace totals: one row a period, summed across subjects from stored
+    rollups. The read acts only in the organization of the session
+    (X-Current-Orgid, then the selected organization). See
+    docs/analytics-history-contract.md.
+  version: v1beta3
+  contact:
+    name: Meshery Maintainers
+    email: maintainers@meshery.io
+    url: https://meshery.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+security:
+  - jwt: []
+tags:
+  - name: analytics
+    description: The organization's analytics history.
+
+paths:
+  /api/analytics/metric-totals:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: List workspace totals
+      operationId: listMetricTotals
+      x-mcp:
+        expose: true
+        title: List analytics totals across subjects
+        scope: analytics:read
+        description: >-
+          Read-only. Returns one row per period for one `grain` (`week`, `month`, `quarter` or `year`), summed across the organization's subjects from their stored `computed` rollups, oldest period first. Narrow the subjects with `platform` or `subjectId` and the periods with `since` and `until`. `values` holds only the figures that add (daily amounts, levels at the period's end, running totals); `unaddable` names the figures left out because they cannot be added, such as a distinct count or a platform-reported window. `subjects`, `daysCovered` and `daysExpected` say how complete a row is. Needs the plan's workspace analytics; the plan's window applies, so no period starting before `historyWindow.earliestShown` is returned. Send `nextCursor` back as `cursor`, with the same filters, until it is null.
+      description: |
+        Returns the figures of every subject of the organization, summed per
+        period, for `grain` periods that start in a range, oldest first by
+        `periodStart`. A row is the sum of the latest revision of each subject's
+        `computed` rollup of that period; `reported` rollups are not summed.
+        Figures of kind `flow` add across subjects, `stock` figures add at the
+        period's end, and `cumulative` figures add as each subject's latest
+        value. A figure of kind `window` (a distinct count, a rate or a
+        platform-reported total) does not add: it is left out of `values` and its
+        key is listed in `unaddable`. A figure a subject did not report adds
+        nothing, so the sum is of the subjects that reported it and `subjects`
+        counts those that contributed to the row. Paging is by cursor
+        (docs/http-api-design.md, cursor paging).
+        The plan windows this read (docs/analytics-history-contract.md, "The plan
+        window"): it answers no period starting before
+        `historyWindow.earliestShown`, whatever `since` asked for. It needs
+        `BlowhornAnalyticsRollup` above 0 on the organization's plan, else 403
+        with `planRequirement`. Authorization: View Ledger Entries (Workflow
+        Management / Ledgers) in the session organization.
+      parameters:
+        - $ref: "#/components/parameters/grain"
+        - $ref: "#/components/parameters/subjectId"
+        - $ref: "#/components/parameters/platform"
+        - $ref: "#/components/parameters/since"
+        - $ref: "#/components/parameters/until"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: A page of period totals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MetricTotalPage"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/400"
+    MeshkitError401:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError401"
+    403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/403"
+    404:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
+    MeshkitError429:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
+    500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/500"
+
+  parameters:
+    grain:
+      name: grain
+      in: query
+      required: true
+      description: >-
+        The length of the periods to total. `window` is not a period that adds and
+        is not offered.
+      schema:
+        type: string
+        enum: [week, month, quarter, year]
+    subjectId:
+      name: subjectId
+      in: query
+      required: false
+      description: >-
+        Only these subjects are summed (repeatable); all of the organization's
+        subjects when absent.
+      schema:
+        type: array
+        maxItems: 200
+        items:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+    platform:
+      name: platform
+      in: query
+      required: false
+      description: >-
+        Only subjects on this platform are summed.
+      schema:
+        $ref: "../platform/api.yml#/components/schemas/Platform"
+        x-go-type: "platformv1beta3.Platform"
+        x-go-type-import:
+          path: github.com/meshery/schemas/models/v1beta3/platform
+          name: platformv1beta3
+    since:
+      name: since
+      in: query
+      required: false
+      description: >-
+        Only periods starting on or after this day (inclusive).
+      schema:
+        type: string
+        format: date
+    until:
+      name: until
+      in: query
+      required: false
+      description: >-
+        Only periods starting on or before this day (inclusive).
+      schema:
+        type: string
+        format: date
+    cursor:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/cursor"
+    limit:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/limit"
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
+
+  schemas:
+    MetricTotal:
+      $ref: "./metric_total.yaml"
+
+    MetricTotalPage:
+      type: object
+      description: One cursor page of period totals.
+      additionalProperties: false
+      required:
+        - metricTotals
+        - nextCursor
+        - historyWindow
+      properties:
+        metricTotals:
+          type: array
+          description: The rows on this page, oldest period first.
+          items:
+            $ref: "#/components/schemas/MetricTotal"
+            x-go-type: MetricTotal
+        historyWindow:
+          $ref: ../metric_definition/api.yml#/components/schemas/HistoryWindow
+          x-go-type: "metric_definitionv1beta3.HistoryWindow"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/metric_definition
+            name: metric_definitionv1beta3
+          description: >-
+            What the organization's plan let this read show; the answer carries no
+            period starting before `historyWindow.earliestShown`.
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: Send it back as `cursor`, with the same filters, for the next page; null on the last page.

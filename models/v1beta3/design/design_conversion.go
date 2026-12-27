@@ -4,8 +4,12 @@
 package design
 
 import (
+	"bytes"
+	"encoding/json"
+	"maps"
 	"math/big"
 	"reflect"
+	"strconv"
 	"strings"
 
 	"github.com/gofrs/uuid"
@@ -28,6 +32,13 @@ type position struct {
 // ConvertTo converts the receiver PatternFile (v1beta3) into the legacy
 // v1alpha2 PatternFile wrapped by `pattern`. The receiver is the source and
 // `pattern` is the destination.
+// Its output can be passed to ConvertFrom directly or after JSON serialization.
+// Component metadata and model data are maps, the ID is a string, and integers
+// in those maps retain their precision on export. Position comes from styles,
+// falling back to additional metadata. Import preserves additional metadata and
+// leaves an absent position unset; it restores only the model name and does not
+// guarantee integer precision when decoding properties. These conversion rules
+// also apply to v1beta1 pattern.PatternFile.
 func (p *PatternFile) ConvertTo(pattern conversion.Hub) error {
 	patternFile, err := utils.Cast[*v1alpha2.PatternFile](pattern)
 	if err != nil {
@@ -74,7 +85,7 @@ func (p *PatternFile) ConvertTo(pattern conversion.Hub) error {
 
 // ConvertFrom converts the v1alpha2 PatternFile wrapped by `pattern` into
 // the receiver (v1beta3). `pattern` is the source and the receiver is the
-// destination.
+// destination. It does not mutate the source.
 func (p *PatternFile) ConvertFrom(pattern conversion.Hub) error {
 	patternFile, err := utils.Cast[*v1alpha2.PatternFile](pattern)
 	if err != nil {
@@ -89,6 +100,10 @@ func (p *PatternFile) ConvertFrom(pattern conversion.Hub) error {
 	services := patternFile.Services
 
 	for _, service := range services {
+		if service == nil {
+			continue
+		}
+
 		// definition version
 		compDefVersion := service.Version
 		if compDefVersion == "" {
@@ -124,7 +139,7 @@ func (p *PatternFile) ConvertFrom(pattern conversion.Hub) error {
 }
 
 func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, service *v1alpha2.Service) error {
-	extensionsMetadata, err := utils.Cast[map[string]interface{}](service.Traits["meshmap"])
+	extensionsMetadata, err := castIfPresent[map[string]interface{}](service.Traits["meshmap"])
 	if err != nil {
 		return errors.Wrapf(err, "failed to extract meshmap traits for the design file")
 	}
@@ -164,6 +179,8 @@ func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, serv
 		}
 	}
 
+	// metadata is the source's own map; copy it before removing a key.
+	metadata = maps.Clone(metadata)
 	delete(metadata, "isNamespaced")
 	// Handle component metadata: traits.meshmap.meshmodel-metadata
 	_compMetadata, err := utils.MarshalAndUnmarshal[map[string]interface{}, component.ComponentDefinition_Metadata](metadata)
@@ -174,12 +191,9 @@ func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, serv
 	cmp.Metadata = _compMetadata
 	cmp.Metadata.IsNamespaced = isNamespaced
 
-	pos, err := utils.MarshalAndUnmarshal[interface{}, position](extensionsMetadata["position"])
-	if err == nil {
-		// Styles is *core.ComponentStyles on v1beta2 component; allocate it
-		// if absent so the position write does not panic (the v1beta1
-		// PatternFile.ConvertFrom this was ported from would nil-deref here
-		// when Styles was unset). Position is an anonymous struct within
+	pos, err := utils.MarshalAndUnmarshal[interface{}, *position](extensionsMetadata["position"])
+	if err == nil && pos != nil {
+		// Position is an anonymous struct within
 		// core.ComponentStyles; we construct it with an identical field
 		// set (including struct tags) so the types match structurally.
 		if cmp.Styles == nil {
@@ -196,7 +210,9 @@ func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, serv
 		cmp.Styles.Position.Y, _ = big.NewFloat(pos.Y).Float64()
 	}
 
-	cmp.Metadata.AdditionalProperties = make(map[string]interface{}, 0)
+	if cmp.Metadata.AdditionalProperties == nil {
+		cmp.Metadata.AdditionalProperties = make(map[string]interface{})
+	}
 	// Handle position properties: service.dependsOn/
 	cmp.Metadata.AdditionalProperties["dependsOn"] = service.DependsOn
 
@@ -210,17 +226,42 @@ func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, serv
 }
 
 func (p *PatternFile) convertToTraits(service *v1alpha2.Service, cmp *component.ComponentDefinition) error {
+	// ConvertFrom reads traits.meshmap in its decoded-JSON shape, so write it that
+	// way: the output must be usable without being serialized first.
+	metadata, err := toDecodedMap(cmp.Metadata)
+	if err != nil {
+		return errors.Wrapf(err, "unable to extract component metadata")
+	}
+
+	var modelData interface{}
+	if cmp.Model != nil {
+		modelData, err = toDecodedMap(cmp.Model)
+		if err != nil {
+			return errors.Wrapf(err, "unable to extract component model")
+		}
+	}
+
+	// Styles holds the position ConvertFrom populates; fall back to the metadata
+	// property for designs that only carry it there.
+	nodePosition := cmp.Metadata.AdditionalProperties["position"]
+	if cmp.Styles != nil && cmp.Styles.Position != nil {
+		nodePosition = map[string]interface{}{
+			"posX": cmp.Styles.Position.X,
+			"posY": cmp.Styles.Position.Y,
+		}
+	}
+
 	extensionsMetadata := make(map[string]interface{}, 0)
 	extensionsMetadata["meshmap"] = map[string]interface{}{
-		"id":                 cmp.ID,
-		"meshmodel-data":     cmp.Model,
-		"meshmodel-metadata": cmp.Metadata,
-		"position":           cmp.Metadata.AdditionalProperties["position"],
+		"id":                 cmp.ID.String(),
+		"meshmodel-data":     modelData,
+		"meshmodel-metadata": metadata,
+		"position":           nodePosition,
 		"whiteboardData":     cmp.Metadata.AdditionalProperties["whiteboardData"],
 		"fieldRefData":       cmp.Metadata.AdditionalProperties["fieldRefData"],
 	}
 
-	serviceDependencies, err := utils.Cast[[]string](cmp.Metadata.AdditionalProperties["dependsOn"])
+	serviceDependencies, err := toStringSlice(cmp.Metadata.AdditionalProperties["dependsOn"])
 	if err != nil {
 		// this error can be ignored IMO
 		return errors.Wrapf(err, "unable to extract dependOn (service.dependsOn)")
@@ -247,7 +288,7 @@ func (p *PatternFile) convertFromSettings(cmp *component.ComponentDefinition, se
 		metadata["namespace"] = service.Namespace
 	}
 
-	cmp.Configuration = service.Settings
+	cmp.Configuration = maps.Clone(service.Settings)
 	if cmp.Configuration == nil {
 		cmp.Configuration = make(map[string]interface{}, 0)
 	}
@@ -262,7 +303,7 @@ func (p *PatternFile) convertFromSettings(cmp *component.ComponentDefinition, se
 func (p *PatternFile) convertToSettings(service *v1alpha2.Service, cmp *component.ComponentDefinition) error {
 	configurationMetadata := cmp.Configuration["metadata"]
 
-	_configurationMetadata, err := utils.Cast[map[string]interface{}](configurationMetadata)
+	_configurationMetadata, err := castIfPresent[map[string]interface{}](configurationMetadata)
 	if err != nil {
 		// if errors occurs exit the conversion, do not perform partial conversion
 		// Eventually ask the user whether partial conversion is ok or not and do accordingly
@@ -270,13 +311,13 @@ func (p *PatternFile) convertToSettings(service *v1alpha2.Service, cmp *componen
 	}
 
 	labels := _configurationMetadata["labels"]
-	_labels, err := utils.Cast[map[string]string](labels)
+	_labels, err := toStringMap(labels)
 	if err != nil {
 		return errors.Wrapf(err, "unable to extract metdata.labels")
 	}
 
 	annotations := _configurationMetadata["annotations"]
-	_annotations, err := utils.Cast[map[string]string](annotations)
+	_annotations, err := toStringMap(annotations)
 	if err != nil {
 		return errors.Wrapf(err, "unable to extract metdata.annotations")
 	}
@@ -284,17 +325,125 @@ func (p *PatternFile) convertToSettings(service *v1alpha2.Service, cmp *componen
 	service.Labels = _labels
 	service.Annotations = _annotations
 
-	service.Namespace, err = utils.Cast[string](_configurationMetadata["namespace"])
+	service.Namespace, err = castIfPresent[string](_configurationMetadata["namespace"])
 	if err != nil {
 		// assign "default" namespace if conversion fails, log it the err rand continue?
 		return errors.Wrapf(err, "unable to extract metdata.namespace")
 	}
 
-	delete(_configurationMetadata, "labels")
-	delete(_configurationMetadata, "annotations")
-	delete(_configurationMetadata, "namespace")
-
-	cmp.Configuration["metadata"] = _configurationMetadata // is this reassignment needed, map are references, check once.
-	service.Settings = cmp.Configuration
+	// Labels, annotations and namespace move to their own Service fields. Strip
+	// them from copies so that the source design is left untouched and can be
+	// converted again.
+	settings := maps.Clone(cmp.Configuration)
+	if _configurationMetadata != nil {
+		metadata := maps.Clone(_configurationMetadata)
+		delete(metadata, "labels")
+		delete(metadata, "annotations")
+		delete(metadata, "namespace")
+		settings["metadata"] = metadata
+	}
+	service.Settings = settings
 	return nil
+}
+
+// castIfPresent casts value to T. An absent (nil) value yields the zero value of
+// T; a value of any other type is still an error.
+//
+// Values that already have type T are returned directly, because utils.Cast
+// rejects empty ones such as "" and nil slices.
+func castIfPresent[T any](value interface{}) (T, error) {
+	if value == nil {
+		var zero T
+		return zero, nil
+	}
+	if typed, ok := value.(T); ok {
+		return typed, nil
+	}
+	return utils.Cast[T](value)
+}
+
+// toStringMap converts value to a map[string]string. It also accepts the
+// map[string]interface{} produced by decoding JSON, provided every value is a
+// string. An absent (nil) value yields a nil map.
+func toStringMap(value interface{}) (map[string]string, error) {
+	generic, ok := value.(map[string]interface{})
+	if !ok {
+		return castIfPresent[map[string]string](value)
+	}
+	result := make(map[string]string, len(generic))
+	for key, item := range generic {
+		str, ok := item.(string)
+		if !ok {
+			return nil, errors.Errorf("value of %q is not a string", key)
+		}
+		result[key] = str
+	}
+	return result, nil
+}
+
+// toStringSlice converts value to a []string. It also accepts the []interface{}
+// produced by decoding JSON, provided every element is a string. An absent (nil)
+// value yields a nil slice.
+func toStringSlice(value interface{}) ([]string, error) {
+	generic, ok := value.([]interface{})
+	if !ok {
+		return castIfPresent[[]string](value)
+	}
+	result := make([]string, 0, len(generic))
+	for index, item := range generic {
+		str, ok := item.(string)
+		if !ok {
+			return nil, errors.Errorf("element %d is not a string", index)
+		}
+		result = append(result, str)
+	}
+	return result, nil
+}
+
+// toDecodedMap returns value in the shape decoding its JSON produces, except that
+// integers stay integers, so that large ones are not rounded through float64.
+// json.Number is not left in the result because YAML would write it as a string.
+func toDecodedMap(value interface{}) (map[string]interface{}, error) {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	var result map[string]interface{}
+	if err := decoder.Decode(&result); err != nil {
+		return nil, err
+	}
+	for key, item := range result {
+		result[key] = resolveNumbers(item)
+	}
+	return result, nil
+}
+
+// resolveNumbers replaces every json.Number in a decoded value with an int64,
+// uint64 or float64, in that order of preference.
+func resolveNumbers(value interface{}) interface{} {
+	switch typed := value.(type) {
+	case json.Number:
+		if integer, err := strconv.ParseInt(typed.String(), 10, 64); err == nil {
+			return integer
+		}
+		if unsigned, err := strconv.ParseUint(typed.String(), 10, 64); err == nil {
+			return unsigned
+		}
+		float, err := typed.Float64()
+		if err != nil {
+			return typed
+		}
+		return float
+	case map[string]interface{}:
+		for key, item := range typed {
+			typed[key] = resolveNumbers(item)
+		}
+	case []interface{}:
+		for index, item := range typed {
+			typed[index] = resolveNumbers(item)
+		}
+	}
+	return value
 }

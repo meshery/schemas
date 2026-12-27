@@ -29,6 +29,9 @@ var featureNameTitles = map[FeatureName]string{
 	SchedulesPerDay:              "Schedules created per day",
 	ContentItemsPerDay:           "Content items created per day",
 	PendingMediaUploadsPerMember: "Pending media uploads per member",
+	BlowhornAnalyticsHistoryDays: "Blowhorn analytics history days",
+	BlowhornAnalyticsReports:     "Blowhorn analytics reports",
+	BlowhornAnalyticsRollup:      "Blowhorn workspace analytics",
 }
 
 // Title is the feature's name in human terms, for a sentence a person reads

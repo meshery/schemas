@@ -110,6 +110,9 @@ type ProfileConnectionSummaryPage struct {
 
 // ProfilePage Paginated list of profiles.
 type ProfilePage struct {
+	// NextCursor Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode.
+	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
+
 	// Page Zero-based page index returned in this response.
 	Page int `json:"page" yaml:"page"`
 
@@ -153,8 +156,14 @@ type ConnectionKindQuery = []string
 // CurrentOrgId defines model for currentOrgId.
 type CurrentOrgId = string
 
+// Cursor defines model for cursor.
+type Cursor = string
+
 // IfMatch defines model for ifMatch.
 type IfMatch = string
+
+// Limit defines model for limit.
+type Limit = int
 
 // NameQuery defines model for nameQuery.
 type NameQuery = string

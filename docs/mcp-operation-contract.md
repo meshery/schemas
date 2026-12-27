@@ -211,12 +211,19 @@ cannot silently hide unchecked operations; only a spec that loads and carries
 | `getOrgs` | v1beta2/organization | `GET /api/identity/orgs` | `account:read` |
 | `getDesktopConnectionsOfOrganization` | v1beta3/connection | `GET /api/integrations/connections/desktop` | `connections:read` |
 | `listFollowerHistory` | v1beta3/analytics_history | `GET /api/analytics/follower-history` | `analytics:read` |
+| `listMetricSubjects` | v1beta3/metric_subject | `GET /api/analytics/metric-subjects` | `analytics:read` |
+| `listMetricDefinitions` | v1beta3/metric_definition | `GET /api/analytics/metric-definitions` | `analytics:read` |
+| `listActivities` | v1beta3/activity | `GET /api/analytics/activities` | `analytics:read` |
+| `listMetricRollups` | v1beta3/metric_rollup | `GET /api/analytics/metric-rollups` | `analytics:read` |
+| `listMetricTotals` | v1beta3/metric_total | `GET /api/analytics/metric-totals` | `analytics:read` |
 | `listActivityMetrics` | v1beta3/activity_metrics | `GET /api/analytics/activity-metrics` | `analytics:read` |
 | `listFollowerMetrics` | v1beta3/follower_metrics | `GET /api/analytics/follower-metrics` | `analytics:read` |
 | `listContentMetrics` | v1beta3/content_metrics | `GET /api/analytics/content-metrics` | `analytics:read` |
 | `listFollowerDemographics` | v1beta3/follower_demographics | `GET /api/analytics/follower-demographics` | `analytics:read` |
 | `getActivityResult` | v1beta3/activity_result | `GET /api/analytics/activity-results/{contentItemId}` | `analytics:read` |
 | `listRuns` | v1beta3/run_record | `GET /api/events/runs` | `events:read` |
+| `getRunSummary` | v1beta3/run_record | `GET /api/analytics/runs/summary` | `events:read` |
+| `listRunKinds` | v1beta3/run_record | `GET /api/analytics/run-kinds` | `events:read` |
 | `getEntitlementSummary` | v1beta3/plan | `GET /api/entitlement/summary` | `account:read` |
 
 The schedule tools write one schedule: its action is a schedulable command,
@@ -241,12 +248,13 @@ contract is [chrome-profile-mapping-contract.md](chrome-profile-mapping-contract
 
 The analytics reads (`listFollowerHistory`, `listActivityMetrics`,
 `listFollowerMetrics`, `listContentMetrics`, `listFollowerDemographics`), the
-run history (`listRuns`) and the activity result of one content item
-(`getActivityResult`) answer typed, cursor-paged rows over the analytics
+run history (`listRuns`), its summary (`getRunSummary`) and the run kinds
+present (`listRunKinds`), and the activity result of one content item
+(`getActivityResult`) answer typed rows and figures over the analytics
 ledgers and the run records, and `getEntitlementSummary` answers what the
 plan allows and how much of it is in use; their contract is
-[analytics-contract.md](analytics-contract.md). `listRuns` is under
-`events:read` because it reads events; its `organization` scope needs Edit
+[analytics-contract.md](analytics-contract.md). The run reads are under
+`events:read` because they read events; their `organization` scope needs Edit
 Organization, which no scope carries, so an AI app reads its person's own
 runs. `listLedgerEntries` stays un-annotated: its free `ledger` argument would
 also reach contact ledgers.
@@ -482,8 +490,9 @@ the ones Cloud checks once it keys them: View Connections, View Events, View
 Plans (for `getFeaturesByOrganization`), View Profile (for `getUser` and
 `getOrgs`), View Workspace, View Profiles and View
 Ledger Entries (for the ledger reads and the analytics reads). The analytics
-reads, `listRuns` and `getEntitlementSummary` are new routes, declared with
-their key (View Ledger Entries, View Events and View Plans) from the start. Until Cloud keys them (decision 12, U9 step S4), a token
+reads, `listRuns`, `getRunSummary`, `listRunKinds` and `getEntitlementSummary`
+are new routes, declared with their key (View Ledger Entries, View Events and
+View Plans) from the start. Until Cloud keys them (decision 12, U9 step S4), a token
 scoped to the matching scope is refused outright with 403 on those routes:
 layer5io/meshery-cloud#6369 installs a default-deny gate, so a scoped token on
 a route that makes no permission-key decision is refused there. The mention
@@ -586,12 +595,15 @@ organization.
 ## `Idempotency-Key`
 
 `components.parameters.idempotencyKey` in `v1beta2/core/api.yml` is an
-optional header on `insertContentItem` and `createSchedule`. The server keeps
+optional header on `insertContentItem`, `createSchedule` and `createScheduleClaim`. The server keeps
 the organization, the user, the key, a hash of the request and the final
 response for 24 hours. Only a final response that is not a `5xx` is stored:
 
 - the same key with the same request hash returns the stored response and
-  creates nothing again;
+  creates nothing again. For `createScheduleClaim` a successful first call stores
+  its `201`, so the claim it carries is a snapshot of that moment: it may since
+  have been renewed, released or expired, and `getScheduleById` reads the live
+  claim;
 - the same key with a different request hash answers `422` and creates nothing;
 - a retry with the same key that arrives while the first request with that key
   is still being processed answers `409` and creates nothing; once the first
@@ -634,9 +646,10 @@ in-flight case by that `code`.
   other `409`: `row_number_taken` for a `rowNumber` a live item holds. The
   in-flight code is distinct from it.
 
-Both operations declare the `422` and the `409` responses. A test pins that
-only those two operations declare the header, that both declare the `409`, and
-that the in-flight code is declared on both and is distinct from the permanent
+All three operations declare the `422` and the `409` responses; the
+`createScheduleClaim` `409` is `ScheduleClaimConflict`. A test pins that only
+those three operations declare the header, that each declares the `409`, and
+that the in-flight code is declared on each and is distinct from the permanent
 insert codes.
 
 ## Tool errors

@@ -69,7 +69,15 @@ func (r *RelationshipDefinition) UpdateStatus(db *database.Handler, status entit
 	return nil
 }
 
+// WriteRelationshipDefinition writes the relationship to a new file in relDirPath.
+// `fileType` can be `yaml` or `json`; any other value returns an error.
 func (r RelationshipDefinition) WriteRelationshipDefinition(relDirPath string, fileType string) error {
+	// Reject the format before touching the file system.
+	switch fileType {
+	case "json", "yaml":
+	default:
+		return fmt.Errorf("unsupported output format %q: expected \"json\" or \"yaml\"", fileType)
+	}
 	relPath := filepath.Join(relDirPath, fmt.Sprintf("%s-%s.%s", r.Kind, utils.GetRandomAlphabetsOfDigit(3), fileType))
 	if fileType == "yaml" {
 		err := utils.WriteYamlToFile[RelationshipDefinition](relPath, r)

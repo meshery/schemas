@@ -516,6 +516,9 @@ type UsersPageForAdmin struct {
 	// Data The data of the userspageforadmin.
 	Data *[]User `json:"data,omitempty" yaml:"data,omitempty"`
 
+	// NextCursor Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode.
+	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
+
 	// Page Current page number of the result set.
 	Page *int `json:"page,omitempty" yaml:"page,omitempty"`
 
@@ -544,11 +547,17 @@ type UsersPageForNonAdmin struct {
 // CurrentOrgId defines model for currentOrgId.
 type CurrentOrgId = string
 
+// Cursor defines model for cursor.
+type Cursor = string
+
 // Filter defines model for filter.
 type Filter = string
 
 // Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 type Id = core.Uuid
+
+// Limit defines model for limit.
+type Limit = int
 
 // Order defines model for order.
 type Order = string

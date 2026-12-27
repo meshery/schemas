@@ -149,6 +149,34 @@ set), so every schedule it returns carries its `rowNumber`.
 yet: a `post` schedule posts every approved, due queue item of its profile and
 platform. A `content_item` target is honored once the worker supports it.
 
+## Create and claim in one call
+
+`POST /api/schedules/claims` (`createScheduleClaim`) creates a schedule and
+takes its claim in one transaction, for a worker that begins an activity the
+moment it is asked and must also record it. The body is
+`ScheduleClaimPayload`: `schedule` (the `createSchedule` body), `connectionId`
+and the optional `durationMinutes` (the `createClaim` body). The answer is
+`ScheduleClaim`: `schedule` (`status` `running`, its live `claim`) and `claim`.
+
+- **Same rules, in one transaction.** The create rules (body validation, the
+  approval rule, the Read Reddit key, `SchedulesPerDay`, `Idempotency-Key`)
+  and the claim rules (the caller's own live connection, a schedule that is
+  enabled, not paused and not cancelled, no organization pause or stop) are
+  `createSchedule`'s and `createClaim`'s, unchanged. A refusal at any step
+  stores neither the schedule nor the claim, with the status that step
+  answers: `400`, `403`, `404`, `409`, `422` or `429`.
+- **A new claim answers `201`.** The schedule is new, so no other claimant holds it: there
+  is no held-by-another `409` and no `200` replay of an existing claim. A repeated
+  `Idempotency-Key` replays the first call's stored response: its `201` when that call
+  succeeded, the same refusal when it was refused, and `409` while the first call is still in
+  flight. After 24 hours the key is new. That claim is a snapshot: it may since have expired or
+  been released, so a worker verifies its current ownership (`getScheduleById` reads the live
+  claim) before acting on the replay.
+- **Two keys.** The caller needs Create schedule and Take and renew claims.
+- **After the call** renewing and releasing the claim are `/api/claims/{claimId}/renew`
+  and `/release`, and releasing records the outcome on the schedule as for any
+  claim.
+
 ## Claim, outcome and the run's detail
 
 Taking a schedule's claim sets `status` `running`. A claim on a schedule that

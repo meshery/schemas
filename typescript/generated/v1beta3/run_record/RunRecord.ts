@@ -42,6 +42,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/analytics/runs/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Summarize run records
+         * @description Summarizes the run records of the session organization that
+         *     `listRuns` answers for the same `profile`, `platform`, `status`,
+         *     `kind`, `command`, `since`, `until` and `scope`, with the same
+         *     meaning, validation and 400 rules, computed on the server. It
+         *     answers figures only, never a record or its fields. The records
+         *     summarized are exactly those `listRuns` would page through: a
+         *     record whose `organization_id` differs from its event's
+         *     organization is left out, and of two records with the same (runId,
+         *     kind, ts, profile, platform) only the first recorded is counted.
+         *     `records` and `dryRuns` count every matching record and the dry
+         *     runs among them. Every other figure describes the records that are
+         *     not dry runs, because a dry run publishes nothing: `outcomes`
+         *     tallies them by `status` (their sum is `records` minus `dryRuns`),
+         *     `counts` sums each of their counts, and `earliestTs` and `latestTs`
+         *     bound their `ts`.
+         *     `groupBy` names one or two dimensions (default `command`); each
+         *     group is one distinct value, or pair of values, of them among the
+         *     matching records, with the same figures. `command` values are
+         *     trimmed of surrounding whitespace before filtering, grouping and
+         *     sorting. Groups come most records
+         *     first, then by their key values in `groupBy` order; at most 500 are
+         *     answered and `groupsTruncated` says whether more existed.
+         *     `scope` `user` (the default) summarizes the records of events the
+         *     caller owns in the session organization; `organization` summarizes
+         *     every member's, and requires organization administration permission
+         *     in the session organization (Edit Organization), as `listRuns`
+         *     does: a caller whose effective keys lack it receives a 403. An
+         *     OAuth client's token never carries that key, because no scope's
+         *     keychain does.
+         *     An `X-Current-Orgid` that is not a UUID, a malformed time, `since`
+         *     after `until`, a value outside an enum, or a `groupBy` that repeats
+         *     a dimension or names more than two answers 400.
+         */
+        get: operations["getRunSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analytics/run-kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the run kinds present
+         * @description Returns the distinct (`kind`, `command`, `platform`) triples present
+         *     among the run records of the session organization, each with how
+         *     many records carry it and the newest `ts` among them. `command` values
+         *     are trimmed of surrounding whitespace before blank-checking,
+         *     distinct grouping and sorting; a record whose `command` is blank
+         *     once trimmed (a tick that ran nothing) is no kind and is left out; a record with no platform contributes an
+         *     empty `platform`. Dry runs count. The records considered are those
+         *     `listRuns` answers for the same `kind`, `since`, `until` and
+         *     `scope`, with the same meaning, validation and 400 rules: a record
+         *     whose `organization_id` differs from its event's organization is
+         *     left out, and of two records with the same (runId, kind, ts,
+         *     profile, platform) only the first recorded is counted. Rows come
+         *     sorted by `command`, then `platform`, then `kind`; at most 500 are
+         *     answered and `truncated` says whether more existed.
+         *     `scope` `user` (the default) covers the records of events the
+         *     caller owns in the session organization; `organization` covers
+         *     every member's, and requires organization administration permission
+         *     in the session organization (Edit Organization), as `listRuns`
+         *     does: a caller whose effective keys lack it receives a 403.
+         *     An `X-Current-Orgid` that is not a UUID, a malformed time, `since`
+         *     after `until`, or a value outside an enum answers 400.
+         */
+        get: operations["listRunKinds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -277,6 +368,356 @@ export interface components {
             /** @description Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
             nextCursor: string | null;
         };
+        /**
+         * @description A run record field `getRunSummary` can group by.
+         * @enum {string}
+         */
+        RunSummaryDimension: "command" | "profile" | "platform" | "host" | "source" | "kind";
+        /**
+         * @description How many records ended in each outcome (`status`). Every key is
+         *     present, 0 when no record ended that way; `none` counts the records
+         *     that carry no status.
+         */
+        RunOutcomeCounts: {
+            /** @description Records with status ok. */
+            ok: number;
+            /** @description Records with status failed (the action did not go through). */
+            failed: number;
+            /** @description Records with status error (the run itself broke). */
+            error: number;
+            /** @description Records with status cancelled. */
+            cancelled: number;
+            /** @description Records with status noop (nothing to do). */
+            noop: number;
+            /** @description Records that carry no status. */
+            none: number;
+        };
+        /**
+         * @description Figures over a set of run records. `records` and `dryRuns` count
+         *     every record in the set and the dry runs among them; every other
+         *     figure describes only the records that are not dry runs, because a
+         *     dry run publishes nothing.
+         */
+        RunSummaryFigures: {
+            /** @description Every record in the set, dry runs included. */
+            records: number;
+            /** @description The records in the set that are dry runs. */
+            dryRuns: number;
+            /** @description The records that are not dry runs, by outcome; the keys sum to `records` minus `dryRuns`. */
+            outcomes: {
+                /** @description Records with status ok. */
+                ok: number;
+                /** @description Records with status failed (the action did not go through). */
+                failed: number;
+                /** @description Records with status error (the run itself broke). */
+                error: number;
+                /** @description Records with status cancelled. */
+                cancelled: number;
+                /** @description Records with status noop (nothing to do). */
+                noop: number;
+                /** @description Records that carry no status. */
+                none: number;
+            };
+            /** @description Each count summed over the records that are not dry runs and carry it; a count none of them carries is absent, not zero. */
+            counts: {
+                /** @description Actions the run attempted. */
+                attempted?: number;
+                /** @description Actions whose outcome the run confirmed on the platform. */
+                confirmed?: number;
+                /** @description Actions the run skipped (for example already done). */
+                skipped?: number;
+                /** @description Actions that failed. */
+                failed?: number;
+                /** @description Actions taken whose outcome the run could not read. */
+                unconfirmed?: number;
+            };
+            /**
+             * Format: date-time
+             * @description The oldest `ts` among the records that are not dry runs; null when there are none.
+             */
+            earliestTs: string | null;
+            /**
+             * Format: date-time
+             * @description The newest `ts` among the records that are not dry runs; null when there are none.
+             */
+            latestTs: string | null;
+        };
+        /**
+         * @description The value of each `groupBy` dimension that one group shares. Only
+         *     the dimensions named in `groupBy` are present. A text value the
+         *     records leave out is the empty string.
+         */
+        RunSummaryGroupKey: {
+            /** @description The records' `command`. */
+            command?: string;
+            /** @description The records' `profile`. */
+            profile?: string;
+            /** @description The records' `platform`. */
+            platform?: string;
+            /** @description The records' `host`. */
+            host?: string;
+            /** @description The records' `source`. */
+            source?: string;
+            /**
+             * @description The records' `kind`.
+             * @enum {string}
+             */
+            kind?: "run" | "tick";
+        };
+        /** @description The figures of the matching records that share one key. */
+        RunSummaryGroup: {
+            /**
+             * @description The value of each `groupBy` dimension that one group shares. Only
+             *     the dimensions named in `groupBy` are present. A text value the
+             *     records leave out is the empty string.
+             */
+            key: {
+                /** @description The records' `command`. */
+                command?: string;
+                /** @description The records' `profile`. */
+                profile?: string;
+                /** @description The records' `platform`. */
+                platform?: string;
+                /** @description The records' `host`. */
+                host?: string;
+                /** @description The records' `source`. */
+                source?: string;
+                /**
+                 * @description The records' `kind`.
+                 * @enum {string}
+                 */
+                kind?: "run" | "tick";
+            };
+            /**
+             * @description Figures over a set of run records. `records` and `dryRuns` count
+             *     every record in the set and the dry runs among them; every other
+             *     figure describes only the records that are not dry runs, because a
+             *     dry run publishes nothing.
+             */
+            totals: {
+                /** @description Every record in the set, dry runs included. */
+                records: number;
+                /** @description The records in the set that are dry runs. */
+                dryRuns: number;
+                /** @description The records that are not dry runs, by outcome; the keys sum to `records` minus `dryRuns`. */
+                outcomes: {
+                    /** @description Records with status ok. */
+                    ok: number;
+                    /** @description Records with status failed (the action did not go through). */
+                    failed: number;
+                    /** @description Records with status error (the run itself broke). */
+                    error: number;
+                    /** @description Records with status cancelled. */
+                    cancelled: number;
+                    /** @description Records with status noop (nothing to do). */
+                    noop: number;
+                    /** @description Records that carry no status. */
+                    none: number;
+                };
+                /** @description Each count summed over the records that are not dry runs and carry it; a count none of them carries is absent, not zero. */
+                counts: {
+                    /** @description Actions the run attempted. */
+                    attempted?: number;
+                    /** @description Actions whose outcome the run confirmed on the platform. */
+                    confirmed?: number;
+                    /** @description Actions the run skipped (for example already done). */
+                    skipped?: number;
+                    /** @description Actions that failed. */
+                    failed?: number;
+                    /** @description Actions taken whose outcome the run could not read. */
+                    unconfirmed?: number;
+                };
+                /**
+                 * Format: date-time
+                 * @description The oldest `ts` among the records that are not dry runs; null when there are none.
+                 */
+                earliestTs: string | null;
+                /**
+                 * Format: date-time
+                 * @description The newest `ts` among the records that are not dry runs; null when there are none.
+                 */
+                latestTs: string | null;
+            };
+        };
+        /**
+         * @description The figures of the run records `listRuns` would answer for the same
+         *     filters, computed on the server, with a breakdown by `groupBy`. It
+         *     carries no record and no field of one.
+         */
+        RunSummary: {
+            /**
+             * @description Figures over a set of run records. `records` and `dryRuns` count
+             *     every record in the set and the dry runs among them; every other
+             *     figure describes only the records that are not dry runs, because a
+             *     dry run publishes nothing.
+             */
+            totals: {
+                /** @description Every record in the set, dry runs included. */
+                records: number;
+                /** @description The records in the set that are dry runs. */
+                dryRuns: number;
+                /** @description The records that are not dry runs, by outcome; the keys sum to `records` minus `dryRuns`. */
+                outcomes: {
+                    /** @description Records with status ok. */
+                    ok: number;
+                    /** @description Records with status failed (the action did not go through). */
+                    failed: number;
+                    /** @description Records with status error (the run itself broke). */
+                    error: number;
+                    /** @description Records with status cancelled. */
+                    cancelled: number;
+                    /** @description Records with status noop (nothing to do). */
+                    noop: number;
+                    /** @description Records that carry no status. */
+                    none: number;
+                };
+                /** @description Each count summed over the records that are not dry runs and carry it; a count none of them carries is absent, not zero. */
+                counts: {
+                    /** @description Actions the run attempted. */
+                    attempted?: number;
+                    /** @description Actions whose outcome the run confirmed on the platform. */
+                    confirmed?: number;
+                    /** @description Actions the run skipped (for example already done). */
+                    skipped?: number;
+                    /** @description Actions that failed. */
+                    failed?: number;
+                    /** @description Actions taken whose outcome the run could not read. */
+                    unconfirmed?: number;
+                };
+                /**
+                 * Format: date-time
+                 * @description The oldest `ts` among the records that are not dry runs; null when there are none.
+                 */
+                earliestTs: string | null;
+                /**
+                 * Format: date-time
+                 * @description The newest `ts` among the records that are not dry runs; null when there are none.
+                 */
+                latestTs: string | null;
+            };
+            /** @description The dimensions the groups are keyed by, as applied (`command` when the request named none). */
+            groupBy: ("command" | "profile" | "platform" | "host" | "source" | "kind")[];
+            /** @description One entry per distinct key among the matching records, most records first, then by key values in `groupBy` order; at most 500. */
+            groups: {
+                /**
+                 * @description The value of each `groupBy` dimension that one group shares. Only
+                 *     the dimensions named in `groupBy` are present. A text value the
+                 *     records leave out is the empty string.
+                 */
+                key: {
+                    /** @description The records' `command`. */
+                    command?: string;
+                    /** @description The records' `profile`. */
+                    profile?: string;
+                    /** @description The records' `platform`. */
+                    platform?: string;
+                    /** @description The records' `host`. */
+                    host?: string;
+                    /** @description The records' `source`. */
+                    source?: string;
+                    /**
+                     * @description The records' `kind`.
+                     * @enum {string}
+                     */
+                    kind?: "run" | "tick";
+                };
+                /**
+                 * @description Figures over a set of run records. `records` and `dryRuns` count
+                 *     every record in the set and the dry runs among them; every other
+                 *     figure describes only the records that are not dry runs, because a
+                 *     dry run publishes nothing.
+                 */
+                totals: {
+                    /** @description Every record in the set, dry runs included. */
+                    records: number;
+                    /** @description The records in the set that are dry runs. */
+                    dryRuns: number;
+                    /** @description The records that are not dry runs, by outcome; the keys sum to `records` minus `dryRuns`. */
+                    outcomes: {
+                        /** @description Records with status ok. */
+                        ok: number;
+                        /** @description Records with status failed (the action did not go through). */
+                        failed: number;
+                        /** @description Records with status error (the run itself broke). */
+                        error: number;
+                        /** @description Records with status cancelled. */
+                        cancelled: number;
+                        /** @description Records with status noop (nothing to do). */
+                        noop: number;
+                        /** @description Records that carry no status. */
+                        none: number;
+                    };
+                    /** @description Each count summed over the records that are not dry runs and carry it; a count none of them carries is absent, not zero. */
+                    counts: {
+                        /** @description Actions the run attempted. */
+                        attempted?: number;
+                        /** @description Actions whose outcome the run confirmed on the platform. */
+                        confirmed?: number;
+                        /** @description Actions the run skipped (for example already done). */
+                        skipped?: number;
+                        /** @description Actions that failed. */
+                        failed?: number;
+                        /** @description Actions taken whose outcome the run could not read. */
+                        unconfirmed?: number;
+                    };
+                    /**
+                     * Format: date-time
+                     * @description The oldest `ts` among the records that are not dry runs; null when there are none.
+                     */
+                    earliestTs: string | null;
+                    /**
+                     * Format: date-time
+                     * @description The newest `ts` among the records that are not dry runs; null when there are none.
+                     */
+                    latestTs: string | null;
+                };
+            }[];
+            /** @description True when more groups existed than were answered. `totals` always covers every matching record. */
+            groupsTruncated: boolean;
+        };
+        /** @description One distinct (kind, command, platform) present among the run records. */
+        RunKind: {
+            /**
+             * @description An action run (`run`) or a scheduler tick (`tick`).
+             * @enum {string}
+             */
+            kind: "run" | "tick";
+            /** @description The action the records performed (for example `post`); never blank. */
+            command: string;
+            /** @description The platform the records are for; empty for records that cover no single platform. */
+            platform: string;
+            /** @description How many records carry this kind, dry runs included. */
+            records: number;
+            /**
+             * Format: date-time
+             * @description The newest `ts` among them.
+             */
+            latestTs: string;
+        };
+        /** @description The distinct run kinds present, sorted by command, platform and kind. */
+        RunKindList: {
+            /** @description The kinds present; at most 500. */
+            runKinds: {
+                /**
+                 * @description An action run (`run`) or a scheduler tick (`tick`).
+                 * @enum {string}
+                 */
+                kind: "run" | "tick";
+                /** @description The action the records performed (for example `post`); never blank. */
+                command: string;
+                /** @description The platform the records are for; empty for records that cover no single platform. */
+                platform: string;
+                /** @description How many records carry this kind, dry runs included. */
+                records: number;
+                /**
+                 * Format: date-time
+                 * @description The newest `ts` among them.
+                 */
+                latestTs: string;
+            }[];
+            /** @description True when more kinds existed than were answered. */
+            truncated: boolean;
+        };
     };
     responses: {
         /** @description Invalid request body or request param */
@@ -462,6 +903,8 @@ export interface components {
         until: string;
         /** @description Whose records to list. `user` (the default) lists the records of the caller's own runs; `organization` lists every member's and requires organization administration permission (Edit Organization) in the organization, else 403. */
         scope: "user" | "organization";
+        /** @description The dimensions `getRunSummary` breaks its figures down by: one or two of `command`, `profile`, `platform`, `host`, `source` and `kind`, separated by a comma (`groupBy=profile,command`, the form the generated clients send); `command` when omitted. An unknown dimension, a repeated one or more than two answers 400. */
+        groupBy: ("command" | "profile" | "platform" | "host" | "source" | "kind")[];
     };
     requestBodies: never;
     headers: never;
@@ -575,6 +1018,550 @@ export interface operations {
                         }[];
                         /** @description Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
                         nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired or missing session, or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                         * @enum {string}
+                         */
+                        code: "organization_selection_required";
+                        /** @description The sentence the caller is shown. */
+                        message: string;
+                        /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                        choices: {
+                            /**
+                             * Format: uuid
+                             * @description Organization ID.
+                             */
+                            id: string;
+                            /** @description Name of the organization. */
+                            name: string;
+                            /** @description Description of the organization. */
+                            description: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
+            429: {
+                headers: {
+                    /** @description Number of seconds the caller must wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    getRunSummary: {
+        parameters: {
+            query?: {
+                /** @description Only records of this profile, by its name as the record carries it. */
+                profile?: string;
+                /** @description Only records on this platform (for example `linkedin`). */
+                platform?: string;
+                /** @description Only records with this outcome. */
+                status?: "ok" | "failed" | "error" | "cancelled" | "noop";
+                /** @description Only action runs (`run`) or only scheduler ticks (`tick`). */
+                kind?: "run" | "tick";
+                /** @description Only records of this action (for example `post`). */
+                command?: string;
+                /** @description Only records whose `ts` is at or after this time (RFC 3339). */
+                since?: string;
+                /** @description Only records whose `ts` is at or before this time (RFC 3339). */
+                until?: string;
+                /** @description Whose records to list. `user` (the default) lists the records of the caller's own runs; `organization` lists every member's and requires organization administration permission (Edit Organization) in the organization, else 403. */
+                scope?: "user" | "organization";
+                /** @description The dimensions `getRunSummary` breaks its figures down by: one or two of `command`, `profile`, `platform`, `host`, `source` and `kind`, separated by a comma (`groupBy=profile,command`, the form the generated clients send); `command` when omitted. An unknown dimension, a repeated one or more than two answers 400. */
+                groupBy?: ("command" | "profile" | "platform" | "host" | "source" | "kind")[];
+            };
+            header?: {
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                "X-Current-Orgid"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The summary of the matching run records */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Figures over a set of run records. `records` and `dryRuns` count
+                         *     every record in the set and the dry runs among them; every other
+                         *     figure describes only the records that are not dry runs, because a
+                         *     dry run publishes nothing.
+                         */
+                        totals: {
+                            /** @description Every record in the set, dry runs included. */
+                            records: number;
+                            /** @description The records in the set that are dry runs. */
+                            dryRuns: number;
+                            /** @description The records that are not dry runs, by outcome; the keys sum to `records` minus `dryRuns`. */
+                            outcomes: {
+                                /** @description Records with status ok. */
+                                ok: number;
+                                /** @description Records with status failed (the action did not go through). */
+                                failed: number;
+                                /** @description Records with status error (the run itself broke). */
+                                error: number;
+                                /** @description Records with status cancelled. */
+                                cancelled: number;
+                                /** @description Records with status noop (nothing to do). */
+                                noop: number;
+                                /** @description Records that carry no status. */
+                                none: number;
+                            };
+                            /** @description Each count summed over the records that are not dry runs and carry it; a count none of them carries is absent, not zero. */
+                            counts: {
+                                /** @description Actions the run attempted. */
+                                attempted?: number;
+                                /** @description Actions whose outcome the run confirmed on the platform. */
+                                confirmed?: number;
+                                /** @description Actions the run skipped (for example already done). */
+                                skipped?: number;
+                                /** @description Actions that failed. */
+                                failed?: number;
+                                /** @description Actions taken whose outcome the run could not read. */
+                                unconfirmed?: number;
+                            };
+                            /**
+                             * Format: date-time
+                             * @description The oldest `ts` among the records that are not dry runs; null when there are none.
+                             */
+                            earliestTs: string | null;
+                            /**
+                             * Format: date-time
+                             * @description The newest `ts` among the records that are not dry runs; null when there are none.
+                             */
+                            latestTs: string | null;
+                        };
+                        /** @description The dimensions the groups are keyed by, as applied (`command` when the request named none). */
+                        groupBy: ("command" | "profile" | "platform" | "host" | "source" | "kind")[];
+                        /** @description One entry per distinct key among the matching records, most records first, then by key values in `groupBy` order; at most 500. */
+                        groups: {
+                            /**
+                             * @description The value of each `groupBy` dimension that one group shares. Only
+                             *     the dimensions named in `groupBy` are present. A text value the
+                             *     records leave out is the empty string.
+                             */
+                            key: {
+                                /** @description The records' `command`. */
+                                command?: string;
+                                /** @description The records' `profile`. */
+                                profile?: string;
+                                /** @description The records' `platform`. */
+                                platform?: string;
+                                /** @description The records' `host`. */
+                                host?: string;
+                                /** @description The records' `source`. */
+                                source?: string;
+                                /**
+                                 * @description The records' `kind`.
+                                 * @enum {string}
+                                 */
+                                kind?: "run" | "tick";
+                            };
+                            /**
+                             * @description Figures over a set of run records. `records` and `dryRuns` count
+                             *     every record in the set and the dry runs among them; every other
+                             *     figure describes only the records that are not dry runs, because a
+                             *     dry run publishes nothing.
+                             */
+                            totals: {
+                                /** @description Every record in the set, dry runs included. */
+                                records: number;
+                                /** @description The records in the set that are dry runs. */
+                                dryRuns: number;
+                                /** @description The records that are not dry runs, by outcome; the keys sum to `records` minus `dryRuns`. */
+                                outcomes: {
+                                    /** @description Records with status ok. */
+                                    ok: number;
+                                    /** @description Records with status failed (the action did not go through). */
+                                    failed: number;
+                                    /** @description Records with status error (the run itself broke). */
+                                    error: number;
+                                    /** @description Records with status cancelled. */
+                                    cancelled: number;
+                                    /** @description Records with status noop (nothing to do). */
+                                    noop: number;
+                                    /** @description Records that carry no status. */
+                                    none: number;
+                                };
+                                /** @description Each count summed over the records that are not dry runs and carry it; a count none of them carries is absent, not zero. */
+                                counts: {
+                                    /** @description Actions the run attempted. */
+                                    attempted?: number;
+                                    /** @description Actions whose outcome the run confirmed on the platform. */
+                                    confirmed?: number;
+                                    /** @description Actions the run skipped (for example already done). */
+                                    skipped?: number;
+                                    /** @description Actions that failed. */
+                                    failed?: number;
+                                    /** @description Actions taken whose outcome the run could not read. */
+                                    unconfirmed?: number;
+                                };
+                                /**
+                                 * Format: date-time
+                                 * @description The oldest `ts` among the records that are not dry runs; null when there are none.
+                                 */
+                                earliestTs: string | null;
+                                /**
+                                 * Format: date-time
+                                 * @description The newest `ts` among the records that are not dry runs; null when there are none.
+                                 */
+                                latestTs: string | null;
+                            };
+                        }[];
+                        /** @description True when more groups existed than were answered. `totals` always covers every matching record. */
+                        groupsTruncated: boolean;
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired or missing session, or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                         * @enum {string}
+                         */
+                        code: "organization_selection_required";
+                        /** @description The sentence the caller is shown. */
+                        message: string;
+                        /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                        choices: {
+                            /**
+                             * Format: uuid
+                             * @description Organization ID.
+                             */
+                            id: string;
+                            /** @description Name of the organization. */
+                            name: string;
+                            /** @description Description of the organization. */
+                            description: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
+            429: {
+                headers: {
+                    /** @description Number of seconds the caller must wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    listRunKinds: {
+        parameters: {
+            query?: {
+                /** @description Only action runs (`run`) or only scheduler ticks (`tick`). */
+                kind?: "run" | "tick";
+                /** @description Only records whose `ts` is at or after this time (RFC 3339). */
+                since?: string;
+                /** @description Only records whose `ts` is at or before this time (RFC 3339). */
+                until?: string;
+                /** @description Whose records to list. `user` (the default) lists the records of the caller's own runs; `organization` lists every member's and requires organization administration permission (Edit Organization) in the organization, else 403. */
+                scope?: "user" | "organization";
+            };
+            header?: {
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                "X-Current-Orgid"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run kinds present */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The kinds present; at most 500. */
+                        runKinds: {
+                            /**
+                             * @description An action run (`run`) or a scheduler tick (`tick`).
+                             * @enum {string}
+                             */
+                            kind: "run" | "tick";
+                            /** @description The action the records performed (for example `post`); never blank. */
+                            command: string;
+                            /** @description The platform the records are for; empty for records that cover no single platform. */
+                            platform: string;
+                            /** @description How many records carry this kind, dry runs included. */
+                            records: number;
+                            /**
+                             * Format: date-time
+                             * @description The newest `ts` among them.
+                             */
+                            latestTs: string;
+                        }[];
+                        /** @description True when more kinds existed than were answered. */
+                        truncated: boolean;
                     };
                 };
             };

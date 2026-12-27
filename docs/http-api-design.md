@@ -59,7 +59,7 @@ required, so `build/generate-rtk.js` (`markOptionalRequestBodies`) rewrites the 
 | 202 | Accepted | Request received; operation will complete asynchronously |
 | 204 | No Content | Request succeeded; no response body (e.g., a single-resource `DELETE`) |
 
-Use **201** (not 200) for `POST` endpoints that exclusively create a new resource. Use **200** for upsert operations where the resource may already exist. A create `POST` that accepts an `idempotencyKey` answers **201** on first creation and **200** with the originally recorded resource when the same caller repeats the key. `createEvent` also answers **200** when it counts an occurrence or resolves a condition, and a server may answer a legacy create with **200**; see [Event correlation](event-correlation-contract.md).
+Use **201** (not 200) for `POST` endpoints that exclusively create a new resource. Use **200** for upsert operations where the resource may already exist. A create `POST` that accepts an `idempotencyKey` answers **201** on first creation and **200** with the originally recorded resource when the same caller repeats the key. A repeated key on the three operations that take the `Idempotency-Key` header (`insertContentItem`, `createSchedule` and `createScheduleClaim`) is the exception: it replays the stored response, so the first call's `201` comes back, and a key still in flight answers `409`; see [the `Idempotency-Key` section](mcp-operation-contract.md#idempotency-key). `createEvent` also answers **200** when it counts an occurrence or resolves a condition, `submitFailureDiagnostic` answers **200** for a repeat of a stored `diagnosticId` only when its `client.kind` matches and, if the stored report has an `installId` or an organization, those match too (a repeat that omits one is refused) (otherwise **409** and nothing changes; see [Surfaces, context and repeats](diagnostics-support-contract.md#surfaces-context-and-repeats)), and a server may answer a legacy create with **200**; see [Event correlation](event-correlation-contract.md). The `submitFailureDiagnostic` repeat answers (200 and 409) are not yet served: they are the contract Cloud must implement first.
 
 Declare a success body only when the server sends one. Where it answers with the status alone, the response declares a `description` that says `No body` and no `content`, as the `200` of `assignBadges` and `getGithubAppStatus` do: a placeholder `type: object` makes every generated client type a value that never arrives. `make audit-schemas-gate` reports this shape (Rule 47), so the same pull request records the finding in the [advisory baseline](schema-tooling.md#advisory-baseline).
 
@@ -187,6 +187,21 @@ genuinely registers them on the bare router outside the `/api` group. Match the 
 add `/api` reflexively.
 
 Most `/api/system/` operations are Meshery-only (`x-internal: ["meshery"]`); they act on the running Meshery server instance itself rather than on a user-facing logical construct. Existing shared exceptions must be annotated truthfully, such as public version metadata exposed by both Meshery and Meshery Cloud. Some pre-existing `/api/system/*` paths use singular nouns (e.g. `/api/system/database`) and embed verbs (e.g. `/api/system/database/reset`); these predate the canonical kebab-case-plural convention and are documented as-implemented. New `/api/system/*` paths should still follow the canonical conventions.
+
+### Event mutations during the Meshery Server migration
+
+The v1beta3 event creation, deletion, and single/bulk status-update operations
+at `/api/events*` are Cloud-only. Other operations retain their declared
+providers, including the shared `markAllEventsRead` operation. Meshery Server
+serves its mutations at `/api/system/events*`, with different bulk-delete
+semantics and empty delete/status success responses. Until those server contracts are
+defined separately, Meshery consumers must keep their local mutation endpoints;
+the Cloud operations must not be generated into `mesheryApi` and collide with
+them. See [#1134](https://github.com/meshery/schemas/issues/1134). The related
+read and configuration operations are a separate migration tracked in
+[#1172](https://github.com/meshery/schemas/pull/1172).
+[Provider regression coverage](../tests/event-mutation-providers.test.js) checks
+the filtered bundles and generated RTK endpoint definitions.
 
 ### A construct is an RTK cache-tag boundary
 
@@ -398,6 +413,48 @@ connection. This is Meshery Cloud behavior.
   account in the organization, Cloud stores the tokens there and removes the
   unfinished one.
 
+## LinkedIn account connections
+
+`v1beta3/connection` declares the same shape of Cloud browser flow for LinkedIn
+(`startLinkedInAuthorization`, `handleLinkedInCallback`) plus
+`disconnectLinkedIn`. The authorize and callback operations behave as the Drive
+ones do: a single-use state bound to the user, organization and host, a sealed
+same-site `returnTo`, and a `302` to the return path with the
+`LinkedInCallbackLanding` keys. LinkedIn issues no refresh token and no PKCE to
+this application, so Cloud holds the client secret and exchanges the code
+itself. A client with no browser session uses a connect address, as below.
+`disconnectLinkedIn` takes an optional `expectedFingerprint` so a retried call
+cannot end a sign-in made after it. See
+[`linkedin-connection-contract.md`](linkedin-connection-contract.md#disconnecting-one-sign-in).
+
+### Connecting LinkedIn from a client with no browser session
+
+A client that signs in with an API token, such as a desktop app, cannot open
+`startLinkedInAuthorization` in a browser that holds no Cloud session. As for
+[Drive](#connecting-from-a-client-with-no-browser-session), the connect address
+travels in the free-form `metadata` of a `linkedin` connection of sub-type
+`oauth`. This is Meshery Cloud behavior.
+
+- The client calls `registerConnection` with kind `linkedin`, sub-type `oauth`,
+  type `platform` and status `registered`, with no credential. The `201`
+  connection carries `metadata.connectUrl`: a single-use Cloud address, valid
+  for about 60 seconds, bound to the user and the organization. The token never
+  goes into it. Cloud returns it only in that answer and never stores it or
+  returns it from a read.
+- The address opens Cloud's confirm page, which needs no session and names the
+  account and organization that will receive the LinkedIn account, with a
+  Continue button. Nothing goes to LinkedIn before Continue.
+- LinkedIn's return needs no session for such an attempt. Cloud stores the
+  credential on the registered connection, or on the user's existing `oauth`
+  connection for that LinkedIn member (removing the unfinished one), and shows its
+  own result page instead of redirecting to a return path. A client must not
+  assume the registered connection ends up holding the credential.
+- A user has at most one unfinished connection of this kind in an organization.
+  A new call removes the earlier one, so its address stops working. Cloud also
+  removes it when the attempt fails or is abandoned.
+- A registration of this kind and sub-type with another status, or with a
+  credential, is a `409`.
+
 ## Native client sign-in (loopback + PKCE)
 
 Local native clients (CLIs, desktop agents) sign in with the RFC 8252 loopback
@@ -503,9 +560,10 @@ Workers take a schedule through a **claim**, the generic `v1beta3/claim` constru
 hold by one connection (`claimantConnectionId`, on behalf of the session user
 `claimantUserId`) on one resource (`resourceType`, `resourceId`), with `claimedAt`,
 `expiresAt`, `renewedAt`, `status` (`active`, `released`, `expired`) and, once released, an
-`outcome`. Released and expired claims are kept as history ([claim contract](claim-contract.md)). There
-is one claim path: a schedule is claimed at `POST /api/claims` with `resourceType` `schedule`,
-and renewed and released at `/api/claims/{claimId}/renew` and `/release`. The schedule carries its
+`outcome`. Released and expired claims are kept as history ([claim contract](claim-contract.md)). A
+schedule is claimed at `POST /api/claims` with `resourceType` `schedule` (or created and claimed
+in one transaction at `POST /api/schedules/claims`), and renewed and released at
+`/api/claims/{claimId}/renew` and `/release`. The schedule carries its
 live claim as the read-only `claim` field. Releasing a schedule's claim records the run's outcome
 on the schedule in the same transaction (`lastRunAt`, `lastError`, `status`, `retryCount`,
 `nextRunAt`), and deleting a schedule expires its live claim. `GET /api/schedules/{scheduleId}`
@@ -575,7 +633,10 @@ Full contract: [`blowhorn-desktop-contract.md`](blowhorn-desktop-contract.md).
 call a native client makes after it authenticates. Besides the provider's
 features and their endpoints, it carries `contractVersion` (`MAJOR.MINOR`;
 a client refuses a different major; 1.1 added `compatibility` and `session`,
-1.2 added `permissionKeys` to `session`) and, on an authenticated request that
+1.2 added `permissionKeys` to `session`; 1.3 adds `usageEndpoint`, the path
+of the anonymous link click counts route; `diagnosticsEndpoint` and
+`supportEndpoint` name the anonymous diagnostics and support routes under
+1.2) and, on an authenticated request that
 sends `X-Current-Orgid`, `membership { organizationId, bound }`. The three
 cases stay distinguishable: no `contractVersion` means an older provider, no
 `membership` means the request was not authenticated or named no
@@ -679,19 +740,57 @@ all or nothing (`POST`, `200`, an upsert by the natural key, so its payload has 
 Most lists page by number (`page`, `pageSize`, `totalCount`). A list over an
 append-only series that grows while a client reads it pages by cursor
 instead, so a row recorded meanwhile is never skipped or read twice: the
-analytics reads and `listRuns` ([analytics-contract.md](analytics-contract.md)).
+analytics reads and `listRuns` ([analytics-contract.md](analytics-contract.md))
+and the analytics history reads
+([analytics-history-contract.md](analytics-history-contract.md)), except a
+`listActivities` read ordered by `rankBy`, which is not a snapshot.
 
 - Parameters: `cursor` and `limit`, defined once in `v1beta2/core` and
-  aliased by `$ref`. `limit` is 1 to 500, 100 by default. A cursor list
-  never takes `page` or `pageSize` too.
+  aliased by `$ref`. `limit` is 1 to 500, 100 by default. A cursor-only list
+  never takes `page` or `pageSize`.
 - Response: the rows and `nextCursor`, a nullable string. The client sends
-  `nextCursor` back as `cursor` with the same filters; null ends the list. A
-  page may hold fewer rows than `limit` and still have a `nextCursor`.
+  `nextCursor` back as `cursor` with the same filters; null (or omitted on
+  dual-mode routes) ends the list. A page may hold fewer rows than `limit`
+  and still have a `nextCursor`.
 - A cursor is opaque. A server encodes in it what it needs (the last row's
   sort key and a hash of the filters) and answers `400` for a cursor it did
   not issue or one sent with other filters. Clients never build or parse one.
-- There is no `totalCount`: counting a growing series is a second full scan
-  and is stale by the time it is read.
+- There is no `totalCount` scan in cursor mode: counting a growing series is
+  a second full scan and is stale by the time it is read.
+  A client that needs figures over run records asks `getRunSummary`, which
+  counts them in one server-side aggregate.
+
+### Optional keyset paging on existing list routes
+
+Seven existing offset-paged list routes also accept optional `cursor` and
+`limit` query parameters so clients such as the Blowhorn desktop can page
+through them by keyset without breaking offset-paged callers:
+
+| Route | Operation | Keyset order |
+| --- | --- | --- |
+| `GET /api/content-items` | `listContentItems` | `rowNumber ASC, id ASC` (`row_number, id`) |
+| `GET /api/schedules` | `listSchedules` | `updatedAt DESC, id DESC` (`updated_at DESC, id DESC`) |
+| `GET /api/profiles` | `getProfiles` | `updatedAt DESC, id ASC` (`updated_at DESC, id`) |
+| `GET /api/integrations/connections` | `getConnections` | `updatedAt DESC, id ASC` (`updated_at DESC, id`) |
+| `GET /api/ledgers/{ledger}/entries` | `listLedgerEntries` | `entryKey ASC` (`entry_key`) |
+| `GET /api/events/list` | `getEvents` | `createdAt DESC, id DESC` (`created_at DESC, id DESC`) |
+| `GET /api/identity/orgs/{orgId}/users` | `getUsersForOrg` | `lastLoginTime DESC NULLS LAST, id ASC` (`last_login_time DESC NULLS LAST, id`) |
+
+- **Offset mode** (neither `cursor` nor `limit` sent): each route behaves
+  identically to before, including offset paging (`page`, `pageSize` or
+  `pagesize`, `totalCount`, `order`), and omits `nextCursor` from the
+  response so older clients remain byte-compatible.
+- **Cursor mode** (`cursor` or `limit`, or both, sent): rows are ordered by
+  the route's fixed keyset order above, and the page envelope carries
+  optional nullable `nextCursor` (null or omitted on the last page). The
+  server skips the separate `totalCount` scan (`totalCount` is `0` when
+  present, or omitted where optional; `page` is `0` and `pageSize` is the
+  effective `limit` when present). Clients in cursor mode read only the
+  items array and `nextCursor`.
+- **Validation**: combining `cursor` or `limit` with `page`, `pageSize`,
+  `pagesize`, or `order` answers `400`. An out-of-range `limit`, a cursor
+  the server did not issue (or issued for another route), or a cursor sent
+  with different filter parameters answers `400`.
 
 ## Ledgers
 

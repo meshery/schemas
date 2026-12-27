@@ -87,6 +87,16 @@ list the feature, or lists it with `quantity` `0`, gets the plan-miss refusal
 (`403` with `planRequirement`, below): a cap of 0 is not granted. The `429` is described in
 [media-asset-contract.md](media-asset-contract.md).
 
+## The analytics features
+
+`BlowhornAnalyticsHistoryDays` ("Blowhorn analytics history days") is a cap in
+days, the way `ImageSizeInDesign` is a cap in bytes: how far back from today a
+history read may show, never how much is kept or written. `BlowhornAnalyticsReports`
+and `BlowhornAnalyticsRollup` are capabilities, the first for report export
+(scheduled delivery where `quantity` is `2`) and the second for totals across
+every seat of the workspace. The window, the totals read and the answers that
+carry them are in [analytics-history-contract.md](analytics-history-contract.md#the-plan-window).
+
 ## Consumers
 
 - **The downstream posting client** - `outbox/entitlement.py` parses the organization

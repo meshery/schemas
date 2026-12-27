@@ -1,0 +1,159 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Metric Rollup Schema
+description: |
+  A subject's stored figures for a week, month, quarter or year, or for a window the platform
+  reported. Stored in `metric_rollups`, keyed by (`organizationId`, `subjectId`, `grain`, `periodStart`,
+  `origin`, `windowDays`, `revision`). A rollup is kept beside the daily rows and never replaces them.
+  A `computed` row is derived from the days and is rewritten until `closedAt` is set; after that a
+  change is a new `revision`. A `reported` row is the platform's own figure, which nothing can
+  recompute.
+type: object
+additionalProperties: false
+required:
+  - organizationId
+  - subjectId
+  - grain
+  - periodStart
+  - origin
+  - windowDays
+  - revision
+  - values
+  - daysCovered
+  - daysExpected
+  - createdAt
+  - updatedAt
+properties:
+  organizationId:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >-
+      Owning organization, the first column of every key. Derived from the
+      session, never client-settable.
+    x-go-name: OrganizationID
+    x-oapi-codegen-extra-tags:
+      db: organization_id
+    x-order: 1
+  subjectId:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >-
+      The measured subject (`metric_subjects.id`).
+    x-go-name: SubjectID
+    x-oapi-codegen-extra-tags:
+      db: subject_id
+    x-order: 2
+  grain:
+    type: string
+    enum: [week, month, quarter, year, window]
+    description: >-
+      Length of the period. A week starts on Monday; quarters and years are
+      calendar. `window` is a span of `windowDays` days that the platform
+      reported.
+    x-oapi-codegen-extra-tags:
+      db: grain
+    x-order: 3
+  periodStart:
+    type: string
+    format: date
+    x-go-type: core.Date
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    description: >-
+      First day of the period.
+    x-oapi-codegen-extra-tags:
+      db: period_start
+    x-order: 4
+  origin:
+    type: string
+    enum: [computed, reported]
+    description: >-
+      Whether the figures were computed from the daily rows or reported by the
+      platform.
+    x-oapi-codegen-extra-tags:
+      db: origin
+    x-order: 5
+  windowDays:
+    type: integer
+    minimum: 0
+    description: >-
+      Days in the reported window; 0 unless `grain` is `window`.
+    x-oapi-codegen-extra-tags:
+      db: window_days
+    x-order: 6
+  revision:
+    type: integer
+    minimum: 1
+    description: >-
+      Revision of the row for its period, from 1.
+    x-oapi-codegen-extra-tags:
+      db: revision
+    x-order: 7
+  values:
+    type: object
+    x-go-type-skip-optional-pointer: true
+    maxProperties: 100
+    additionalProperties:
+      type: number
+      format: double
+    x-go-type: core.Map
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    description: >-
+      The figures, keyed by the catalog's `key` for the subject's platform and
+      kind. A figure that was not reported is absent, never zero. `values` is a
+      reserved word in SQL: quote the column.
+    x-oapi-codegen-extra-tags:
+      db: values
+    x-order: 8
+  daysCovered:
+    type: integer
+    minimum: 0
+    description: >-
+      Days of the period with collected figures.
+    x-oapi-codegen-extra-tags:
+      db: days_covered
+    x-order: 9
+  daysExpected:
+    type: integer
+    minimum: 1
+    description: >-
+      Days the period has.
+    x-oapi-codegen-extra-tags:
+      db: days_expected
+    x-order: 10
+  closedAt:
+    type: string
+    format: date-time
+    nullable: true
+    x-go-type: core.NullTime
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    description: >-
+      When the period was closed; null while it can still change.
+    x-oapi-codegen-extra-tags:
+      db: closed_at
+    x-order: 11
+  kernelVersion:
+    type: string
+    maxLength: 64
+    description: >-
+      Version of the arithmetic that computed the row; omitted on a reported row.
+    x-oapi-codegen-extra-tags:
+      db: kernel_version
+      json: "kernelVersion,omitempty"
+    x-order: 12
+  createdAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: >-
+      Timestamp of row creation.
+    x-oapi-codegen-extra-tags:
+      db: created_at
+    x-order: 13
+  updatedAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: >-
+      Timestamp of the last write to the row.
+    x-oapi-codegen-extra-tags:
+      db: updated_at
+    x-order: 14
