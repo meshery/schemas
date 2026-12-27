@@ -57,6 +57,7 @@ func TestUndefinedRequired(t *testing.T) {
 		"must be absent":           {map[string]any{"not": object("window")}, ""},
 		"property called not":      {map[string]any{"properties": map[string]any{"not": object("model")}}, "/properties/not/model"},
 		"default response":         {map[string]any{"responses": map[string]any{"default": object("model")}}, "/responses/default/model"},
+		"callback called default":  {map[string]any{"callbacks": map[string]any{"default": object("model")}}, "/callbacks/default/model"},
 		"example data":             {map[string]any{"example": object("model")}, ""},
 		"default data":             {map[string]any{"default": object("model")}, ""},
 		"extension data":           {map[string]any{"x-sample": object("model")}, ""},
@@ -117,7 +118,7 @@ func undefinedRequired(node any, path string) []string {
 // objects that hold schemas.
 var namedEntries = map[string]bool{
 	"properties": true, "patternProperties": true, "definitions": true, "$defs": true,
-	"schemas": true, "responses": true, "parameters": true, "requestBodies": true, "headers": true,
+	"schemas": true, "responses": true, "parameters": true, "requestBodies": true, "headers": true, "callbacks": true,
 }
 
 // notSchemas are the keywords that hold data, and not, which is about properties
