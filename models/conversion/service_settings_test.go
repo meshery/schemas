@@ -9,16 +9,16 @@ import (
 
 func TestConfigurationToServiceKeepsEmptyMetadataMapsIndependent(t *testing.T) {
 	for _, tc := range []struct {
-		name     string
-		emptyMap interface{}
+		name        string
+		newEmptyMap func() interface{}
 	}{
-		{name: "typed", emptyMap: map[string]string{}},
-		{name: "decoded", emptyMap: map[string]interface{}{}},
+		{name: "typed", newEmptyMap: func() interface{} { return map[string]string{} }},
+		{name: "decoded", newEmptyMap: func() interface{} { return map[string]interface{}{} }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			configuration := map[string]interface{}{"metadata": map[string]interface{}{
-				"labels":      tc.emptyMap,
-				"annotations": tc.emptyMap,
+				"labels":      tc.newEmptyMap(),
+				"annotations": tc.newEmptyMap(),
 			}}
 			var service v1alpha2.Service
 			if err := ConfigurationToService(configuration, &service); err != nil {
@@ -35,8 +35,8 @@ func TestConfigurationToServiceKeepsEmptyMetadataMapsIndependent(t *testing.T) {
 				t.Fatalf("expected metadata map, got %#v", service.Settings["metadata"])
 			}
 			for _, key := range []string{"labels", "annotations"} {
-				if got := metadata[key]; !reflect.DeepEqual(got, tc.emptyMap) {
-					t.Errorf("settings.metadata.%s = %#v, want %#v", key, got, tc.emptyMap)
+				if got := metadata[key]; !reflect.DeepEqual(got, tc.newEmptyMap()) {
+					t.Errorf("settings.metadata.%s = %#v, want %#v", key, got, tc.newEmptyMap())
 				}
 			}
 
@@ -46,7 +46,7 @@ func TestConfigurationToServiceKeepsEmptyMetadataMapsIndependent(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := map[string]interface{}{"labels": tc.emptyMap, "annotations": tc.emptyMap}
+			want := map[string]interface{}{"labels": tc.newEmptyMap(), "annotations": tc.newEmptyMap()}
 			if got := restored["metadata"]; !reflect.DeepEqual(got, want) {
 				t.Errorf("restored metadata = %#v, want %#v", got, want)
 			}
