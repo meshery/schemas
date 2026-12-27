@@ -125,7 +125,9 @@ paths:
         in to LinkedIn. Cloud returns it only in that answer and never stores or
         returns it from a read. The registration may carry
         `metadata.requestedGrants` (`LinkedInGrant` values), which the connect
-        address requests exactly, or `posting` when it carries none, and
+        address requests exactly, or, when it carries none, the grants the connection
+        `metadata.connectionId` names holds (`posting` when it holds none or names
+        no connection), and
         `metadata.connectionId`, the caller's own `oauth` `linkedin`
         connection that the sign-in is for, which the connect address seals as
         `startLinkedInAuthorization`'s `connectionId` does, so a client with no
@@ -1388,8 +1390,10 @@ paths:
         permissions of each grant in `grants` (`LinkedInGrant`): the union of
         the named grants' permissions, never more. A call with no `grants`
         names the grants the connection named by `connectionId` holds
-        (`metadata.grants`), so a reconnect never drops one, and otherwise
-        `posting`, which is what this operation requested before grants
+        (`metadata.grants`), and `posting` when it holds none: a disconnected
+        connection and a registered placeholder hold no grants, so a caller
+        that reconnects one names the grants it wants. With no connection
+        named it is `posting`, what this operation requested before grants
         existed. A `grants` value that is empty or names anything but a
         `LinkedInGrant` is reported as `linkedinError=grants-invalid` and
         nothing is requested. The server picks the LinkedIn application whose
@@ -1738,7 +1742,7 @@ components:
         The grants to request, a comma separated list of `LinkedInGrant`
         values, each at most once (`grants=posting,ownFigures`). The request
         asks LinkedIn for the union of their permissions and nothing else.
-        When absent it is the grants the connection named by `connectionId` holds, else `posting`. An empty list, a repeated value or an
+        When absent it is the grants the connection named by `connectionId` holds, else `posting` (a connection that holds none, such as a disconnected one, falls to `posting`). An empty list, a repeated value or an
         unknown value is reported as `linkedinError=grants-invalid`.
       style: form
       explode: false

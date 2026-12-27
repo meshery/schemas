@@ -17466,7 +17466,7 @@ export type StartLinkedInAuthorizationApiResponse = unknown;
 export type StartLinkedInAuthorizationApiArg = {
   /** Same-site path, with any query of its own, that the browser returns to with the outcome. When it is absent, or the server refuses it as unsafe (for example another site, a sign-in page or a static image), the browser returns to `/spaces/integrations`. */
   returnTo?: string;
-  /** The grants to request, a comma separated list of `LinkedInGrant` values, each at most once (`grants=posting,ownFigures`). The request asks LinkedIn for the union of their permissions and nothing else. When absent it is the grants the connection named by `connectionId` holds, else `posting`. An empty list, a repeated value or an unknown value is reported as `linkedinError=grants-invalid`. */
+  /** The grants to request, a comma separated list of `LinkedInGrant` values, each at most once (`grants=posting,ownFigures`). The request asks LinkedIn for the union of their permissions and nothing else. When absent it is the grants the connection named by `connectionId` holds, else `posting` (a connection that holds none, such as a disconnected one, falls to `posting`). An empty list, a repeated value or an unknown value is reported as `linkedinError=grants-invalid`. */
   grants?: ("posting" | "ownFigures" | "pages")[];
   /** The caller's own `linkedin` connection of sub-type `oauth` this authorization is for, so the callback stores the new credential on it and the person keeps one connection. Absent for a first connection. */
   connectionId?: string;

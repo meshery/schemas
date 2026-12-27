@@ -326,7 +326,7 @@ Blowhorn (see [Take-out](#take-out)), and `basis` says whether the limit is the
 platform's term or the owner's choice. `Cutoff(now)` is the instant before
 which a deletion removes the covered data; a row is compared on its `readAt`, and
 a rollup or an activity's `latestValues` on the newest `readAt` of the rows it is
-computed from. The deletion runs at least once per unit of the limit, so an `hours`
+computed from. An activity's `title` (`postText`) is compared on its `updatedAt`. The deletion runs at least once per unit of the limit, so an `hours`
 limit is deleted hourly and a `days` limit daily; months and years are calendar
 units. Where no row matches, no platform limit applies and the server's own
 rule on keeping does. `metric_rollups` and `activities` have no source column, so a

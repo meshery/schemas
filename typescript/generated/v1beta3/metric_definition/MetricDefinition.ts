@@ -225,7 +225,7 @@ export interface components {
          * @enum {string}
          */
         StorageLimitUnit: "hours" | "days" | "months" | "years";
-        /** @description How long a platform lets Blowhorn keep what it read, one row of `storage_limits.json` in this construct. The key is (`platform`, `subjectKind`, `source`, `data`). A server deletes what is older than the limit; where no row matches, no platform limit applies and the server's own rule on keeping applies. It is data, never a table: no route writes it. See docs/analytics-history-contract.md. */
+        /** @description How long a platform lets Blowhorn keep what it read, one row of `storage_limits.json` in this construct. The key is (`platform`, `subjectKind`, `source`, `data`). A server deletes what is older than the limit; where no row matches, no platform limit applies and the server's own rule on keeping applies. A deletion compares a row's `readAt` with `Cutoff(now)`, a rollup or an activity's `latestValues` the newest `readAt` of the rows it is computed from, and an activity's `title` (`postText`) its `updatedAt`; it runs at least once per `unit`, so an `hours` limit is deleted hourly. It is data, never a table: no route writes it. See docs/analytics-history-contract.md. */
         StorageLimit: {
             /**
              * Platform Schema

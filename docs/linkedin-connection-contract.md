@@ -37,8 +37,9 @@ grants. `openid` and `profile` are always requested and belong to none.
 `startLinkedInAuthorization` takes `grants`, a comma separated list
 (`grants=posting,ownFigures`), and asks LinkedIn for the union of their
 permissions and nothing more. Without `grants` it asks for the grants the connection named by `connectionId`
-holds, so a reconnect never drops one, and otherwise for `posting`, as it did
-before grants existed. An empty, repeated or unknown value redirects with
+holds, and for `posting` when it holds none (a disconnected connection and a
+registered placeholder hold no grants, so a caller that reconnects one names the
+grants it wants) or names no connection, as it did before grants existed. An empty, repeated or unknown value redirects with
 `linkedinError=grants-invalid` and asks LinkedIn for nothing. The server picks
 the LinkedIn application that carries the permissions: the posting application
 for `posting` alone, the Community Management application for `ownFigures` or
@@ -118,8 +119,8 @@ single-use state bound to user, organization and host; sealed same-site
   address: it registers an `oauth` connection with status `registered` and no
   credential, and the `201` carries `metadata.connectUrl` (single-use, about
   60 seconds, never stored or returned by a read). The placeholder may carry
-  `metadata.requestedGrants`, which the connect address requests exactly (else
-  `posting`), and `metadata.connectionId`, the caller's own `oauth` connection
+  `metadata.requestedGrants`, which the connect address requests exactly (else the grants the named connection
+  holds, else `posting`), and `metadata.connectionId`, the caller's own `oauth` connection
   that the sign-in is for: a client with no browser session widens grants on
   the connection it has instead of making a second. A `connectionId` that is not
   the caller's own such connection is refused with `409`, and an empty, repeated or unknown `requestedGrants` value with

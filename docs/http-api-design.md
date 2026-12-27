@@ -405,7 +405,7 @@ connection. This is Meshery Cloud behavior.
   needs no session, instead of redirecting to a return path. A client must not
   assume the registered connection ends up holding the tokens.
 - The placeholder may carry `metadata.requestedGrants` (what the connect address
-  requests, else `posting`; an empty, repeated or unknown value is a `400`) and
+  requests, else the grants the named connection holds, else `posting`; an empty, repeated or unknown value is a `400`) and
   `metadata.connectionId` (the caller's own `oauth` connection, else `409`), so a
   widening lands on the connection the person has.
 - A user has at most one unfinished connection of this kind in an organization.
