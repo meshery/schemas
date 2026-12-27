@@ -1,0 +1,55 @@
+package conversion
+
+import (
+	"reflect"
+	"testing"
+
+	"github.com/meshery/schemas/models/v1alpha2"
+)
+
+func TestConfigurationToServiceKeepsEmptyMetadataMapsIndependent(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		emptyMap interface{}
+	}{
+		{name: "typed", emptyMap: map[string]string{}},
+		{name: "decoded", emptyMap: map[string]interface{}{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			configuration := map[string]interface{}{"metadata": map[string]interface{}{
+				"labels":      tc.emptyMap,
+				"annotations": tc.emptyMap,
+			}}
+			var service v1alpha2.Service
+			if err := ConfigurationToService(configuration, &service); err != nil {
+				t.Fatal(err)
+			}
+			if service.Labels == nil || service.Annotations == nil {
+				t.Fatal("expected writable labels and annotations")
+			}
+			service.Labels["app"] = "nginx"
+			service.Annotations["description"] = "web server"
+
+			metadata, ok := service.Settings["metadata"].(map[string]interface{})
+			if !ok {
+				t.Fatalf("expected metadata map, got %#v", service.Settings["metadata"])
+			}
+			for _, key := range []string{"labels", "annotations"} {
+				if got := metadata[key]; !reflect.DeepEqual(got, tc.emptyMap) {
+					t.Errorf("settings.metadata.%s = %#v, want %#v", key, got, tc.emptyMap)
+				}
+			}
+
+			service.Labels = nil
+			service.Annotations = nil
+			restored, err := ConfigurationFromService(&service)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := map[string]interface{}{"labels": tc.emptyMap, "annotations": tc.emptyMap}
+			if got := restored["metadata"]; !reflect.DeepEqual(got, want) {
+				t.Errorf("restored metadata = %#v, want %#v", got, want)
+			}
+		})
+	}
+}

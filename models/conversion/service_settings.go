@@ -81,10 +81,14 @@ func ConfigurationToService(configuration map[string]interface{}, service *v1alp
 		return errors.Wrap(err, "unable to extract metdata.namespace")
 	}
 
-	if labels == nil || len(labels) > 0 {
+	if labels != nil && len(labels) == 0 {
+		labels = make(map[string]string)
+	} else {
 		delete(metadata, "labels")
 	}
-	if annotations == nil || len(annotations) > 0 {
+	if annotations != nil && len(annotations) == 0 {
+		annotations = make(map[string]string)
+	} else {
 		delete(metadata, "annotations")
 	}
 	if metadata["namespace"] == nil || namespace != "" {
