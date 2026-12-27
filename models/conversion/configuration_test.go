@@ -35,16 +35,16 @@ func TestCloneConfigurationPreservesTypedContainers(t *testing.T) {
 }
 
 func TestCloneConfigurationCopiesDecimalQuantity(t *testing.T) {
-	quantity := resource.MustParse("1500m")
+	const original = "1500m"
+	quantity := resource.MustParse(original)
 	quantity.ToDec()
-	want := quantity.DeepCopy()
 	source := map[string]interface{}{"cpu": &quantity}
 
 	copied := CloneConfiguration(source)["cpu"].(*resource.Quantity)
 	copied.Add(resource.MustParse("250m"))
 
-	if quantity.Cmp(want) != 0 {
-		t.Fatalf("source quantity changed: got %s, want %s", quantity.String(), want.String())
+	if quantity.Cmp(resource.MustParse(original)) != 0 {
+		t.Fatalf("source quantity changed: got %s, want %s", quantity.AsDec(), original)
 	}
 	if copied.Cmp(resource.MustParse("1750m")) != 0 {
 		t.Fatalf("copied quantity = %s, want 1750m", copied.String())
