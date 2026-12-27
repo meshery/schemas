@@ -954,7 +954,7 @@ const ActivitySchema: Record<string, unknown> = {
         ],
         "summary": "Create or update activities",
         "operationId": "upsertActivities",
-        "description": "Upserts each activity by (`subjectId`, `platformRef`) and answers the stored\nrows in request order, with their IDs. A row is the stored activity of the\nsubject whose `platformRef` or any alias equals the write's `platformRef`\nor any of its `platformRefAliases`; the stored row keeps its\n`platformRef`, and gains the addresses the write adds. A write whose\naddresses match two stored activities answers `409`, and so does one that\nnames a `platformRef` among its own `platformRefAliases`. An omitted optional field keeps its\nstored value. A subject or content item that is not the organization's\nanswers 404. All rows are written or none; a row named twice in one batch\nanswers 400. Authorization: a live member of the session organization, the\nrule of the ledger writes these replace.\n",
+        "description": "Upserts each activity by (`subjectId`, `platformRef`) and answers the stored\nrows in request order, with their IDs. A row is the stored activity of the\nsubject whose `platformRef` or any alias equals the write's `platformRef`\nor any of its `platformRefAliases`; the stored row keeps its\n`platformRef`, and gains every address of the write other than it\n(its aliases and, when matched through an alias, its `platformRef`). A write whose\naddresses match two stored activities answers `409`, and so does one that\nnames a `platformRef` among its own `platformRefAliases`. An omitted optional field keeps its\nstored value. A subject or content item that is not the organization's\nanswers 404. All rows are written or none; a row named twice in one batch\nanswers 400. Authorization: a live member of the session organization, the\nrule of the ledger writes these replace.\n",
         "parameters": [
           {
             "name": "X-Current-Orgid",
@@ -1023,7 +1023,7 @@ const ActivitySchema: Record<string, unknown> = {
                           "type": "array",
                           "maxItems": 8,
                           "uniqueItems": true,
-                          "description": "Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps every alias it has and gains those the write carries, so a write cannot remove one.",
+                          "description": "Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps its `platformRef` and every alias it has, and gains every address of the write other than the stored `platformRef`, the write's aliases and, when the row was matched through an alias, the write's own `platformRef`. A write cannot remove one.",
                           "items": {
                             "type": "string",
                             "minLength": 1,
@@ -2968,7 +2968,7 @@ const ActivitySchema: Record<string, unknown> = {
             "type": "array",
             "maxItems": 8,
             "uniqueItems": true,
-            "description": "Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps every alias it has and gains those the write carries, so a write cannot remove one.",
+            "description": "Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps its `platformRef` and every alias it has, and gains every address of the write other than the stored `platformRef`, the write's aliases and, when the row was matched through an alias, the write's own `platformRef`. A write cannot remove one.",
             "items": {
               "type": "string",
               "minLength": 1,
@@ -3161,7 +3161,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "type": "array",
                   "maxItems": 8,
                   "uniqueItems": true,
-                  "description": "Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps every alias it has and gains those the write carries, so a write cannot remove one.",
+                  "description": "Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps its `platformRef` and every alias it has, and gains every address of the write other than the stored `platformRef`, the write's aliases and, when the row was matched through an alias, the write's own `platformRef`. A write cannot remove one.",
                   "items": {
                     "type": "string",
                     "minLength": 1,

@@ -38,7 +38,8 @@ export interface paths {
          *     rows in request order, with their IDs. A row is the stored activity of the
          *     subject whose `platformRef` or any alias equals the write's `platformRef`
          *     or any of its `platformRefAliases`; the stored row keeps its
-         *     `platformRef`, and gains the addresses the write adds. A write whose
+         *     `platformRef`, and gains every address of the write other than it
+         *     (its aliases and, when matched through an alias, its `platformRef`). A write whose
          *     addresses match two stored activities answers `409`, and so does one that
          *     names a `platformRef` among its own `platformRefAliases`. An omitted optional field keeps its
          *     stored value. A subject or content item that is not the organization's
@@ -146,7 +147,7 @@ export interface components {
             subjectId: string;
             /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
             platformRef: string;
-            /** @description Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps every alias it has and gains those the write carries, so a write cannot remove one. */
+            /** @description Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps its `platformRef` and every alias it has, and gains every address of the write other than the stored `platformRef`, the write's aliases and, when the row was matched through an alias, the write's own `platformRef`. A write cannot remove one. */
             platformRefAliases?: string[];
             /**
              * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
@@ -193,7 +194,7 @@ export interface components {
                 subjectId: string;
                 /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
                 platformRef: string;
-                /** @description Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps every alias it has and gains those the write carries, so a write cannot remove one. */
+                /** @description Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps its `platformRef` and every alias it has, and gains every address of the write other than the stored `platformRef`, the write's aliases and, when the row was matched through an alias, the write's own `platformRef`. A write cannot remove one. */
                 platformRefAliases?: string[];
                 /**
                  * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
@@ -996,7 +997,7 @@ export interface operations {
                         subjectId: string;
                         /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
                         platformRef: string;
-                        /** @description Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps every alias it has and gains those the write carries, so a write cannot remove one. */
+                        /** @description Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps its `platformRef` and every alias it has, and gains every address of the write other than the stored `platformRef`, the write's aliases and, when the row was matched through an alias, the write's own `platformRef`. A write cannot remove one. */
                         platformRefAliases?: string[];
                         /**
                          * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.

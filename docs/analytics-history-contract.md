@@ -205,11 +205,12 @@ The organization always comes from the session.
 A post a platform names more than one way is one row. `platformRefAliases` on
 an activity holds the post's other addresses, in the same forms, and a read by
 `platformRef` finds the row by its `platformRef` or any alias. A LinkedIn post
-holds its `urn:li:activity:<id>` address as `platformRef` and its
-`urn:li:share:<id>` or `urn:li:ugcPost:<id>` address as an alias, so a collector
-that knows the post by either address writes and reads the same row. The
-addresses of a post only accumulate: a write adds the aliases it carries and
-removes none, and a write whose addresses match two stored activities of the
+holds the address written first as `platformRef` (`urn:li:activity:<id>`,
+`urn:li:share:<id>` or `urn:li:ugcPost:<id>`) and its other addresses as aliases, so a
+collector that knows the post by any of them writes and reads the same row. The
+addresses of a post only accumulate: a write adds every address it carries other than
+the stored `platformRef`, its `platformRef` too when the row was matched through an
+alias, and removes none, and a write whose addresses match two stored activities of the
 subject answers `409`. The field is generic and no platform needs it.
 
 `<repository id>`, `<release id>` and `<comment id>` are GitHub's numeric IDs, which survive a

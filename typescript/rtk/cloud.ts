@@ -12500,7 +12500,7 @@ export type UpsertActivitiesApiArg = {
       subjectId: string;
       /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
       platformRef: string;
-      /** Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps every alias it has and gains those the write carries, so a write cannot remove one. */
+      /** Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps its `platformRef` and every alias it has, and gains every address of the write other than the stored `platformRef`, the write's aliases and, when the row was matched through an alias, the write's own `platformRef`. A write cannot remove one. */
       platformRefAliases?: string[];
       /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
       kind: "post" | "video" | "submission" | "comment" | "release";

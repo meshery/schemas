@@ -131,7 +131,11 @@ paths:
         `startLinkedInAuthorization`'s `connectionId` does, so a client with no
         browser session widens the grants of a connection without making a
         second. A `connectionId` that is not the caller's own such connection
-        is refused with a `409` MeshKit error. The placeholder's
+        is refused with a `409` MeshKit error. A `requestedGrants` value
+        that is empty, repeats a grant or names anything but a `LinkedInGrant`
+        is refused with a `400`. When the callback stores the credential on
+        the connection `metadata.connectionId` names, the placeholder is
+        removed, so the person keeps one connection. The placeholder's
         `requestedGrants` stay apart from `metadata.grants`, the grants a
         stored token holds, which the sign-in then writes. Any other registration naming that kind and
         sub-type, with another status or with a credential, is refused with a

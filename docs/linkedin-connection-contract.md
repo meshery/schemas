@@ -122,7 +122,9 @@ single-use state bound to user, organization and host; sealed same-site
   `posting`), and `metadata.connectionId`, the caller's own `oauth` connection
   that the sign-in is for: a client with no browser session widens grants on
   the connection it has instead of making a second. A `connectionId` that is not
-  the caller's own such connection is refused with `409`. `requestedGrants`
+  the caller's own such connection is refused with `409`, and an empty, repeated or unknown `requestedGrants` value with
+  `400`. When the callback stores the credential on the named connection it removes the
+  placeholder. `requestedGrants`
   never reads as `metadata.grants`, which is what the stored token holds. See
   [`http-api-design.md`](http-api-design.md#connecting-linkedin-from-a-client-with-no-browser-session).
 - The callback stores the credential on the connection the state names as
