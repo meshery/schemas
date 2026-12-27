@@ -1,8 +1,6 @@
 package conversion
 
 import (
-	"reflect"
-
 	"github.com/meshery/meshkit/utils"
 	"github.com/meshery/schemas/models/v1alpha2"
 	"github.com/pkg/errors"
@@ -141,11 +139,7 @@ func toStringMap(value interface{}, overrides map[string]string) (map[string]str
 // metadataField distinguishes an omitted field from an explicit JSON null.
 func metadataField(fields map[string]interface{}, key string) (interface{}, error) {
 	value, present := fields[key]
-	if !present {
-		return nil, nil
-	}
-	raw := reflect.ValueOf(value)
-	if !raw.IsValid() || (raw.Kind() == reflect.Map && raw.IsNil()) {
+	if present && value == nil {
 		return nil, errors.Errorf("%s must not be null", key)
 	}
 	return value, nil
