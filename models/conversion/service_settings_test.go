@@ -53,3 +53,27 @@ func TestConfigurationToServiceKeepsEmptyMetadataMapsIndependent(t *testing.T) {
 		})
 	}
 }
+
+func TestConfigurationToServicePromotesTypedNilDecodedMaps(t *testing.T) {
+	var typedNil map[string]interface{}
+	configuration := map[string]interface{}{"metadata": map[string]interface{}{
+		"labels":      typedNil,
+		"annotations": typedNil,
+	}}
+	var service v1alpha2.Service
+	if err := ConfigurationToService(configuration, &service); err != nil {
+		t.Fatal(err)
+	}
+	if service.Labels == nil || service.Annotations == nil {
+		t.Fatal("expected writable promoted maps for typed-nil decoded metadata")
+	}
+	service.Labels["app"] = "nginx"
+	service.Annotations["description"] = "web server"
+
+	metadata := service.Settings["metadata"].(map[string]interface{})
+	for _, key := range []string{"labels", "annotations"} {
+		if _, present := metadata[key]; present {
+			t.Errorf("expected settings.metadata.%s to be omitted", key)
+		}
+	}
+}

@@ -81,6 +81,10 @@ func ConfigurationToService(configuration map[string]interface{}, service *v1alp
 		return errors.Wrap(err, "unable to extract metdata.namespace")
 	}
 
+	// Preserve writable promoted maps for typed-nil decoded metadata.
+	rawLabels, decodedLabels := metadata["labels"].(map[string]interface{})
+	rawAnnotations, decodedAnnotations := metadata["annotations"].(map[string]interface{})
+
 	if labels != nil && len(labels) == 0 {
 		labels = make(map[string]string)
 	} else {
@@ -93,6 +97,12 @@ func ConfigurationToService(configuration map[string]interface{}, service *v1alp
 	}
 	if metadata["namespace"] == nil || namespace != "" {
 		delete(metadata, "namespace")
+	}
+	if decodedLabels && rawLabels == nil {
+		labels = make(map[string]string)
+	}
+	if decodedAnnotations && rawAnnotations == nil {
+		annotations = make(map[string]string)
 	}
 	service.Labels = labels
 	service.Annotations = annotations
