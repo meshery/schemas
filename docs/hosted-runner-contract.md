@@ -66,7 +66,8 @@ computer.
 
 **Taking is safe to repeat.** While a lease taken by `holder` holds, taking
 again with the same `holder` returns the same runs with the same claim and the
-same token scope, never a second run or claim. A different `holder` is never
+same token scope, never a second run or claim for a schedule it already holds. Schedules that
+have become due since are still taken in the same call, up to `limit`. A different `holder` is never
 given a schedule whose lease holds. Taking again never extends the lease or
 the token's `expiresAt`: the answer keeps the original `leaseExpiresAt`,
 whatever `leaseSeconds` the repeat asks for, so a run cannot be kept past its
