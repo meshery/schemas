@@ -1,6 +1,10 @@
 package conversion
 
-import "reflect"
+import (
+	"reflect"
+
+	"k8s.io/apimachinery/pkg/api/resource"
+)
 
 // CloneConfiguration recursively copies configuration values while
 // preserving their concrete Go types, including scalar values and typed nils.
@@ -9,6 +13,11 @@ func CloneConfiguration(configuration map[string]interface{}) map[string]interfa
 }
 
 func cloneConfigurationValue(value reflect.Value) reflect.Value {
+	if value.CanInterface() {
+		if quantity, ok := value.Interface().(resource.Quantity); ok {
+			return reflect.ValueOf(quantity.DeepCopy())
+		}
+	}
 	switch value.Kind() {
 	case reflect.Interface:
 		if !value.IsNil() {

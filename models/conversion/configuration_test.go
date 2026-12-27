@@ -1,6 +1,10 @@
 package conversion
 
-import "testing"
+import (
+	"testing"
+
+	"k8s.io/apimachinery/pkg/api/resource"
+)
 
 func TestCloneConfigurationPreservesTypedContainers(t *testing.T) {
 	var nilMap map[string]string
@@ -27,5 +31,22 @@ func TestCloneConfigurationPreservesTypedContainers(t *testing.T) {
 	}
 	if got := CloneConfiguration(nil); got != nil {
 		t.Fatalf("nil configuration became %#v", got)
+	}
+}
+
+func TestCloneConfigurationCopiesDecimalQuantity(t *testing.T) {
+	quantity := resource.MustParse("1500m")
+	quantity.ToDec()
+	want := quantity.DeepCopy()
+	source := map[string]interface{}{"cpu": &quantity}
+
+	copied := CloneConfiguration(source)["cpu"].(*resource.Quantity)
+	copied.Add(resource.MustParse("250m"))
+
+	if quantity.Cmp(want) != 0 {
+		t.Fatalf("source quantity changed: got %s, want %s", quantity.String(), want.String())
+	}
+	if copied.Cmp(resource.MustParse("1750m")) != 0 {
+		t.Fatalf("copied quantity = %s, want 1750m", copied.String())
 	}
 }

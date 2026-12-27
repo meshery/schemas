@@ -11,7 +11,7 @@ func ConfigurationFromService(service *v1alpha2.Service) (map[string]interface{}
 	if configuration == nil {
 		configuration = make(map[string]interface{})
 	}
-	metadata, err := CastIfPresent[map[string]interface{}](configuration["metadata"])
+	metadata, err := castMetadataField[map[string]interface{}](configuration, "metadata")
 	if err != nil {
 		return nil, errors.Wrap(err, "unable to extract service settings metadata")
 	}
@@ -22,7 +22,7 @@ func ConfigurationFromService(service *v1alpha2.Service) (map[string]interface{}
 	// Legacy service fields override matching keys while retaining other
 	// configuration metadata. Keep merged maps in the JSON-decoded shape.
 	for key, values := range map[string]map[string]string{"labels": service.Labels, "annotations": service.Annotations} {
-		existing, err := toStringMap(metadata[key], values)
+		existing, err := metadataStringMap(metadata, key, values)
 		if err != nil {
 			return nil, errors.Wrapf(err, "unable to extract service settings metadata.%s", key)
 		}
@@ -40,7 +40,7 @@ func ConfigurationFromService(service *v1alpha2.Service) (map[string]interface{}
 	}
 	if service.Namespace != "" {
 		metadata["namespace"] = service.Namespace
-	} else if _, err := CastIfPresent[string](metadata["namespace"]); err != nil {
+	} else if _, err := castMetadataField[string](metadata, "namespace"); err != nil {
 		return nil, errors.Wrap(err, "unable to extract service settings metadata.namespace")
 	}
 	configuration["metadata"] = metadata
@@ -49,22 +49,22 @@ func ConfigurationFromService(service *v1alpha2.Service) (map[string]interface{}
 
 func ConfigurationToService(configuration map[string]interface{}, service *v1alpha2.Service) error {
 	settings := CloneConfiguration(configuration)
-	metadata, err := CastIfPresent[map[string]interface{}](settings["metadata"])
+	metadata, err := castMetadataField[map[string]interface{}](settings, "metadata")
 	if err != nil {
 		return errors.Wrap(err, "unable to extract configuration metdata (labels/annotations)")
 	}
 
-	labels, err := toStringMap(metadata["labels"], nil)
+	labels, err := metadataStringMap(metadata, "labels", nil)
 	if err != nil {
 		return errors.Wrap(err, "unable to extract metdata.labels")
 	}
 
-	annotations, err := toStringMap(metadata["annotations"], nil)
+	annotations, err := metadataStringMap(metadata, "annotations", nil)
 	if err != nil {
 		return errors.Wrap(err, "unable to extract metdata.annotations")
 	}
 
-	namespace, err := CastIfPresent[string](metadata["namespace"])
+	namespace, err := castMetadataField[string](metadata, "namespace")
 	if err != nil {
 		return errors.Wrap(err, "unable to extract metdata.namespace")
 	}
@@ -122,4 +122,30 @@ func toStringMap(value interface{}, overrides map[string]string) (map[string]str
 		result[key] = str
 	}
 	return result, nil
+}
+
+// metadataField distinguishes an omitted field from an explicit JSON null.
+func metadataField(fields map[string]interface{}, key string) (interface{}, error) {
+	value, present := fields[key]
+	if present && value == nil {
+		return nil, errors.Errorf("%s must not be null", key)
+	}
+	return value, nil
+}
+
+func castMetadataField[T any](fields map[string]interface{}, key string) (T, error) {
+	value, err := metadataField(fields, key)
+	if err != nil {
+		var zero T
+		return zero, err
+	}
+	return CastIfPresent[T](value)
+}
+
+func metadataStringMap(fields map[string]interface{}, key string, overrides map[string]string) (map[string]string, error) {
+	value, err := metadataField(fields, key)
+	if err != nil {
+		return nil, err
+	}
+	return toStringMap(value, overrides)
 }
