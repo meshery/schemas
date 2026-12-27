@@ -207,6 +207,9 @@ func TestConvertFromRejectsInvalidMetadata(t *testing.T) {
 	}{
 		{"non-map metadata", "invalid", "unable to extract service settings metadata"},
 		{"null metadata", nil, "unable to extract service settings metadata"},
+		{"typed nil metadata", map[string]interface{}(nil), "unable to extract service settings metadata"},
+		{"typed nil labels", map[string]interface{}{"labels": map[string]string(nil)}, "unable to extract service settings metadata.labels"},
+		{"typed nil annotations", map[string]interface{}{"annotations": map[string]interface{}(nil)}, "unable to extract service settings metadata.annotations"},
 		{"null labels", map[string]interface{}{"labels": nil}, "unable to extract service settings metadata.labels"},
 		{"null annotations", map[string]interface{}{"annotations": nil}, "unable to extract service settings metadata.annotations"},
 		{"null namespace", map[string]interface{}{"namespace": nil}, "unable to extract service settings metadata.namespace"},
