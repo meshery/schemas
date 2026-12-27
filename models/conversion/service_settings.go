@@ -89,12 +89,16 @@ func ConfigurationToService(configuration map[string]interface{}, service *v1alp
 	rawAnnotations, decodedAnnotations := metadata["annotations"].(map[string]interface{})
 
 	if labels != nil && len(labels) == 0 {
-		labels = make(map[string]string)
+		if _, typed := metadata["labels"].(map[string]string); typed {
+			labels = make(map[string]string)
+		}
 	} else {
 		delete(metadata, "labels")
 	}
 	if annotations != nil && len(annotations) == 0 {
-		annotations = make(map[string]string)
+		if _, typed := metadata["annotations"].(map[string]string); typed {
+			annotations = make(map[string]string)
+		}
 	} else {
 		delete(metadata, "annotations")
 	}
