@@ -218,6 +218,40 @@ paths:
         "500":
           $ref: "#/components/responses/500"
 
+  /api/analytics/report-schedules/{reportScheduleId}/unsubscribe:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: Unsubscribe a recipient from a report schedule
+      operationId: unsubscribeReportSchedule
+      security: []
+      description: |
+        The unsubscribe link of a report mail lands on a page of the app, which
+        calls this operation. It needs no session: the secret of the mail's
+        link, sent in the `X-Report-Unsubscribe-Token` header, names the
+        schedule and the one recipient it was mailed to. The recipient is added
+        to `unsubscribed`, stays in `recipients` and receives nothing more from
+        the schedule; the token is single-purpose and never expires, so a repeat
+        answers 204 too. A token that does not match the schedule and an unknown
+        schedule answer the same 404. The route is rate limited by caller address
+        and answers 429 past the limit. The token is a credential: it travels in
+        the header, never in a path or query, so it stays out of access logs.
+      parameters:
+        - $ref: "#/components/parameters/reportScheduleId"
+        - $ref: "#/components/parameters/unsubscribeToken"
+      responses:
+        "204":
+          description: The recipient is unsubscribed
+        "400":
+          $ref: "#/components/responses/400"
+        "404":
+          $ref: "#/components/responses/404"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
 components:
   securitySchemes:
     jwt:
@@ -251,6 +285,17 @@ components:
       description: Report schedule ID
       schema:
         $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+    unsubscribeToken:
+      name: X-Report-Unsubscribe-Token
+      in: header
+      required: true
+      description: >-
+        The secret of the unsubscribe link in a report mail, bound to one
+        schedule and one recipient.
+      schema:
+        type: string
+        minLength: 32
+        maxLength: 256
     enabled:
       name: enabled
       in: query
@@ -308,6 +353,7 @@ components:
         maxLength: 254
 
     ReportScheduleSend:
+      x-generate-db-helpers: true
       type: object
       additionalProperties: false
       description: >-

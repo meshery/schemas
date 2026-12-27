@@ -8,6 +8,7 @@ description: |
   keeps a frozen copy. Each row cites the stored period it was read from by its
   `revision` and whether that revision was closed, so a report stays
   reproducible. See docs/analytics-reports-contract.md.
+x-generate-db-helpers: true
 type: object
 additionalProperties: false
 required:

@@ -58,8 +58,8 @@ properties:
   expiresAt:
     $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
     description: >-
-      When the share stops opening the snapshot, at most 30 days after
-      `createdAt`.
+      When the share stops opening the snapshot: always 30 days after
+      `createdAt`, set by the server.
     x-oapi-codegen-extra-tags:
       db: expires_at
     x-order: 5

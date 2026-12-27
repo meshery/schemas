@@ -64,7 +64,9 @@ revision it froze, which is how a report sent in January reads the same in June.
   `historyWindow`; `revisions[]` repeats each subject's cited revision.
 - A snapshot is not windowed by the plan's history days, and no operation writes
   one, so it has no payload schema.
-- Rows are unique on (`organizationId`, `scope`, `grain`, `periodStart`).
+- Rows are unique on (`organizationId`, `scope.kind`, `scope.profileId`, `grain`, `periodStart`); a `workspace` scope has no `profileId`. The profile name inside `scope` can change and is never part of the key.
+- `listAnalyticsSnapshots` answers `AnalyticsSnapshotSummary` rows (no report document), so a page stays small; `getAnalyticsSnapshot` returns the whole snapshot.
+- Stored JSON columns: `scope`, `report`, `revisions` (snapshot) and `scope`, `recipients`, `unsubscribed`, `lastSend` (schedule) carry `db` tags, and the object types carry generated `Scan` and `Value`.
 
 ## Report schedules
 
@@ -76,7 +78,7 @@ only, never the marketing sender.
 
 `lastSend` records the latest send as `sent` or `failed`, with the period and
 the failure reason. Each report mail carries an unsubscribe link; an address that
-followed it is listed in `unsubscribed`, stays in `recipients` (so it still
+followed it (`unsubscribeReportSchedule`, an unauthenticated operation that takes the link's secret in the `X-Report-Unsubscribe-Token` header; the mail's link opens a page of the app that calls it) is listed in `unsubscribed`, stays in `recipients` (so it still
 counts toward the limit) and receives nothing. A schedule is created with
 `ReportSchedulePayload`, which carries none of the server-owned fields. An
 organization keeps at most 20 schedules (409 past that). Scheduled delivery needs
@@ -87,14 +89,15 @@ organization keeps at most 20 schedules (409 past that). Scheduled delivery need
 A share names one address and one snapshot. The server mails that address a link
 carrying a secret; the secret is returned by no read, is stored only as a digest
 and is sent back in the `X-Snapshot-Share-Token` header, never in a path or
-query. A share ends at `expiresAt`, at most 30 days after it was created, or when
+query. A share ends at `expiresAt`, always 30 days after it was created and set by the server, or when
 it is revoked (`revokeSnapshotShare`, a state change that cannot be undone; a new
 share is the way back).
 
 `openSharedSnapshot` is the one route that needs no session. It answers a
-`SharedSnapshot`: the period, its figures, profile names and top posts. It
-carries no credential, run record, other period, later day, organization or
-recipient. A wrong token, an expired share, a revoked share and an unknown id all
+`SharedSnapshot`, a shape of its own rather than the report document: the
+period, its figures, profile names and top posts. It carries no subject,
+profile, organization, snapshot or revision identifier, no credential, run
+record, other period, later day or recipient. A wrong token, an expired share, a revoked share and an unknown id all
 answer the same 404. The route is rate limited by caller address.
 
 Each consumer must hold these: compare the token in constant time; never log it;

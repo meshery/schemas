@@ -50,6 +50,7 @@ func TestAnalyticsReportRoutes(t *testing.T) {
 		{"report_schedule", "/api/analytics/report-schedules/{reportScheduleId}", "GET", "getReportSchedule"},
 		{"report_schedule", "/api/analytics/report-schedules/{reportScheduleId}", "PUT", "updateReportSchedule"},
 		{"report_schedule", "/api/analytics/report-schedules/{reportScheduleId}", "DELETE", "deleteReportSchedule"},
+		{"report_schedule", "/api/analytics/report-schedules/{reportScheduleId}/unsubscribe", "POST", "unsubscribeReportSchedule"},
 		{"snapshot_share", "/api/analytics/snapshot-shares", "GET", "listSnapshotShares"},
 		{"snapshot_share", "/api/analytics/snapshot-shares", "POST", "createSnapshotShare"},
 		{"snapshot_share", "/api/analytics/snapshot-shares/{snapshotShareId}", "PUT", "revokeSnapshotShare"},
@@ -61,19 +62,18 @@ func TestAnalyticsReportRoutes(t *testing.T) {
 	}
 }
 
-// A snapshot is taken by the service and no operation writes one; the report is
-// a read. Neither is an MCP tool: a tool could email or share figures without
-// the person.
-func TestAnalyticsReportAndSnapshotAreReadOnlyAndOffMCP(t *testing.T) {
-	for _, construct := range []string{"analytics_report", "analytics_snapshot"} {
+// None of the four is an MCP tool: a tool could email or share figures
+// without the person. The report and the snapshot only read.
+func TestAnalyticsReportConstructsAreOffMCPAndReportAndSnapshotOnlyRead(t *testing.T) {
+	for _, construct := range []string{"analytics_report", "analytics_snapshot", "report_schedule", "snapshot_share"} {
 		spec := reportsSpec(t, construct)
 		for path, item := range spec.Paths.Map() {
 			for method, op := range item.Operations() {
-				if method != "GET" {
-					t.Errorf("%s %s: %s must only read", construct, path, method)
-				}
 				if _, ok := op.Extensions["x-mcp"]; ok {
-					t.Errorf("%s %s must not be an MCP tool", construct, path)
+					t.Errorf("%s %s %s must not be an MCP tool", construct, method, path)
+				}
+				if (construct == "analytics_report" || construct == "analytics_snapshot") && method != "GET" {
+					t.Errorf("%s %s: %s must only read", construct, path, method)
 				}
 			}
 		}
@@ -131,6 +131,14 @@ func TestAnalyticsSnapshotShape(t *testing.T) {
 	}
 	if got, want := snap.Properties["grain"].Value.Enum, []any{"month", "quarter"}; !slices.Equal(got, want) {
 		t.Errorf("snapshot grains = %v, want %v", got, want)
+	}
+	summary := reportSchema(t, spec, "AnalyticsSnapshotSummary")
+	if summary.Properties["report"] != nil || summary.Properties["revisions"] != nil {
+		t.Error("a list row must not carry the report document or revisions: a page of whole documents is unbounded")
+	}
+	page := reportSchema(t, spec, "AnalyticsSnapshotPage").Properties["analyticsSnapshots"].Value.Items.Ref
+	if page != "#/components/schemas/AnalyticsSnapshotSummary" {
+		t.Errorf("the snapshot list returns %s, want summaries", page)
 	}
 	if _, ok := spec.Components.Schemas["AnalyticsSnapshotPayload"]; ok {
 		t.Error("nothing writes a snapshot, so it has no payload")
@@ -226,14 +234,74 @@ func TestSnapshotShareShape(t *testing.T) {
 			t.Errorf("opening a share takes no query parameter %s: a secret must stay out of logs", p.Value.Name)
 		}
 	}
-	shared := reportSchema(t, spec, "SharedSnapshot")
-	for _, name := range []string{"organizationId", "recipientEmail", "id", "revisions", "scope"} {
-		if shared.Properties[name] != nil {
-			t.Errorf("a shared snapshot must not expose %s", name)
+	if payload := reportSchema(t, spec, "SnapshotSharePayload"); payload.Properties["expiresAt"] != nil {
+		t.Error("a share always expires 30 days after it is created: the client does not choose the expiry")
+	}
+	// A shared snapshot is a closed shape of its own with no identifier anywhere in it.
+	var walk func(path string, schema *openapi3.Schema)
+	walk = func(path string, schema *openapi3.Schema) {
+		if schema.AdditionalProperties.Has == nil || *schema.AdditionalProperties.Has {
+			if len(schema.Properties) > 0 && schema.AdditionalProperties.Schema == nil {
+				t.Errorf("%s must declare additionalProperties: false", path)
+			}
+		}
+		for name, prop := range schema.Properties {
+			switch {
+			case name == "id", len(name) > 2 && name[len(name)-2:] == "Id", name == "revision", name == "organization", name == "recipientEmail":
+				t.Errorf("a shared snapshot must not expose %s.%s", path, name)
+			}
+			walk(path+"."+name, prop.Value)
+		}
+		if schema.Items != nil {
+			walk(path+"[]", schema.Items.Value)
 		}
 	}
-	if shared.AdditionalProperties.Has != nil && *shared.AdditionalProperties.Has {
-		t.Error("a shared snapshot is a closed shape")
+	walk("SharedSnapshot", reportSchema(t, spec, "SharedSnapshot"))
+}
+
+// The unsubscribe link of a report mail needs no session and carries its secret
+// in a header.
+func TestReportScheduleUnsubscribeNeedsNoSessionAndNoQuery(t *testing.T) {
+	op := reportsSpec(t, "report_schedule").Paths.Value("/api/analytics/report-schedules/{reportScheduleId}/unsubscribe").Post
+	if op.Security == nil || len(*op.Security) != 0 {
+		t.Error("the unsubscribe link carries no session, so it declares security: []")
+	}
+	if op.Parameters.GetByInAndName("header", "X-Report-Unsubscribe-Token") == nil {
+		t.Error("the unsubscribe secret travels in X-Report-Unsubscribe-Token")
+	}
+	for _, p := range op.Parameters {
+		if p.Value.In == "query" {
+			t.Errorf("unsubscribing takes no query parameter %s", p.Value.Name)
+		}
+	}
+}
+
+// The stored object and list fields are mapped to columns, so the account
+// service needs no second schemas release for a hand-written column map.
+func TestStoredReportFieldsCarryDBTags(t *testing.T) {
+	for _, c := range []struct {
+		construct, schema string
+		fields            []string
+	}{
+		{"analytics_snapshot", "AnalyticsSnapshot", []string{"scope", "report", "revisions"}},
+		{"report_schedule", "ReportSchedule", []string{"scope", "recipients", "unsubscribed", "lastSend"}},
+	} {
+		schema := reportSchema(t, reportsSpec(t, c.construct), c.schema)
+		for _, field := range c.fields {
+			prop := schema.Properties[field]
+			if prop == nil {
+				t.Errorf("%s.%s is not declared", c.schema, field)
+				continue
+			}
+			ext := prop.Extensions
+			if ext == nil {
+				ext = prop.Value.Extensions
+			}
+			tags, _ := ext["x-oapi-codegen-extra-tags"].(map[string]any)
+			if _, ok := tags["db"]; !ok {
+				t.Errorf("%s.%s has no db tag", c.schema, field)
+			}
+		}
 	}
 }
 

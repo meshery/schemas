@@ -79,8 +79,8 @@ paths:
         `recipientEmail`; the link and its secret are never part of the answer.
         A recipient already holding a live (unexpired, unrevoked) share of the
         snapshot answers 409. A `snapshotId` that names no snapshot of the
-        organization is 404, and an `expiresAt` in the past or more than 30 days
-        out answers 400. Sharing the same snapshot with another address is a
+        organization is 404. The server sets `expiresAt` to 30 days after the
+        request; a client cannot choose it. Sharing the same snapshot with another address is a
         separate request. Needs `BlowhornAnalyticsReports` of 2, else 403 with
         `planRequirement`. Authorization: a live member of the session
         organization who holds View Ledger Entries (Workflow Management /
@@ -268,7 +268,7 @@ components:
       type: object
       description: >-
         The client-settable fields of a snapshot share. Contains no `id`,
-        `organizationId`, `revoked` or timestamps: the server owns them.
+        `organizationId`, `revoked`, `expiresAt` or timestamps: the server owns them.
       additionalProperties: false
       required:
         - snapshotId
@@ -283,11 +283,6 @@ components:
           format: email
           maxLength: 254
           description: The address to mail the link to.
-        expiresAt:
-          $ref: "../../v1beta2/core/api.yml#/components/schemas/Time"
-          description: >-
-            When the share ends. Absent means 30 days from the request; a later
-            time than that answers 400.
 
     SnapshotShareRevokePayload:
       type: object
@@ -327,15 +322,17 @@ components:
       additionalProperties: false
       description: >-
         What a person holding a share's link sees of one snapshot: its period, its
-        figures (`report.subjects[].periods[].values` and `report.totals`), the
-        profile names and the top posts. It never carries credentials, run
-        records, other periods, later days, the organization or the recipient.
+        figures, the profile names and the top posts, and nothing else. It is its
+        own shape, not the report document: it carries no subject, profile,
+        organization, snapshot or revision identifier, and no credential, run
+        record, other period, later day or recipient.
       required:
         - grain
         - periodStart
         - periodEnd
         - expiresAt
-        - report
+        - subjects
+        - totals
       properties:
         grain:
           type: string
@@ -360,11 +357,87 @@ components:
         expiresAt:
           $ref: "../../v1beta2/core/api.yml#/components/schemas/Time"
           description: When the link stops working.
-        report:
-          $ref: ../analytics_report/api.yml#/components/schemas/AnalyticsReport
-          x-go-type: "analytics_reportv1beta3.AnalyticsReport"
-          x-go-type-import:
-            path: github.com/meshery/schemas/models/v1beta3/analytics_report
-            name: analytics_reportv1beta3
+        profileName:
+          type: string
+          maxLength: 200
+          description: The profile's name when the snapshot covers one profile; omitted for the workspace.
+        subjects:
+          type: array
+          maxItems: 200
+          description: One row per subject, ordered by `platform`, then `displayName`.
+          items:
+            $ref: "#/components/schemas/SharedSnapshotSubject"
+            x-go-type: SharedSnapshotSubject
+        totals:
+          type: array
+          maxItems: 1
           description: >-
-            The snapshot's frozen report document; no `historyWindow`.
+            The period's figures summed across `subjects`, by the rules of
+            `listMetricTotals`; empty when no subject contributed.
+          items:
+            $ref: ../metric_total/api.yml#/components/schemas/MetricTotal
+            x-go-type: "metric_totalv1beta3.MetricTotal"
+            x-go-type-import:
+              path: github.com/meshery/schemas/models/v1beta3/metric_total
+              name: metric_totalv1beta3
+
+    SharedSnapshotSubject:
+      type: object
+      additionalProperties: false
+      description: One subject's figures for the shared period.
+      required:
+        - platform
+        - kind
+        - displayName
+        - daysCovered
+        - daysExpected
+        - values
+      properties:
+        platform:
+          $ref: "../platform/api.yml#/components/schemas/Platform"
+          x-go-type: "platformv1beta3.Platform"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/platform
+            name: platformv1beta3
+          description: The platform of the subject.
+        kind:
+          $ref: ../metric_definition/api.yml#/components/schemas/MetricSubjectKind
+          x-go-type: "metric_definitionv1beta3.MetricSubjectKind"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/metric_definition
+            name: metric_definitionv1beta3
+          description: Whether the subject is a page or a profile.
+        displayName:
+          type: string
+          maxLength: 200
+          description: The subject's name when the snapshot was taken.
+        daysCovered:
+          type: integer
+          minimum: 0
+          description: Days of the period with collected figures.
+        daysExpected:
+          type: integer
+          minimum: 1
+          description: Days the period has.
+        values:
+          type: object
+          x-go-type-skip-optional-pointer: true
+          maxProperties: 100
+          additionalProperties:
+            type: number
+            format: double
+          x-go-type: core.Map
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          description: The frozen figures, keyed by the catalog's `key`. A figure not reported is absent, never zero.
+        topActivities:
+          type: array
+          maxItems: 10
+          description: The subject's most active posts of the period, largest `value` first.
+          items:
+            $ref: ../analytics_report/api.yml#/components/schemas/AnalyticsReportActivity
+            x-go-type: "analytics_reportv1beta3.AnalyticsReportActivity"
+            x-go-type-import:
+              path: github.com/meshery/schemas/models/v1beta3/analytics_report
+              name: analytics_reportv1beta3

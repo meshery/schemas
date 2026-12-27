@@ -181,6 +181,7 @@ components:
       $ref: "./analytics_report.yaml"
 
     AnalyticsReportScope:
+      x-generate-db-helpers: true
       type: object
       additionalProperties: false
       description: >-

@@ -36,9 +36,9 @@ paths:
         Returns the organization's snapshots, newest period first by
         `periodStart`, then by `grain` with `quarter` before `month`. Narrow them
         with `grain`, `scope`, `profileId`, `since` and `until` (on
-        `periodStart`). The answer carries each snapshot whole, so a client lists
-        and renders without a second read. Paging is by cursor
-        (docs/http-api-design.md, cursor paging).
+        `periodStart`). Each row is an `AnalyticsSnapshotSummary` without the
+        report document, so a page stays small; `getAnalyticsSnapshot` returns the
+        document. Paging is by cursor (docs/http-api-design.md, cursor paging).
 
         A snapshot is a copy kept for the period, so it is not windowed by the
         plan's history days; it needs `BlowhornAnalyticsReports` above 0, else 403
@@ -219,6 +219,63 @@ components:
     AnalyticsSnapshot:
       $ref: "./analytics_snapshot.yaml"
 
+    AnalyticsSnapshotSummary:
+      type: object
+      additionalProperties: false
+      description: >-
+        A snapshot without its report document or cited revisions: what a list
+        shows. Read the whole snapshot with `getAnalyticsSnapshot`.
+      required:
+        - id
+        - grain
+        - periodStart
+        - periodEnd
+        - scope
+        - coverage
+        - takenAt
+      properties:
+        id:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: The snapshot's ID.
+          x-go-name: ID
+        grain:
+          type: string
+          enum: [month, quarter]
+          description: Length of the frozen period.
+        periodStart:
+          type: string
+          format: date
+          x-go-type: core.Date
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          description: First day of the frozen period.
+        periodEnd:
+          type: string
+          format: date
+          x-go-type: core.Date
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          description: Last day of the frozen period.
+        scope:
+          $ref: ../analytics_report/api.yml#/components/schemas/AnalyticsReportScope
+          x-go-type: "analytics_reportv1beta3.AnalyticsReportScope"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/analytics_report
+            name: analytics_reportv1beta3
+          description: What the snapshot covers.
+        coverage:
+          $ref: ../analytics_report/api.yml#/components/schemas/AnalyticsReportCoverage
+          x-go-type: "analytics_reportv1beta3.AnalyticsReportCoverage"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/analytics_report
+            name: analytics_reportv1beta3
+          description: How complete the frozen report is.
+        takenAt:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Time"
+          description: When the service took the snapshot.
+
     AnalyticsSnapshotRevision:
       type: object
       additionalProperties: false
@@ -256,10 +313,11 @@ components:
       properties:
         analyticsSnapshots:
           type: array
-          description: The snapshots on this page.
+          description: The snapshots on this page, without their report documents.
+          maxItems: 500
           items:
-            $ref: "#/components/schemas/AnalyticsSnapshot"
-            x-go-type: AnalyticsSnapshot
+            $ref: "#/components/schemas/AnalyticsSnapshotSummary"
+            x-go-type: AnalyticsSnapshotSummary
         nextCursor:
           type: string
           nullable: true

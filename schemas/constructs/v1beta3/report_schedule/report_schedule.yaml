@@ -61,10 +61,15 @@ properties:
       path: github.com/meshery/schemas/models/v1beta3/analytics_report
       name: analytics_reportv1beta3
     description: >-
-      What each report covers: one profile or the whole workspace.
+      What each report covers: one profile or the whole workspace. Stored as one
+      JSON column.
+    x-oapi-codegen-extra-tags:
+      db: scope
     x-order: 6
   recipients:
     $ref: ./api.yml#/components/schemas/ReportScheduleRecipients
+    x-oapi-codegen-extra-tags:
+      db: recipients
     x-order: 7
   enabled:
     type: boolean
@@ -85,6 +90,8 @@ properties:
       type: string
       format: email
       maxLength: 254
+    x-oapi-codegen-extra-tags:
+      db: unsubscribed
     x-order: 9
   nextSendAt:
     type: string
@@ -101,6 +108,8 @@ properties:
     x-order: 10
   lastSend:
     $ref: ./api.yml#/components/schemas/ReportScheduleSend
+    x-oapi-codegen-extra-tags:
+      db: last_send
     x-order: 11
   createdAt:
     $ref: ../../v1beta2/core/api.yml#/components/schemas/Time

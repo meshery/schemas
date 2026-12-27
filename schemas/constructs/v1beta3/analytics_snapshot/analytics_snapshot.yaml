@@ -4,7 +4,8 @@ description: |
   Server-returned analytics snapshot: the report document of one closed month or
   quarter, frozen when the period closed, with the revision of each stored period
   it cites. Stored in `analytics_snapshots`, keyed by (`organizationId`, `id`)
-  and unique on (`organizationId`, `scope`, `grain`, `periodStart`). A snapshot
+  and unique on (`organizationId`, `scope.kind`, `scope.profileId`, `grain`,
+  `periodStart`), where a `workspace` scope has no `profileId` and so is one row per period. A snapshot
   is taken once and never rewritten: a stored period that later receives a new
   revision leaves the snapshot citing the revision it froze. It has no write
   operation, so it has no payload schema. See docs/analytics-reports-contract.md.
@@ -82,7 +83,10 @@ properties:
       name: analytics_reportv1beta3
     description: >-
       What the snapshot covers. The service takes a `workspace` snapshot and one
-      per profile.
+      per profile. Stored as one JSON column; the profile name inside it can
+      change, so the key is `kind` and `profileId`, never the name.
+    x-oapi-codegen-extra-tags:
+      db: scope
     x-order: 6
   report:
     $ref: ../analytics_report/api.yml#/components/schemas/AnalyticsReport
@@ -92,7 +96,10 @@ properties:
       name: analytics_reportv1beta3
     description: >-
       The frozen report document. Every period in it was closed when the
-      snapshot was taken, and it carries no `historyWindow`.
+      snapshot was taken, and it carries no `historyWindow`. Stored as one JSON
+      column.
+    x-oapi-codegen-extra-tags:
+      db: report
     x-order: 7
   revisions:
     type: array
@@ -104,6 +111,8 @@ properties:
     items:
       $ref: ./api.yml#/components/schemas/AnalyticsSnapshotRevision
       x-go-type: AnalyticsSnapshotRevision
+    x-oapi-codegen-extra-tags:
+      db: revisions
     x-order: 8
   takenAt:
     $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
