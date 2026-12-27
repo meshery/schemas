@@ -234,21 +234,20 @@ func readDoc(t *testing.T, path string) string {
 // as "# Managed credentials" inside a fence cannot stand in for a renamed
 // heading.
 func hasHeadingAnchor(markdown, anchor string) bool {
+	// A fence closes only on a run of its own character at least as long as
+	// the one that opened it, so a four-backtick block may quote a
+	// three-backtick one.
 	fence := ""
 	for _, line := range strings.Split(markdown, "\n") {
-		trimmed := strings.TrimLeft(line, " ")
+		marker := fenceMarker(strings.TrimLeft(line, " "))
 		if fence != "" {
-			if strings.HasPrefix(trimmed, fence) {
+			if marker != "" && marker[0] == fence[0] && len(marker) >= len(fence) {
 				fence = ""
 			}
 			continue
 		}
-		if strings.HasPrefix(trimmed, "```") {
-			fence = "```"
-			continue
-		}
-		if strings.HasPrefix(trimmed, "~~~") {
-			fence = "~~~"
+		if marker != "" {
+			fence = marker
 			continue
 		}
 		level := len(line) - len(strings.TrimLeft(line, "#"))
@@ -270,4 +269,17 @@ func hasHeadingAnchor(markdown, anchor string) bool {
 		}
 	}
 	return false
+}
+
+// fenceMarker returns the run of three or more backticks or tildes a line
+// starts with, or "" when it starts no fence.
+func fenceMarker(line string) string {
+	if line == "" || (line[0] != '`' && line[0] != '~') {
+		return ""
+	}
+	n := len(line) - len(strings.TrimLeft(line, line[:1]))
+	if n < 3 {
+		return ""
+	}
+	return line[:n]
 }
