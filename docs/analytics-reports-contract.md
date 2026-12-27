@@ -66,7 +66,7 @@ revision it froze, which is how a report sent in January reads the same in June.
   one, so it has no payload schema.
 - Rows are unique on (`organizationId`, `scope.kind`, `scope.profileId`, `grain`, `periodStart`); a `workspace` scope has no `profileId`. The profile name inside `scope` can change and is never part of the key.
 - `listAnalyticsSnapshots` answers `AnalyticsSnapshotSummary` rows (no report document), so a page stays small; `getAnalyticsSnapshot` returns the whole snapshot.
-- Stored JSON columns: `scope`, `report`, `revisions` (snapshot) and `scope`, `recipients`, `unsubscribed`, `lastSend` (schedule) carry `db` tags, and the object types carry generated `Scan` and `Value`.
+- Stored columns: `scope` and `report` (snapshot) and `scope` and `lastSend` (schedule) are JSON columns whose object types carry generated `Scan` and `Value`; `recipients` and `unsubscribed` are text arrays (`pq.StringArray`); the snapshot's `revisions` is derived from `report` and is not a column.
 
 ## Report schedules
 
@@ -93,7 +93,7 @@ query. A share ends at `expiresAt`, always 30 days after it was created and set 
 it is revoked (`revokeSnapshotShare`, a state change that cannot be undone; a new
 share is the way back).
 
-`openSharedSnapshot` is the one route that needs no session. It answers a
+`openSharedSnapshot` and `unsubscribeReportSchedule` are the two routes that need no session. It answers a
 `SharedSnapshot`, a shape of its own rather than the report document: the
 period, its figures, profile names and top posts. It carries no subject,
 profile, organization, snapshot or revision identifier, no credential, run

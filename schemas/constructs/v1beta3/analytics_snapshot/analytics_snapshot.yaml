@@ -107,12 +107,13 @@ properties:
     description: >-
       The stored period each subject contributed, by the revision frozen: one
       entry per subject, as in `report.subjects[].periods[]`, kept as a list so a
-      reader can check the citation without opening the document.
+      reader can check the citation without opening the document. Derived from
+      `report` when the row is read, never a column of its own.
     items:
       $ref: ./api.yml#/components/schemas/AnalyticsSnapshotRevision
       x-go-type: AnalyticsSnapshotRevision
     x-oapi-codegen-extra-tags:
-      db: revisions
+      db: "-"
     x-order: 8
   takenAt:
     $ref: ../../v1beta2/core/api.yml#/components/schemas/Time

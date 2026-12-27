@@ -283,7 +283,7 @@ func TestStoredReportFieldsCarryDBTags(t *testing.T) {
 		construct, schema string
 		fields            []string
 	}{
-		{"analytics_snapshot", "AnalyticsSnapshot", []string{"scope", "report", "revisions"}},
+		{"analytics_snapshot", "AnalyticsSnapshot", []string{"scope", "report"}},
 		{"report_schedule", "ReportSchedule", []string{"scope", "recipients", "unsubscribed", "lastSend"}},
 	} {
 		schema := reportSchema(t, reportsSpec(t, c.construct), c.schema)
@@ -350,5 +350,30 @@ func TestUnreadProfileEmailPreference(t *testing.T) {
 		if slices.Contains(schema.Required, "unreadProfileEmail") || prop.Value.Default != nil {
 			t.Errorf("%s: unreadProfileEmail must be optional with no default", name)
 		}
+	}
+}
+
+// The two address lists are text array columns, and a snapshot's cited
+// revisions are derived from its report, not stored.
+func TestReportScheduleListColumnsAreSQLTypedAndRevisionsAreNotAColumn(t *testing.T) {
+	schedule := reportSchema(t, reportsSpec(t, "report_schedule"), "ReportSchedule")
+	for _, field := range []string{"recipients", "unsubscribed"} {
+		prop := schedule.Properties[field]
+		ext := prop.Extensions
+		if ext == nil {
+			ext = prop.Value.Extensions
+		}
+		if got := ext["x-go-type"]; got != "pq.StringArray" {
+			t.Errorf("ReportSchedule.%s Go type = %v, want pq.StringArray so a store can read the column", field, got)
+		}
+	}
+	revisions := reportSchema(t, reportsSpec(t, "analytics_snapshot"), "AnalyticsSnapshot").Properties["revisions"]
+	ext := revisions.Extensions
+	if ext == nil {
+		ext = revisions.Value.Extensions
+	}
+	tags, _ := ext["x-oapi-codegen-extra-tags"].(map[string]any)
+	if tags["db"] != "-" {
+		t.Errorf("AnalyticsSnapshot.revisions db = %v, want \"-\": it repeats report and is not a column", tags["db"])
 	}
 }

@@ -68,6 +68,10 @@ properties:
     x-order: 6
   recipients:
     $ref: ./api.yml#/components/schemas/ReportScheduleRecipients
+    x-go-type: pq.StringArray
+    x-go-type-import:
+      path: github.com/lib/pq
+    x-go-type-skip-optional-pointer: true
     x-oapi-codegen-extra-tags:
       db: recipients
     x-order: 7
@@ -90,6 +94,10 @@ properties:
       type: string
       format: email
       maxLength: 254
+    x-go-type: pq.StringArray
+    x-go-type-import:
+      path: github.com/lib/pq
+    x-go-type-skip-optional-pointer: true
     x-oapi-codegen-extra-tags:
       db: unsubscribed
     x-order: 9

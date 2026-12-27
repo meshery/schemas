@@ -6,8 +6,9 @@ info:
     (monthly or quarterly), a send day, a format (pdf, csv or both), a scope and
     at most 10 recipients. The account service checks schedules hourly and sends
     over the product mail path; each send is recorded as sent or failed with its
-    reason. Every route is Cloud-only and acts only in the organization of the
-    session (X-Current-Orgid, then the selected organization). See
+    reason. Every route is Cloud-only and, except `unsubscribeReportSchedule`, which
+    carries no session, acts only in the organization of the session
+    (X-Current-Orgid, then the selected organization). See
     docs/analytics-reports-contract.md.
   version: v1beta3
   contact:
