@@ -35,7 +35,8 @@ func Catalog() ([]MetricDefinition, error) {
 
 // StorageLimits returns the storage limits of this schemas release: how long a
 // platform lets what it reported be kept, by platform, subject kind, source and
-// kind of data. A server reads them to decide what a daily deletion removes.
+// kind of data. A server reads them to decide what a deletion removes; it runs at least once
+// per limit unit, so an hours limit is deleted hourly.
 func StorageLimits() ([]StorageLimit, error) {
 	raw, err := schemas.Schemas.ReadFile(storageLimitsPath)
 	if err != nil {
@@ -50,7 +51,8 @@ func StorageLimits() ([]StorageLimit, error) {
 
 // Cutoff is the instant before which the limit no longer lets the data be kept
 // when a deletion runs at now. Months and years are calendar units counted
-// back from now's own date, never a fixed number of days; a day the earlier
+// back from now's own date, compared with a row's readAt (an activity's title
+// with its updatedAt), never a fixed number of days; a day the earlier
 // month lacks rolls into the next month, as time.AddDate does.
 func (l StorageLimit) Cutoff(now time.Time) (time.Time, error) {
 	switch l.Unit {
