@@ -137,10 +137,15 @@ func findLegacyModelID(db *database.Handler, name string, modelVersion core.Semv
 	return uuid.UUID{}, false, nil
 }
 
+// UpdateStatus sets the status of the stored model with m.ID. It returns
+// gorm.ErrRecordNotFound when no stored model has that ID.
 func (m *ModelDefinition) UpdateStatus(db *database.Handler, status entity.EntityStatus) error {
-	err := db.Model(&ModelDefinition{}).Where("id = ?", m.ID).Update("status", status).Error
-	if err != nil {
-		return entity.ErrUpdateEntityStatus(err, string(m.Type()), status)
+	result := db.Model(&ModelDefinition{}).Where("id = ?", m.ID).Update("status", status)
+	if result.Error != nil {
+		return entity.ErrUpdateEntityStatus(result.Error, string(m.Type()), status)
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
 	}
 	return nil
 }
