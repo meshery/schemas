@@ -3638,7 +3638,13 @@ components:
         application, so the token lasts until `expiresAt` (about 60 days) and
         the person connects again after it. `disconnectLinkedIn` deletes the
         credential. The token never appears in the connection's `metadata`
-        (see `LinkedInConnectionMetadata`) or in any other response.
+        (see `LinkedInConnectionMetadata`) or in any other response. The
+        credential's `type` is `linkedin-oauth`, a v1beta2
+        `ManagedCredentialType`, so the generic credential operations are to
+        leave it to this connection's own operations (see "Managed
+        credentials" in `docs/credential-contract.md`). Planned and not yet
+        served (layer5io/meshery-cloud#6856): Meshery Cloud does not refuse
+        `linkedin-oauth` on those operations yet.
       required:
         - accessToken
         - expiresAt
