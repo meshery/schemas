@@ -37,12 +37,13 @@ the design.
 
 The refresh token and the client secret of the Blowhorn-owned application.
 `HeldSignInCredential` is the shape of the stored secret and appears in no
-response. `getCredentialById` answers `404` for a `youtube-oauth` credential,
-the generic credential writes refuse it (`ManagedCredentialType`).
-`getUserCredentials` omitting its `secret` and `transferCredentialOwnership`
-refusing it are planned (layer5io/meshery-cloud#6856), and
-`handleYouTubeCallback` must not be served before they are, or the list hands
-the refresh token to its owner. A client holds only what
+response. These rules are planned and not yet served
+(layer5io/meshery-cloud#6856): `saveUserCredential`, `updateUserCredential` and
+`deleteUserCredential` refuse a `youtube-oauth` credential
+(`ManagedCredentialType`), `getCredentialById` answers `404` for it,
+`getUserCredentials` omits its `secret` and `transferCredentialOwnership`
+refuses it. `handleYouTubeCallback` must not be served before they are, or the
+generic credential operations reach the refresh token. A client holds only what
 `issueYouTubeAccessToken` returns: an access token for at most an hour, in
 memory, never logged.
 
@@ -94,6 +95,7 @@ A `connectionId` that is not the caller's own `youtube` connection of sub-type
 
 ## What consumers must enforce
 
+- Serve the `youtube-oauth` rules under [What never leaves the account service](#what-never-leaves-the-account-service) before or with `handleYouTubeCallback` (layer5io/meshery-cloud#6856).
 - Never log or store an access token beyond its `expiresAt`; never ask for a refresh token.
 - Treat `disconnected`, or an `expiresAt` in the past, as no access: connect again.
 - Never replace or delete a `youtube` connection whose sub-type is not `oauth`.
