@@ -287,10 +287,15 @@ func TestYouTubeProseContracts(t *testing.T) {
 			"as does a `registered` placeholder from a connect address",
 			"the refresh token and the client secret appear in no response",
 			"valid for at most an hour",
+			"Only the connection's owner may call it",
+			"is left as it is: its `metadata.disconnectedReason` is never rewritten",
+		}},
+		{"HeldSignInCredential", []string{"components", "schemas", "HeldSignInCredential", "description"}, []string{
+			"`handleYouTubeCallback` must not be served before that",
 		}},
 		{"revokeYouTubeSignIn", []string{"paths", "/api/integrations/youtube/{connectionId}/revoke", "post", "description"}, []string{
 			"A `registered` placeholder from a connect address holds no sign-in to revoke and answers `404`",
-			"only when no other live `youtube` connection of sub-type `oauth` of the same person holds the channel",
+			"only when no other live `youtube` connection of sub-type `oauth`, of any person, holds the channel",
 			"the credential is deleted anyway and the call still answers `200`",
 		}},
 	} {

@@ -94,8 +94,10 @@ reads it.
 `getCredentialById` is unchanged: it returns the secret to a caller who may
 read the credential, managed or not, with one exception: a credential of type
 `youtube-oauth` (the [YouTube connection](youtube-connection-contract.md))
-holds a refresh token that never leaves the account service, so the call
-answers `404` for it.
+holds a refresh token the account service never returns from an operation of
+its own, so the call answers `404` for it. The list and the transfer rows above
+are not served yet (layer5io/meshery-cloud#6856), and `handleYouTubeCallback`
+must not be served before they are.
 
 A credential that is not managed is unchanged by all of this: it is saved,
 updated, listed with its secret and deleted as before, whether or not a

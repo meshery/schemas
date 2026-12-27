@@ -32,7 +32,7 @@ func TestConnectionDeleteEndsTheSignInThatStoredItsCredential(t *testing.T) {
 		"deletes the stored `LinkedInCredential` without waiting on LinkedIn, then deletes the connection and answers `204`",
 		"Deleting a `youtube` connection of sub-type `oauth` whose status is `connected` does what `revokeYouTubeSignIn` does before the row goes",
 		"deletes the stored `youtube-oauth` credential, with its refresh token, without waiting on Google, then deletes the connection and answers `204`",
-		"asks Google to revoke the grant when no other live `youtube` connection of sub-type `oauth` of the same person holds that channel",
+		"asks Google to revoke the grant when no other live `youtube` connection of sub-type `oauth`, of any person, holds that channel",
 		"while another live connection holds the channel the grant stays live",
 	} {
 		if !strings.Contains(desc, sentence) {

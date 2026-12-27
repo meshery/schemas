@@ -847,9 +847,9 @@ type HeldSignInConnectionMetadata struct {
 	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
-// HeldSignInCredential The secret of the credential an account-held sign-in stores, of a managed credential type (`youtube-oauth` for YouTube, `ManagedCredentialType`). Only the account service reads or writes it. It is never part of a response: no operation returns it, `getCredentialById` answers `404` for it and the credential list omits its `secret`. The client secret of the Blowhorn-owned application is configuration of the account service and is not stored here either.
+// HeldSignInCredential The secret of the credential an account-held sign-in stores, of a managed credential type (`youtube-oauth` for YouTube, `ManagedCredentialType`). Only the account service reads or writes it. No operation of this construct returns it and `getCredentialById` answers `404` for it. The credential list omits its `secret`, and `transferCredentialOwnership` refuses it, only once Cloud serves both (layer5io/meshery-cloud#6856); `handleYouTubeCallback` must not be served before that, or the list returns the refresh token to its owner. The client secret of the Blowhorn-owned application is configuration of the account service and is not stored here either.
 type HeldSignInCredential struct {
-	// RefreshToken The provider's refresh token. A secret; it never leaves the account service.
+	// RefreshToken The provider's refresh token. A secret; the account service never returns it from an operation of its own.
 	RefreshToken string `json:"refreshToken" yaml:"refreshToken"`
 
 	// Scopes The scopes the provider granted. A sign-in that lacks a scope its platform requires is not stored.

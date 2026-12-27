@@ -38,8 +38,11 @@ the design.
 The refresh token and the client secret of the Blowhorn-owned application.
 `HeldSignInCredential` is the shape of the stored secret and appears in no
 response. `getCredentialById` answers `404` for a `youtube-oauth` credential,
-`getUserCredentials` lists it without its `secret`, and the generic credential
-writes refuse it (`ManagedCredentialType`). A client holds only what
+the generic credential writes refuse it (`ManagedCredentialType`).
+`getUserCredentials` omitting its `secret` and `transferCredentialOwnership`
+refusing it are planned (layer5io/meshery-cloud#6856), and
+`handleYouTubeCallback` must not be served before they are, or the list hands
+the refresh token to its owner. A client holds only what
 `issueYouTubeAccessToken` returns: an access token for at most an hour, in
 memory, never logged.
 
@@ -56,8 +59,8 @@ single-use state bound to user, organization and host; sealed same-site
 | `startYouTubeAuthorization` | redirects to Google's consent for the two read-only scopes with offline access |
 | `handleYouTubeCallback` | exchanges the code, reads the chosen channel, stores the sign-in, records `consentCheckedAt`; `account-identity` when the Google account has no channel, `scopes-not-granted` when either scope is missing (nothing is stored) |
 | `getYouTubeSignIn` | the state: channel, scopes granted, `grantedAt`, `consentCheckedAt`, and `disconnectedReason` (`revoked` or `consent-lapsed`) when disconnected; it does not call Google |
-| `issueYouTubeAccessToken` | `profileId` in, a short-lived `HeldSignInAccessToken` for that profile's channel out; `409` when the connection is disconnected or Google no longer honors the consent |
-| `revokeYouTubeSignIn` | revokes the grant at Google only when no other live `youtube` `oauth` connection of that person holds the channel, deletes the credential even when Google cannot be reached, sets `disconnected`; the connection and its profile links stay |
+| `issueYouTubeAccessToken` | `profileId` in, a short-lived `HeldSignInAccessToken` for that profile's channel out; owner only; `409` when the connection is already disconnected (left unchanged) or Google no longer honors the consent (then set to `consent-lapsed`) |
+| `revokeYouTubeSignIn` | revokes the grant at Google only when no other live `youtube` `oauth` connection of any person holds the channel, deletes the credential even when Google cannot be reached, sets `disconnected`; the connection and its profile links stay |
 
 ## Connecting without a browser session
 
