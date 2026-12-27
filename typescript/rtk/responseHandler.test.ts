@@ -9,7 +9,14 @@ test("parseBaseQueryResponse parses a JSON body", async () => {
   assert.deepEqual(result, { error: "boom", code: "meshery-server-1" });
 });
 
-test("parseBaseQueryResponse preserves a non-JSON body as text", async () => {
+test("parseBaseQueryResponse rejects a non-JSON success body", async () => {
+  await assert.rejects(
+    parseBaseQueryResponse(new Response("upstream connect error")),
+    SyntaxError,
+  );
+});
+
+test("parseBaseQueryResponse preserves a non-JSON error body as text", async () => {
   const result = await parseBaseQueryResponse(
     new Response("upstream connect error", { status: 502 }),
   );
