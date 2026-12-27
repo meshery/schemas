@@ -38,7 +38,9 @@ type position struct {
 // falling back to additional metadata. Import preserves additional metadata and
 // leaves an absent position unset; it restores only the model name and does not
 // guarantee integer precision when decoding properties. These conversion rules
-// also apply to v1beta1 pattern.PatternFile.
+// also apply to v1beta1 pattern.PatternFile. See
+// [conversion.ConfigurationToService] and [conversion.ConfigurationFromService]
+// for the service settings and Kubernetes metadata rules shared by both versions.
 func (p *PatternFile) ConvertTo(pattern conversion.Hub) error {
 	patternFile, err := utils.Cast[*v1alpha2.PatternFile](pattern)
 	if err != nil {

@@ -6,6 +6,13 @@ import (
 	"github.com/pkg/errors"
 )
 
+// ConfigurationFromService copies legacy settings into component configuration.
+// It preserves other settings.metadata keys and merges top-level service labels
+// and annotations by key. A top-level value wins for the same key, and a
+// nonempty top-level namespace wins over settings.metadata.namespace.
+// Retained label and annotation values must be strings. Explicit YAML or JSON
+// null for metadata or any retained label map, annotation map, or namespace
+// is a conversion error.
 func ConfigurationFromService(service *v1alpha2.Service) (map[string]interface{}, error) {
 	configuration := CloneConfiguration(service.Settings)
 	if configuration == nil {
@@ -19,8 +26,7 @@ func ConfigurationFromService(service *v1alpha2.Service) (map[string]interface{}
 		metadata = make(map[string]interface{})
 	}
 
-	// Legacy service fields override matching keys while retaining other
-	// configuration metadata. Keep merged maps in the JSON-decoded shape.
+	// Keep merged maps in the JSON-decoded shape.
 	for key, values := range map[string]map[string]string{"labels": service.Labels, "annotations": service.Annotations} {
 		existing, err := metadataStringMap(metadata, key, values)
 		if err != nil {
@@ -47,6 +53,12 @@ func ConfigurationFromService(service *v1alpha2.Service) (map[string]interface{}
 	return configuration, nil
 }
 
+// ConfigurationToService copies component configuration into legacy settings.
+// It promotes nonempty labels, annotations, and namespace to top-level service
+// fields. Explicit empty maps and an empty namespace stay in settings.metadata
+// because serialization omits their empty top-level fields. Other metadata
+// keys stay in settings. Malformed metadata, labels, annotations, or namespace,
+// including explicit YAML or JSON null, causes a conversion error.
 func ConfigurationToService(configuration map[string]interface{}, service *v1alpha2.Service) error {
 	settings := CloneConfiguration(configuration)
 	metadata, err := castMetadataField[map[string]interface{}](settings, "metadata")
