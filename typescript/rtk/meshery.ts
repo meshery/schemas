@@ -13570,6 +13570,17 @@ export type GetMeshsyncControllerStatusApiResponse = /** status 200 MeshSync con
   status: string;
   /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
   connectionId: string;
+  /** Aggregate NATS client connection summary for the Broker controller, populated from `Broker.status.connections` when reported by the operator. Omitted for MeshSync and for older operator versions that do not report `status.connections`. */
+  connections?: {
+    /** Sum of active client connections reported by reachable NATS replicas. Authoritative only when `partial` is `false`. Consumers should treat `totalClients` as unavailable (not `0`) when `reachableReplicas` is `0`. */
+    totalClients: number;
+    /** Number of NATS replicas whose `/connz` endpoint responded. */
+    reachableReplicas: number;
+    /** Expected NATS replica count (`spec.size`). */
+    desiredReplicas: number;
+    /** True whenever `reachableReplicas < desiredReplicas` (including `0`). When `true`, `totalClients` is either a partial sum or unavailable. */
+    partial?: boolean;
+  };
 };
 export type GetMeshsyncControllerStatusApiArg = {
   /** The kubernetes connection ID whose MeshSync status is requested. */
@@ -13584,6 +13595,17 @@ export type GetBrokerControllerStatusApiResponse = /** status 200 Broker control
   status: string;
   /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
   connectionId: string;
+  /** Aggregate NATS client connection summary for the Broker controller, populated from `Broker.status.connections` when reported by the operator. Omitted for MeshSync and for older operator versions that do not report `status.connections`. */
+  connections?: {
+    /** Sum of active client connections reported by reachable NATS replicas. Authoritative only when `partial` is `false`. Consumers should treat `totalClients` as unavailable (not `0`) when `reachableReplicas` is `0`. */
+    totalClients: number;
+    /** Number of NATS replicas whose `/connz` endpoint responded. */
+    reachableReplicas: number;
+    /** Expected NATS replica count (`spec.size`). */
+    desiredReplicas: number;
+    /** True whenever `reachableReplicas < desiredReplicas` (including `0`). When `true`, `totalClients` is either a partial sum or unavailable. */
+    partial?: boolean;
+  };
 };
 export type GetBrokerControllerStatusApiArg = {
   /** The kubernetes connection ID whose broker status is requested. */

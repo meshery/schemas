@@ -1856,6 +1856,43 @@ const SystemSchema: Record<string, unknown> = {
                       "x-go-type-import": {
                         "path": "github.com/gofrs/uuid"
                       }
+                    },
+                    "connections": {
+                      "description": "Aggregate NATS client connection summary for the Broker controller, populated from `Broker.status.connections` when reported by the operator. Omitted for MeshSync and for older operator versions that do not report `status.connections`.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "totalClients",
+                        "reachableReplicas",
+                        "desiredReplicas"
+                      ],
+                      "properties": {
+                        "totalClients": {
+                          "type": "integer",
+                          "format": "int32",
+                          "minimum": 0,
+                          "description": "Sum of active client connections reported by reachable NATS replicas. Authoritative only when `partial` is `false`. Consumers should treat `totalClients` as unavailable (not `0`) when `reachableReplicas` is `0`."
+                        },
+                        "reachableReplicas": {
+                          "type": "integer",
+                          "format": "int32",
+                          "minimum": 0,
+                          "description": "Number of NATS replicas whose `/connz` endpoint responded."
+                        },
+                        "desiredReplicas": {
+                          "type": "integer",
+                          "format": "int32",
+                          "minimum": 0,
+                          "description": "Expected NATS replica count (`spec.size`)."
+                        },
+                        "partial": {
+                          "type": "boolean",
+                          "description": "True whenever `reachableReplicas < desiredReplicas` (including `0`). When `true`, `totalClients` is either a partial sum or unavailable.",
+                          "x-oapi-codegen-extra-tags": {
+                            "json": "partial,omitempty"
+                          }
+                        }
+                      }
                     }
                   }
                 }
@@ -1939,6 +1976,43 @@ const SystemSchema: Record<string, unknown> = {
                       "x-go-type": "uuid.UUID",
                       "x-go-type-import": {
                         "path": "github.com/gofrs/uuid"
+                      }
+                    },
+                    "connections": {
+                      "description": "Aggregate NATS client connection summary for the Broker controller, populated from `Broker.status.connections` when reported by the operator. Omitted for MeshSync and for older operator versions that do not report `status.connections`.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "totalClients",
+                        "reachableReplicas",
+                        "desiredReplicas"
+                      ],
+                      "properties": {
+                        "totalClients": {
+                          "type": "integer",
+                          "format": "int32",
+                          "minimum": 0,
+                          "description": "Sum of active client connections reported by reachable NATS replicas. Authoritative only when `partial` is `false`. Consumers should treat `totalClients` as unavailable (not `0`) when `reachableReplicas` is `0`."
+                        },
+                        "reachableReplicas": {
+                          "type": "integer",
+                          "format": "int32",
+                          "minimum": 0,
+                          "description": "Number of NATS replicas whose `/connz` endpoint responded."
+                        },
+                        "desiredReplicas": {
+                          "type": "integer",
+                          "format": "int32",
+                          "minimum": 0,
+                          "description": "Expected NATS replica count (`spec.size`)."
+                        },
+                        "partial": {
+                          "type": "boolean",
+                          "description": "True whenever `reachableReplicas < desiredReplicas` (including `0`). When `true`, `totalClients` is either a partial sum or unavailable.",
+                          "x-oapi-codegen-extra-tags": {
+                            "json": "partial,omitempty"
+                          }
+                        }
                       }
                     }
                   }
@@ -2437,6 +2511,43 @@ const SystemSchema: Record<string, unknown> = {
           }
         }
       },
+      "BrokerConnectionSummary": {
+        "type": "object",
+        "description": "Aggregate NATS client connection summary reported by the Meshery Broker controller in `Broker.status.connections`. Mirrors `BrokerConnectionSummary` in meshery/meshery-operator (`api/v1alpha1/broker_types.go`, `api/v1alpha2/broker_types.go`).",
+        "additionalProperties": false,
+        "required": [
+          "totalClients",
+          "reachableReplicas",
+          "desiredReplicas"
+        ],
+        "properties": {
+          "totalClients": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "description": "Sum of active client connections reported by reachable NATS replicas. Authoritative only when `partial` is `false`. Consumers should treat `totalClients` as unavailable (not `0`) when `reachableReplicas` is `0`."
+          },
+          "reachableReplicas": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "description": "Number of NATS replicas whose `/connz` endpoint responded."
+          },
+          "desiredReplicas": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "description": "Expected NATS replica count (`spec.size`)."
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "True whenever `reachableReplicas < desiredReplicas` (including `0`). When `true`, `totalClients` is either a partial sum or unavailable.",
+            "x-oapi-codegen-extra-tags": {
+              "json": "partial,omitempty"
+            }
+          }
+        }
+      },
       "ControllerInfo": {
         "type": "object",
         "description": "Detailed status of a named Meshery controller (MeshSync or Broker) for a kubernetes connection.",
@@ -2470,6 +2581,43 @@ const SystemSchema: Record<string, unknown> = {
             "x-go-type": "uuid.UUID",
             "x-go-type-import": {
               "path": "github.com/gofrs/uuid"
+            }
+          },
+          "connections": {
+            "description": "Aggregate NATS client connection summary for the Broker controller, populated from `Broker.status.connections` when reported by the operator. Omitted for MeshSync and for older operator versions that do not report `status.connections`.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "totalClients",
+              "reachableReplicas",
+              "desiredReplicas"
+            ],
+            "properties": {
+              "totalClients": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0,
+                "description": "Sum of active client connections reported by reachable NATS replicas. Authoritative only when `partial` is `false`. Consumers should treat `totalClients` as unavailable (not `0`) when `reachableReplicas` is `0`."
+              },
+              "reachableReplicas": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0,
+                "description": "Number of NATS replicas whose `/connz` endpoint responded."
+              },
+              "desiredReplicas": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0,
+                "description": "Expected NATS replica count (`spec.size`)."
+              },
+              "partial": {
+                "type": "boolean",
+                "description": "True whenever `reachableReplicas < desiredReplicas` (including `0`). When `true`, `totalClients` is either a partial sum or unavailable.",
+                "x-oapi-codegen-extra-tags": {
+                  "json": "partial,omitempty"
+                }
+              }
             }
           }
         }

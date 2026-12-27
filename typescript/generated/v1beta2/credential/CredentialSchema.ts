@@ -3155,12 +3155,14 @@ const CredentialSchema: Record<string, unknown> = {
       },
       "ManagedCredentialType": {
         "type": "string",
-        "description": "The credential types Meshery Cloud reserves for credentials it writes itself through a connection kind's sign-in flow. A credential of one of these types is a managed credential: `saveUserCredential`, `updateUserCredential` and `deleteUserCredential` refuse it with a 409. Planned and not yet served (layer5io/meshery-cloud#6856): `transferCredentialOwnership` refuses it with a 409 and `getUserCredentials` returns it without its `secret`. `gdrive-oauth` holds the Google Drive tokens of a `gdrive` connection. A connection kind whose sign-in flow stores a credential adds its type here.",
+        "description": "The credential types Meshery Cloud reserves for credentials it writes itself through a connection kind's sign-in flow. A credential of one of these types is a managed credential: `saveUserCredential`, `updateUserCredential` and `deleteUserCredential` refuse it with a 409. Planned and not yet served (layer5io/meshery-cloud#6856): `transferCredentialOwnership` refuses it with a 409 and `getUserCredentials` returns it without its `secret`. `gdrive-oauth` holds the Google Drive tokens of a `gdrive` connection. `linkedin-oauth` holds the `LinkedInCredential` of a `linkedin` connection of sub-type `oauth` (v1beta3 `connection`). Meshery Cloud refuses only `gdrive-oauth` on save, update and delete today; refusing `linkedin-oauth` there is planned and not yet served (layer5io/meshery-cloud#6856). A connection kind whose sign-in flow stores a credential adds its type here.",
         "enum": [
-          "gdrive-oauth"
+          "gdrive-oauth",
+          "linkedin-oauth"
         ],
         "x-enum-varnames": [
-          "ManagedCredentialTypeGDriveOAuth"
+          "ManagedCredentialTypeGDriveOAuth",
+          "ManagedCredentialTypeLinkedInOAuth"
         ]
       },
       "CredentialPayload": {
