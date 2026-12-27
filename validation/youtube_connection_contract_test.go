@@ -290,6 +290,7 @@ func TestYouTubeProseContracts(t *testing.T) {
 		}},
 		{"revokeYouTubeSignIn", []string{"paths", "/api/integrations/youtube/{connectionId}/revoke", "post", "description"}, []string{
 			"A `registered` placeholder from a connect address holds no sign-in to revoke and answers `404`",
+			"only when no other live `youtube` connection of sub-type `oauth` of the same person holds the channel",
 			"the credential is deleted anyway and the call still answers `200`",
 		}},
 	} {

@@ -444,9 +444,14 @@ paths:
 
         Deleting a `youtube` connection of sub-type `oauth` whose status is
         `connected` does what `revokeYouTubeSignIn` does before the row goes:
-        the server asks Google to revoke the grant and deletes the stored
-        `youtube-oauth` credential, with its refresh token, without waiting on
-        Google, then deletes the connection and answers `204`. One that is
+        the server asks Google to revoke the grant when no other live
+        `youtube` connection of sub-type `oauth` of the same person holds that
+        channel, and deletes the stored `youtube-oauth` credential, with its
+        refresh token, without waiting on Google, then deletes the connection
+        and answers `204`. A person who connected one channel in two
+        organizations holds one Google grant, and revoking it would end the
+        other connection's sign-in, so while another live connection holds the
+        channel the grant stays live. One that is
         `disconnected`, or the `registered` placeholder `registerConnection`
         accepts, holds no credential and is deleted as any other connection.
       parameters:
@@ -1886,7 +1891,10 @@ paths:
       operationId: revokeYouTubeSignIn
       description: >
         Ends the caller's own `youtube` connection of sub-type `oauth`: the
-        server asks Google to revoke the grant, deletes the stored
+        server asks Google to revoke the grant, only when no other live
+        `youtube` connection of sub-type `oauth` of the same person holds the
+        channel (a person who connected one channel in two organizations holds
+        one Google grant, and revoking it ends both sign-ins), deletes the stored
         `youtube-oauth` credential, with its refresh token, and sets the
         connection's status to `disconnected` with `metadata.disconnectedReason`
         `revoked`, removes `metadata.scopes` and `metadata.consentCheckedAt`
