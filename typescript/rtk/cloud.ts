@@ -4485,6 +4485,10 @@ export type CreateSupportCaseApiArg = {
     consentChecksum?: string;
     /** When the person agreed to share it, RFC 3339. */
     consentTime?: string;
+    /** Distinguishes user-submitted support requests (`user`, the default when omitted) from automated platform-drift diagnostic cases (`platform-drift`). */
+    kind?: "user" | "platform-drift";
+    /** Lowercase hex SHA-256 fingerprint identifying a platform-drift incident for issue deduplication. Used when `kind` is `platform-drift`. */
+    driftFingerprint?: string;
   };
 };
 export type GetSupportCaseStatusApiResponse = /** status 200 The case's current status. */ {
