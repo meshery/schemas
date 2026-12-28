@@ -6,8 +6,56 @@ import (
 
 	"github.com/gofrs/uuid"
 	"github.com/meshery/schemas/models/v1alpha2"
+	"github.com/meshery/schemas/models/v1beta2/component"
 	"github.com/meshery/schemas/models/v1beta3"
 )
+
+func TestConvertToInitializesNilServicesMap(t *testing.T) {
+	id := uuid.Must(uuid.NewV4())
+	src := &PatternFile{
+		ID:      uuid.Must(uuid.NewV4()),
+		Name:    "test-design",
+		Version: "v1.0.0",
+		Components: []*component.ComponentDefinition{
+			{
+				ID:          id,
+				DisplayName: "svc",
+				Version:     "v1.0.0",
+				Component: component.Component{
+					Kind:    "Deployment",
+					Version: "apps/v1",
+				},
+				Configuration: map[string]interface{}{
+					"metadata": map[string]interface{}{
+						"labels":      map[string]string{},
+						"annotations": map[string]string{},
+						"namespace":   "default",
+					},
+				},
+				Metadata: component.ComponentDefinition_Metadata{
+					AdditionalProperties: map[string]interface{}{
+						"dependsOn": []string{},
+					},
+				},
+			},
+		},
+	}
+
+	dst := &v1alpha2.PatternFile{}
+	if err := src.ConvertTo(dst); err != nil {
+		t.Fatalf("ConvertTo: %v", err)
+	}
+	if len(dst.Services) != 1 {
+		t.Fatalf("expected 1 service, got %d", len(dst.Services))
+	}
+	svc, ok := dst.Services[id.String()]
+	if !ok || svc == nil {
+		t.Fatalf("expected service %q in Services map, got %+v", id.String(), dst.Services)
+	}
+	if svc.Name != "svc" || svc.Type != "Deployment" || svc.ApiVersion != "apps/v1" {
+		t.Fatalf("unexpected service fields: %+v", svc)
+	}
+}
 
 // A v1beta3 design embeds v1beta2 components, so components produced by
 // ConvertFrom must carry the v1beta2 component label — the label has to

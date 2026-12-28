@@ -38,6 +38,10 @@ func (p *PatternFile) ConvertTo(pattern conversion.Hub) error {
 	patternFile.PatternID = p.ID.String()
 	patternFile.Version = p.Version
 
+	if patternFile.Services == nil {
+		patternFile.Services = make(map[string]*v1alpha2.Service)
+	}
+
 	for _, component := range p.Components {
 		if component == nil {
 			continue
