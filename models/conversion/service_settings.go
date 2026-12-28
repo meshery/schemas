@@ -12,7 +12,8 @@ import (
 // nonempty top-level namespace wins over settings.metadata.namespace.
 // In YAML or JSON, settings.metadata and its labels and annotations fields
 // must be objects when present. Retained label and annotation entries must be
-// strings. The namespace in settings.metadata must be a string when present unless
+// strings. A retained null label or annotation value is also rejected.
+// The namespace in settings.metadata must be a string when present unless
 // a nonempty top-level namespace replaces it.
 func ConfigurationFromService(service *v1alpha2.Service) (map[string]interface{}, error) {
 	configuration := CloneConfiguration(service.Settings)
