@@ -90,12 +90,19 @@ function listFiles(target, onError) {
 function writeAtomically(file, content) {
   const temp = `${file}.${process.pid}.tmp`;
   const { mode } = fs.statSync(file);
+  let created = false;
   try {
-    fs.writeFileSync(temp, content, { flag: "wx" });
+    const fd = fs.openSync(temp, "wx");
+    created = true;
+    try {
+      fs.writeFileSync(fd, content);
+    } finally {
+      fs.closeSync(fd);
+    }
     fs.chmodSync(temp, mode);
     fs.renameSync(temp, file);
   } catch (err) {
-    fs.rmSync(temp, { force: true });
+    if (created) fs.rmSync(temp, { force: true });
     throw err;
   }
 }

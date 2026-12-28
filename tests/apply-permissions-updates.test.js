@@ -162,6 +162,34 @@ test("keeps the file mode", () => {
   );
 });
 
+test("preserves a pre-existing temporary file when an update fails", () => {
+  runTree(
+    ({ dir, write }) => {
+      write("a.ts", "ViewDesign\n");
+      fs.writeFileSync(path.join(dir, "preload.js"), `
+        const fs = require("node:fs");
+        const open = fs.openSync;
+        fs.openSync = function (file, flags, ...args) {
+          if (flags === "wx") fs.writeFileSync(file, "existing content");
+          return open.call(this, file, flags, ...args);
+        };
+      `);
+    },
+    viewToRead,
+    ({ dir, src, read }) => {
+      fs.writeFileSync(path.join(src, "a.ts"), "ViewDesign\n");
+      const result = spawnSync(
+        process.execPath,
+        ["--require", path.join(dir, "preload.js"), script, path.join(dir, "diff.json"), "--path", path.join(src, "a.ts")],
+        { encoding: "utf-8" },
+      );
+      assert.notEqual(result.status, 0);
+      assert.equal(read("a.ts"), "ViewDesign\n");
+      assert.equal(read(`a.ts.${result.pid}.tmp`), "existing content");
+    },
+  );
+});
+
 test("a failed write keeps the original and is not reported as success", { skip: isRoot }, () => {
   runTree(
     ({ src, write }) => {
