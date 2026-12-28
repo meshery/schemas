@@ -1318,13 +1318,18 @@ components:
       properties:
         kind:
           type: string
-          description: Whether this file is an image or a video.
+          description: |
+            Whether this file is an image or a video. `unknown` when media is
+            present but its type was not determined offline (for example an
+            uploaded asset id or a Google Drive link with no type hint).
           enum:
             - image
             - video
+            - unknown
           x-enum-varnames:
             - ContentItemPreviewMediaItemKindImage
             - ContentItemPreviewMediaItemKindVideo
+            - ContentItemPreviewMediaItemKindUnknown
           x-order: 1
         assetId:
           nullable: true
@@ -1352,15 +1357,21 @@ components:
       properties:
         kind:
           type: string
-          description: Which media the destination attaches. `none` when it attaches none.
+          description: |
+            Which media the destination attaches. `none` when it attaches none.
+            `unknown` when media is present but its type was not determined
+            offline (for example an uploaded asset id or a Google Drive link
+            with no type hint).
           enum:
             - none
             - image
             - video
+            - unknown
           x-enum-varnames:
             - ContentItemPreviewMediaKindNone
             - ContentItemPreviewMediaKindImage
             - ContentItemPreviewMediaKindVideo
+            - ContentItemPreviewMediaKindUnknown
           x-order: 1
         url:
           type: string
