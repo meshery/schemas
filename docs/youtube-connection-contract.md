@@ -60,7 +60,7 @@ single-use state bound to user, organization and host; sealed same-site
 | `startYouTubeAuthorization` | redirects to Google's consent for the two read-only scopes with offline access |
 | `handleYouTubeCallback` | exchanges the code, reads the chosen channel, stores the sign-in, records `consentCheckedAt`; `account-identity` when the Google account has no channel, `scopes-not-granted` when either scope is missing (nothing is stored) |
 | `getYouTubeSignIn` | the state: channel, scopes granted, `grantedAt`, `consentCheckedAt`, and `disconnectedReason` (`revoked` or `consent-lapsed`) when disconnected; it does not call Google |
-| `issueYouTubeAccessToken` | `profileId` in, a short-lived `HeldSignInAccessToken` for that profile's channel out; owner only; `409` when the connection is already disconnected (left unchanged) or Google no longer honors the consent (then set to `consent-lapsed`) |
+| `issueYouTubeAccessToken` | `profileId` in, a short-lived `HeldSignInAccessToken` for that profile's channel out; the owner, or a member of a team granted access to a shared workspace the connection was added to (a profile shared alone gives no access); `409` when the connection is already disconnected (left unchanged) or Google no longer honors the consent (then set to `consent-lapsed`) |
 | `revokeYouTubeSignIn` | revokes the grant at Google only when no other live `youtube` `oauth` connection of any person holds the channel, deletes the credential even when Google cannot be reached, sets `disconnected`; the connection and its profile links stay |
 
 ## Connecting without a browser session
@@ -96,6 +96,7 @@ A `connectionId` that is not the caller's own `youtube` connection of sub-type
 ## What consumers must enforce
 
 - Serve the `youtube-oauth` rules under [What never leaves the account service](#what-never-leaves-the-account-service) before or with `handleYouTubeCallback` (layer5io/meshery-cloud#6856).
+- Let only the connection's owner, or a member of a team granted access to a shared workspace the connection was added to, mint a token; answer any other caller `404`.
 - Never log or store an access token beyond its `expiresAt`; never ask for a refresh token.
 - Treat `disconnected`, or an `expiresAt` in the past, as no access: connect again.
 - Never replace or delete a `youtube` connection whose sub-type is not `oauth`.

@@ -287,7 +287,7 @@ func TestYouTubeProseContracts(t *testing.T) {
 			"as does a `registered` placeholder from a connect address",
 			"the refresh token and the client secret appear in no response",
 			"valid for at most an hour",
-			"Only the connection's owner may call it",
+			"Only the connection's owner may call it, unless the connection has been added to a shared workspace in which a team is granted access",
 			"is left as it is: its `metadata.disconnectedReason` is never rewritten",
 		}},
 		{"HeldSignInCredential", []string{"components", "schemas", "HeldSignInCredential", "description"}, []string{

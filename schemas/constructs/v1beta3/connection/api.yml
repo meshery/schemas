@@ -1829,9 +1829,11 @@ paths:
 
         `profileId` must name a live profile of the acting organization that
         is linked to this connection; the token is for that connection's
-        channel. Only the connection's owner may call it: a profile shared with
-        another member gives that member no right to mint a token from the
-        owner's sign-in, and such a caller answers `404`. Each call mints a new token, so the answer is
+        channel. Only the connection's owner may call it, unless the connection has
+        been added to a shared workspace in which a team is granted access:
+        then the members of that team may call it too. Sharing a profile
+        alone gives another member no right to mint a token from the owner's
+        sign-in, and any other caller answers `404`. Each call mints a new token, so the answer is
         marked `Cache-Control: no-store` and a client keeps the token in memory
         only until `expiresAt`.
 
