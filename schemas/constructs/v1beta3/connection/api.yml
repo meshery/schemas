@@ -1843,9 +1843,10 @@ paths:
         is: its `metadata.disconnectedReason` is never rewritten. A `connected`
         connection whose consent Google reports gone answers `409` too and
         is set to `disconnected` with `metadata.disconnectedReason`
-        `consent-lapsed`: the person connects again. A `connectionId` that is not the caller's own
-        `youtube` connection of sub-type `oauth`, or a profile that is not
-        linked to it, answers `404`, as does a `registered` placeholder from
+        `consent-lapsed`: the person connects again. A `connectionId` that is not a `youtube` connection of
+        sub-type `oauth` of the caller or of a team granted access to a shared
+        workspace it was added to, or a profile that is not linked to it,
+        answers `404`, as does a `registered` placeholder from
         a connect address, which holds no sign-in until
         `handleYouTubeCallback` stores one. A body that is not valid, or a
         `connectionId` that is not a UUID, answers `400`. A guest session

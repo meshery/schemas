@@ -289,6 +289,7 @@ func TestYouTubeProseContracts(t *testing.T) {
 			"valid for at most an hour",
 			"Only the connection's owner may call it, unless the connection has been added to a shared workspace in which a team is granted access",
 			"is left as it is: its `metadata.disconnectedReason` is never rewritten",
+			"or of a team granted access to a shared workspace it was added to",
 		}},
 		{"HeldSignInCredential", []string{"components", "schemas", "HeldSignInCredential", "description"}, []string{
 			"`handleYouTubeCallback` must not be served before that",

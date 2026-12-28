@@ -91,7 +91,10 @@ ends the sign-in first, as `revokeYouTubeSignIn` does, then removes the
 connection and the credential together (`204`).
 
 A `connectionId` that is not the caller's own `youtube` connection of sub-type
-`oauth` answers `404` on the three reads and writes keyed by it.
+`oauth` answers `404` on `getYouTubeSignIn` and `revokeYouTubeSignIn`. On
+`issueYouTubeAccessToken` it answers `404` to a caller who is neither the
+owner nor a member of a team granted access to a shared workspace the
+connection was added to.
 
 ## What consumers must enforce
 
