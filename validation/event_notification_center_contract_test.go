@@ -15,7 +15,11 @@ import (
 func TestEventShowInNotificationCenterContract(t *testing.T) {
 	shapes := eventShapes(t)
 	payloadProps := eventMetadataProperties(t, "EventPayload", shapes["EventPayload"])
-	wantContract := contractOf(payloadProps["showInNotificationCenter"].(map[string]any))
+	payloadDef, ok := payloadProps["showInNotificationCenter"].(map[string]any)
+	if !ok {
+		t.Fatalf("EventPayload does not declare showInNotificationCenter")
+	}
+	wantContract := contractOf(payloadDef)
 
 	for _, name := range []string{"EventPayload", "Event", "EventResult"} {
 		shape := shapes[name]
@@ -79,9 +83,9 @@ func TestEventShowInNotificationCenterValidation(t *testing.T) {
 	}
 
 	eventSchema := schemaOf(t, doc, "Event")
-	eventTrue := cloneJSON(t, constructTemplate(t, eventTemplates, "correlated_event"))
-	eventTrue["showInNotificationCenter"] = false
-	if err := eventSchema.VisitJSON(eventTrue); err != nil {
+	eventFalse := cloneJSON(t, constructTemplate(t, eventTemplates, "correlated_event"))
+	eventFalse["showInNotificationCenter"] = false
+	if err := eventSchema.VisitJSON(eventFalse); err != nil {
 		t.Errorf("Event with showInNotificationCenter=false failed validation: %v", err)
 	}
 	if err := eventSchema.VisitJSON(map[string]any{

@@ -204,7 +204,8 @@ properties:
       Whether the event is displayed in the Notification Center (see
       EventPayload.showInNotificationCenter). Optional; omitted when unset and
       treated as `true` so events recorded without it stay visible. Planned:
-      consumers honor this property once adopted (`meshery/meshery#11982`).
+      MeshKit, Meshery Server, and Meshery Cloud honor this property once
+      adopted (`meshery/meshery#11982`); until then servers ignore it.
     x-oapi-codegen-extra-tags:
       db: show_in_notification_center
   id:

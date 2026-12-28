@@ -30,7 +30,13 @@ Meshery Cloud:
    still persisted in storage for audit/history rather than dropped.
 2. **Notification Center queries & counts exclude suppressed events:** Default
    Notification Center listings, severity/unread counters, and event type
-   facets exclude rows where `show_in_notification_center = false`.
+   facets exclude rows where `show_in_notification_center = false`. Because the
+   column is nullable (`*bool`) and omitted/legacy rows mean `true`, SQL
+   filters must keep `NULL` rows included (for example,
+   `show_in_notification_center IS DISTINCT FROM false` or
+   `COALESCE(show_in_notification_center, true)`) rather than
+   `NOT (show_in_notification_center = false)`, which drops `NULL` rows under
+   SQL three-valued logic.
 3. **No live Notification Center broadcast/toast:** Producers and server publish
    helpers skip live SSE Notification Center broadcasts for suppressed events.
 4. **Relationship evaluations:** `EvaluateRelationshipPolicy` sets
