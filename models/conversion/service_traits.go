@@ -8,8 +8,9 @@ import (
 	"github.com/pkg/errors"
 )
 
-// ServiceTraitsToMetadata imports independent copies of service.dependsOn and
-// traits.meshmap's whiteboardData and fieldRefData into component metadata.
+// ServiceTraitsToMetadata copies service.dependsOn and the whiteboardData and
+// fieldRefData entries from service.traits.meshmap into the component metadata's
+// additional properties. Those values can be edited independently of the service.
 func ServiceTraitsToMetadata(service *v1alpha2.Service, meshmap, metadata map[string]interface{}) {
 	metadata["dependsOn"] = slices.Clone(service.DependsOn)
 	copyMeshmapTraits(metadata, meshmap)
