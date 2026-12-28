@@ -82,8 +82,9 @@ properties:
       path: github.com/meshery/schemas/models/v1beta3/analytics_report
       name: analytics_reportv1beta3
     description: >-
-      What the snapshot covers. The service takes a `workspace` snapshot and one
-      per profile. Stored as one JSON column; the profile name inside it can
+      What the snapshot covers. The service takes a `workspace` snapshot only
+      where the plan's `BlowhornAnalyticsRollup` quantity is above 0, and one per
+      profile. Stored as one JSON column; the profile name inside it can
       change, so the key is `kind` and `profileId`, never the name.
     x-oapi-codegen-extra-tags:
       db: scope

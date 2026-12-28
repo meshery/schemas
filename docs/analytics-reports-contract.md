@@ -60,6 +60,8 @@ revision it froze, which is how a report sent in January reads the same in June.
 
 - `grain` is `month` or `quarter`. The service takes months where the plan's
   `BlowhornAnalyticsReports` quantity is above 0 and quarters where it is 2.
+  It takes a `workspace` snapshot only where `BlowhornAnalyticsRollup` is above 0,
+  the same gate as a `workspace` report; it takes one per profile either way.
 - `report` is the frozen document with every period closed and no
   `historyWindow`; `revisions[]` repeats each subject's cited revision.
 - A snapshot is not windowed by the plan's history days, and no operation writes
