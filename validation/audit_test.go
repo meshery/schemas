@@ -1412,7 +1412,7 @@ func TestAuditRule49_BrokenLocalRef(t *testing.T) {
 		t.Fatalf("write %s: %v", apiPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 
 	var rule49 bool
@@ -1447,7 +1447,7 @@ func TestAuditRule49_ValidLocalRef(t *testing.T) {
 		t.Fatalf("write %s: %v", apiPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 	assertAuditSpecLoaded(t, result, relPath)
 	for _, v := range result.Blocking {
@@ -1474,7 +1474,7 @@ func TestAuditRule49_MissingExternalFile(t *testing.T) {
 		t.Fatalf("write %s: %v", apiPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 
 	var rule49 bool
@@ -1521,7 +1521,7 @@ components:
 		t.Fatalf("write %s: %v", extPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 
 	var rule49 bool
@@ -1572,7 +1572,7 @@ components:
 		t.Fatalf("write %s: %v", extPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 
 	var rule49 bool
@@ -1605,7 +1605,7 @@ func TestAuditRule49_MalformedYAML(t *testing.T) {
 		t.Fatalf("write %s: %v", apiPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 
 	var rule12, rule49 bool
@@ -1650,7 +1650,7 @@ components:
 		t.Fatalf("write %s: %v", apiPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 
 	var rule49 bool
@@ -1975,7 +1975,7 @@ components:
 		t.Fatalf("write %s: %v", apiPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 
 	var rule12, rule49 bool
@@ -2020,7 +2020,7 @@ func TestAuditRule49_AdditionalPropertiesBoolWithBrokenRef(t *testing.T) {
 		t.Fatalf("write %s: %v", apiPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 
 	var rule49 bool
@@ -2062,7 +2062,7 @@ components:
 		t.Fatalf("write %s: %v", apiPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 
 	var rule12, rule49 bool
@@ -2108,7 +2108,7 @@ components:
 		t.Fatalf("write %s: %v", apiPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 
 	var rule12, rule49 bool
@@ -2248,7 +2248,7 @@ components:
 		t.Fatalf("write %s: %v", apiPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 
 	// Default: advisory (circular refs are valid OpenAPI, accepted by tooling).
@@ -2266,7 +2266,7 @@ components:
 	}
 
 	// Strict mode: blocking.
-	strictResult := Audit(AuditOptions{RootDir: root, NoBaseline: true, Strict: true})
+	strictResult := Audit(AuditOptions{RootDir: root, Strict: true})
 	var rule52Blocking bool
 	for _, v := range strictResult.Blocking {
 		if v.File == relPath && v.RuleNumber == 52 && v.Severity == SeverityBlocking {
@@ -2309,7 +2309,7 @@ components:
 		t.Fatalf("write %s: %v", apiPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 
 	// Default: advisory.
@@ -2327,7 +2327,7 @@ components:
 	}
 
 	// Strict mode: blocking.
-	strictResult := Audit(AuditOptions{RootDir: root, NoBaseline: true, Strict: true})
+	strictResult := Audit(AuditOptions{RootDir: root, Strict: true})
 	var rule52Blocking bool
 	for _, v := range strictResult.Blocking {
 		if v.File == relPath && v.RuleNumber == 52 && v.Severity == SeverityBlocking {
@@ -2370,7 +2370,7 @@ components:
 		t.Fatalf("write %s: %v", apiPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 	assertAuditSpecLoaded(t, result, relPath)
 	for _, v := range result.Blocking {
@@ -2424,7 +2424,7 @@ components:
 		t.Fatalf("write %s: %v", extPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 	assertAuditSpecLoaded(t, result, relPath)
 	for _, v := range result.Blocking {
@@ -2469,7 +2469,7 @@ components:
 		t.Fatalf("write %s: %v", apiPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 
 	// Foo -> Baz (via $defs.Bar) -> Foo is a cycle.
@@ -2512,7 +2512,7 @@ components:
 		t.Fatalf("write %s: %v", apiPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 	for _, v := range result.Advisory {
 		if v.File == relPath && v.RuleNumber == 52 {
@@ -2552,7 +2552,7 @@ components:
 		t.Fatalf("write %s: %v", apiPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 	assertAuditSpecLoaded(t, result, relPath)
 	// Direct self-reference (A/B -> A/B, via escaped pointer A~1B) should NOT be flagged.
@@ -2594,7 +2594,7 @@ components:
 		t.Fatalf("write %s: %v", apiPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 
 	// A/B -> C -> A/B is a two-node cycle; both nodes must appear in the message.
@@ -2635,7 +2635,7 @@ components:
 		t.Fatalf("write %s: %v", apiPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 
 	// Parameters are not schema refs (they're parameter refs), so they should
@@ -2676,7 +2676,7 @@ components:
 		t.Fatalf("write %s: %v", apiPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 	assertAuditSpecLoaded(t, result, relPath)
 	// Direct self-reference (TreeNode -> TreeNode) is valid recursion, not flagged.
@@ -2729,7 +2729,7 @@ components:
 		t.Fatalf("write %s: %v", apiPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 	assertAuditSpecLoaded(t, result, relPath)
 	for _, v := range result.Blocking {
@@ -2780,7 +2780,7 @@ components:
 		t.Fatalf("write %s: %v", apiPath, err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	relPath := relativeToRoot(apiPath, root)
 
 	// A -> B/properties/leaf -> C -> A is a genuine cycle.
@@ -2838,7 +2838,7 @@ components:
 			t.Fatalf("write %s: %v", apiPath, err)
 		}
 
-		result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+		result := Audit(AuditOptions{RootDir: root})
 		relPath := relativeToRoot(apiPath, root)
 		assertAuditSpecLoaded(t, result, relPath)
 		var runFindings []string

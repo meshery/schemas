@@ -1214,7 +1214,7 @@ func TestRule53_UniqueAcrossFiles(t *testing.T) {
 		"/api/beta": {"post": "createBeta"},
 	})
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 
 	if violations := rule53Violations(result); len(violations) != 0 {
 		t.Errorf("expected no Rule 53 findings for unique operationIds; got %+v", violations)
@@ -1234,7 +1234,7 @@ func TestRule53_DuplicateAcrossConstructs(t *testing.T) {
 		"/api/foo": {"get": "getFoo"},
 	})
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	violations := rule53Violations(result)
 
 	if len(violations) != 1 {
@@ -1272,7 +1272,7 @@ func TestRule53_DuplicateThreeOrMore(t *testing.T) {
 		"/api/bar": {"post": "getFoo"},
 	})
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	violations := rule53Violations(result)
 
 	if len(violations) != 1 {
@@ -1301,7 +1301,7 @@ func TestRule53_DuplicateWithinSameFile(t *testing.T) {
 		"/api/foo": {"get": "getFoo", "delete": "getFoo"},
 	})
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	violations := rule53Violations(result)
 
 	if len(violations) != 1 {
@@ -1332,7 +1332,7 @@ func TestRule53_DifferentMethodsAndPaths(t *testing.T) {
 		"/api/bar": {"delete": "getFoo"},
 	})
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	violations := rule53Violations(result)
 
 	if len(violations) != 1 {
@@ -1389,7 +1389,7 @@ components:
 		t.Fatalf("write API specification: %v", err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 
 	if violations := rule53Violations(result); len(violations) != 0 {
 		t.Errorf("expected no Rule 53 findings for missing or empty operationIds; got %+v", violations)
@@ -1462,8 +1462,8 @@ func TestRule53_BlockingSeverityAndRuleNumber(t *testing.T) {
 	})
 
 	for _, opts := range []AuditOptions{
-		{RootDir: root, NoBaseline: true},
-		{RootDir: root, NoBaseline: true, Strict: true},
+		{RootDir: root},
+		{RootDir: root, Strict: true},
 	} {
 		result := Audit(opts)
 		violations := rule53Violations(result)
@@ -1519,7 +1519,7 @@ components:
 		t.Fatalf("write deprecated API specification: %v", err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 
 	if violations := rule53Violations(result); len(violations) != 0 {
 		t.Errorf("expected deprecated API specification to be excluded from Rule 53; got %+v", violations)
@@ -1546,7 +1546,7 @@ func TestRule53_MalformedSpecExcluded(t *testing.T) {
 		t.Fatalf("write malformed API specification: %v", err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 
 	var hasRule12 bool
 	for _, violation := range result.Blocking {
@@ -1578,7 +1578,7 @@ func TestRule53_SameConstructAcrossActiveVersions(t *testing.T) {
 		"/api/foo": {"get": "getFoo"},
 	})
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 
 	if violations := rule53Violations(result); len(violations) != 0 {
 		t.Errorf(
