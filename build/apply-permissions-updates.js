@@ -67,7 +67,7 @@ function grepFilesContaining(dir, term) {
  */
 function applyToFile(file, renames, dry) {
   const names = [...renames.keys()].map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  const pattern = new RegExp(`(?<![A-Za-z0-9_$])(?:${names.join("|")})(?![A-Za-z0-9_$])`, "g");
+  const pattern = new RegExp(`(?<![\\p{ID_Continue}$\u200C\u200D])(?:${names.join("|")})(?![\\p{ID_Continue}$\u200C\u200D])`, "gu");
   const before = fs.readFileSync(file, "utf-8");
   const after = before.replace(pattern, (name) => renames.get(name));
   if (after === before) return false;

@@ -37,6 +37,15 @@ test("renames whole identifiers only", () => {
   );
 });
 
+test("preserves identifiers containing Unicode characters", () => {
+  const { status, output } = run(
+    "préViewDesign ViewDesign名 a\u0301ViewDesign ViewDesign\u200C ViewDesign\n",
+    [rename("ViewDesign", "ReadDesign")],
+  );
+  assert.equal(status, 0);
+  assert.equal(output, "préViewDesign ViewDesign名 a\u0301ViewDesign ViewDesign\u200C ReadDesign\n");
+});
+
 test("does not rename a name twice when renames chain", () => {
   const { output } = run("First Second\n", [
     rename("First", "Second"),
