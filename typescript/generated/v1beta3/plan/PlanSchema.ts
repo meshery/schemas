@@ -479,35 +479,40 @@ const PlanSchema: Record<string, unknown> = {
                     },
                     "publishApprovalRequired": {
                       "type": "boolean",
-                      "description": "Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy, while an explicit approvalPolicy of required still holds it. False until a plan grants publish approval."
+                      "description": "Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy, while an explicit approvalPolicy of required still holds it. True when the plan grants `BlowhornPublishApproval` (quantity above 0); false until a plan does."
                     },
                     "profiles": {
-                      "type": "object",
-                      "description": "A cap and how much of it is in use.",
-                      "additionalProperties": false,
-                      "required": [
-                        "limit",
-                        "used"
-                      ],
-                      "properties": {
-                        "limit": {
-                          "type": "integer",
-                          "nullable": true,
-                          "minimum": 0,
-                          "description": "The cap; null when there is no cap, 0 when nothing is granted."
-                        },
-                        "used": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "description": "How much is in use now. It can exceed `limit` when the cap was lowered."
+                      "allOf": [
+                        {
+                          "type": "object",
+                          "description": "A cap and how much of it is in use.",
+                          "additionalProperties": false,
+                          "required": [
+                            "limit",
+                            "used"
+                          ],
+                          "properties": {
+                            "limit": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 0,
+                              "description": "The cap; null when there is no cap, 0 when nothing is granted."
+                            },
+                            "used": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "description": "How much is in use now. It can exceed `limit` when the cap was lowered."
+                            }
+                          }
                         }
-                      }
+                      ],
+                      "description": "The plan's `BlowhornProfiles` quantity and how many profiles the organization holds. Not a limit on a plan that grants `BlowhornVoices`; `voices` is the count a client enforces there."
                     },
                     "devicesPerSeat": {
                       "type": "integer",
                       "nullable": true,
                       "minimum": 0,
-                      "description": "Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none."
+                      "description": "Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none. Not a limit on a plan that grants `BlowhornVoices`, which does not count computers."
                     },
                     "contentItemsPerDay": {
                       "allOf": [
@@ -1747,35 +1752,40 @@ const PlanSchema: Record<string, unknown> = {
           },
           "publishApprovalRequired": {
             "type": "boolean",
-            "description": "Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy, while an explicit approvalPolicy of required still holds it. False until a plan grants publish approval."
+            "description": "Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy, while an explicit approvalPolicy of required still holds it. True when the plan grants `BlowhornPublishApproval` (quantity above 0); false until a plan does."
           },
           "profiles": {
-            "type": "object",
-            "description": "A cap and how much of it is in use.",
-            "additionalProperties": false,
-            "required": [
-              "limit",
-              "used"
-            ],
-            "properties": {
-              "limit": {
-                "type": "integer",
-                "nullable": true,
-                "minimum": 0,
-                "description": "The cap; null when there is no cap, 0 when nothing is granted."
-              },
-              "used": {
-                "type": "integer",
-                "minimum": 0,
-                "description": "How much is in use now. It can exceed `limit` when the cap was lowered."
+            "allOf": [
+              {
+                "type": "object",
+                "description": "A cap and how much of it is in use.",
+                "additionalProperties": false,
+                "required": [
+                  "limit",
+                  "used"
+                ],
+                "properties": {
+                  "limit": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0,
+                    "description": "The cap; null when there is no cap, 0 when nothing is granted."
+                  },
+                  "used": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "How much is in use now. It can exceed `limit` when the cap was lowered."
+                  }
+                }
               }
-            }
+            ],
+            "description": "The plan's `BlowhornProfiles` quantity and how many profiles the organization holds. Not a limit on a plan that grants `BlowhornVoices`; `voices` is the count a client enforces there."
           },
           "devicesPerSeat": {
             "type": "integer",
             "nullable": true,
             "minimum": 0,
-            "description": "Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none."
+            "description": "Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none. Not a limit on a plan that grants `BlowhornVoices`, which does not count computers."
           },
           "contentItemsPerDay": {
             "allOf": [

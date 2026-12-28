@@ -187,16 +187,16 @@ export interface components {
             browserAutomation: boolean;
             /** @description Whether the plan lets the organization run scheduled publishes. */
             scheduler: boolean;
-            /** @description Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy, while an explicit approvalPolicy of required still holds it. False until a plan grants publish approval. */
+            /** @description Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy, while an explicit approvalPolicy of required still holds it. True when the plan grants `BlowhornPublishApproval` (quantity above 0); false until a plan does. */
             publishApprovalRequired: boolean;
-            /** @description A cap and how much of it is in use. */
+            /** @description The plan's `BlowhornProfiles` quantity and how many profiles the organization holds. Not a limit on a plan that grants `BlowhornVoices`; `voices` is the count a client enforces there. */
             profiles: {
                 /** @description The cap; null when there is no cap, 0 when nothing is granted. */
                 limit: number | null;
                 /** @description How much is in use now. It can exceed `limit` when the cap was lowered. */
                 used: number;
             };
-            /** @description Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none. */
+            /** @description Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none. Not a limit on a plan that grants `BlowhornVoices`, which does not count computers. */
             devicesPerSeat: number | null;
             /** @description The plan's `ContentItemsPerDay` quantity, how many content items the organization created since 00:00 UTC today (deleted ones included, whoever made them) and when the count resets. */
             contentItemsPerDay: {
@@ -606,16 +606,16 @@ export interface operations {
                         browserAutomation: boolean;
                         /** @description Whether the plan lets the organization run scheduled publishes. */
                         scheduler: boolean;
-                        /** @description Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy, while an explicit approvalPolicy of required still holds it. False until a plan grants publish approval. */
+                        /** @description Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy, while an explicit approvalPolicy of required still holds it. True when the plan grants `BlowhornPublishApproval` (quantity above 0); false until a plan does. */
                         publishApprovalRequired: boolean;
-                        /** @description A cap and how much of it is in use. */
+                        /** @description The plan's `BlowhornProfiles` quantity and how many profiles the organization holds. Not a limit on a plan that grants `BlowhornVoices`; `voices` is the count a client enforces there. */
                         profiles: {
                             /** @description The cap; null when there is no cap, 0 when nothing is granted. */
                             limit: number | null;
                             /** @description How much is in use now. It can exceed `limit` when the cap was lowered. */
                             used: number;
                         };
-                        /** @description Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none. */
+                        /** @description Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none. Not a limit on a plan that grants `BlowhornVoices`, which does not count computers. */
                         devicesPerSeat: number | null;
                         /** @description The plan's `ContentItemsPerDay` quantity, how many content items the organization created since 00:00 UTC today (deleted ones included, whoever made them) and when the count resets. */
                         contentItemsPerDay: {

@@ -58,7 +58,8 @@ var blowhornFeatureNames = []string{
 
 // cloudEnforcedCapNames are features meshery-cloud enforces itself (a quantity
 // limit is a plan entitlement, never a permission key), the analytics ones on
-// reads and exports; the posting client does not read them.
+// reads and exports. The posting client reads none of them except
+// BlowhornVoices and BlowhornPublishApproval, which it also takes from the plan.
 var cloudEnforcedCapNames = []string{
 	"SchedulesPerDay",
 	"ContentItemsPerDay",
