@@ -276,6 +276,31 @@ test("fails on a named binary file that holds an old name", () => {
   );
 });
 
+for (const [label, content] of [
+  ["a longer name in a binary file", Buffer.from("ViewDesignPattern\0\n")],
+  ["the old name in UTF-16LE", Buffer.from("ViewDesign\n", "utf16le")],
+]) {
+  test(`fails on a named file holding ${label}`, () => {
+    runTree(
+      ({ write }) => write("a.ts", content),
+      viewToRead,
+      ({ dir, src }) => {
+        const file = path.join(src, "a.ts");
+        const result = spawnSync(
+          process.execPath,
+          [script, path.join(dir, "diff.json"), "--path", file],
+          { encoding: "utf-8" },
+        );
+        const log = result.stdout + result.stderr;
+        assert.notEqual(result.status, 0);
+        assert.match(log, /binary file/);
+        assert.doesNotMatch(log, /Updates applied/);
+        assert.deepEqual(fs.readFileSync(file), content);
+      },
+    );
+  });
+}
+
 test("a failed write keeps the original and is not reported as success", { skip: isRoot }, () => {
   runTree(
     ({ src, write }) => {
