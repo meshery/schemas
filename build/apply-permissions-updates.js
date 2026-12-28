@@ -9,15 +9,21 @@
  *   node build/apply-permissions-updates.js <diff.json> [--path <dir>] [--dry]
  *
  * Notes:
- * - Uses `rg`, or `grep` if that is unavailable, to find the files to edit.
- * - Exits non-zero if file discovery or an update fails.
+ * - Searches every file under the directory, hidden ones included, for the old
+ *   names as literal text. `.git`, `node_modules`, symlinks and binary files
+ *   are skipped.
+ * - A file that is not valid UTF-8 is left as it is and reported.
+ * - Exits non-zero if the diff is contradictory, or a file or folder cannot be
+ *   read or updated.
  */
 
 const fs = require("fs");
 const path = require("path");
-const { spawnSync } = require("child_process");
+const { isUtf8 } = require("buffer");
 const logger = require("./lib/logger");
 const paths = require("./lib/paths");
+
+const SKIPPED_DIRS = new Set([".git", "node_modules"]);
 
 function parseArgs() {
   const args = process.argv.slice(2);
@@ -48,16 +54,50 @@ function readDiff(filePath) {
   return updates.filter((u) => u && u.old_name && u.new_name && u.old_name !== u.new_name);
 }
 
-function grepFilesContaining(dir, term) {
-  let res = spawnSync("rg", ["-l", term, dir], { encoding: "utf-8" });
-  if (res.error && res.error.code === "ENOENT") {
-    res = spawnSync("grep", ["-R", "-l", term, dir], { encoding: "utf-8" });
+/** Map each old name to its new one, refusing two targets for one name. */
+function buildRenames(updates) {
+  const renames = new Map();
+  for (const { old_name, new_name } of updates) {
+    const existing = renames.get(old_name);
+    if (existing !== undefined && existing !== new_name) {
+      throw new Error(`Conflicting renames for ${old_name}: ${existing} and ${new_name}`);
+    }
+    renames.set(old_name, new_name);
   }
-  if (res.error || (res.status !== 0 && res.status !== 1)) {
-    logger.warn(`Failed to discover files for ${term}: ${res.error ? res.error.message : res.stderr || res.status}`);
-    process.exitCode = 1;
+  return renames;
+}
+
+/**
+ * List the regular files under `target`. Symlinks are not followed, so nothing
+ * outside the chosen directory is edited.
+ * @param {(entry: string, err: Error) => void} onError - Called for a folder that cannot be read
+ */
+function listFiles(target, onError) {
+  try {
+    if (!fs.statSync(target).isDirectory()) return [target];
+    return fs.readdirSync(target, { withFileTypes: true }).flatMap((entry) => {
+      const full = path.join(target, entry.name);
+      if (entry.isDirectory()) return SKIPPED_DIRS.has(entry.name) ? [] : listFiles(full, onError);
+      return entry.isFile() ? [full] : [];
+    });
+  } catch (err) {
+    onError(target, err);
+    return [];
   }
-  return (res.stdout || "").split("\n").filter(Boolean);
+}
+
+/** Replace a file's content, leaving the original intact if the write fails. */
+function writeAtomically(file, content) {
+  const temp = `${file}.${process.pid}.tmp`;
+  const { mode } = fs.statSync(file);
+  try {
+    fs.writeFileSync(temp, content, { flag: "wx" });
+    fs.chmodSync(temp, mode);
+    fs.renameSync(temp, file);
+  } catch (err) {
+    fs.rmSync(temp, { force: true });
+    throw err;
+  }
 }
 
 /**
@@ -66,12 +106,17 @@ function grepFilesContaining(dir, term) {
  * @returns {boolean} True if the file changed (or would, on a dry run)
  */
 function applyToFile(file, renames, dry) {
-  const names = [...renames.keys()].map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const bytes = fs.readFileSync(file);
+  const oldNames = [...renames.keys()];
+  if (bytes.includes(0) || !oldNames.some((name) => bytes.includes(name))) return false;
+  if (!isUtf8(bytes)) throw new Error("not valid UTF-8");
+
+  const names = oldNames.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const pattern = new RegExp(`(?<![\\p{ID_Continue}$\u200C\u200D])(?:${names.join("|")})(?![\\p{ID_Continue}$\u200C\u200D])`, "gu");
-  const before = fs.readFileSync(file, "utf-8");
+  const before = bytes.toString("utf-8");
   const after = before.replace(pattern, (name) => renames.get(name));
   if (after === before) return false;
-  if (!dry) fs.writeFileSync(file, after);
+  if (!dry) writeAtomically(file, after);
   logger.info(`${dry ? "Would update" : "Updated"} ${paths.relativePath(file)}`);
   return true;
 }
@@ -81,27 +126,39 @@ function main() {
   const updates = readDiff(opts.diffPath);
   if (!updates.length) { logger.warn("No updates found in diff."); process.exit(0); }
 
-  logger.header(`✏️ Applying ${updates.length} permission renames`);
-  const renames = new Map(updates.map((u) => [u.old_name, u.new_name]));
-  const files = new Set(updates.flatMap((u) => grepFilesContaining(opts.dir, u.old_name)));
+  const renames = buildRenames(updates);
+  logger.header(`✏️ Applying ${renames.size} permission renames`);
+
   let changedFiles = 0;
-  let failedFiles = 0;
-  for (const f of files) {
+  let failures = 0;
+  const fail = (entry, err) => {
+    logger.warn(`Failed on ${paths.relativePath(entry)}: ${err.message}`);
+    failures++;
+  };
+  for (const file of listFiles(opts.dir, fail)) {
     try {
-      if (applyToFile(f, renames, opts.dry)) changedFiles++;
+      if (applyToFile(file, renames, opts.dry)) changedFiles++;
     } catch (err) {
-      logger.warn(`Failed to update ${paths.relativePath(f)}: ${err.message}`);
-      failedFiles++;
+      fail(file, err);
     }
   }
 
   logger.blank();
-  if (opts.dry) logger.success(`Dry-run complete. ${changedFiles} files would be updated.`);
-  else logger.success(`Updates applied. ${changedFiles} files modified.`);
-  if (failedFiles) {
-    logger.warn(`${failedFiles} files could not be updated.`);
+  if (failures) {
+    logger.warn(
+      `Finished with ${failures} errors. ${changedFiles} files ${opts.dry ? "would be updated" : "modified"}.`,
+    );
     process.exitCode = 1;
+  } else if (opts.dry) {
+    logger.success(`Dry-run complete. ${changedFiles} files would be updated.`);
+  } else {
+    logger.success(`Updates applied. ${changedFiles} files modified.`);
   }
 }
 
-main();
+try {
+  main();
+} catch (err) {
+  logger.warn(err.message);
+  process.exitCode = 1;
+}

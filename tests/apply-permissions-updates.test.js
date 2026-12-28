@@ -60,23 +60,135 @@ test("--dry leaves files alone", () => {
   assert.equal(output, "ViewDesign\n");
 });
 
-test("reports discovery errors while updating discovered files", () => {
+// Runs the script over a tree prepared by `setup`, then lets `check` inspect it.
+function runTree(setup, updated, check) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "apply-permissions-"));
+  const src = path.join(dir, "src");
+  fs.mkdirSync(src);
+  const write = (name, content) => {
+    const file = path.join(src, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, content);
+    return file;
+  };
   try {
-    const src = path.join(dir, "src");
-    const bin = path.join(dir, "bin");
-    fs.mkdirSync(src);
-    fs.mkdirSync(bin);
-    const file = path.join(src, "a.ts");
-    fs.writeFileSync(file, "ViewDesign\n");
-    fs.writeFileSync(path.join(dir, "diff.json"), JSON.stringify({ updated: [rename("ViewDesign", "ReadDesign")] }));
-    fs.writeFileSync(path.join(bin, "rg"), '#!/bin/sh\nprintf "%s\\n" "$3"/a.ts\nprintf "search failed\\n" >&2\nexit 2\n', { mode: 0o755 });
-    const result = spawnSync(process.execPath, [script, path.join(dir, "diff.json"), "--path", src], {
-      encoding: "utf-8", env: { ...process.env, PATH: bin },
+    setup({ dir, src, write });
+    fs.writeFileSync(path.join(dir, "diff.json"), JSON.stringify({ updated }));
+    const result = spawnSync(
+      process.execPath,
+      [script, path.join(dir, "diff.json"), "--path", src],
+      { encoding: "utf-8" },
+    );
+    check({
+      status: result.status,
+      log: result.stdout + result.stderr,
+      dir,
+      src,
+      read: (name) => fs.readFileSync(path.join(src, name), "utf-8"),
     });
-    assert.notEqual(result.status, 0);
-    assert.equal(fs.readFileSync(file, "utf-8"), "ReadDesign\n");
   } finally {
+    for (const name of fs.readdirSync(src)) {
+      const entry = path.join(src, name);
+      if (fs.lstatSync(entry).isDirectory()) fs.chmodSync(entry, 0o755);
+    }
     fs.rmSync(dir, { recursive: true, force: true });
   }
+}
+
+const viewToRead = [rename("ViewDesign", "ReadDesign")];
+const isRoot = process.getuid?.() === 0;
+
+test("searches hidden files but not .git or node_modules", () => {
+  runTree(
+    ({ write }) => {
+      write(".env.example", "ViewDesign\n");
+      write(".git/config", "ViewDesign\n");
+      write("node_modules/pkg/index.js", "ViewDesign\n");
+    },
+    viewToRead,
+    ({ status, read }) => {
+      assert.equal(status, 0);
+      assert.equal(read(".env.example"), "ReadDesign\n");
+      assert.equal(read(".git/config"), "ViewDesign\n");
+      assert.equal(read("node_modules/pkg/index.js"), "ViewDesign\n");
+    },
+  );
+});
+
+test("does not write through a symlink that leaves the folder", () => {
+  runTree(
+    ({ dir, src }) => {
+      fs.writeFileSync(path.join(dir, "outside.ts"), "ViewDesign\n");
+      fs.symlinkSync(path.join(dir, "outside.ts"), path.join(src, "link.ts"));
+    },
+    viewToRead,
+    ({ status, dir }) => {
+      assert.equal(status, 0);
+      assert.equal(fs.readFileSync(path.join(dir, "outside.ts"), "utf-8"), "ViewDesign\n");
+    },
+  );
+});
+
+test("refuses conflicting renames of one name before touching any file", () => {
+  runTree(
+    ({ write }) => write("a.ts", "ViewDesign\n"),
+    [rename("ViewDesign", "ReadDesign"), rename("ViewDesign", "SeeDesign")],
+    ({ status, log, read }) => {
+      assert.notEqual(status, 0);
+      assert.match(log, /Conflicting renames for ViewDesign/);
+      assert.equal(read("a.ts"), "ViewDesign\n");
+    },
+  );
+});
+
+test("leaves a file that is not valid UTF-8 untouched and fails", () => {
+  const bytes = Buffer.from([...Buffer.from("ViewDesign // "), 0xff, 0x0a]);
+  runTree(
+    ({ write }) => write("a.ts", bytes),
+    viewToRead,
+    ({ status, log, src }) => {
+      assert.notEqual(status, 0);
+      assert.doesNotMatch(log, /Updates applied/);
+      assert.deepEqual(fs.readFileSync(path.join(src, "a.ts")), bytes);
+    },
+  );
+});
+
+test("keeps the file mode", () => {
+  runTree(
+    ({ write }) => fs.chmodSync(write("run.sh", "ViewDesign\n"), 0o755),
+    viewToRead,
+    ({ src }) => assert.equal(fs.statSync(path.join(src, "run.sh")).mode & 0o777, 0o755),
+  );
+});
+
+test("a failed write keeps the original and is not reported as success", { skip: isRoot }, () => {
+  runTree(
+    ({ src, write }) => {
+      write("locked/a.ts", "ViewDesign\n");
+      fs.chmodSync(path.join(src, "locked"), 0o555);
+    },
+    viewToRead,
+    ({ status, log, read }) => {
+      assert.notEqual(status, 0);
+      assert.doesNotMatch(log, /Updates applied/);
+      assert.equal(read("locked/a.ts"), "ViewDesign\n");
+    },
+  );
+});
+
+test("reports an unreadable folder while updating the rest", { skip: isRoot }, () => {
+  runTree(
+    ({ src, write }) => {
+      write("a.ts", "ViewDesign\n");
+      write("closed/b.ts", "ViewDesign\n");
+      fs.chmodSync(path.join(src, "closed"), 0o000);
+    },
+    viewToRead,
+    ({ status, log, read }) => {
+      assert.notEqual(status, 0);
+      assert.doesNotMatch(log, /Updates applied/);
+      assert.equal(read("a.ts"), "ReadDesign\n");
+    },
+  );
 });
