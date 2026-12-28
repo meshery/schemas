@@ -10,9 +10,10 @@ import (
 // It preserves other settings.metadata keys and merges top-level service labels
 // and annotations by key. A top-level value wins for the same key, and a
 // nonempty top-level namespace wins over settings.metadata.namespace.
-// Retained label and annotation values must be strings. Explicit YAML or JSON
-// null for metadata or any retained label map, annotation map, or namespace
-// is a conversion error.
+// In YAML or JSON, settings.metadata and its labels and annotations fields
+// must be objects when present. Retained label and annotation entries must be
+// strings. The namespace in settings.metadata must be a string when present unless
+// a nonempty top-level namespace replaces it.
 func ConfigurationFromService(service *v1alpha2.Service) (map[string]interface{}, error) {
 	configuration := CloneConfiguration(service.Settings)
 	if configuration == nil {

@@ -6,8 +6,9 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 )
 
-// CloneConfiguration recursively copies configuration values while
-// preserving their concrete Go types, including scalar values and typed nils.
+// CloneConfiguration copies configuration values and preserves their
+// concrete Go types, including typed nils. It recurses into exported struct
+// fields and uses resource.Quantity.DeepCopy for Kubernetes quantities.
 func CloneConfiguration(configuration map[string]interface{}) map[string]interface{} {
 	return cloneConfigurationValue(reflect.ValueOf(configuration)).Interface().(map[string]interface{})
 }

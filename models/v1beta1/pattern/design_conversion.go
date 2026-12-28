@@ -25,9 +25,9 @@ type position struct {
 	Y float64 `json:"posY" yaml:"posY"`
 }
 
-// The pattern file indicated by "p", is converted to the version pointed by "pattern", the version of the patternFile which implements the Hub interface indicates the version the conversion will happen.
-// Only one version of the resource (patternfile in this case) should implement the Hub interface.
-// "pattern" parameter acts as the destination and "p" the source.
+// ConvertTo exports the receiver into the legacy v1alpha2 PatternFile passed
+// as pattern. See [conversion.ConfigurationToService] for the settings and
+// Kubernetes metadata rules.
 func (p *PatternFile) ConvertTo(pattern conversion.Hub) error {
 	patternFile, err := utils.Cast[*v1alpha2.PatternFile](pattern)
 	if err != nil {
@@ -72,9 +72,10 @@ func (p *PatternFile) ConvertTo(pattern conversion.Hub) error {
 	return nil
 }
 
-// The pattern file indicated by "pattern" is converted to the version to which *PatternFile belongs or simply the package version of the .go file.
-// "pattern" parameter acts as the source and the "p" the destination.
-// Component IDs are selected by conversion.ServiceComponentIDs. A component is
+// ConvertFrom imports the legacy v1alpha2 PatternFile passed as pattern into
+// the receiver. See [conversion.ConfigurationFromService] for the settings and
+// Kubernetes metadata rules.
+// Component IDs are selected by [conversion.ServiceComponentIDs]. A component is
 // an annotation if the service or its component metadata says so.
 func (p *PatternFile) ConvertFrom(pattern conversion.Hub) error {
 	patternFile, err := utils.Cast[*v1alpha2.PatternFile](pattern)
