@@ -22,8 +22,7 @@ info:
     with a 400 like any other unknown field (docs/content-item-contract.md).
     An item's approval is resolved at insert and again at each content edit
     from its `approvalPolicy` (explicit `required` or `not_required` wins;
-    `inherit` or absent inherits from higher-level settings, hierarchy defined
-    in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until
+    `inherit` or absent inherits from higher-level settings). Interim: until
     the upstream policies exist, `inherit` or absent resolves by the
     organization's plan: to `required` when the plan has publish approval and
     the writer lacks Decide Content Item Approvals (read in the session
@@ -1191,10 +1190,8 @@ components:
         Whether an item needs a person's approval before it runs. `required`
         and `not_required` are explicit and win over every higher-level
         setting. `inherit`, and an absent value, inherit from higher-level
-        settings (platform, workspace, profile), hierarchy defined in
-        https://github.com/layer5io/meshery-cloud/issues/6365. When no level
-        sets a value, approval is required (fail closed); this fallback is
-        still open for confirmation in that issue. The effective result is
+        settings (platform, workspace, profile). When no level
+        sets a value, approval is required (fail closed). The effective result is
         resolved at insert, again at each content edit, and again when the
         stored value changes. AI apps can never set
         `approved`; this value only says whether approval is needed.
