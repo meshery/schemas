@@ -54,7 +54,12 @@ func TestConvertFromPreservesExistingMetadata(t *testing.T) {
 		Labels:      map[string]string{"app": "nginx", "override": "service"},
 		Annotations: map[string]string{"owner": "platform"},
 		Settings:    nestedConfiguration(),
-		Traits:      map[string]interface{}{"meshmap": map[string]interface{}{"meshmodel-metadata": map[string]interface{}{"isNamespaced": true}}},
+		DependsOn:   []string{"db"},
+		Traits: map[string]interface{}{"meshmap": map[string]interface{}{
+			"meshmodel-metadata": map[string]interface{}{"isNamespaced": true},
+			"whiteboardData":     map[string]interface{}{"notes": []string{"original"}},
+			"fieldRefData":       []interface{}{map[string]interface{}{"path": "spec.name"}},
+		}},
 	}
 	source := &v1alpha2.PatternFile{Services: map[string]*v1alpha2.Service{"nginx": service}}
 	before, err := json.Marshal(source)
@@ -108,6 +113,10 @@ func TestConvertFromPreservesExistingMetadata(t *testing.T) {
 		metadata["annotations"].(map[string]interface{})["owner"] = "changed"
 		mutateNestedConfiguration(dest.Components[0].Configuration)
 		dest.Components[0].Configuration["spec"] = nil
+		traits := dest.Components[0].Metadata.AdditionalProperties
+		traits["dependsOn"].([]string)[0] = "changed"
+		traits["whiteboardData"].(map[string]interface{})["notes"].([]string)[0] = "changed"
+		traits["fieldRefData"].([]interface{})[0].(map[string]interface{})["path"] = "changed"
 		after, err := json.Marshal(source)
 		if err != nil {
 			t.Fatal(err)

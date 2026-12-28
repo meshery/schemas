@@ -214,14 +214,12 @@ func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, serv
 	if cmp.Metadata.AdditionalProperties == nil {
 		cmp.Metadata.AdditionalProperties = make(map[string]interface{})
 	}
-	// Handle position properties: service.dependsOn/
-	cmp.Metadata.AdditionalProperties["dependsOn"] = service.DependsOn
-
-	// Handle whiteboardData: service.traits.whiteboardData
-	cmp.Metadata.AdditionalProperties["whiteboardData"] = extensionsMetadata["whiteboardData"]
-
-	// Handle fieldRef data
-	cmp.Metadata.AdditionalProperties["fieldRefData"] = extensionsMetadata["fieldRefData"]
+	// Clone the imported values before exposing them as mutable component metadata.
+	maps.Copy(cmp.Metadata.AdditionalProperties, conversion.CloneConfiguration(map[string]interface{}{
+		"dependsOn":      service.DependsOn,
+		"whiteboardData": extensionsMetadata["whiteboardData"],
+		"fieldRefData":   extensionsMetadata["fieldRefData"],
+	}))
 
 	return nil
 }
