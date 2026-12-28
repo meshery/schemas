@@ -994,9 +994,7 @@ type paramDescriptionCheck struct {
 // definition) is therefore not reported again. Any other $ref is checked
 // through its resolved value: a local $ref whose target is not one of this
 // file's components.parameters, and an external $ref. The referenced file is
-// not necessarily audited itself, because only the latest version of each
-// construct is walked and specs reference older versions (e.g. v1beta2/team
-// uses v1alpha1/core parameters).
+// not necessarily checked itself, because this rule skips deprecated constructs.
 func (c *paramDescriptionCheck) check(ref *openapi3.ParameterRef, label string) {
 	if ref == nil || ref.Value == nil {
 		return

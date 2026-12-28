@@ -744,6 +744,52 @@ components:
 	}
 }
 
+// TestAudit_SharedOperationIDAcrossActiveVersions verifies that Rule 53 does not
+// report two active versions of one construct for declaring the same operationId.
+func TestAudit_SharedOperationIDAcrossActiveVersions(t *testing.T) {
+	root := t.TempDir()
+	content := `openapi: "3.0.0"
+info:
+  title: My Construct
+  version: "1.0.0"
+paths:
+  /api/things:
+    get:
+      operationId: getThings
+      responses:
+        "200":
+          description: Things
+`
+	var visited []string
+	for _, version := range []string{"v1beta1", "v1beta2"} {
+		apiPath := filepath.Join(root, "schemas", "constructs", version, "my-construct", "api.yml")
+		if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
+			t.Fatalf("mkdir api directory for %s: %v", version, err)
+		}
+		if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+			t.Fatalf("write %s: %v", apiPath, err)
+		}
+	}
+
+	if err := walkAuditConstructSpecs(root, func(spec constructSpec) error {
+		if spec.LoadErr != nil {
+			t.Fatalf("load %s: %v", spec.Version, spec.LoadErr)
+		}
+		visited = append(visited, spec.Version)
+		return nil
+	}); err != nil {
+		t.Fatalf("walkAuditConstructSpecs failed: %v", err)
+	}
+	if len(visited) != 2 || visited[0] != "v1beta2" || visited[1] != "v1beta1" {
+		t.Fatalf("visited = %v, want [v1beta2 v1beta1]", visited)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	if hasRule(append(result.Blocking, result.Advisory...), 53, SeverityBlocking) {
+		t.Error("versions of one construct must not be reported as duplicate operationIds")
+	}
+}
+
 // TestWalkAuditConstructSpecs_IntegrationActiveDeprecated verifies that
 // active constructs receive full validation rules while deprecated constructs
 // receive only blocking-only rules (Issue #730). Uses the same construct name
@@ -751,8 +797,8 @@ components:
 func TestWalkAuditConstructSpecs_IntegrationActiveDeprecated(t *testing.T) {
 	root := t.TempDir()
 	// Two active and two deprecated versions of the same construct exercise the
-	// real walker and Audit orchestration. The latest active is v1beta2; v1beta1
-	// must be skipped, while both deprecated versions must be audited.
+	// real walker and Audit orchestration. Both active versions must get full
+	// validation (issue #1090), and both deprecated versions blocking rules only.
 	versions := []struct {
 		version    string
 		deprecated bool
@@ -823,13 +869,6 @@ properties:
 		apiFile := filepath.ToSlash(filepath.Join("schemas", "constructs", tc.version, "my-construct", "api.yml"))
 		entityViolations := violationsByFile[entityFile]
 		apiViolations := violationsByFile[apiFile]
-		if tc.version == "v1beta1" {
-			if len(entityViolations) != 0 || len(apiViolations) != 0 {
-				t.Errorf("older active version %s should be skipped, got entity violations: %+v, API violations: %+v", tc.version, entityViolations, apiViolations)
-			}
-			continue
-		}
-
 		if !hasRule(entityViolations, 1, SeverityBlocking) {
 			t.Errorf("selected version %s should receive blocking Rule 1", tc.version)
 		}
@@ -840,12 +879,12 @@ properties:
 		if !hasRule(apiViolations, 27, SeverityBlocking) {
 			t.Errorf("selected API spec %s should receive blocking Rule 27", tc.version)
 		}
-		if tc.version == "v1beta2" {
+		if !tc.deprecated {
 			if !hasRule(entityViolations, 6, SeverityAdvisory) {
-				t.Error("latest active version v1beta2 should receive full entity validation, including advisory Rule 6")
+				t.Errorf("active version %s should receive full entity validation, including advisory Rule 6", tc.version)
 			}
 			if !hasRule(apiViolations, 6, SeverityAdvisory) || !hasRule(apiViolations, 27, SeverityAdvisory) {
-				t.Error("latest active API spec v1beta2 should receive full validation, including advisory Rules 6 and 27")
+				t.Errorf("active API spec %s should receive full validation, including advisory Rules 6 and 27", tc.version)
 			}
 		} else {
 			if hasRule(entityViolations, 6, SeverityAdvisory) {

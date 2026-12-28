@@ -34,6 +34,10 @@ type constructSpec struct {
 	// Deprecated marks construct specs whose api.yml declares info.x-deprecated: true.
 	// Deprecated constructs are validated with blocking rules only (see issue #730).
 	Deprecated bool
+	// Superseded marks active construct specs that have a newer active version.
+	// They are validated like any other active spec, but stay out of Rule 53,
+	// where versions of one construct legitimately share operationIds.
+	Superseded bool
 }
 
 // walkValidatedConstructSpecs is the canonical walker for non-deprecated
@@ -203,7 +207,9 @@ func Audit(opts AuditOptions) AuditResult {
 				// loadable api.yml of each construct only. Deprecated and
 				// malformed specs are excluded so the same construct's id
 				// across versions cannot false-positive.
-				collectOperationIDs(relPath, spec.Doc, operationIDs)
+				if !spec.Superseded {
+					collectOperationIDs(relPath, spec.Doc, operationIDs)
+				}
 			}
 		}
 		return nil
@@ -589,15 +595,15 @@ func relativeToRoot(absPath, rootDir string) string {
 	return filepath.ToSlash(rel)
 }
 
-// walkAuditConstructSpecs walks through all construct specs, selecting the latest
-// active version per construct and every deprecated version. This is used for
-// audit-specific version selection (issue #730), where deprecated constructs receive
-// blocking-only rules and active constructs receive full validation.
+// walkAuditConstructSpecs walks through all construct specs, visiting every
+// version of each construct. This is used for audit-specific version handling
+// (issues #730 and #1090), where deprecated constructs receive blocking-only rules
+// and active constructs receive full validation, whether or not a newer version exists.
 //
 // The walk order is:
-//   - Latest active version (with full validation rules)
+//   - Every active version, latest first (with full validation rules)
 //   - Every deprecated version (with blocking-only rules)
-//   - Every malformed version (blocking Rule 12; excluded from active/deprecated selection)
+//   - Every malformed version (blocking Rule 12; neither active nor deprecated)
 func walkAuditConstructSpecs(rootDir string, fn func(constructSpec) error) error {
 	constructsDir := filepath.Join(rootDir, "schemas", "constructs")
 
@@ -666,9 +672,7 @@ func walkAuditConstructSpecs(rootDir string, fn func(constructSpec) error) error
 		}
 	}
 
-	// For each construct, determine which versions to visit:
-	//   - Latest active version (if any)
-	//   - Every deprecated version
+	// Visit every version of each construct: active, then deprecated, then malformed.
 	// Sort construct names for deterministic output across runs.
 	constructNames := make([]string, 0, len(allConstructs))
 	for name := range allConstructs {
@@ -686,7 +690,7 @@ func walkAuditConstructSpecs(rootDir string, fn func(constructSpec) error) error
 			return compareAPIVersions(versions[i].Version, versions[j].Version) > 0
 		})
 
-		latestActive := ""
+		var activeVersions []constructSpec
 		var deprecatedVersions []constructSpec
 		var malformedVersions []constructSpec
 		for _, v := range versions {
@@ -694,22 +698,18 @@ func walkAuditConstructSpecs(rootDir string, fn func(constructSpec) error) error
 				malformedVersions = append(malformedVersions, v)
 				continue
 			}
-			if !v.Deprecated && latestActive == "" {
-				latestActive = v.Version
-			}
 			if v.Deprecated {
 				deprecatedVersions = append(deprecatedVersions, v)
+				continue
 			}
+			v.Superseded = len(activeVersions) > 0
+			activeVersions = append(activeVersions, v)
 		}
 
-		// Visit latest active version (with full rules)
-		if latestActive != "" {
-			for _, v := range versions {
-				if v.Version == latestActive {
-					if err := fn(v); err != nil {
-						return err
-					}
-				}
+		// Visit every active version (with full rules)
+		for _, av := range activeVersions {
+			if err := fn(av); err != nil {
+				return err
 			}
 		}
 
@@ -721,7 +721,7 @@ func walkAuditConstructSpecs(rootDir string, fn func(constructSpec) error) error
 		}
 
 		// Malformed specs are still visited so Audit can report Rule 12, but
-		// they do not participate in active/deprecated version selection.
+		// they count as neither active nor deprecated.
 		for _, malformed := range malformedVersions {
 			if err := fn(malformed); err != nil {
 				return err

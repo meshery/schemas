@@ -1488,8 +1488,8 @@ func externalParamRef(description string) *openapi3.ParameterRef {
 }
 
 func TestCheckRule51_ExternalRefComponentParamMissingDescription(t *testing.T) {
-	// The referenced file is not necessarily audited (only the latest version
-	// of each construct is walked), so an external ref is checked through its
+	// The referenced file is not necessarily checked (this rule skips
+	// deprecated constructs), so an external ref is checked through its
 	// resolved value.
 	doc := &openapi3.T{
 		OpenAPI:    "3.0.0",

@@ -17,8 +17,8 @@ import (
 // and Phase 4.A administratively closed with every legacy directory
 // carrying `info.x-deprecated: true`. The audit walker
 // (validation/audit.go::walkAuditConstructSpecs) applies blocking rules only
-// to deprecated specs and full rules only to the latest non-deprecated
-// version per construct; the shared endpoint-index walker
+// to deprecated specs and full rules to every non-deprecated version; the
+// shared endpoint-index walker
 // (walkValidatedConstructSpecs) skips deprecated specs entirely. Casing rules
 // are not in the deprecated blocking-only set, so the historical
 // lowercase-suffix names enumerated by the old allowlist (`userid`, `orgid`,
