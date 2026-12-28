@@ -21,8 +21,9 @@ nobody moves behaves as it did, and a stopped hosted runner never strands a
 moved one. The claim enforces it: a computer's claim on a `hosted` schedule
 before the wait answers `409` (`createClaim`, `createScheduleClaim`), except
 that the wait applies only while a hosted runner could take the schedule: with
-the organization's `hostedRuns` switch off, or no live runner connection of the
-owner, a computer claims it at its due time. A
+the organization's `hostedRuns` switch off, no live runner connection of the
+owner, a plan that does not grant the feature for the action, or a spent daily
+or at-once cap, a computer claims it at its due time. A
 hosted runner's claim is taken only inside `takeRunnerRuns`, with no member
 session; `createClaim` never takes one for a `runner` connection.
 
@@ -30,8 +31,9 @@ The contract carries **no list of platforms** a hosted runner may take. The
 Blowhorn routes registry is the one source of which actions and platforms may
 run hosted, and the runner and the client enforce it. The server holds no copy
 of it: the client never sets `hosted` on an action the registry does not allow,
-and the runner releases a taken run its registry refuses, so a computer covers
-it.
+and the runner drops a taken run its registry refuses without releasing it: the
+lease expires, a take skips the schedule until then, and a computer covers it
+once the lease has ended.
 
 ## The runner connection
 
@@ -46,9 +48,10 @@ organization. Only two operations touch it:
 
 `registerConnection`, `updateConnection` and `deleteConnection` refuse the kind
 with `409`, so generic registration never makes or removes one.
-`createRunnerConnection` needs the plan to grant `HostedSending` or
+Creating a connection needs the plan to grant `HostedSending` or
 `HostedReadings` (else `403` with `planRequirement`) and answers `409` when the
-organization turned hosted runs off.
+organization turned hosted runs off; a repeat call answers `200` with the
+existing connection whatever the plan or switch has become since.
 
 ## Taking runs and the run token
 
@@ -59,7 +62,8 @@ It takes up to `limit` due `hosted` schedules and returns, for each, the schedul
 claim, the lease end, a run token and the token's claims.
 
 A schedule is taken only when its placement is `hosted`, it is due and
-unclaimed, its owner has a live runner connection, the organization has not
+unclaimed, its owner has a live runner connection and is still a live member
+holding the key to run the action (rechecked on every take), the organization has not
 turned hosted runs off, the plan grants the feature for the action, the caps
 hold, and it is enabled, not paused or stopped. Otherwise it is left for a
 computer.

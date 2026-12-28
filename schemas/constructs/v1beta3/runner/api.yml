@@ -49,10 +49,12 @@ paths:
         organization; the owner from the session), so there is no request
         body. A member has at most one runner connection per organization:
         the first call answers `201` with the new connection and a repeat
-        answers `200` with that same connection and changes nothing. The
+        answers `200` with that same connection and changes nothing, whatever
+        the plan or the organization's switch has become since: the checks
+        below apply only to creating a connection. The
         caller must be a live member of the organization, else `404`, as for
-        an unknown organization. The organization's plan must grant
-        `HostedSending` or `HostedReadings`, else `403` with a
+        an unknown organization. To create one, the organization's plan must
+        grant `HostedSending` or `HostedReadings`, else `403` with a
         `planRequirement`; an organization that turned hosted runs off
         (`preferences.hostedRuns.enabled` false) answers `409` and nothing is
         created. This operation and `deleteRunnerConnection` are the only
@@ -141,7 +143,9 @@ paths:
         taken only when all of these hold: its `placement` is `hosted` (a
         `computer` schedule is never taken, so a routine nobody moves behaves
         as it did); it is due and unclaimed; the owner holds a live runner connection in the
-        schedule's organization; the organization's `preferences.hostedRuns`
+        schedule's organization and is still a live member of it holding the
+        key to run the action (checked on every take, so a removed member's
+        schedules are skipped); the organization's `preferences.hostedRuns`
         is not off; the plan grants `HostedSending` (for an action that
         sends) or `HostedReadings` (for the analytics action); the
         organization is under `HostedSendsPerDay` (sends only; readings are
@@ -149,13 +153,15 @@ paths:
         enabled, not paused and not stopped by the organization. A schedule
         that fails any of these is left for a client computer, which covers a
         `hosted` schedule once it is `fallbackWaitMinutes` past due, or at its
-        due time when the organization's `hostedRuns` switch is off or the
-        owner has no live runner connection, since no hosted runner could take
-        it then. The
+        due time when no hosted runner could take it: the organization's
+        `hostedRuns` switch is off, the owner has no live runner connection,
+        the plan does not grant the feature for the action, or a daily or
+        at-once cap is spent. The
         server holds no copy of the Blowhorn routes registry: the client
         never sets `hosted` on an action the registry does not allow, and the
-        runner releases a taken run its registry refuses, so a client
-        computer covers it. The claim is taken inside this operation with no
+        runner drops a taken run its registry refuses without releasing it:
+        the lease expires, a take skips the schedule until then, and a client
+        computer covers it once the lease has ended. The claim is taken inside this operation with no
         member session, for the owner's runner connection; `createClaim`
         never takes a claim for a runner connection. Taking is safe to repeat. The lease lasts `leaseSeconds`
         (at most 1800). While a lease taken by `holder` holds, taking again

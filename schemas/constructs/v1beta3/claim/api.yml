@@ -167,8 +167,9 @@ paths:
         claim on a `hosted` schedule answers `409` until the schedule is
         `fallbackWaitMinutes` past due (the wait applies only while a hosted
         runner could take the schedule: with the organization's `hostedRuns`
-        switch off, or no live runner connection of the owner, a computer
-        claims it at its due time), and a claim for a `runner` connection
+        switch off, no live runner connection of the owner, a plan that does
+        not grant the feature for the action, or a spent daily or at-once
+        cap, a computer claims it at its due time), and a claim for a `runner` connection
         is never taken here (a hosted runner takes its claims through
         `takeRunnerRuns`). Claiming a `watch` schedule whose
         `platform` is `reddit`, `all` or omitted needs the claimant's Read Reddit key
