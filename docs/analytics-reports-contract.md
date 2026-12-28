@@ -80,7 +80,9 @@ only, never the marketing sender.
 the failure reason. Each report mail carries an unsubscribe link; an address that
 followed it (`unsubscribeReportSchedule`, an unauthenticated operation that takes the link's secret in the `X-Report-Unsubscribe-Token` header; the mail's link opens a page of the app that calls it) is listed in `unsubscribed`, stays in `recipients` (so it still
 counts toward the limit) and receives nothing. A schedule is created with
-`ReportSchedulePayload`, which carries none of the server-owned fields. An
+`ReportSchedulePayload`, which carries none of the server-owned fields; its scope
+is `ReportScheduleScopePayload` (`kind` and `profileId` only), so the server derives
+`profileName`. An
 organization keeps at most 20 schedules (409 past that). Scheduled delivery needs
 `BlowhornAnalyticsReports` of 2.
 
