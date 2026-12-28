@@ -624,10 +624,13 @@ type EventsFilter struct {
 // EventsPage Paginated list of events.
 type EventsPage struct {
 	// Data The events returned on the current page.
-	Data       *[]EventResult `json:"data,omitempty" yaml:"data,omitempty"`
-	Page       core.Number    `json:"page,omitempty" yaml:"page,omitempty"`
-	PageSize   core.Number    `json:"pageSize,omitempty" yaml:"pageSize,omitempty"`
-	TotalCount core.Number    `json:"totalCount,omitempty" yaml:"totalCount,omitempty"`
+	Data *[]EventResult `json:"data,omitempty" yaml:"data,omitempty"`
+
+	// NextCursor Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode.
+	NextCursor *string     `json:"nextCursor" yaml:"nextCursor"`
+	Page       core.Number `json:"page,omitempty" yaml:"page,omitempty"`
+	PageSize   core.Number `json:"pageSize,omitempty" yaml:"pageSize,omitempty"`
+	TotalCount core.Number `json:"totalCount,omitempty" yaml:"totalCount,omitempty"`
 }
 
 // MarkAllEventsReadResponse Response returned after marking the caller's unread events as read.
@@ -717,6 +720,9 @@ type Cumulative = bool
 // CurrentOrgId defines model for currentOrgId.
 type CurrentOrgId = string
 
+// Cursor defines model for cursor.
+type Cursor = string
+
 // EventId defines model for eventId.
 type EventId = uuid.UUID
 
@@ -737,6 +743,9 @@ type Filter = string
 
 // GetEventsFilter defines model for getEventsFilter.
 type GetEventsFilter = string
+
+// Limit defines model for limit.
+type Limit = int
 
 // Order defines model for order.
 type Order = string

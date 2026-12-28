@@ -1,0 +1,76 @@
+title: Identity Provider Connection Schema
+description: |
+  A sign-in connection to an organization's own identity provider (GitHub,
+  Google or an OpenID Connect issuer), as the server returns it. It is stored
+  on the organization's identity-providers environment. The client secret is
+  masked: responses carry `***` in its place.
+type: object
+additionalProperties: false
+required:
+  - connectionId
+  - orgId
+  - environmentId
+  - provider
+  - clientId
+  - clientSecret
+properties:
+  connectionId:
+    x-go-name: ConnectionID
+    description: ID of the connection.
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    x-order: 1
+  orgId:
+    x-go-name: OrgID
+    description: ID of the organization that owns the connection.
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    x-order: 2
+  environmentId:
+    x-go-name: EnvironmentID
+    description: ID of the organization's identity-providers environment.
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    x-order: 3
+  provider:
+    description: Which identity provider the connection signs in with.
+    $ref: ./api.yml#/components/schemas/IdentityProviderType
+    x-order: 4
+  scopes:
+    type: array
+    description: OAuth scopes requested at sign-in.
+    items:
+      type: string
+      maxLength: 255
+    x-order: 5
+  clientId:
+    type: string
+    description: OAuth client ID issued by the identity provider.
+    maxLength: 512
+    x-id-format: external
+    x-go-name: ClientID
+    x-order: 6
+  clientSecret:
+    type: string
+    description: Always the redaction sentinel `***`, never the stored secret.
+    maxLength: 3
+    pattern: '^\*\*\*$'
+    x-order: 7
+  issuer:
+    type: string
+    format: uri
+    description: OpenID Connect issuer URL. Present when `provider` is `oidc`.
+    maxLength: 2048
+    x-order: 8
+  createdByUserId:
+    x-go-name: CreatedByUserID
+    description: ID of the user who created the connection.
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    x-order: 9
+  createdAt:
+    type: string
+    format: date-time
+    description: Time the connection was created.
+    x-order: 10
+  updatedAt:
+    type: string
+    format: date-time
+    description: Time the connection was last updated.
+    x-order: 11

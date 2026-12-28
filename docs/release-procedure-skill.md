@@ -179,6 +179,8 @@ Common issues:
 - oapi-codegen not found (check PATH in workflow)
 - Git auth issues (check MESHERY_CI token)
 - `GH006: Protected branch update failed ... Required status check "PR must be raised via no-mistakes" is expected` on a workflow's commit-back step. `master` requires that check, so a workflow can push to it only with a token that bypasses branch protection (`MESHERY_CI` or `GH_ACCESS_TOKEN`). `stefanzweifel/git-auto-commit-action@v7` has no `token` input; it pushes with whatever credential `actions/checkout` persisted, so the token must be set on the checkout step, not on the commit step.
+- `push declined due to repository rule violations ... Changes must be made through the merge queue` from a job that writes to `meshery/meshery`. Its `master` accepts changes only through a pull request and the merge queue, and no token bypasses that. Such a job must open a pull request (`peter-evans/create-pull-request`), as `notify-dependents.yml` and the `publish-openapi-docs` job do, never push to `master`.
+- The Meshery REST API docs look stale after a release. The `publish-openapi-docs` job only opens or updates the pull request `[Docs] Update REST API Documentation` in `meshery/meshery`; the docs change when a maintainer approves it. The job's log ends with a notice naming the pull request, or saying none was needed because the specification did not change.
 
 If `publish-npm-package.yml` fails after its `npm publish` step succeeded, the package is already on npm and must not be republished. Re-running the failed run would attempt the same version again and fail. Instead, run the jobs that were skipped:
 

@@ -165,7 +165,7 @@ export interface paths {
         };
         /**
          * Get events list
-         * @description Returns a page of events. An `X-Current-Orgid` that is not a UUID answers 400.
+         * @description Returns a page of events. An `X-Current-Orgid` that is not a UUID answers 400. Optional keyset paging (`cursor` and `limit`, docs/http-api-design.md) orders rows by `createdAt DESC, id DESC` and returns `nextCursor`; omitting both keeps offset paging unchanged. Combining `cursor` or `limit` with `page`, `pagesize`, or `order` answers 400.
          */
         get: operations["getEvents"];
         put?: never;
@@ -697,6 +697,8 @@ export interface components {
                  */
                 deletedAt?: string | null;
             }[];
+            /** @description Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+            nextCursor?: string | null;
         };
         /** @description JSON shape of the `filter` query parameter on getEvents, sent as a JSON-encoded string. Every field is optional; an omitted field does not filter on it. Unknown fields are ignored. `createdAfter` and `createdBefore` bound `createdAt` so a client can page one time window instead of the whole history; the server applies the bounds once meshkit and Cloud add the fields (meshery/schemas#1397), and until then they are accepted and ignored. The other fields mirror meshkit `models/events.EventsFilter` as it exists today. */
         EventsFilter: {
@@ -1457,6 +1459,10 @@ export interface components {
         eventId: string;
         /** @description Workspace ID */
         workspaceId: string;
+        /** @description Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+        cursor: string;
+        /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+        limit: number;
         /** @description Get responses by page */
         page: number;
         /** @description Number of responses to return per page. Canonical camelCase pagination parameter; prefer this over the deprecated all-lowercase `pagesize`. */
@@ -2344,6 +2350,8 @@ export interface operations {
                              */
                             deletedAt?: string | null;
                         }[];
+                        /** @description Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+                        nextCursor?: string | null;
                     };
                 };
             };
@@ -3149,6 +3157,10 @@ export interface operations {
                 page?: number;
                 /** @description Get responses by pagesize */
                 pagesize?: number;
+                /** @description Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+                cursor?: string;
+                /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+                limit?: number;
                 /** @description Get responses that match search param value */
                 search?: string;
                 /** @description Get ordered responses */
@@ -3296,6 +3308,8 @@ export interface operations {
                              */
                             deletedAt?: string | null;
                         }[];
+                        /** @description Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+                        nextCursor?: string | null;
                     };
                 };
             };

@@ -5,6 +5,7 @@ export const addTagTypes = [
   "Organization_SMTP_Configuration_OrganizationSmtp",
   "Support_Support",
   "System_API_System",
+  "Usage_Usage",
   "Badge_Badge",
   "credential_credentials",
   "Key_users",
@@ -19,14 +20,18 @@ export const addTagTypes = [
   "View_views",
   "Academy_API_Academy",
   "AccountSignup_accountSignups",
+  "Activity_analytics",
   "Activity_Metrics_analytics",
+  "Activity_Reading_analytics",
   "ActivityResult_analytics",
   "Analytics_History_analytics",
+  "Analytics_Take-out_analytics",
   "BlowhornDesktop_blowhornDesktop",
   "Claim_claims",
   "Connection_API_Connections",
   "Connection_API_ConnectionDefinitions",
   "Connection_API_gdrive",
+  "Connection_API_linkedin",
   "ContentItem_contentItems",
   "Content_Metrics_analytics",
   "Design_designs",
@@ -37,10 +42,17 @@ export const addTagTypes = [
   "Follower_Demographics_analytics",
   "Follower_Metrics_analytics",
   "GitHub_github",
+  "IdentityProvider_IdentityProviders",
   "Invitation_Invitation",
   "Ledger_ledgers",
   "MediaAsset_mediaAssets",
   "MentionAlias_mentionAliases",
+  "Metric_Daily_analytics",
+  "Metric_Definition_analytics",
+  "Metric_Rollup_analytics",
+  "Metric_Subject_analytics",
+  "Metric_Total_analytics",
+  "ModelProvider_ModelProviders",
   "OauthConsent_oauthConsents",
   "OauthConsentRequest_oauthConsentRequests",
   "OauthConsentRequest_oauthConsentDecisions",
@@ -236,6 +248,20 @@ const injectedRtkApi = api
       sendTestEmail: build.mutation<SendTestEmailApiResponse, SendTestEmailApiArg>({
         query: (queryArg) => ({ url: `/api/system/email/test`, method: "POST", body: queryArg.body }),
         invalidatesTags: ["System_API_System"],
+      }),
+      submitLinkClickCounts: build.mutation<SubmitLinkClickCountsApiResponse, SubmitLinkClickCountsApiArg>({
+        query: (queryArg) => ({ url: `/api/usage/link-clicks`, method: "POST", body: queryArg.body }),
+        invalidatesTags: ["Usage_Usage"],
+      }),
+      getLinkClickTotals: build.query<GetLinkClickTotalsApiResponse, GetLinkClickTotalsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/usage/link-clicks/totals`,
+          params: {
+            from: queryArg?.["from"],
+            to: queryArg?.to,
+          },
+        }),
+        providesTags: ["Usage_Usage"],
       }),
       deleteBadgeById: build.mutation<DeleteBadgeByIdApiResponse, DeleteBadgeByIdApiArg>({
         query: (queryArg) => ({ url: `/api/organizations/badges/${queryArg.badgeId}`, method: "DELETE" }),
@@ -711,6 +737,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             filter: queryArg?.filter,
@@ -1011,6 +1039,38 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["AccountSignup_accountSignups"],
       }),
+      listActivities: build.query<ListActivitiesApiResponse, ListActivitiesApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/activities`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            subjectId: queryArg?.subjectId,
+            platform: queryArg?.platform,
+            kind: queryArg?.kind,
+            contentItemId: queryArg?.contentItemId,
+            platformRef: queryArg?.platformRef,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            rankBy: queryArg?.rankBy,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Activity_analytics"],
+      }),
+      upsertActivities: build.mutation<UpsertActivitiesApiResponse, UpsertActivitiesApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/activities`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Activity_analytics"],
+      }),
       listActivityMetrics: build.query<ListActivityMetricsApiResponse, ListActivityMetricsApiArg>({
         query: (queryArg) => ({
           url: `/api/analytics/activity-metrics`,
@@ -1030,6 +1090,33 @@ const injectedRtkApi = api
         }),
         providesTags: ["Activity_Metrics_analytics"],
       }),
+      listActivityReadings: build.query<ListActivityReadingsApiResponse, ListActivityReadingsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/activity-readings`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            activityId: queryArg?.activityId,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Activity_Reading_analytics"],
+      }),
+      upsertActivityReadings: build.mutation<UpsertActivityReadingsApiResponse, UpsertActivityReadingsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/activity-readings`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Activity_Reading_analytics"],
+      }),
       getActivityResult: build.query<GetActivityResultApiResponse, GetActivityResultApiArg>({
         query: (queryArg) => ({
           url: `/api/analytics/activity-results/${queryArg.contentItemId}`,
@@ -1039,6 +1126,9 @@ const injectedRtkApi = api
           params: {
             profile: queryArg?.profile,
             platform: queryArg?.platform,
+            limit: queryArg?.limit,
+            since: queryArg?.since,
+            until: queryArg?.until,
           },
         }),
         providesTags: ["ActivityResult_analytics"],
@@ -1060,6 +1150,22 @@ const injectedRtkApi = api
           },
         }),
         providesTags: ["Analytics_History_analytics"],
+      }),
+      listAnalyticsTakeOut: build.query<ListAnalyticsTakeOutApiResponse, ListAnalyticsTakeOutApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/take-out`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            table: queryArg?.table,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Analytics_Take-out_analytics"],
       }),
       getBlowhornDesktopShell: build.query<GetBlowhornDesktopShellApiResponse, GetBlowhornDesktopShellApiArg>({
         query: (queryArg) => ({
@@ -1140,6 +1246,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             orgId: queryArg?.orgId,
@@ -1375,6 +1483,34 @@ const injectedRtkApi = api
         }),
         providesTags: ["Connection_API_gdrive"],
       }),
+      startLinkedInAuthorization: build.query<StartLinkedInAuthorizationApiResponse, StartLinkedInAuthorizationApiArg>({
+        query: (queryArg) => ({
+          url: `/api/integrations/linkedin/authorize`,
+          params: {
+            returnTo: queryArg?.returnTo,
+          },
+        }),
+        providesTags: ["Connection_API_linkedin"],
+      }),
+      handleLinkedInCallback: build.query<HandleLinkedInCallbackApiResponse, HandleLinkedInCallbackApiArg>({
+        query: (queryArg) => ({
+          url: `/api/integrations/linkedin/callback`,
+          params: {
+            state: queryArg?.state,
+            code: queryArg?.code,
+            error: queryArg?.error,
+          },
+        }),
+        providesTags: ["Connection_API_linkedin"],
+      }),
+      disconnectLinkedIn: build.mutation<DisconnectLinkedInApiResponse, DisconnectLinkedInApiArg>({
+        query: (queryArg) => ({
+          url: `/api/integrations/linkedin/${queryArg.connectionId}/disconnect`,
+          method: "POST",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["Connection_API_Connections", "Connection_API_linkedin"],
+      }),
       listContentItems: build.query<ListContentItemsApiResponse, ListContentItemsApiArg>({
         query: (queryArg) => ({
           url: `/api/content-items`,
@@ -1385,6 +1521,8 @@ const injectedRtkApi = api
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
             pagesize: queryArg?.pagesize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             profile: queryArg?.profile,
@@ -1786,6 +1924,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pagesize: queryArg?.pagesize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             filter: queryArg?.filter,
@@ -1995,6 +2135,75 @@ const injectedRtkApi = api
         }),
         providesTags: ["GitHub_github"],
       }),
+      getIdentityProvidersEnvironment: build.query<
+        GetIdentityProvidersEnvironmentApiResponse,
+        GetIdentityProvidersEnvironmentApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/identity-providers` }),
+        providesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      createIdentityProvidersEnvironment: build.mutation<
+        CreateIdentityProvidersEnvironmentApiResponse,
+        CreateIdentityProvidersEnvironmentApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/identity-providers`, method: "POST" }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      deleteIdentityProvidersEnvironment: build.mutation<
+        DeleteIdentityProvidersEnvironmentApiResponse,
+        DeleteIdentityProvidersEnvironmentApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/identity-providers`, method: "DELETE" }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      listIdentityProviderConnections: build.query<
+        ListIdentityProviderConnectionsApiResponse,
+        ListIdentityProviderConnectionsApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections` }),
+        providesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      createIdentityProviderConnection: build.mutation<
+        CreateIdentityProviderConnectionApiResponse,
+        CreateIdentityProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections`,
+          method: "POST",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      getIdentityProviderConnection: build.query<
+        GetIdentityProviderConnectionApiResponse,
+        GetIdentityProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections/${queryArg.providerId}`,
+        }),
+        providesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      updateIdentityProviderConnection: build.mutation<
+        UpdateIdentityProviderConnectionApiResponse,
+        UpdateIdentityProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections/${queryArg.providerId}`,
+          method: "PUT",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      deleteIdentityProviderConnection: build.mutation<
+        DeleteIdentityProviderConnectionApiResponse,
+        DeleteIdentityProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections/${queryArg.providerId}`,
+          method: "DELETE",
+        }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
+      }),
       getInvitation: build.query<GetInvitationApiResponse, GetInvitationApiArg>({
         query: (queryArg) => ({ url: `/api/organizations/invitations/${queryArg.invitationId}` }),
         providesTags: ["Invitation_Invitation"],
@@ -2113,6 +2322,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
           },
@@ -2300,6 +2511,238 @@ const injectedRtkApi = api
         query: (queryArg) => ({ url: `/api/mention-aliases/${queryArg.mentionAliasId}`, method: "DELETE" }),
         invalidatesTags: ["MentionAlias_mentionAliases"],
       }),
+      listMetricDaily: build.query<ListMetricDailyApiResponse, ListMetricDailyApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-daily`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            subjectId: queryArg?.subjectId,
+            platform: queryArg?.platform,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Metric_Daily_analytics"],
+      }),
+      upsertMetricDaily: build.mutation<UpsertMetricDailyApiResponse, UpsertMetricDailyApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-daily`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Metric_Daily_analytics"],
+      }),
+      listMetricDefinitions: build.query<ListMetricDefinitionsApiResponse, ListMetricDefinitionsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-definitions`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            platform: queryArg?.platform,
+            subjectKind: queryArg?.subjectKind,
+            scope: queryArg?.scope,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Metric_Definition_analytics"],
+      }),
+      listMetricRollups: build.query<ListMetricRollupsApiResponse, ListMetricRollupsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-rollups`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            grain: queryArg?.grain,
+            subjectId: queryArg?.subjectId,
+            platform: queryArg?.platform,
+            origin: queryArg?.origin,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            allRevisions: queryArg?.allRevisions,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Metric_Rollup_analytics"],
+      }),
+      upsertMetricRollups: build.mutation<UpsertMetricRollupsApiResponse, UpsertMetricRollupsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-rollups`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Metric_Rollup_analytics"],
+      }),
+      listMetricSubjects: build.query<ListMetricSubjectsApiResponse, ListMetricSubjectsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-subjects`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            platform: queryArg?.platform,
+            kind: queryArg?.kind,
+            profileId: queryArg?.profileId,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Metric_Subject_analytics"],
+      }),
+      upsertMetricSubjects: build.mutation<UpsertMetricSubjectsApiResponse, UpsertMetricSubjectsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-subjects`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Metric_Subject_analytics"],
+      }),
+      deleteMetricSubject: build.mutation<DeleteMetricSubjectApiResponse, DeleteMetricSubjectApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-subjects/${queryArg.metricSubjectId}`,
+          method: "DELETE",
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Metric_Subject_analytics"],
+      }),
+      listMetricTotals: build.query<ListMetricTotalsApiResponse, ListMetricTotalsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-totals`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            grain: queryArg?.grain,
+            subjectId: queryArg?.subjectId,
+            platform: queryArg?.platform,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Metric_Total_analytics"],
+      }),
+      getModelProviderEnvironment: build.query<
+        GetModelProviderEnvironmentApiResponse,
+        GetModelProviderEnvironmentApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/model-provider` }),
+        providesTags: ["ModelProvider_ModelProviders"],
+      }),
+      createModelProviderEnvironment: build.mutation<
+        CreateModelProviderEnvironmentApiResponse,
+        CreateModelProviderEnvironmentApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/model-provider`, method: "POST" }),
+        invalidatesTags: ["ModelProvider_ModelProviders"],
+      }),
+      deleteModelProviderEnvironment: build.mutation<
+        DeleteModelProviderEnvironmentApiResponse,
+        DeleteModelProviderEnvironmentApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/model-provider`,
+          method: "DELETE",
+          params: {
+            environmentId: queryArg?.environmentId,
+          },
+        }),
+        invalidatesTags: ["ModelProvider_ModelProviders"],
+      }),
+      listModelProviderConnections: build.query<
+        ListModelProviderConnectionsApiResponse,
+        ListModelProviderConnectionsApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/model-provider/connections` }),
+        providesTags: ["ModelProvider_ModelProviders"],
+      }),
+      createModelProviderConnection: build.mutation<
+        CreateModelProviderConnectionApiResponse,
+        CreateModelProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/model-provider/connections`,
+          method: "POST",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["ModelProvider_ModelProviders"],
+      }),
+      getModelProviderConnection: build.query<GetModelProviderConnectionApiResponse, GetModelProviderConnectionApiArg>({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/model-provider/connections/${queryArg.connectionId}`,
+        }),
+        providesTags: ["ModelProvider_ModelProviders"],
+      }),
+      updateModelProviderConnection: build.mutation<
+        UpdateModelProviderConnectionApiResponse,
+        UpdateModelProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/model-provider/connections/${queryArg.connectionId}`,
+          method: "PUT",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["ModelProvider_ModelProviders"],
+      }),
+      deleteModelProviderConnection: build.mutation<
+        DeleteModelProviderConnectionApiResponse,
+        DeleteModelProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/model-provider/connections/${queryArg.connectionId}`,
+          method: "DELETE",
+        }),
+        invalidatesTags: ["ModelProvider_ModelProviders"],
+      }),
+      verifyModelProviderConnection: build.mutation<
+        VerifyModelProviderConnectionApiResponse,
+        VerifyModelProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/model-provider/connections/${queryArg.connectionId}/verify`,
+          method: "POST",
+        }),
+        invalidatesTags: ["ModelProvider_ModelProviders"],
+      }),
+      listModelProviderConnectionModels: build.query<
+        ListModelProviderConnectionModelsApiResponse,
+        ListModelProviderConnectionModelsApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/model-provider/connections/${queryArg.connectionId}/models`,
+        }),
+        providesTags: ["ModelProvider_ModelProviders"],
+      }),
+      generateModelProviderCompletion: build.mutation<
+        GenerateModelProviderCompletionApiResponse,
+        GenerateModelProviderCompletionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/model-provider/generate`,
+          method: "POST",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["ModelProvider_ModelProviders"],
+      }),
       getOauthConsents: build.query<GetOauthConsentsApiResponse, GetOauthConsentsApiArg>({
         query: (queryArg) => ({
           url: `/api/identity/oauth/consents`,
@@ -2485,6 +2928,8 @@ const injectedRtkApi = api
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
             pagesize: queryArg?.pagesize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             orgId: queryArg?.orgId,
             userId: queryArg?.userId,
           },
@@ -2659,6 +3104,41 @@ const injectedRtkApi = api
         }),
         providesTags: ["Run_Record_runs"],
       }),
+      getRunSummary: build.query<GetRunSummaryApiResponse, GetRunSummaryApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/runs/summary`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            profile: queryArg?.profile,
+            platform: queryArg?.platform,
+            status: queryArg?.status,
+            kind: queryArg?.kind,
+            command: queryArg?.command,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            scope: queryArg?.scope,
+            groupBy: queryArg?.groupBy,
+          },
+        }),
+        providesTags: ["Run_Record_runs"],
+      }),
+      listRunKinds: build.query<ListRunKindsApiResponse, ListRunKindsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/run-kinds`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            kind: queryArg?.kind,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            scope: queryArg?.scope,
+          },
+        }),
+        providesTags: ["Run_Record_runs"],
+      }),
       listSchedules: build.query<ListSchedulesApiResponse, ListSchedulesApiArg>({
         query: (queryArg) => ({
           url: `/api/schedules`,
@@ -2668,6 +3148,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             workspaceId: queryArg?.workspaceId,
@@ -2679,6 +3161,18 @@ const injectedRtkApi = api
       createSchedule: build.mutation<CreateScheduleApiResponse, CreateScheduleApiArg>({
         query: (queryArg) => ({
           url: `/api/schedules`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "Idempotency-Key": queryArg["Idempotency-Key"],
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Schedule_schedules"],
+      }),
+      createScheduleClaim: build.mutation<CreateScheduleClaimApiResponse, CreateScheduleClaimApiArg>({
+        query: (queryArg) => ({
+          url: `/api/schedules/claims`,
           method: "POST",
           body: queryArg.body,
           headers: {
@@ -3197,10 +3691,16 @@ const injectedRtkApi = api
     overrideExisting: false,
   });
 export { injectedRtkApi as cloudApi };
-export type SubmitFailureDiagnosticApiResponse = /** status 201 Failure diagnostic stored */ {
-  /** The stored diagnostic's id: the client's own when it sent one, otherwise generated by the server. Send it as AnonymousSupportRequest.diagnosticId to link a human report to this diagnostic. */
-  diagnosticId: string;
-};
+export type SubmitFailureDiagnosticApiResponse =
+  /** status 200 A report with this diagnosticId already existed; it kept the larger count and the later occurredAt, and nothing else changed. */
+    | {
+        /** The stored diagnostic's id, the one the client sent. */
+        diagnosticId: string;
+      }
+    | /** status 201 Failure diagnostic stored */ {
+        /** The stored diagnostic's id: the client's own when it sent one, otherwise generated by the server. Send it as AnonymousSupportRequest.diagnosticId to link a human report to this diagnostic. */
+        diagnosticId: string;
+      };
 export type SubmitFailureDiagnosticApiArg = {
   body: {
     /** Id generated by the client for this report. A human support request links back to it through AnonymousSupportRequest.diagnosticId. */
@@ -3230,8 +3730,8 @@ export type SubmitFailureDiagnosticApiArg = {
       arch: string;
     };
     failure: {
-      /** Where the failure first became visible to the person. */
-      surface: "tray" | "popover" | "console" | "service";
+      /** Where the failure first became visible to the person. `extension` is the Chrome extension and `cli` is a terminal command. Cloud must accept a surface before any app sends it; an older Cloud answers 400 to one it does not know. */
+      surface: "tray" | "popover" | "console" | "service" | "extension" | "cli";
       /** Stable machine-readable name for the cause. Deliberately a patterned string, not a closed enum: new failure causes are named by the client over time, and a closed enum would make the server reject reports carrying a cause it does not know yet. Consumers must treat an unknown cause as opaque, never as an error. Known causes today are the desktop engine's StoreUnavailable.cause names: unavailable, not_configured, incomplete, bad_setting, config_unreadable, tunnel_refused, tunnel_silent, tunnel_off, not_postgres, auth_rejected, host_not_permitted, database_missing, timeout, version_unreadable, ledger_unreadable, schema_behind, schema_ahead, schema_edited, no_organization, unknown_organization, plus other named causes as clients add them. */
       cause: string;
       /** Machine-readable code for the failure, when the failure carries one beyond its cause (for example an exit or provider code). Kept a string so numeric and symbolic codes both fit; empty when the failure carries no code. */
@@ -3240,6 +3740,23 @@ export type SubmitFailureDiagnosticApiArg = {
       message: string;
       /** How many scheduled ticks the failure skipped, when the failure interrupted scheduled work. */
       ticksSkipped: number;
+      /** Optional, closed description of where the failure happened. Every field is optional and none is free text: each is an enum, a pattern or a range. The patterns check spelling and length, not where a value came from, so a client must build command and platform from its own fixed lists and never from user input. A client sends only the fields that apply to the failure. It is advisory: the server stores it as sent and does not check it against the surface, so a pair that does not fit (for example surface cli with an extensionVersion) is kept, and counted for the product management report instead of rejected. */
+      context?: {
+        /** Short lowercase name of the command or operation that failed, for example `publish` or `diagnostics`. A client takes it from its own list of commands, never from its arguments. */
+        command?: string;
+        /** Short lowercase name of the social platform the failure concerned, for example `linkedin`. A client takes it from its own list of platforms, never from an account. */
+        platform?: string;
+        /** How the browser was driven: the Chrome extension or the DevTools protocol. */
+        driver?: "extension" | "cdp";
+        /** Whether the work went through a platform API or through the browser. */
+        route?: "api" | "browser";
+        /** Exit code of the command, when the failure ended one. */
+        exitCode?: number;
+        /** Chrome extension version, dotted numbers only, for example 1.4.2. */
+        extensionVersion?: string;
+        /** Chrome major version, for example 131. */
+        browserMajor?: number;
+      };
     };
     compat: {
       /** Schema version the client requires the server to speak for this report to be understood. */
@@ -3247,7 +3764,7 @@ export type SubmitFailureDiagnosticApiArg = {
       /** Version of the client-server contract this report was built against. Kept a string so dotted versions and plain numbers both fit. */
       contractVersion: string;
     };
-    /** Optional per-install id, present only when the person has not opted out of failure reports. A random uuid4 minted once per install (the client's installationId, written beside cloud.yaml and reused), never a hardware id. Omitted entirely when opted out. */
+    /** Optional id for failure reports only: a random uuid4 the client mints for failure reports alone and keeps on its own. It is never the client's installationId, an account id or a hardware id. Omitted entirely when the person has opted out of failure reports. */
     installId?: string;
   };
 };
@@ -3295,7 +3812,10 @@ export type GetFeaturesApiResponse = /** status 200 Features response */ {
     | "BlowhornPlatformBlog"
     | "SchedulesPerDay"
     | "ContentItemsPerDay"
-    | "PendingMediaUploadsPerMember";
+    | "PendingMediaUploadsPerMember"
+    | "BlowhornAnalyticsHistoryDays"
+    | "BlowhornAnalyticsReports"
+    | "BlowhornAnalyticsRollup";
   /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
   quantity: number;
   /** Timestamp when the resource was created. */
@@ -3353,7 +3873,10 @@ export type GetFeaturesByOrganizationApiResponse = /** status 200 Features respo
     | "BlowhornPlatformBlog"
     | "SchedulesPerDay"
     | "ContentItemsPerDay"
-    | "PendingMediaUploadsPerMember";
+    | "PendingMediaUploadsPerMember"
+    | "BlowhornAnalyticsHistoryDays"
+    | "BlowhornAnalyticsReports"
+    | "BlowhornAnalyticsRollup";
   /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
   quantity: number;
   /** Timestamp when the resource was created. */
@@ -3389,16 +3912,16 @@ export type GetOrganizationSmtpEnvironmentApiResponse =
     updatedAt?: string;
     /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
     deletedAt?: string | null;
-    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
     
-    Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
+    Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
     
-    At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+    At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
     
-    Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+    Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
     
     The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-    purpose?: "user" | "administrative";
+    purpose?: "user" | "administrative" | "model-provider";
   };
 export type GetOrganizationSmtpEnvironmentApiArg = {
   /** Organization ID */
@@ -4040,6 +4563,61 @@ export type SendTestEmailApiArg = {
     subject?: string;
   };
 };
+export type SubmitLinkClickCountsApiResponse = /** status 202 Link click counts accepted */ {
+  /** How many counts were added: always the number of counts in the batch, because a batch is added whole or not at all (any answer other than 202 adds nothing). Counts are added to the stored total for their day, link, surface and install; a resent count is not deduplicated, so a client discards a batch once it is accepted. */
+  accepted: number;
+};
+export type SubmitLinkClickCountsApiArg = {
+  body: {
+    /** Random per-install id: a uuid4 minted once per install and reused, never derived from hardware, an account or a name. It lets the server count how many computers clicked a link, not who they are. It is not an account id and Cloud never joins it to one. */
+    installId: string;
+    /** The client build that produced this batch. */
+    client: {
+      /** The client that produced this batch. */
+      kind: "blowhorn-desktop";
+      /** Client version, for example the app release version. */
+      version: string;
+      /** Release channel the client build belongs to. Kept a free string rather than an enum: channel names are release-process values, and a new channel must not make older clients' batches undecodable. */
+      channel: string;
+    };
+    /** The counts in this batch. A client sends at most one count per day, link and surface. */
+    counts: {
+      /** The calendar day of the clicks, as `YYYY-MM-DD` in the client's local time zone. A date and not a time, so a count does not say when in the day anyone clicked. */
+      day: string;
+      /** Coarse id of the link: `docs:<key>` for a link the client's documentation table names, otherwise `host:<hostname>`. The pattern has no room for a path, a query string, a fragment, a port or a user name (after `host:` only letters, digits, `.` and `-`; after `docs:` only those and `_`), because those can name an account. */
+      linkId: string;
+      /** Where in the client the click came from, for example `popover-link`, `console-link` or `console-tip`. Deliberately a patterned string, not a closed enum: a client names a new surface over time, and a closed enum would make the server reject a whole batch that carries one it does not know yet. Consumers treat an unknown surface as opaque, never as an error. */
+      surface: string;
+      /** How many clicks the client counted for this day, link and surface. A day with no clicks is not sent. */
+      count: number;
+    }[];
+  };
+};
+export type GetLinkClickTotalsApiResponse = /** status 200 Link click totals for the range */ {
+  /** The first UTC day the totals cover, inclusive, as resolved by the server. */
+  from: string;
+  /** The last UTC day the totals cover, inclusive, as resolved by the server. */
+  to: string;
+  /** Total clicks over the range, across every link and surface. */
+  clicks: number;
+  /** Distinct installs that clicked anything in the range, that is COUNT(DISTINCT install_id) over all links. Not the sum of the per-link `computers` figures, which would count an install once per link it opened. */
+  computers: number;
+  /** One entry per link with at least one click in the range. */
+  links: {
+    /** Coarse id of the link, as in LinkClickCount.linkId. */
+    linkId: string;
+    /** Clicks on this link over the range, across surfaces. */
+    clicks: number;
+    /** Distinct installs that clicked this link in the range. */
+    computers: number;
+  }[];
+};
+export type GetLinkClickTotalsApiArg = {
+  /** First UTC day of the range, `YYYY-MM-DD`, inclusive. When absent the range starts at the earliest stored day. A `from` later than `to` is a 400. */
+  from?: string;
+  /** Last UTC day of the range, `YYYY-MM-DD`, inclusive. When absent the range ends at today (UTC). */
+  to?: string;
+};
 export type DeleteBadgeByIdApiResponse = unknown;
 export type DeleteBadgeByIdApiArg = {
   /** Badge ID */
@@ -4156,9 +4734,9 @@ export type GetUserCredentialsApiResponse = /** status 200 Credentials response 
     userId: string;
     /** UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for. */
     orgOwner?: string;
-    /** Credential type (e.g. token, basic, AWS). */
+    /** Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
     type: string;
-    /** Key-value pairs containing the sensitive credential data. */
+    /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
     secret?: object;
     /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
     fingerprint?: string;
@@ -4199,9 +4777,9 @@ export type SaveUserCredentialApiResponse = /** status 201 Credential saved */ {
   userId: string;
   /** UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for. */
   orgOwner?: string;
-  /** Credential type (e.g. token, basic, AWS). */
+  /** Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
   type: string;
-  /** Key-value pairs containing the sensitive credential data. */
+  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
   secret?: object;
   /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
   fingerprint?: string;
@@ -4239,9 +4817,9 @@ export type UpdateUserCredentialApiResponse = /** status 200 Credential updated 
   userId: string;
   /** UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for. */
   orgOwner?: string;
-  /** Credential type (e.g. token, basic, AWS). */
+  /** Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
   type: string;
-  /** Key-value pairs containing the sensitive credential data. */
+  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
   secret?: object;
   /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
   fingerprint?: string;
@@ -4284,9 +4862,9 @@ export type GetCredentialByIdApiResponse = /** status 200 Credential response */
   userId: string;
   /** UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for. */
   orgOwner?: string;
-  /** Credential type (e.g. token, basic, AWS). */
+  /** Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
   type: string;
-  /** Key-value pairs containing the sensitive credential data. */
+  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
   secret?: object;
   /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
   fingerprint?: string;
@@ -4310,9 +4888,9 @@ export type TransferCredentialOwnershipApiResponse = /** status 200 Credential o
   userId: string;
   /** UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for. */
   orgOwner?: string;
-  /** Credential type (e.g. token, basic, AWS). */
+  /** Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
   type: string;
-  /** Key-value pairs containing the sensitive credential data. */
+  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
   secret?: object;
   /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
   fingerprint?: string;
@@ -4927,16 +5505,16 @@ export type GetMeshModelModelsApiResponse = /** status 200 Model and capabilitie
         updatedAt?: string;
         /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
         deletedAt?: string | null;
-        /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+        /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
                 
-                Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
+                Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
                 
-                At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+                At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
                 
-                Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+                Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
                 
                 The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-        purpose?: "user" | "administrative";
+        purpose?: "user" | "administrative" | "model-provider";
       }[];
       /** Specifies the version of the schema used for the definition. */
       schemaVersion: string;
@@ -8505,6 +9083,8 @@ export type GetUsersForOrgApiResponse = /** status 200 Paginated list of organiz
       totalCount?: number | null;
     };
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetUsersForOrgApiArg = {
   /** Organization ID */
@@ -8513,6 +9093,10 @@ export type GetUsersForOrgApiArg = {
   page?: number;
   /** Get responses by page size */
   pageSize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -11758,6 +12342,191 @@ export type ResendAccountSignupCodeApiArg = {
     codeVerifier: string;
   };
 };
+export type ListActivitiesApiResponse = /** status 200 A page of activities */ {
+  /** The rows on this page, in the order the operation states. */
+  activities: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
+    platformRef: string;
+    /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
+    kind: "post" | "video" | "submission" | "comment" | "release";
+    /** When the activity was published; null when the source does not say. */
+    publishedAt?: string | null;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    contentItemId?: string;
+    /** The post's title or opening text, for display; omitted when unknown. */
+    title?: string;
+    /** Address of the post, for display; omitted when unknown. */
+    link?: string;
+    /** The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
+    postType?: string | null;
+    /** Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept. */
+    postedBy?: string | null;
+    /** The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept. */
+    audience?: string | null;
+    /** The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept. */
+    contentType?: string | null;
+    /** The content row the activity matched; null until a match is recorded, then the last matched row is kept. */
+    contentRow?: number | null;
+    /** The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept. */
+    contentProfile?: string | null;
+    /** The export file the activity was read from; empty when it did not come from a file export. */
+    sourceFile?: string;
+    /** Each figure's value in the newest reading that carries it; empty before the first reading. */
+    latestValues: {
+      [key: string]: number;
+    };
+    /** Day of the newest reading; null before the first reading. */
+    latestReadingDate?: string | null;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
+  historyWindow: {
+    /** The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited. */
+    days: number;
+    /** The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned. */
+    earliestShown: string;
+    /** The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window. */
+    earliestKept: string | null;
+    /** True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+    narrowed: boolean;
+    /** The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one. */
+    followersAtStart: number | null;
+  };
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListActivitiesApiArg = {
+  /** Only rows of these subjects (repeatable). */
+  subjectId?: string[];
+  /** Only rows of subjects on this platform. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only activities of this kind. */
+  kind?: "post" | "video" | "submission" | "comment" | "release";
+  /** Only activities this content item posted. */
+  contentItemId?: string;
+  /** Only the activity with this identifier on its platform. */
+  platformRef?: string;
+  /** Only rows published on or after this day (inclusive); a day is a UTC calendar day. */
+  since?: string;
+  /** Only rows published on or before this day (inclusive); a day is a UTC calendar day. */
+  until?: string;
+  /** Order by this figure of `latestValues` (a catalog key) instead of by `publishedAt`. Requires `since`. A ranked read is not a snapshot: a row whose figure changes between two pages can be skipped or read twice. */
+  rankBy?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpsertActivitiesApiResponse = /** status 200 The stored activities */ {
+  /** The rows. */
+  activities: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
+    platformRef: string;
+    /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
+    kind: "post" | "video" | "submission" | "comment" | "release";
+    /** When the activity was published; null when the source does not say. */
+    publishedAt?: string | null;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    contentItemId?: string;
+    /** The post's title or opening text, for display; omitted when unknown. */
+    title?: string;
+    /** Address of the post, for display; omitted when unknown. */
+    link?: string;
+    /** The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
+    postType?: string | null;
+    /** Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept. */
+    postedBy?: string | null;
+    /** The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept. */
+    audience?: string | null;
+    /** The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept. */
+    contentType?: string | null;
+    /** The content row the activity matched; null until a match is recorded, then the last matched row is kept. */
+    contentRow?: number | null;
+    /** The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept. */
+    contentProfile?: string | null;
+    /** The export file the activity was read from; empty when it did not come from a file export. */
+    sourceFile?: string;
+    /** Each figure's value in the newest reading that carries it; empty before the first reading. */
+    latestValues: {
+      [key: string]: number;
+    };
+    /** Day of the newest reading; null before the first reading. */
+    latestReadingDate?: string | null;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+};
+export type UpsertActivitiesApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The rows. */
+    activities: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      subjectId: string;
+      /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
+      platformRef: string;
+      /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
+      kind: "post" | "video" | "submission" | "comment" | "release";
+      /** When the activity was published; null when the source does not say. */
+      publishedAt?: string | null;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      contentItemId?: string;
+      /** The post's title or opening text, for display; omitted when unknown. */
+      title?: string;
+      /** Address of the post, for display; omitted when unknown. */
+      link?: string;
+      /** The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value. */
+      postType?: string | null;
+      /** Who posted the activity, as the platform or export names them; omitted or null keeps the stored value. */
+      postedBy?: string | null;
+      /** The audience the activity was shown to, as named by the platform or export; omitted or null keeps the stored value. */
+      audience?: string | null;
+      /** The content type of the activity as named by the platform or export; omitted or null keeps the stored value. */
+      contentType?: string | null;
+      /** The content row the activity matched; omitted or null keeps the stored value. */
+      contentRow?: number | null;
+      /** The profile whose promotion link matched, for an activity shared by several profiles; omitted or null keeps the stored value. */
+      contentProfile?: string | null;
+      /** The export file the activity was read from; empty when it did not come from a file export. */
+      sourceFile?: string;
+    }[];
+  };
+};
 export type ListActivityMetricsApiResponse = /** status 200 A page of per-post reception readings */ {
   /** The rows on this page, in the order the operation states. */
   activityMetrics: {
@@ -11838,6 +12607,114 @@ export type ListActivityMetricsApiArg = {
   limit?: number;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
+};
+export type ListActivityReadingsApiResponse = /** status 200 A page of readings */ {
+  /** The rows on this page, in the order the operation states. */
+  activityReadings: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    activityId: string;
+    /** The day the figures were true as of. */
+    readingDate: string;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** How the figures were obtained. */
+    source: "export" | "api" | "page";
+    /** Where the collector ran. */
+    collector?: "service" | "desktop";
+    /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+    readAt: string;
+    /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+    runId?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
+  historyWindow: {
+    /** The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited. */
+    days: number;
+    /** The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned. */
+    earliestShown: string;
+    /** The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window. */
+    earliestKept: string | null;
+    /** True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+    narrowed: boolean;
+    /** The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one. */
+    followersAtStart: number | null;
+  };
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListActivityReadingsApiArg = {
+  /** The activity whose readings to return. */
+  activityId: string;
+  /** Only rows on or after this day (inclusive). */
+  since?: string;
+  /** Only rows on or before this day (inclusive). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpsertActivityReadingsApiResponse = /** status 200 The stored readings */ {
+  /** The rows. */
+  activityReadings: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    activityId: string;
+    /** The day the figures were true as of. */
+    readingDate: string;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** How the figures were obtained. */
+    source: "export" | "api" | "page";
+    /** Where the collector ran. */
+    collector?: "service" | "desktop";
+    /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+    readAt: string;
+    /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+    runId?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+};
+export type UpsertActivityReadingsApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The rows. */
+    activityReadings: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      activityId: string;
+      /** The day the figures were true as of. */
+      readingDate: string;
+      /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+      values: {
+        [key: string]: number;
+      };
+      /** How the figures were obtained. */
+      source: "export" | "api" | "page";
+      /** Where the collector ran. */
+      collector?: "service" | "desktop";
+      /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+      readAt: string;
+      /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+      runId?: string;
+    }[];
+  };
 };
 export type GetActivityResultApiResponse = /** status 200 The result of the content item */ {
   /** Identifier of the activity the result describes (for a content item, its row number as a string). */
@@ -12085,6 +12962,12 @@ export type GetActivityResultApiArg = {
   profile?: string;
   /** Only the entry on this platform (for example `linkedin`). */
   platform?: string;
+  /** Most entries to answer, 1 to 500: the first that many in the order entries are always answered. Omitted, every entry is answered, as before this parameter existed. A result with exactly `limit` entries may have been cut. */
+  limit?: number;
+  /** Only run records whose `ts` is at or after this time (RFC 3339), and readings on or after its UTC day, join. Omitted, the join's own windows alone apply, as before this parameter existed. */
+  since?: string;
+  /** Only run records whose `ts` is at or before this time (RFC 3339), and readings on or before its UTC day, join. Omitted, the join's own windows alone apply, as before this parameter existed. A `since` after it answers 400. */
+  until?: string;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
@@ -12129,6 +13012,208 @@ export type ListFollowerHistoryApiArg = {
   /** Only readings taken on or after this day (an ISO calendar date). */
   since?: string;
   /** Only readings taken on or before this day (an ISO calendar date). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type ListAnalyticsTakeOutApiResponse = /** status 200 A page of one table's rows */ {
+  /** The table the rows are from, as asked. */
+  table: "metricSubjects" | "metricDaily" | "activities" | "activityReadings" | "metricRollups";
+  /** The rows when `table` is `metricSubjects`. */
+  metricSubjects?: {
+    /** Server-generated subject ID. */
+    id: string;
+    /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+    organizationId: string;
+    /** The platform the subject is on. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
+    /** Whether the subject is a page or a person's profile. */
+    kind: "page" | "profile";
+    /** The platform's stable identifier of the subject (a page URN, a channel ID, a DID, a handle). Where only a name is known, as for readings taken from an export, that name. */
+    externalRef: string;
+    /** The organization's posting profile this subject is measured for (`profiles.id`); omitted when none. */
+    profileId?: string;
+    /** Name shown for the subject. */
+    displayName: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** The rows when `table` is `metricDaily`. */
+  metricDaily?: {
+    /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+    organizationId: string;
+    /** The measured subject (`metric_subjects.id`). */
+    subjectId: string;
+    /** The platform's reporting day the figures are of. */
+    day: string;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** How the figures were obtained. */
+    source: "export" | "api" | "page";
+    /** Where the collector ran. */
+    collector?: "service" | "desktop";
+    /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+    readAt: string;
+    /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+    runId?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+    /** The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent. */
+    topLists?: {
+      [key: string]: {
+        /** The first day the list covers. */
+        windowStart: string;
+        /** The last day the list covers. */
+        windowEnd: string;
+        /** The ranked entries, the largest `count` first; at most 10. */
+        entries: {
+          /** What is ranked, as the platform names it, such as a site or a path. */
+          name: string;
+          /** The entry's total over the window. */
+          count: number;
+          /** The entry's distinct count over the window, omitted when the platform reports none. */
+          uniqueCount?: number;
+        }[];
+      };
+    };
+  }[];
+  /** The rows when `table` is `activities`. */
+  activities?: {
+    /** Server-generated activity ID. */
+    id: string;
+    /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+    organizationId: string;
+    /** The measured subject (`metric_subjects.id`). */
+    subjectId: string;
+    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
+    platformRef: string;
+    /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
+    kind: "post" | "video" | "submission" | "comment" | "release";
+    /** When the activity was published; null when the source does not say. */
+    publishedAt?: string | null;
+    /** The organization's content item that posted it (`content_items.id`); omitted for an activity made outside the queue. */
+    contentItemId?: string;
+    /** The post's title or opening text, for display; omitted when unknown. */
+    title?: string;
+    /** Address of the post, for display; omitted when unknown. */
+    link?: string;
+    /** The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
+    postType?: string | null;
+    /** Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept. */
+    postedBy?: string | null;
+    /** The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept. */
+    audience?: string | null;
+    /** The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept. */
+    contentType?: string | null;
+    /** The content row the activity matched; null until a match is recorded, then the last matched row is kept. */
+    contentRow?: number | null;
+    /** The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept. */
+    contentProfile?: string | null;
+    /** The export file the activity was read from; empty when it did not come from a file export. */
+    sourceFile?: string;
+    /** Each figure's value in the newest reading that carries it; empty before the first reading. */
+    latestValues: {
+      [key: string]: number;
+    };
+    /** Day of the newest reading; null before the first reading. */
+    latestReadingDate?: string | null;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** The rows when `table` is `activityReadings`. */
+  activityReadings?: {
+    /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+    organizationId: string;
+    /** The activity read (`activities.id`). */
+    activityId: string;
+    /** The day the figures were true as of. */
+    readingDate: string;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** How the figures were obtained. */
+    source: "export" | "api" | "page";
+    /** Where the collector ran. */
+    collector?: "service" | "desktop";
+    /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+    readAt: string;
+    /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+    runId?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** The rows when `table` is `metricRollups`, every revision. */
+  metricRollups?: {
+    /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+    organizationId: string;
+    /** The measured subject (`metric_subjects.id`). */
+    subjectId: string;
+    /** Length of the period. A week starts on Monday; quarters and years are calendar. `window` is a span of `windowDays` days that the platform reported. */
+    grain: "week" | "month" | "quarter" | "year" | "window";
+    /** First day of the period. */
+    periodStart: string;
+    /** Whether the figures were computed from the daily rows or reported by the platform. */
+    origin: "computed" | "reported";
+    /** Days in the reported window; 0 unless `grain` is `window`. */
+    windowDays: number;
+    /** Revision of the row for its period, from 1. */
+    revision: number;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** Days of the period with collected figures. */
+    daysCovered: number;
+    /** Days the period has. */
+    daysExpected: number;
+    /** When the period was closed; null while it can still change. */
+    closedAt?: string | null;
+    /** Version of the arithmetic that computed the row; omitted on a reported row. */
+    kernelVersion?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListAnalyticsTakeOutApiArg = {
+  /** The history table to take out. */
+  table: "metricSubjects" | "metricDaily" | "activities" | "activityReadings" | "metricRollups";
+  /** Only rows on or after this day (inclusive), by the table's dated column. */
+  since?: string;
+  /** Only rows on or before this day (inclusive), by the table's dated column. */
   until?: string;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
@@ -13554,16 +14639,16 @@ export type GetConnectionsApiResponse = /** status 200 Paginated list of connect
       updatedAt?: string;
       /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
       deletedAt?: string | null;
-      /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+      /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
             
-            Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
+            Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
             
-            At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+            At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
             
-            Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+            Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
             
             The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-      purpose?: "user" | "administrative";
+      purpose?: "user" | "administrative" | "model-provider";
     }[];
     /** Specifies the version of the schema used for the definition. */
     schemaVersion: string;
@@ -13574,6 +14659,8 @@ export type GetConnectionsApiResponse = /** status 200 Paginated list of connect
   page: number;
   /** Number of elements per page */
   pageSize: number;
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
   /** Aggregate count of connections grouped by status */
   statusSummary?: {
     [key: string]: number;
@@ -13584,6 +14671,10 @@ export type GetConnectionsApiArg = {
   page?: number;
   /** Number of items per page */
   pageSize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Search term */
   search?: string;
   /** Sort order */
@@ -13877,16 +14968,16 @@ export type RegisterConnectionApiResponse = /** status 200 Existing desktop conn
         updatedAt?: string;
         /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
         deletedAt?: string | null;
-        /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+        /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
         
-        Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
+        Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
         
-        At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+        At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
         
-        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
         
         The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-        purpose?: "user" | "administrative";
+        purpose?: "user" | "administrative" | "model-provider";
       }[];
       /** Specifies the version of the schema used for the definition. */
       schemaVersion: string;
@@ -14155,16 +15246,16 @@ export type RegisterConnectionApiResponse = /** status 200 Existing desktop conn
         updatedAt?: string;
         /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
         deletedAt?: string | null;
-        /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+        /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
         
-        Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
+        Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
         
-        At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+        At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
         
-        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
         
         The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-        purpose?: "user" | "administrative";
+        purpose?: "user" | "administrative" | "model-provider";
       }[];
       /** Specifies the version of the schema used for the definition. */
       schemaVersion: string;
@@ -14619,16 +15710,16 @@ export type GetConnectionByIdApiResponse = /** status 200 Connection details */ 
     updatedAt?: string;
     /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
     deletedAt?: string | null;
-    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
         
-        Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
+        Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
         
-        At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+        At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
         
-        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
         
         The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-    purpose?: "user" | "administrative";
+    purpose?: "user" | "administrative" | "model-provider";
   }[];
   /** Specifies the version of the schema used for the definition. */
   schemaVersion: string;
@@ -14901,16 +15992,16 @@ export type UpdateConnectionApiResponse = /** status 200 Connection updated */ {
     updatedAt?: string;
     /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
     deletedAt?: string | null;
-    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
         
-        Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
+        Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
         
-        At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+        At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
         
-        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
         
         The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-    purpose?: "user" | "administrative";
+    purpose?: "user" | "administrative" | "model-provider";
   }[];
   /** Specifies the version of the schema used for the definition. */
   schemaVersion: string;
@@ -15768,16 +16859,16 @@ export type RecordConnectionHeartbeatApiResponse = /** status 200 Connection aft
     updatedAt?: string;
     /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
     deletedAt?: string | null;
-    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
         
-        Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
+        Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
         
-        At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+        At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
         
-        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
         
         The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-    purpose?: "user" | "administrative";
+    purpose?: "user" | "administrative" | "model-provider";
   }[];
   /** Specifies the version of the schema used for the definition. */
   schemaVersion: string;
@@ -16367,6 +17458,306 @@ export type HandleGDriveCallbackApiArg = {
   /** Google's error query parameter (Google's parameter name) when authorization is not granted. After a valid state is redeemed this is reported as `gdriveError=authorization-failed`. */
   error?: string;
 };
+export type StartLinkedInAuthorizationApiResponse = unknown;
+export type StartLinkedInAuthorizationApiArg = {
+  /** Same-site path, with any query of its own, that the browser returns to with the outcome. When it is absent, or the server refuses it as unsafe (for example another site, a sign-in page or a static image), the browser returns to `/spaces/integrations`. */
+  returnTo?: string;
+};
+export type HandleLinkedInCallbackApiResponse = unknown;
+export type HandleLinkedInCallbackApiArg = {
+  /** The single-use state `startLinkedInAuthorization` issued. */
+  state: string;
+  /** LinkedIn's one-time authorization code. Absent when `error` is set. */
+  code?: string;
+  /** LinkedIn's error query parameter (LinkedIn's parameter name) when authorization is not granted, for example `user_cancelled_authorize`. After a valid state is redeemed this is reported as `linkedinError=authorization-failed`. */
+  error?: string;
+};
+export type DisconnectLinkedInApiResponse = /** status 200 The connection after it was disconnected. */ {
+  /** Connection ID */
+  id: string;
+  /** Connection Name */
+  name: string;
+  /** Human-readable description of the connection and its purpose. */
+  description?: string;
+  /** URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL). */
+  url?: string;
+  /** Associated Credential ID */
+  credentialId?: string;
+  /** Connection Type (platform, telemetry, collaboration) */
+  type: string;
+  /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
+  subType: string;
+  /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
+  kind: string;
+  /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
+  modelReference?: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** The unique name for the model within the scope of a registrant. */
+    name: string;
+    /** Version of the model definition. */
+    version: string;
+    /** Human-readable name for the model. */
+    displayName: string;
+    /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+    model: {
+      /** Version of the model as defined by the registrant. */
+      version: string;
+    };
+    registrant: {
+      /** Kind of the registrant. */
+      kind: string;
+    };
+  };
+  /** Additional connection metadata */
+  metadata?: object;
+  /** Schema for the credential Associated with the connection */
+  credentialSchema?: object;
+  /** Schema for the connection */
+  connectionSchema?: object;
+  /** Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
+  styles?: {
+    /** Primary color of the component used for UI representation. */
+    primaryColor: string;
+    /** Secondary color of the entity used for UI representation. */
+    secondaryColor?: string;
+    /** White SVG of the entity used for UI representation on dark background. */
+    svgWhite: string;
+    /** Colored SVG of the entity used for UI representation on light background. */
+    svgColor: string;
+    /** Complete SVG of the entity used for UI representation, often inclusive of background. */
+    svgComplete: string;
+    /** The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
+    color?: string;
+    /** The opacity of the label text, including its outline. */
+    textOpacity?: number;
+    /** A comma-separated list of font names to use on the label text. */
+    fontFamily?: string;
+    /** The size of the label text. */
+    fontSize?: string;
+    /** A CSS font style to be applied to the label text. */
+    fontStyle?: string;
+    /** A CSS font weight to be applied to the label text. */
+    fontWeight?: string;
+    /** A transformation to apply to the label text */
+    textTransform?: "none" | "uppercase" | "lowercase";
+    /** The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
+    opacity?: number;
+    /** An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
+    zIndex?: number;
+    /** The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
+    label?: string;
+    /** The animation to apply to the element. example ripple,bounce,etc */
+    animation?: object;
+    [key: string]: any;
+  } & {
+    /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
+    shape:
+      | "ellipse"
+      | "triangle"
+      | "round-triangle"
+      | "rectangle"
+      | "round-rectangle"
+      | "bottom-round-rectangle"
+      | "cut-rectangle"
+      | "barrel"
+      | "rhomboid"
+      | "diamond"
+      | "round-diamond"
+      | "pentagon"
+      | "round-pentagon"
+      | "hexagon"
+      | "round-hexagon"
+      | "concave-hexagon"
+      | "heptagon"
+      | "round-heptagon"
+      | "octagon"
+      | "round-octagon"
+      | "star"
+      | "tag"
+      | "round-tag"
+      | "vee"
+      | "polygon";
+    /** The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
+    position?: {
+      /** The x-coordinate of the node. */
+      x: number;
+      /** The y-coordinate of the node. */
+      y: number;
+    };
+    /** The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
+    bodyText?: string;
+    /** How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'. */
+    bodyTextWrap?: "none" | "wrap" | "ellipsis";
+    /** The maximum width for wrapping text in the node. */
+    bodyTextMaxWidth?: string;
+    /** The opacity of the node's body text, including its outline. */
+    bodyTextOpacity?: number;
+    /** The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
+    bodyTextBackgroundColor?: string;
+    /** The size of the node's body text. */
+    bodyTextFontSize?: number;
+    /** The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
+    bodyTextColor?: string;
+    /** A CSS font weight to be applied to the node's body text. */
+    bodyTextFontWeight?: string;
+    /** A CSS horizontal alignment to be applied to the node's body text. */
+    bodyTextHorizontalAlign?: string;
+    /** A CSS text decoration to be applied to the node's body text. */
+    bodyTextDecoration?: string;
+    /** A CSS vertical alignment to be applied to the node's body text. */
+    bodyTextVerticalAlign?: string;
+    /** The width of the node's body or the width of an edge's line. */
+    width?: number;
+    /** The height of the node's body */
+    height?: number;
+    /** The URL that points to the image to show in the node. */
+    backgroundImage?: string;
+    /** The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
+    backgroundColor?: string;
+    /** Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
+    backgroundBlacken?: number;
+    /** The opacity level of the node's background colour */
+    backgroundOpacity?: number;
+    /** The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+    backgroundPositionX?: string;
+    /** The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+    backgroundPositionY?: string;
+    /** The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+    backgroundOffsetX?: string;
+    /** The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+    backgroundOffsetY?: string;
+    /** How the background image is fit to the node. Can be 'none', 'contain', or 'cover'. */
+    backgroundFit?: "none" | "contain" | "cover";
+    /** How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'. */
+    backgroundClip?: "none" | "node" | "node-border";
+    /** How the background image's width is determined. Can be 'none', 'inner', or 'outer'. */
+    backgroundWidthRelativeTo?: "none" | "inner" | "outer";
+    /** How the background image's height is determined. Can be 'none', 'inner', or 'outer'. */
+    backgroundHeightRelativeTo?: "none" | "inner" | "outer";
+    /** The size of the node's border. */
+    borderWidth?: number;
+    /** The style of the node's border */
+    borderStyle?: "solid" | "dotted" | "dashed" | "double";
+    /** The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
+    borderColor?: string;
+    /** The opacity of the node's border */
+    borderOpacity?: number;
+    /** The amount of padding around all sides of the node. */
+    padding?: number;
+    /** The horizontal alignment of a node's label */
+    textHalign?: "left" | "center" | "right";
+    /** The vertical alignment of a node's label */
+    textValign?: "top" | "center" | "bottom";
+    /** Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset. */
+    ghost?: "yes" | "no";
+    /** The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+    activeBgColor?: string;
+    /** The opacity of the active background indicator. Selector needs to be *core*. */
+    activeBgOpacity?: string;
+    /** The opacity of the active background indicator. Selector needs to be *core*. */
+    activeBgSize?: string;
+    /** The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+    selectionBoxColor?: string;
+    /** The size of the border on the selection box. Selector needs to be *core* */
+    selectionBoxBorderWidth?: number;
+    /** The opacity of the selection box. Selector needs to be *core* */
+    selectionBoxOpacity?: number;
+    /** The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+    outsideTextureBgColor?: string;
+    /** The opacity of the area outside the viewport texture. Selector needs to be *core* */
+    outsideTextureBgOpacity?: number;
+    /** An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
+    shapePolygonPoints?: string;
+    /** The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+    menuBackgroundColor?: string;
+    /** The opacity of the background of the component menu. */
+    menuBackgroundOpacity?: number;
+    /** The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+    menuForgroundColor?: string;
+  };
+  /** Connection Status */
+  status:
+    | "discovered"
+    | "registered"
+    | "connected"
+    | "ignored"
+    | "maintenance"
+    | "disconnected"
+    | "deleted"
+    | "not found";
+  /** Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
+  transitionMap?: {
+    [key: string]: {
+      /** Connection Status Value */
+      nextState:
+        | "discovered"
+        | "registered"
+        | "connected"
+        | "ignored"
+        | "maintenance"
+        | "disconnected"
+        | "deleted"
+        | "not found";
+      /** Human-readable explanation of when or why this transition occurs. */
+      description?: string;
+    }[];
+  };
+  /** User ID who owns this connection */
+  owner?: string;
+  /** Timestamp when the connection was created. */
+  createdAt?: string;
+  /** Timestamp when the connection was last updated. */
+  updatedAt?: string;
+  /** Timestamp when the connection was soft-deleted, if applicable. */
+  deletedAt?: string | null;
+  /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
+   */
+  organizationId: string;
+  /** Associated environments for this connection */
+  environments?: {
+    /** ID */
+    id: string;
+    /** Specifies the version of the schema to which the environment conforms. */
+    schemaVersion: string;
+    /** Environment name */
+    name: string;
+    /** Environment description */
+    description: string;
+    /** Environment organization ID */
+    organizationId: string;
+    /** Environment owner */
+    owner?: string;
+    /** Timestamp when the environment was created. */
+    createdAt?: string;
+    /** Additional metadata associated with the environment. */
+    metadata?: object;
+    /** Timestamp when the environment was last updated. */
+    updatedAt?: string;
+    /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
+    deletedAt?: string | null;
+    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+        
+        Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
+        
+        At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+        
+        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
+        
+        The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
+    purpose?: "user" | "administrative" | "model-provider";
+  }[];
+  /** Specifies the version of the schema used for the definition. */
+  schemaVersion: string;
+};
+export type DisconnectLinkedInApiArg = {
+  /** Connection ID */
+  connectionId: string;
+  body?: {
+    /** The `metadata.credentialFingerprint` of the connection as the caller last read it. When supplied, the disconnect applies only while the stored credential's fingerprint still matches; a `connected` connection whose fingerprint differs is refused with a 409 and nothing changes. A connection that is already `disconnected` answers `200` whatever the value. Omit it to end whatever sign-in the connection holds. */
+    expectedFingerprint?: string;
+  };
+};
 export type ListContentItemsApiResponse = /** status 200 Content item page */ {
   /** Current page number of the result set. */
   page?: number;
@@ -16550,6 +17941,8 @@ export type ListContentItemsApiResponse = /** status 200 Content item page */ {
      */
     retractionReason?: string;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type ListContentItemsApiArg = {
   /** Get responses by page */
@@ -16560,6 +17953,10 @@ export type ListContentItemsApiArg = {
     canonical `pageSize` wins when both are present.
      */
   pagesize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -21823,16 +23220,16 @@ export type CreateEnvironmentApiResponse = /** status 201 Created environment */
   updatedAt?: string;
   /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
   deletedAt?: string | null;
-  /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+  /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
     
-    Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
+    Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
     
-    At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+    At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
     
-    Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+    Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
     
     The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-  purpose?: "user" | "administrative";
+  purpose?: "user" | "administrative" | "model-provider";
 };
 export type CreateEnvironmentApiArg = {
   /** Body for creating environment */
@@ -21880,16 +23277,16 @@ export type GetEnvironmentsApiResponse = /** status 200 Environments */ {
     updatedAt?: string;
     /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
     deletedAt?: string | null;
-    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
         
-        Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
+        Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
         
-        At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+        At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
         
-        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
         
         The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-    purpose?: "user" | "administrative";
+    purpose?: "user" | "administrative" | "model-provider";
   }[];
 };
 export type GetEnvironmentsApiArg = {
@@ -21905,8 +23302,8 @@ export type GetEnvironmentsApiArg = {
   pagesize?: number;
   /** User's organization ID */
   orgId: string;
-  /** Return only environments with this purpose; absent returns every purpose the caller may see. The filter only narrows the environments the caller can already list and grants no visibility - a caller who cannot see administrative environments receives an empty page for purpose=administrative. */
-  purpose?: "user" | "administrative";
+  /** Return only environments with this purpose; absent returns every purpose the caller may see. The filter only narrows the environments the caller can already list and grants no visibility - a caller who cannot see environments with a privileged purpose receives an empty page for purpose=administrative or purpose=model-provider. */
+  purpose?: "user" | "administrative" | "model-provider";
 };
 export type GetEnvironmentByIdApiResponse = /** status 200 Environment page */ {
   /** Zero-based page index returned in this response. */
@@ -21937,16 +23334,16 @@ export type GetEnvironmentByIdApiResponse = /** status 200 Environment page */ {
     updatedAt?: string;
     /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
     deletedAt?: string | null;
-    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
         
-        Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
+        Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
         
-        At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+        At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
         
-        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
         
         The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-    purpose?: "user" | "administrative";
+    purpose?: "user" | "administrative" | "model-provider";
   }[];
 };
 export type GetEnvironmentByIdApiArg = {
@@ -21984,16 +23381,16 @@ export type UpdateEnvironmentApiResponse = /** status 200 Environment page */ {
     updatedAt?: string;
     /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
     deletedAt?: string | null;
-    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
         
-        Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
+        Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
         
-        At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+        At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
         
-        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
         
         The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-    purpose?: "user" | "administrative";
+    purpose?: "user" | "administrative" | "model-provider";
   }[];
 };
 export type UpdateEnvironmentApiArg = {
@@ -22292,16 +23689,16 @@ export type GetEnvironmentConnectionsApiResponse = /** status 200 Environment co
       updatedAt?: string;
       /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
       deletedAt?: string | null;
-      /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+      /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
             
-            Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
+            Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
             
-            At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+            At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
             
-            Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+            Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
             
             The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-      purpose?: "user" | "administrative";
+      purpose?: "user" | "administrative" | "model-provider";
     }[];
     /** Specifies the version of the schema used for the definition. */
     schemaVersion: string;
@@ -22454,6 +23851,8 @@ export type GetEventsOfWorkspaceApiResponse = /** status 200 Workspace events */
     /** Timestamp when the event was soft-deleted; omitted when it was not (see Event.deletedAt). */
     deletedAt?: string | null;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetEventsOfWorkspaceApiArg = {
   /** Workspace ID */
@@ -22756,12 +24155,18 @@ export type GetEventsApiResponse = /** status 200 Events page */ {
     /** Timestamp when the event was soft-deleted; omitted when it was not (see Event.deletedAt). */
     deletedAt?: string | null;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetEventsApiArg = {
   /** Get responses by page */
   page?: number;
   /** Get responses by pagesize */
   pagesize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -23547,6 +24952,221 @@ export type GithubAppCallbackApiArg = {
   /** GitHub's setup action (GitHub's parameter name). */
   setupAction?: "install" | "update" | "request";
 };
+export type GetIdentityProvidersEnvironmentApiResponse =
+  /** status 200 The organization's identity-providers environment. */ {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** Name of the environment. */
+    name: string;
+    /** Description of the environment. */
+    description?: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    orgId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    createdByUserId?: string;
+    /** Time the environment was created. */
+    createdAt?: string;
+    /** Time the environment was last updated. */
+    updatedAt?: string;
+  };
+export type GetIdentityProvidersEnvironmentApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type CreateIdentityProvidersEnvironmentApiResponse =
+  /** status 200 The existing environment, when one has already been created. */
+    | {
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        id: string;
+        /** Name of the environment. */
+        name: string;
+        /** Description of the environment. */
+        description?: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        orgId: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        createdByUserId?: string;
+        /** Time the environment was created. */
+        createdAt?: string;
+        /** Time the environment was last updated. */
+        updatedAt?: string;
+      }
+    | /** status 201 The created environment. */ {
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        id: string;
+        /** Name of the environment. */
+        name: string;
+        /** Description of the environment. */
+        description?: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        orgId: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        createdByUserId?: string;
+        /** Time the environment was created. */
+        createdAt?: string;
+        /** Time the environment was last updated. */
+        updatedAt?: string;
+      };
+export type CreateIdentityProvidersEnvironmentApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type DeleteIdentityProvidersEnvironmentApiResponse = unknown;
+export type DeleteIdentityProvidersEnvironmentApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type ListIdentityProviderConnectionsApiResponse =
+  /** status 200 The organization's identity provider connections. */ {
+    /** The connections. */
+    connections: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      connectionId: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      orgId: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      environmentId: string;
+      /** Which identity provider the connection signs in with. */
+      provider: "github" | "google" | "oidc";
+      /** OAuth scopes requested at sign-in. */
+      scopes?: string[];
+      /** OAuth client ID issued by the identity provider. */
+      clientId: string;
+      /** Always the redaction sentinel `***`, never the stored secret. */
+      clientSecret: string;
+      /** OpenID Connect issuer URL. Present when `provider` is `oidc`. */
+      issuer?: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      createdByUserId?: string;
+      /** Time the connection was created. */
+      createdAt?: string;
+      /** Time the connection was last updated. */
+      updatedAt?: string;
+    }[];
+  };
+export type ListIdentityProviderConnectionsApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type CreateIdentityProviderConnectionApiResponse = /** status 201 The created connection. */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  connectionId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  orgId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  environmentId: string;
+  /** Which identity provider the connection signs in with. */
+  provider: "github" | "google" | "oidc";
+  /** OAuth scopes requested at sign-in. */
+  scopes?: string[];
+  /** OAuth client ID issued by the identity provider. */
+  clientId: string;
+  /** Always the redaction sentinel `***`, never the stored secret. */
+  clientSecret: string;
+  /** OpenID Connect issuer URL. Present when `provider` is `oidc`. */
+  issuer?: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  createdByUserId?: string;
+  /** Time the connection was created. */
+  createdAt?: string;
+  /** Time the connection was last updated. */
+  updatedAt?: string;
+};
+export type CreateIdentityProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  body: {
+    /** Kind of identity provider. */
+    provider: "github" | "google" | "oidc";
+    /** OAuth client ID issued by the identity provider. */
+    clientId: string;
+    /** OAuth client secret. Write-only: responses carry `***` instead. */
+    clientSecret: string;
+    /** OAuth scopes to request at sign-in. */
+    scopes?: string[];
+    /** OpenID Connect issuer URL. Required when `provider` is `oidc`; the schema does not enforce this. */
+    issuer?: string;
+  };
+};
+export type GetIdentityProviderConnectionApiResponse = /** status 200 The connection. */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  connectionId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  orgId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  environmentId: string;
+  /** Which identity provider the connection signs in with. */
+  provider: "github" | "google" | "oidc";
+  /** OAuth scopes requested at sign-in. */
+  scopes?: string[];
+  /** OAuth client ID issued by the identity provider. */
+  clientId: string;
+  /** Always the redaction sentinel `***`, never the stored secret. */
+  clientSecret: string;
+  /** OpenID Connect issuer URL. Present when `provider` is `oidc`. */
+  issuer?: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  createdByUserId?: string;
+  /** Time the connection was created. */
+  createdAt?: string;
+  /** Time the connection was last updated. */
+  updatedAt?: string;
+};
+export type GetIdentityProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  /** The identity provider the connection signs in with. An organization addresses a connection by its provider, not by `connectionId`. */
+  providerId: "github" | "google" | "oidc";
+};
+export type UpdateIdentityProviderConnectionApiResponse = /** status 200 The updated connection. */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  connectionId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  orgId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  environmentId: string;
+  /** Which identity provider the connection signs in with. */
+  provider: "github" | "google" | "oidc";
+  /** OAuth scopes requested at sign-in. */
+  scopes?: string[];
+  /** OAuth client ID issued by the identity provider. */
+  clientId: string;
+  /** Always the redaction sentinel `***`, never the stored secret. */
+  clientSecret: string;
+  /** OpenID Connect issuer URL. Present when `provider` is `oidc`. */
+  issuer?: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  createdByUserId?: string;
+  /** Time the connection was created. */
+  createdAt?: string;
+  /** Time the connection was last updated. */
+  updatedAt?: string;
+};
+export type UpdateIdentityProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  /** The identity provider the connection signs in with. An organization addresses a connection by its provider, not by `connectionId`. */
+  providerId: "github" | "google" | "oidc";
+  body: {
+    /** Kind of identity provider. */
+    provider: "github" | "google" | "oidc";
+    /** OAuth client ID issued by the identity provider. */
+    clientId: string;
+    /** OAuth client secret. Write-only: responses carry `***` instead. */
+    clientSecret: string;
+    /** OAuth scopes to request at sign-in. */
+    scopes?: string[];
+    /** OpenID Connect issuer URL. Required when `provider` is `oidc`; the schema does not enforce this. */
+    issuer?: string;
+  };
+};
+export type DeleteIdentityProviderConnectionApiResponse = unknown;
+export type DeleteIdentityProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  /** The identity provider the connection signs in with. An organization addresses a connection by its provider, not by `connectionId`. */
+  providerId: "github" | "google" | "oidc";
+};
 export type GetInvitationApiResponse = /** status 200 Invitation fetched */ {
   /** Unique identifier for the invitation, also used as the invitation code. */
   id: string;
@@ -24010,6 +25630,8 @@ export type ListLedgerEntriesApiResponse = /** status 200 Ledger entries page */
     /** Timestamp of last ledger entry modification; advances on every update. */
     updatedAt: string;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type ListLedgerEntriesApiArg = {
   /** Name of the ledger, for example `processed-profiles`. */
@@ -24018,6 +25640,10 @@ export type ListLedgerEntriesApiArg = {
   page?: number;
   /** Number of responses to return per page. Canonical camelCase pagination parameter; prefer this over the deprecated all-lowercase `pagesize`. */
   pageSize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -25013,6 +26639,1193 @@ export type DeleteMentionAliasApiArg = {
   /** Mention alias ID */
   mentionAliasId: string;
 };
+export type ListMetricDailyApiResponse = /** status 200 A page of daily rows */ {
+  /** The rows on this page, in the order the operation states. */
+  metricDaily: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** The platform's reporting day the figures are of. */
+    day: string;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** How the figures were obtained. */
+    source: "export" | "api" | "page";
+    /** Where the collector ran. */
+    collector?: "service" | "desktop";
+    /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+    readAt: string;
+    /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+    runId?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+    /** The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent. */
+    topLists?: {
+      [key: string]: {
+        /** The first day the list covers. */
+        windowStart: string;
+        /** The last day the list covers. */
+        windowEnd: string;
+        /** The ranked entries, the largest `count` first; at most 10. */
+        entries: {
+          /** What is ranked, as the platform names it, such as a site or a path. */
+          name: string;
+          /** The entry's total over the window. */
+          count: number;
+          /** The entry's distinct count over the window, omitted when the platform reports none. */
+          uniqueCount?: number;
+        }[];
+      };
+    };
+  }[];
+  /** What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
+  historyWindow: {
+    /** The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited. */
+    days: number;
+    /** The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned. */
+    earliestShown: string;
+    /** The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window. */
+    earliestKept: string | null;
+    /** True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+    narrowed: boolean;
+    /** The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one. */
+    followersAtStart: number | null;
+  };
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListMetricDailyApiArg = {
+  /** Only rows of these subjects (repeatable). */
+  subjectId?: string[];
+  /** Only rows of subjects on this platform. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only rows on or after this day (inclusive). */
+  since?: string;
+  /** Only rows on or before this day (inclusive). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpsertMetricDailyApiResponse = /** status 200 The stored rows */ {
+  /** The rows. */
+  metricDaily: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** The platform's reporting day the figures are of. */
+    day: string;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** How the figures were obtained. */
+    source: "export" | "api" | "page";
+    /** Where the collector ran. */
+    collector?: "service" | "desktop";
+    /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+    readAt: string;
+    /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+    runId?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+    /** The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent. */
+    topLists?: {
+      [key: string]: {
+        /** The first day the list covers. */
+        windowStart: string;
+        /** The last day the list covers. */
+        windowEnd: string;
+        /** The ranked entries, the largest `count` first; at most 10. */
+        entries: {
+          /** What is ranked, as the platform names it, such as a site or a path. */
+          name: string;
+          /** The entry's total over the window. */
+          count: number;
+          /** The entry's distinct count over the window, omitted when the platform reports none. */
+          uniqueCount?: number;
+        }[];
+      };
+    };
+  }[];
+};
+export type UpsertMetricDailyApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The rows. */
+    metricDaily: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      subjectId: string;
+      /** The platform's reporting day the figures are of. */
+      day: string;
+      /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+      values: {
+        [key: string]: number;
+      };
+      /** The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent. */
+      topLists?: {
+        [key: string]: {
+          /** The first day the list covers. */
+          windowStart: string;
+          /** The last day the list covers. */
+          windowEnd: string;
+          /** The ranked entries, the largest `count` first; at most 10. */
+          entries: {
+            /** What is ranked, as the platform names it, such as a site or a path. */
+            name: string;
+            /** The entry's total over the window. */
+            count: number;
+            /** The entry's distinct count over the window, omitted when the platform reports none. */
+            uniqueCount?: number;
+          }[];
+        };
+      };
+      /** How the figures were obtained. */
+      source: "export" | "api" | "page";
+      /** Where the collector ran. */
+      collector?: "service" | "desktop";
+      /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+      readAt: string;
+      /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+      runId?: string;
+    }[];
+  };
+};
+export type ListMetricDefinitionsApiResponse = /** status 200 A page of catalog rows */ {
+  /** The rows on this page, in the order the operation states. */
+  metricDefinitions: {
+    /** The platform that reports the figure. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
+    /** Whether a subject is a page (a page, channel, workspace or repository) or a person's profile. */
+    subjectKind: "page" | "profile";
+    /** `account` for a figure of the subject itself (`metric_daily`, `metric_rollups`), `activity` for a figure of one post (`activity_readings`). */
+    scope: "account" | "activity";
+    /** The figure's name in a `values` document. */
+    key: string;
+    /** How the figure combines. `flow` is a day's amount and adds across days; `stock` is a level at a moment and never adds across days; `cumulative` is a running total, where the latest reading wins; `window` covers a period as the platform measured it (a distinct count, a rate, a 30 day total) and never adds. */
+    kind: "flow" | "stock" | "cumulative" | "window";
+    /** Unit of the value. A `ratio` is a fraction (0.05 is 5%). */
+    unit: "count" | "ratio" | "minutes" | "seconds";
+    /** The platform's own name for the figure, for display. */
+    platformName: string;
+    /** What the figure counts. */
+    description: string;
+    /** What a figure's value is. Omitted means `number`, a figure kept in `values`; `topList` is a ranked list of a window, kept in `topLists`. */
+    shape?: "number" | "topList";
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListMetricDefinitionsApiArg = {
+  /** Only rows of subjects on this platform. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only figures of this kind of subject. */
+  subjectKind?: "page" | "profile";
+  /** Only account or only activity figures. */
+  scope?: "account" | "activity";
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type ListMetricRollupsApiResponse = /** status 200 A page of rollups */ {
+  /** The rows on this page, in the order the operation states. */
+  metricRollups: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** Length of the period. A week starts on Monday; quarters and years are calendar. `window` is a span of `windowDays` days that the platform reported. */
+    grain: "week" | "month" | "quarter" | "year" | "window";
+    /** First day of the period. */
+    periodStart: string;
+    /** Whether the figures were computed from the daily rows or reported by the platform. */
+    origin: "computed" | "reported";
+    /** Days in the reported window; 0 unless `grain` is `window`. */
+    windowDays: number;
+    /** Revision of the row for its period, from 1. */
+    revision: number;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** Days of the period with collected figures. */
+    daysCovered: number;
+    /** Days the period has. */
+    daysExpected: number;
+    /** When the period was closed; null while it can still change. */
+    closedAt?: string | null;
+    /** Version of the arithmetic that computed the row; omitted on a reported row. */
+    kernelVersion?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
+  historyWindow: {
+    /** The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited. */
+    days: number;
+    /** The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned. */
+    earliestShown: string;
+    /** The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window. */
+    earliestKept: string | null;
+    /** True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+    narrowed: boolean;
+    /** The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one. */
+    followersAtStart: number | null;
+  };
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListMetricRollupsApiArg = {
+  /** The length of period to return. */
+  grain: "week" | "month" | "quarter" | "year" | "window";
+  /** Only rows of these subjects (repeatable). */
+  subjectId?: string[];
+  /** Only rows of subjects on this platform. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only computed or only reported rows. */
+  origin?: "computed" | "reported";
+  /** Only rows on or after this day (inclusive). */
+  since?: string;
+  /** Only rows on or before this day (inclusive). */
+  until?: string;
+  /** Return every revision of each period, not only the latest. */
+  allRevisions?: boolean;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpsertMetricRollupsApiResponse = /** status 200 The stored rows */ {
+  /** The rows. */
+  metricRollups: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** Length of the period. A week starts on Monday; quarters and years are calendar. `window` is a span of `windowDays` days that the platform reported. */
+    grain: "week" | "month" | "quarter" | "year" | "window";
+    /** First day of the period. */
+    periodStart: string;
+    /** Whether the figures were computed from the daily rows or reported by the platform. */
+    origin: "computed" | "reported";
+    /** Days in the reported window; 0 unless `grain` is `window`. */
+    windowDays: number;
+    /** Revision of the row for its period, from 1. */
+    revision: number;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** Days of the period with collected figures. */
+    daysCovered: number;
+    /** Days the period has. */
+    daysExpected: number;
+    /** When the period was closed; null while it can still change. */
+    closedAt?: string | null;
+    /** Version of the arithmetic that computed the row; omitted on a reported row. */
+    kernelVersion?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+};
+export type UpsertMetricRollupsApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The rows. */
+    metricRollups: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      subjectId: string;
+      /** Length of the period. A week starts on Monday; quarters and years are calendar. `window` is a span of `windowDays` days that the platform reported. */
+      grain: "week" | "month" | "quarter" | "year" | "window";
+      /** First day of the period. */
+      periodStart: string;
+      /** Whether the figures were computed from the daily rows or reported by the platform. */
+      origin: "computed" | "reported";
+      /** Days in the reported window; 0 unless `grain` is `window`. */
+      windowDays: number;
+      /** Revision of the row for its period, from 1. */
+      revision: number;
+      /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+      values: {
+        [key: string]: number;
+      };
+      /** Days of the period with collected figures. */
+      daysCovered: number;
+      /** Days the period has. */
+      daysExpected: number;
+      /** When the period was closed; null while it can still change. */
+      closedAt?: string | null;
+      /** Version of the arithmetic that computed the row; omitted on a reported row. */
+      kernelVersion?: string;
+    }[];
+  };
+};
+export type ListMetricSubjectsApiResponse = /** status 200 A page of subjects */ {
+  /** The rows on this page, in the order the operation states. */
+  metricSubjects: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** The platform the subject is on. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
+    /** Whether the subject is a page or a person's profile. */
+    kind: "page" | "profile";
+    /** The platform's stable identifier of the subject (a page URN, a channel ID, a DID, a handle). Where only a name is known, as for readings taken from an export, that name. */
+    externalRef: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    profileId?: string;
+    /** Name shown for the subject. */
+    displayName: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListMetricSubjectsApiArg = {
+  /** Only rows of subjects on this platform. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only pages or only profiles. */
+  kind?: "page" | "profile";
+  /** Only subjects measured for this posting profile. */
+  profileId?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpsertMetricSubjectsApiResponse = /** status 200 The stored subjects */ {
+  /** The rows. */
+  metricSubjects: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** The platform the subject is on. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
+    /** Whether the subject is a page or a person's profile. */
+    kind: "page" | "profile";
+    /** The platform's stable identifier of the subject (a page URN, a channel ID, a DID, a handle). Where only a name is known, as for readings taken from an export, that name. */
+    externalRef: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    profileId?: string;
+    /** Name shown for the subject. */
+    displayName: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+};
+export type UpsertMetricSubjectsApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The rows. */
+    metricSubjects: {
+      /** The platform the subject is on. */
+      platform:
+        | "linkedin"
+        | "x"
+        | "reddit"
+        | "hn"
+        | "slack"
+        | "bluesky"
+        | "github"
+        | "blog"
+        | "youtube"
+        | "tiktok"
+        | "instagram"
+        | "facebook"
+        | "whatsapp"
+        | "layer5"
+        | "meshery";
+      /** Whether the subject is a page or a person's profile. */
+      kind: "page" | "profile";
+      /** The platform's stable identifier of the subject (a page URN, a channel ID, a DID, a handle). Where only a name is known, as for readings taken from an export, that name. */
+      externalRef: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      profileId?: string;
+      /** Name shown for the subject. */
+      displayName: string;
+    }[];
+  };
+};
+export type DeleteMetricSubjectApiResponse = unknown;
+export type DeleteMetricSubjectApiArg = {
+  /** Metric subject ID */
+  metricSubjectId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type ListMetricTotalsApiResponse = /** status 200 A page of period totals */ {
+  /** The rows on this page, oldest period first. */
+  metricTotals: {
+    /** Length of the period. A week starts on Monday; quarters and years are calendar. */
+    grain: "week" | "month" | "quarter" | "year";
+    /** First day of the period. */
+    periodStart: string;
+    /** Subjects that have a `computed` rollup for the period and so contributed to the row. */
+    subjects: number;
+    /** The figures that add, keyed by the catalog's `key`, each summed over the subjects that reported it. A figure no subject reported is absent, never zero. */
+    values: {
+      [key: string]: number;
+    };
+    /** Catalog keys of kind `window` that contributing rollups carry and the sum leaves out, because a distinct count, a rate or a platform-measured total is not the sum of its parts. Empty when none was left out. */
+    unaddable: string[];
+    /** Days with collected figures, summed over the contributing subjects. */
+    daysCovered: number;
+    /** Days the period has, summed over the contributing subjects; 0 when no subject contributed. */
+    daysExpected: number;
+    /** True when every contributing rollup revision is closed; false while any is open. A closed rollup can still receive a new revision, so a closed total can change. */
+    closed: boolean;
+  }[];
+  /** What the organization's plan let this read show; the answer carries no period starting before `historyWindow.earliestShown`. */
+  historyWindow: {
+    /** The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited. */
+    days: number;
+    /** The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned. */
+    earliestShown: string;
+    /** The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window. */
+    earliestKept: string | null;
+    /** True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+    narrowed: boolean;
+    /** The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one. */
+    followersAtStart: number | null;
+  };
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListMetricTotalsApiArg = {
+  /** The length of the periods to total. `window` is not a period that adds and is not offered. */
+  grain: "week" | "month" | "quarter" | "year";
+  /** Only these subjects are summed (repeatable); all of the organization's subjects when absent. */
+  subjectId?: string[];
+  /** Only subjects on this platform are summed. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only periods starting on or after this day (inclusive). */
+  since?: string;
+  /** Only periods starting on or before this day (inclusive). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type GetModelProviderEnvironmentApiResponse = /** status 200 The organization's model-provider environment. */ {
+  /** ID */
+  id: string;
+  /** Specifies the version of the schema to which the environment conforms. */
+  schemaVersion: string;
+  /** Environment name */
+  name: string;
+  /** Environment description */
+  description: string;
+  /** Environment organization ID */
+  organizationId: string;
+  /** Environment owner */
+  owner?: string;
+  /** Timestamp when the environment was created. */
+  createdAt?: string;
+  /** Additional metadata associated with the environment. */
+  metadata?: object;
+  /** Timestamp when the environment was last updated. */
+  updatedAt?: string;
+  /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
+  deletedAt?: string | null;
+  /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+    
+    Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
+    
+    At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+    
+    Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
+    
+    The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
+  purpose?: "user" | "administrative" | "model-provider";
+};
+export type GetModelProviderEnvironmentApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type CreateModelProviderEnvironmentApiResponse =
+  /** status 200 The existing environment, when one has already been created. */
+    | {
+        /** ID */
+        id: string;
+        /** Specifies the version of the schema to which the environment conforms. */
+        schemaVersion: string;
+        /** Environment name */
+        name: string;
+        /** Environment description */
+        description: string;
+        /** Environment organization ID */
+        organizationId: string;
+        /** Environment owner */
+        owner?: string;
+        /** Timestamp when the environment was created. */
+        createdAt?: string;
+        /** Additional metadata associated with the environment. */
+        metadata?: object;
+        /** Timestamp when the environment was last updated. */
+        updatedAt?: string;
+        /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
+        deletedAt?: string | null;
+        /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+    
+    Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
+    
+    At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+    
+    Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
+    
+    The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
+        purpose?: "user" | "administrative" | "model-provider";
+      }
+    | /** status 201 The created environment. */ {
+        /** ID */
+        id: string;
+        /** Specifies the version of the schema to which the environment conforms. */
+        schemaVersion: string;
+        /** Environment name */
+        name: string;
+        /** Environment description */
+        description: string;
+        /** Environment organization ID */
+        organizationId: string;
+        /** Environment owner */
+        owner?: string;
+        /** Timestamp when the environment was created. */
+        createdAt?: string;
+        /** Additional metadata associated with the environment. */
+        metadata?: object;
+        /** Timestamp when the environment was last updated. */
+        updatedAt?: string;
+        /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
+        deletedAt?: string | null;
+        /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+    
+    Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
+    
+    At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+    
+    Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
+    
+    The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
+        purpose?: "user" | "administrative" | "model-provider";
+      };
+export type CreateModelProviderEnvironmentApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type DeleteModelProviderEnvironmentApiResponse = unknown;
+export type DeleteModelProviderEnvironmentApiArg = {
+  /** Organization ID */
+  orgId: string;
+  /** ID of the model-provider environment to delete. When the organization's live environment is another one, the answer is `409` and nothing is deleted. When there is no live environment, the answer is `204`. */
+  environmentId?: string;
+};
+export type ListModelProviderConnectionsApiResponse = /** status 200 The organization's model-provider connections. */ {
+  /** The connections. */
+  connections: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    environmentId: string;
+    /** Name of the connection, unique among the organization's live connections when compared without case and without surrounding whitespace. */
+    name: string;
+    /** Which model provider the connection calls. Fixed when the connection is created. */
+    kind: "openai" | "anthropic" | "gemini" | "xai" | "meta" | "openai-compatible";
+    /** Model used when a generate call names none. Free-form: it is the provider's own model name and is not checked against a list. */
+    defaultModel: string;
+    /** Base URL of the endpoint. Present only when `kind` is `openai-compatible`. */
+    baseUrl?: string;
+    /** Which kind of credential the connection holds. */
+    authMethod: "api_key" | "oauth";
+    /** Result of the last verification. */
+    status: "registered" | "connected" | "disconnected";
+    /** Time of the last verification, whatever its result. Omitted while `status` is `registered`. */
+    verifiedAt?: string;
+    /** Why the last verification failed. Present exactly when `status` is `disconnected`. */
+    lastFailure?:
+      | "auth_invalid"
+      | "credential_expired"
+      | "credential_revoked"
+      | "permission_denied"
+      | "rate_limited"
+      | "quota_exceeded"
+      | "model_not_found"
+      | "invalid_request"
+      | "content_filtered"
+      | "context_length_exceeded"
+      | "provider_unavailable"
+      | "timeout"
+      | "network_error"
+      | "unknown";
+    /** State of the credential at the last verification. `unknown` while `status` is `registered`. */
+    credentialState: "valid" | "expiring" | "expired" | "revoked" | "unknown";
+    /** Time the credential expires. Omitted when the provider does not report one, which does not mean that the credential never expires. */
+    credentialExpiresAt?: string;
+    /** Capacity left at the last verification. Omitted means the same as a `state` of `unknown`. */
+    quota?: {
+      /** How much capacity is left. `exhausted` means any reported limit has nothing left, even when another has capacity. Otherwise `low` means less than 10% of the request limit or of the token limit remains. `unknown` means the connection has not been verified yet or the provider does not report it, and must never be shown or treated as healthy. */
+      state: "ok" | "low" | "exhausted" | "unknown";
+      /** Where the quota was read: the provider's response headers, the provider's error answer, or nowhere because the provider does not expose it. */
+      source: "provider_headers" | "provider_error" | "not_exposed";
+      /** Requests left in the current window. */
+      requestsRemaining?: number;
+      /** Requests allowed in one window. */
+      requestsLimit?: number;
+      /** Tokens left in the current window. */
+      tokensRemaining?: number;
+      /** Tokens allowed in one window. */
+      tokensLimit?: number;
+      /** Time the capacity is next restored. */
+      resetAt?: string;
+    };
+    /** Warnings raised by the last verification. Omitted or empty when there are none. */
+    warnings?: {
+      /** What the warning is about. `quota_nearing_limit` is raised when the quota `state` is `low` or `exhausted`, and `credential_expiring` when the credential state is `expiring`. Later versions may add codes, so a client ignores one it does not know. */
+      code: "quota_nearing_limit" | "credential_expiring";
+    }[];
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    createdByUserId?: string;
+    /** Time the connection was created. */
+    createdAt: string;
+    /** Time the connection was last updated. */
+    updatedAt: string;
+    /** Time the connection was deleted. A deleted connection is never returned by the API. */
+    deletedAt?: string | null;
+  }[];
+};
+export type ListModelProviderConnectionsApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type CreateModelProviderConnectionApiResponse = /** status 201 The created connection. */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  id: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  organizationId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  environmentId: string;
+  /** Name of the connection, unique among the organization's live connections when compared without case and without surrounding whitespace. */
+  name: string;
+  /** Which model provider the connection calls. Fixed when the connection is created. */
+  kind: "openai" | "anthropic" | "gemini" | "xai" | "meta" | "openai-compatible";
+  /** Model used when a generate call names none. Free-form: it is the provider's own model name and is not checked against a list. */
+  defaultModel: string;
+  /** Base URL of the endpoint. Present only when `kind` is `openai-compatible`. */
+  baseUrl?: string;
+  /** Which kind of credential the connection holds. */
+  authMethod: "api_key" | "oauth";
+  /** Result of the last verification. */
+  status: "registered" | "connected" | "disconnected";
+  /** Time of the last verification, whatever its result. Omitted while `status` is `registered`. */
+  verifiedAt?: string;
+  /** Why the last verification failed. Present exactly when `status` is `disconnected`. */
+  lastFailure?:
+    | "auth_invalid"
+    | "credential_expired"
+    | "credential_revoked"
+    | "permission_denied"
+    | "rate_limited"
+    | "quota_exceeded"
+    | "model_not_found"
+    | "invalid_request"
+    | "content_filtered"
+    | "context_length_exceeded"
+    | "provider_unavailable"
+    | "timeout"
+    | "network_error"
+    | "unknown";
+  /** State of the credential at the last verification. `unknown` while `status` is `registered`. */
+  credentialState: "valid" | "expiring" | "expired" | "revoked" | "unknown";
+  /** Time the credential expires. Omitted when the provider does not report one, which does not mean that the credential never expires. */
+  credentialExpiresAt?: string;
+  /** Capacity left at the last verification. Omitted means the same as a `state` of `unknown`. */
+  quota?: {
+    /** How much capacity is left. `exhausted` means any reported limit has nothing left, even when another has capacity. Otherwise `low` means less than 10% of the request limit or of the token limit remains. `unknown` means the connection has not been verified yet or the provider does not report it, and must never be shown or treated as healthy. */
+    state: "ok" | "low" | "exhausted" | "unknown";
+    /** Where the quota was read: the provider's response headers, the provider's error answer, or nowhere because the provider does not expose it. */
+    source: "provider_headers" | "provider_error" | "not_exposed";
+    /** Requests left in the current window. */
+    requestsRemaining?: number;
+    /** Requests allowed in one window. */
+    requestsLimit?: number;
+    /** Tokens left in the current window. */
+    tokensRemaining?: number;
+    /** Tokens allowed in one window. */
+    tokensLimit?: number;
+    /** Time the capacity is next restored. */
+    resetAt?: string;
+  };
+  /** Warnings raised by the last verification. Omitted or empty when there are none. */
+  warnings?: {
+    /** What the warning is about. `quota_nearing_limit` is raised when the quota `state` is `low` or `exhausted`, and `credential_expiring` when the credential state is `expiring`. Later versions may add codes, so a client ignores one it does not know. */
+    code: "quota_nearing_limit" | "credential_expiring";
+  }[];
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  createdByUserId?: string;
+  /** Time the connection was created. */
+  createdAt: string;
+  /** Time the connection was last updated. */
+  updatedAt: string;
+  /** Time the connection was deleted. A deleted connection is never returned by the API. */
+  deletedAt?: string | null;
+};
+export type CreateModelProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  body: {
+    /** Name of the connection. Surrounding whitespace is removed. It must be unique among the organization's live connections, compared without case. */
+    name: string;
+    /** Which model provider a connection calls. `xai` is the one kind for xAI, Grok and Cursor used through the same account; there is no `grok` or `cursor` kind. `openai-compatible` is any public https endpoint that speaks the OpenAI API, and is the only kind with a `baseUrl`. `x-enumTitles` holds the name to show a person, and `x-auth-methods` the credentials each kind supports. */
+    kind: "openai" | "anthropic" | "gemini" | "xai" | "meta" | "openai-compatible";
+    /** Model used when a generate call names none. Free-form: it is not checked against the provider's list. */
+    defaultModel: string;
+    /** Base URL of the endpoint, `https` only and publicly reachable, with no user name, query or fragment. Required when `kind` is `openai-compatible` and refused with `400` for every other kind; the server enforces this, the schema does not. */
+    baseUrl?: string;
+    /** The API key. Write-only: no response carries it, masked or not. The placeholder `***` is refused. */
+    secret: string;
+  };
+};
+export type GetModelProviderConnectionApiResponse = /** status 200 The connection. */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  id: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  organizationId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  environmentId: string;
+  /** Name of the connection, unique among the organization's live connections when compared without case and without surrounding whitespace. */
+  name: string;
+  /** Which model provider the connection calls. Fixed when the connection is created. */
+  kind: "openai" | "anthropic" | "gemini" | "xai" | "meta" | "openai-compatible";
+  /** Model used when a generate call names none. Free-form: it is the provider's own model name and is not checked against a list. */
+  defaultModel: string;
+  /** Base URL of the endpoint. Present only when `kind` is `openai-compatible`. */
+  baseUrl?: string;
+  /** Which kind of credential the connection holds. */
+  authMethod: "api_key" | "oauth";
+  /** Result of the last verification. */
+  status: "registered" | "connected" | "disconnected";
+  /** Time of the last verification, whatever its result. Omitted while `status` is `registered`. */
+  verifiedAt?: string;
+  /** Why the last verification failed. Present exactly when `status` is `disconnected`. */
+  lastFailure?:
+    | "auth_invalid"
+    | "credential_expired"
+    | "credential_revoked"
+    | "permission_denied"
+    | "rate_limited"
+    | "quota_exceeded"
+    | "model_not_found"
+    | "invalid_request"
+    | "content_filtered"
+    | "context_length_exceeded"
+    | "provider_unavailable"
+    | "timeout"
+    | "network_error"
+    | "unknown";
+  /** State of the credential at the last verification. `unknown` while `status` is `registered`. */
+  credentialState: "valid" | "expiring" | "expired" | "revoked" | "unknown";
+  /** Time the credential expires. Omitted when the provider does not report one, which does not mean that the credential never expires. */
+  credentialExpiresAt?: string;
+  /** Capacity left at the last verification. Omitted means the same as a `state` of `unknown`. */
+  quota?: {
+    /** How much capacity is left. `exhausted` means any reported limit has nothing left, even when another has capacity. Otherwise `low` means less than 10% of the request limit or of the token limit remains. `unknown` means the connection has not been verified yet or the provider does not report it, and must never be shown or treated as healthy. */
+    state: "ok" | "low" | "exhausted" | "unknown";
+    /** Where the quota was read: the provider's response headers, the provider's error answer, or nowhere because the provider does not expose it. */
+    source: "provider_headers" | "provider_error" | "not_exposed";
+    /** Requests left in the current window. */
+    requestsRemaining?: number;
+    /** Requests allowed in one window. */
+    requestsLimit?: number;
+    /** Tokens left in the current window. */
+    tokensRemaining?: number;
+    /** Tokens allowed in one window. */
+    tokensLimit?: number;
+    /** Time the capacity is next restored. */
+    resetAt?: string;
+  };
+  /** Warnings raised by the last verification. Omitted or empty when there are none. */
+  warnings?: {
+    /** What the warning is about. `quota_nearing_limit` is raised when the quota `state` is `low` or `exhausted`, and `credential_expiring` when the credential state is `expiring`. Later versions may add codes, so a client ignores one it does not know. */
+    code: "quota_nearing_limit" | "credential_expiring";
+  }[];
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  createdByUserId?: string;
+  /** Time the connection was created. */
+  createdAt: string;
+  /** Time the connection was last updated. */
+  updatedAt: string;
+  /** Time the connection was deleted. A deleted connection is never returned by the API. */
+  deletedAt?: string | null;
+};
+export type GetModelProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  /** ID of the model-provider connection. An ID that is not a live connection of this organization answers `404`, whether or not it exists elsewhere. */
+  connectionId: string;
+};
+export type UpdateModelProviderConnectionApiResponse = /** status 200 The updated connection. */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  id: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  organizationId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  environmentId: string;
+  /** Name of the connection, unique among the organization's live connections when compared without case and without surrounding whitespace. */
+  name: string;
+  /** Which model provider the connection calls. Fixed when the connection is created. */
+  kind: "openai" | "anthropic" | "gemini" | "xai" | "meta" | "openai-compatible";
+  /** Model used when a generate call names none. Free-form: it is the provider's own model name and is not checked against a list. */
+  defaultModel: string;
+  /** Base URL of the endpoint. Present only when `kind` is `openai-compatible`. */
+  baseUrl?: string;
+  /** Which kind of credential the connection holds. */
+  authMethod: "api_key" | "oauth";
+  /** Result of the last verification. */
+  status: "registered" | "connected" | "disconnected";
+  /** Time of the last verification, whatever its result. Omitted while `status` is `registered`. */
+  verifiedAt?: string;
+  /** Why the last verification failed. Present exactly when `status` is `disconnected`. */
+  lastFailure?:
+    | "auth_invalid"
+    | "credential_expired"
+    | "credential_revoked"
+    | "permission_denied"
+    | "rate_limited"
+    | "quota_exceeded"
+    | "model_not_found"
+    | "invalid_request"
+    | "content_filtered"
+    | "context_length_exceeded"
+    | "provider_unavailable"
+    | "timeout"
+    | "network_error"
+    | "unknown";
+  /** State of the credential at the last verification. `unknown` while `status` is `registered`. */
+  credentialState: "valid" | "expiring" | "expired" | "revoked" | "unknown";
+  /** Time the credential expires. Omitted when the provider does not report one, which does not mean that the credential never expires. */
+  credentialExpiresAt?: string;
+  /** Capacity left at the last verification. Omitted means the same as a `state` of `unknown`. */
+  quota?: {
+    /** How much capacity is left. `exhausted` means any reported limit has nothing left, even when another has capacity. Otherwise `low` means less than 10% of the request limit or of the token limit remains. `unknown` means the connection has not been verified yet or the provider does not report it, and must never be shown or treated as healthy. */
+    state: "ok" | "low" | "exhausted" | "unknown";
+    /** Where the quota was read: the provider's response headers, the provider's error answer, or nowhere because the provider does not expose it. */
+    source: "provider_headers" | "provider_error" | "not_exposed";
+    /** Requests left in the current window. */
+    requestsRemaining?: number;
+    /** Requests allowed in one window. */
+    requestsLimit?: number;
+    /** Tokens left in the current window. */
+    tokensRemaining?: number;
+    /** Tokens allowed in one window. */
+    tokensLimit?: number;
+    /** Time the capacity is next restored. */
+    resetAt?: string;
+  };
+  /** Warnings raised by the last verification. Omitted or empty when there are none. */
+  warnings?: {
+    /** What the warning is about. `quota_nearing_limit` is raised when the quota `state` is `low` or `exhausted`, and `credential_expiring` when the credential state is `expiring`. Later versions may add codes, so a client ignores one it does not know. */
+    code: "quota_nearing_limit" | "credential_expiring";
+  }[];
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  createdByUserId?: string;
+  /** Time the connection was created. */
+  createdAt: string;
+  /** Time the connection was last updated. */
+  updatedAt: string;
+  /** Time the connection was deleted. A deleted connection is never returned by the API. */
+  deletedAt?: string | null;
+};
+export type UpdateModelProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  /** ID of the model-provider connection. An ID that is not a live connection of this organization answers `404`, whether or not it exists elsewhere. */
+  connectionId: string;
+  body: {
+    /** Name of the connection, under the same uniqueness rule as on create. */
+    name: string;
+    /** Model used when a generate call names none. */
+    defaultModel: string;
+    /** Base URL of the endpoint, under the same rules as on create. It is required for an `openai-compatible` connection even when it stays the same. A value that differs from the stored one requires `secret` in the same request; without it the server answers `400`. */
+    baseUrl?: string;
+    /** A new API key. Omit it to keep the stored one, unless `baseUrl` changes. The placeholder `***` is refused. */
+    secret?: string;
+  };
+};
+export type DeleteModelProviderConnectionApiResponse = unknown;
+export type DeleteModelProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  /** ID of the model-provider connection. An ID that is not a live connection of this organization answers `404`, whether or not it exists elsewhere. */
+  connectionId: string;
+};
+export type VerifyModelProviderConnectionApiResponse = /** status 200 The result of the verification. */ {
+  /** Result of one verification. */
+  status: "connected" | "disconnected";
+  /** Time of the verification. */
+  verifiedAt: string;
+  /** Why the verification failed. Present exactly when `status` is `disconnected`. */
+  failure?:
+    | "auth_invalid"
+    | "credential_expired"
+    | "credential_revoked"
+    | "permission_denied"
+    | "rate_limited"
+    | "quota_exceeded"
+    | "model_not_found"
+    | "invalid_request"
+    | "content_filtered"
+    | "context_length_exceeded"
+    | "provider_unavailable"
+    | "timeout"
+    | "network_error"
+    | "unknown";
+  /** What is known about the credential's lifetime. `unknown` means the connection has not been verified yet or the provider gave no way to tell, and must never be shown or treated as valid. */
+  credentialState: "valid" | "expiring" | "expired" | "revoked" | "unknown";
+  /** Time the credential expires. Omitted when the provider does not report one, which does not mean that the credential never expires. */
+  credentialExpiresAt?: string;
+  /** Capacity left. Omitted means the same as a `state` of `unknown`. */
+  quota?: {
+    /** How much capacity is left. `exhausted` means any reported limit has nothing left, even when another has capacity. Otherwise `low` means less than 10% of the request limit or of the token limit remains. `unknown` means the connection has not been verified yet or the provider does not report it, and must never be shown or treated as healthy. */
+    state: "ok" | "low" | "exhausted" | "unknown";
+    /** Where the quota was read: the provider's response headers, the provider's error answer, or nowhere because the provider does not expose it. */
+    source: "provider_headers" | "provider_error" | "not_exposed";
+    /** Requests left in the current window. */
+    requestsRemaining?: number;
+    /** Requests allowed in one window. */
+    requestsLimit?: number;
+    /** Tokens left in the current window. */
+    tokensRemaining?: number;
+    /** Tokens allowed in one window. */
+    tokensLimit?: number;
+    /** Time the capacity is next restored. */
+    resetAt?: string;
+  };
+  /** What stops the connection from working, now or soon. Empty when nothing is known. */
+  warnings: {
+    /** What the warning is about. `quota_nearing_limit` is raised when the quota `state` is `low` or `exhausted`, and `credential_expiring` when the credential state is `expiring`. Later versions may add codes, so a client ignores one it does not know. */
+    code: "quota_nearing_limit" | "credential_expiring";
+  }[];
+};
+export type VerifyModelProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  /** ID of the model-provider connection. An ID that is not a live connection of this organization answers `404`, whether or not it exists elsewhere. */
+  connectionId: string;
+};
+export type ListModelProviderConnectionModelsApiResponse = /** status 200 The models the provider listed. */ {
+  /** The models, in the provider's order. */
+  models: {
+    /** The provider's name for the model, as sent in `model` and `defaultModel`. */
+    id: string;
+    /** Name to show a person. Omitted when the provider gives none. */
+    displayName?: string;
+  }[];
+};
+export type ListModelProviderConnectionModelsApiArg = {
+  /** Organization ID */
+  orgId: string;
+  /** ID of the model-provider connection. An ID that is not a live connection of this organization answers `404`, whether or not it exists elsewhere. */
+  connectionId: string;
+};
+export type GenerateModelProviderCompletionApiResponse = /** status 200 The generated text. */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  connectionId: string;
+  /** Model that was requested from the provider, either `model` or the connection's `defaultModel`. */
+  model: string;
+  /** The generated text. It may be empty. */
+  text: string;
+  /** Why the model stopped. `stop` means it finished, `length` that it reached the token limit and the text is cut short, and `unknown` that the provider gave no reason the contract names. An answer stopped by the provider's content policy is the failure `content_filtered`. */
+  finishReason: "stop" | "length" | "unknown";
+  /** What stops the connection from working, now or soon. Empty when nothing is known. */
+  warnings: {
+    /** What the warning is about. `quota_nearing_limit` is raised when the quota `state` is `low` or `exhausted`, and `credential_expiring` when the credential state is `expiring`. Later versions may add codes, so a client ignores one it does not know. */
+    code: "quota_nearing_limit" | "credential_expiring";
+  }[];
+};
+export type GenerateModelProviderCompletionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  body: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    connectionId: string;
+    /** Model to use instead of the connection's `defaultModel`. Free-form. */
+    model?: string;
+    /** The conversation, oldest message first. */
+    messages: {
+      /** Who a message is from. `system` holds instructions to the model. */
+      role: "system" | "user" | "assistant";
+      /** The parts of the message, in order. */
+      content: {
+        /** What the part is. */
+        type: "text" | "image";
+        /** The text of a `text` part. */
+        text?: string;
+        /** Media type of the image. */
+        mediaType?: "image/png" | "image/jpeg" | "image/webp" | "image/gif";
+        /** The image itself, base64 encoded. An image is never given by URL, so that neither the server nor the provider fetches an address the caller chose. */
+        data?: string;
+      }[];
+    }[];
+    /** Most tokens to generate. A value above the server's ceiling is refused with `400`. When omitted, the server applies its ceiling. */
+    maxTokens?: number;
+  };
+};
 export type GetOauthConsentsApiResponse = /** status 200 OAuth consents of the signed-in user */ {
   /** Current page number of the result set. */
   page: number;
@@ -25875,6 +28688,8 @@ export type GetProfilesApiResponse = /** status 200 Profiles */ {
     /** Timestamp when the profile was soft-deleted. Null while the profile remains active. */
     deletedAt?: string | null;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetProfilesApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
@@ -25891,6 +28706,10 @@ export type GetProfilesApiArg = {
   pageSize?: number;
   /** Get responses by pagesize. Deprecated alias of pageSize. */
   pagesize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Organization ID used to scope the listing. Defaults to the organization the session resolved to. */
   orgId?: string;
   /** Return only the profile that represents this user. */
@@ -26276,16 +29095,16 @@ export type GetProfileConnectionsApiResponse = /** status 200 Profile connection
       updatedAt?: string;
       /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
       deletedAt?: string | null;
-      /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+      /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
             
-            Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
+            Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
             
-            At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+            At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
             
-            Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+            Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
             
             The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-      purpose?: "user" | "administrative";
+      purpose?: "user" | "administrative" | "model-provider";
     }[];
     /** Specifies the version of the schema used for the definition. */
     schemaVersion: string;
@@ -26296,6 +29115,8 @@ export type GetProfileConnectionsApiResponse = /** status 200 Profile connection
   page: number;
   /** Number of elements per page */
   pageSize: number;
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
   /** Aggregate count of connections grouped by status */
   statusSummary?: {
     [key: string]: number;
@@ -26465,7 +29286,10 @@ export type GetProviderCapabilitiesApiResponse = /** status 200 The capabilities
         | "BlowhornPlatformBlog"
         | "SchedulesPerDay"
         | "ContentItemsPerDay"
-        | "PendingMediaUploadsPerMember";
+        | "PendingMediaUploadsPerMember"
+        | "BlowhornAnalyticsHistoryDays"
+        | "BlowhornAnalyticsReports"
+        | "BlowhornAnalyticsRollup";
       /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
       quantity: number;
       /** Timestamp when the resource was created. */
@@ -26487,6 +29311,15 @@ export type GetProviderCapabilitiesApiResponse = /** status 200 The capabilities
       overLimit: boolean;
     };
   };
+  /** Path that accepts anonymous failure diagnostics, for example `/api/diagnostics/failures` (`v1beta1/diagnostics`). Absent when the provider does not serve it.
+   */
+  diagnosticsEndpoint?: string;
+  /** Path that accepts anonymous support requests, for example `/api/support/anonymous` (`v1beta1/support`). Absent when the provider does not serve it.
+   */
+  supportEndpoint?: string;
+  /** Path that accepts anonymous link click counts, for example `/api/usage/link-clicks` (`v1beta1/usage`). Authenticated by the `X-Client-Key` pre-shared key alone. Absent when the provider does not serve it, and a client then sends no counts and keeps no queue for it. Added in contract 1.3. A path relative to the provider's base URL, never an absolute or protocol-relative URL: a client sends the `X-Client-Key` to it, so a client resolves it against the base URL it fetched the document from and sends the key nowhere else.
+   */
+  usageEndpoint?: string;
   /** Extension points; shape owned by the provider. */
   extensions?: {
     [key: string]: any;
@@ -26806,6 +29639,170 @@ export type ListRunsApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
+export type GetRunSummaryApiResponse = /** status 200 The summary of the matching run records */ {
+  /** Figures over a set of run records. `records` and `dryRuns` count
+    every record in the set and the dry runs among them; every other
+    figure describes only the records that are not dry runs, because a
+    dry run publishes nothing.
+     */
+  totals: {
+    /** Every record in the set, dry runs included. */
+    records: number;
+    /** The records in the set that are dry runs. */
+    dryRuns: number;
+    /** The records that are not dry runs, by outcome; the keys sum to `records` minus `dryRuns`. */
+    outcomes: {
+      /** Records with status ok. */
+      ok: number;
+      /** Records with status failed (the action did not go through). */
+      failed: number;
+      /** Records with status error (the run itself broke). */
+      error: number;
+      /** Records with status cancelled. */
+      cancelled: number;
+      /** Records with status noop (nothing to do). */
+      noop: number;
+      /** Records that carry no status. */
+      none: number;
+    };
+    /** Each count summed over the records that are not dry runs and carry it; a count none of them carries is absent, not zero. */
+    counts: {
+      /** Actions the run attempted. */
+      attempted?: number;
+      /** Actions whose outcome the run confirmed on the platform. */
+      confirmed?: number;
+      /** Actions the run skipped (for example already done). */
+      skipped?: number;
+      /** Actions that failed. */
+      failed?: number;
+      /** Actions taken whose outcome the run could not read. */
+      unconfirmed?: number;
+    };
+    /** The oldest `ts` among the records that are not dry runs; null when there are none. */
+    earliestTs: string | null;
+    /** The newest `ts` among the records that are not dry runs; null when there are none. */
+    latestTs: string | null;
+  };
+  /** The dimensions the groups are keyed by, as applied (`command` when the request named none). */
+  groupBy: ("command" | "profile" | "platform" | "host" | "source" | "kind")[];
+  /** One entry per distinct key among the matching records, most records first, then by key values in `groupBy` order; at most 500. */
+  groups: {
+    /** The value of each `groupBy` dimension that one group shares. Only
+        the dimensions named in `groupBy` are present. A text value the
+        records leave out is the empty string.
+         */
+    key: {
+      /** The records' `command`. */
+      command?: string;
+      /** The records' `profile`. */
+      profile?: string;
+      /** The records' `platform`. */
+      platform?: string;
+      /** The records' `host`. */
+      host?: string;
+      /** The records' `source`. */
+      source?: string;
+      /** The records' `kind`. */
+      kind?: "run" | "tick";
+    };
+    /** Figures over a set of run records. `records` and `dryRuns` count
+        every record in the set and the dry runs among them; every other
+        figure describes only the records that are not dry runs, because a
+        dry run publishes nothing.
+         */
+    totals: {
+      /** Every record in the set, dry runs included. */
+      records: number;
+      /** The records in the set that are dry runs. */
+      dryRuns: number;
+      /** The records that are not dry runs, by outcome; the keys sum to `records` minus `dryRuns`. */
+      outcomes: {
+        /** Records with status ok. */
+        ok: number;
+        /** Records with status failed (the action did not go through). */
+        failed: number;
+        /** Records with status error (the run itself broke). */
+        error: number;
+        /** Records with status cancelled. */
+        cancelled: number;
+        /** Records with status noop (nothing to do). */
+        noop: number;
+        /** Records that carry no status. */
+        none: number;
+      };
+      /** Each count summed over the records that are not dry runs and carry it; a count none of them carries is absent, not zero. */
+      counts: {
+        /** Actions the run attempted. */
+        attempted?: number;
+        /** Actions whose outcome the run confirmed on the platform. */
+        confirmed?: number;
+        /** Actions the run skipped (for example already done). */
+        skipped?: number;
+        /** Actions that failed. */
+        failed?: number;
+        /** Actions taken whose outcome the run could not read. */
+        unconfirmed?: number;
+      };
+      /** The oldest `ts` among the records that are not dry runs; null when there are none. */
+      earliestTs: string | null;
+      /** The newest `ts` among the records that are not dry runs; null when there are none. */
+      latestTs: string | null;
+    };
+  }[];
+  /** True when more groups existed than were answered. `totals` always covers every matching record. */
+  groupsTruncated: boolean;
+};
+export type GetRunSummaryApiArg = {
+  /** Only records of this profile, by its name as the record carries it. */
+  profile?: string;
+  /** Only records on this platform (for example `linkedin`). */
+  platform?: string;
+  /** Only records with this outcome. */
+  status?: "ok" | "failed" | "error" | "cancelled" | "noop";
+  /** Only action runs (`run`) or only scheduler ticks (`tick`). */
+  kind?: "run" | "tick";
+  /** Only records of this action (for example `post`). */
+  command?: string;
+  /** Only records whose `ts` is at or after this time (RFC 3339). */
+  since?: string;
+  /** Only records whose `ts` is at or before this time (RFC 3339). */
+  until?: string;
+  /** Whose records to list. `user` (the default) lists the records of the caller's own runs; `organization` lists every member's and requires organization administration permission (Edit Organization) in the organization, else 403. */
+  scope?: "user" | "organization";
+  /** The dimensions `getRunSummary` breaks its figures down by: one or two of `command`, `profile`, `platform`, `host`, `source` and `kind`, separated by a comma (`groupBy=profile,command`, the form the generated clients send); `command` when omitted. An unknown dimension, a repeated one or more than two answers 400. */
+  groupBy?: ("command" | "profile" | "platform" | "host" | "source" | "kind")[];
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type ListRunKindsApiResponse = /** status 200 The run kinds present */ {
+  /** The kinds present; at most 500. */
+  runKinds: {
+    /** An action run (`run`) or a scheduler tick (`tick`). */
+    kind: "run" | "tick";
+    /** The action the records performed (for example `post`); never blank. */
+    command: string;
+    /** The platform the records are for; empty for records that cover no single platform. */
+    platform: string;
+    /** How many records carry this kind, dry runs included. */
+    records: number;
+    /** The newest `ts` among them. */
+    latestTs: string;
+  }[];
+  /** True when more kinds existed than were answered. */
+  truncated: boolean;
+};
+export type ListRunKindsApiArg = {
+  /** Only action runs (`run`) or only scheduler ticks (`tick`). */
+  kind?: "run" | "tick";
+  /** Only records whose `ts` is at or after this time (RFC 3339). */
+  since?: string;
+  /** Only records whose `ts` is at or before this time (RFC 3339). */
+  until?: string;
+  /** Whose records to list. `user` (the default) lists the records of the caller's own runs; `organization` lists every member's and requires organization administration permission (Edit Organization) in the organization, else 403. */
+  scope?: "user" | "organization";
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
 export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
   /** Current page number of the result set. */
   page: number;
@@ -27074,6 +30071,8 @@ export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     lastOutcomeEventId?: string;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type ListSchedulesApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
@@ -27082,6 +30081,10 @@ export type ListSchedulesApiArg = {
   page?: number;
   /** Number of items per page. */
   pageSize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -27592,6 +30595,578 @@ export type CreateScheduleApiArg = {
         visibility is preserved.
          */
     visibility?: "public" | "org" | "private";
+  };
+};
+export type CreateScheduleClaimApiResponse = /** status 201 Schedule created and claimed */ {
+  /** Server-returned schedule. A schedule is a job: an action to run, what it
+    acts on (`targetType`, `targetId`) and its parameters, when it is due
+    (`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and
+    its outcome. Schedules belong to an organization and may be linked to a
+    workspace. A worker takes a schedule through the generic `claim`
+    construct (`POST /api/claims` with `resourceType` `schedule`), or creates
+    and claims one in a single call with `POST /api/schedules/claims`. While the claim is live no other worker
+    can take the schedule, and a claim past its `expiresAt` is stale so the
+    schedule is claimable again. Releasing the claim records the run's
+    outcome on the schedule in the same transaction (see `status`,
+    `lastOutcome` and `lastOutcomeEventId`). The `claim` and the status
+    values `assigned`, `claimed` and `running` are server-managed; taking the
+    claim sets `running`. Pausing is data, not an operation: a client sets
+    `paused` (and optionally `pauseReason`) on create or update, and the
+    server records `pausedAt` and `pausedBy`. Cancelling is data too: a
+    client sets `status` `cancelled`, and the schedule is never claimed
+    again until it is re-armed. Server-managed fields are absent from
+    SchedulePayload, so a write that carries one is refused
+    (docs/schedule-contract.md).
+     */
+  schedule: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    workspaceId?: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    createdBy?: string;
+    /** Human-readable name for the schedule. */
+    name: string;
+    /** The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid.
+     */
+    action: string;
+    /** Type of the resource the schedule acts on, named the way a claim's
+        `resourceType` is (lowercase snake_case construct name, for example
+        `content_item` or `profile`). A server verifies the target types it
+        serves and refuses others with 400. Set together with `targetId` or
+        not at all.
+         */
+    targetType?: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    targetId?: string;
+    /** The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here.
+     */
+    params?: {
+      /** The schedule's activity number: assigned by the server in the
+            create transaction (one more than the highest number the
+            organization's schedules have used, soft-deleted ones included)
+            and unique among the live schedules of the organization. Never
+            client-settable and never changed by an update.
+             */
+      rowNumber: number;
+      /** Name of the publishing profile the action runs as. */
+      profile?: string;
+      /** The platform a schedule's action runs on. `all` runs it on every
+            platform the action supports; an omitted `params.platform` reads as
+            `all`. `tiktok` is accepted for `post` only. Which platforms each
+            action accepts is the `x-platforms` map on `ScheduleAction`.
+             */
+      platform?:
+        | "all"
+        | "bluesky"
+        | "github"
+        | "hn"
+        | "layer5"
+        | "linkedin"
+        | "meshery"
+        | "reddit"
+        | "slack"
+        | "x"
+        | "youtube"
+        | "tiktok";
+      /** How the desktop app drives the browser for the run. `default` (the
+            value an omitted `params.driverMode` reads as) lets the app choose.
+             */
+      driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
+      /** The action's own options, in camelCase; the posting client maps
+            each key to its command's flag (`olderThan` to `--older-than`).
+            This schema is the union of every action's keys; the keys one
+            action accepts, and the ones it requires, are the component
+            `x-args-schema` names for it on `ScheduleAction`, and a server
+            refuses a key the action does not accept with 400. The run's Posture
+            and visibility are not arguments: they are the schedule's `posture`
+            and `visibility`.
+             */
+      args?: {
+        /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+        target?: string;
+        /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
+        amplify?: string;
+        /** The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
+        message?: string;
+        /** The page `invite` invites connections to follow. */
+        page?: string;
+        /** Where `invite` finds the people to invite. The client's default is `scrape`. */
+        source?: string;
+        /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
+        limit?: number;
+        /** For `withdraw`, the age in days an invitation must exceed. */
+        olderThan?: number;
+        /** For `analytics`, how many days back to collect. */
+        lookback?: number;
+        /** How many roster entries `connect` or `reconcile` samples. */
+        sample?: number;
+        /** For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
+        apply?: boolean;
+        /** For `connect`, reconcile the roster first. */
+        reconcile?: boolean;
+        /** File name of a connections export in the desktop app's own data
+                folder, where the app resolves it. A name only: a path (a `/` or
+                `\`, or a leading `.`) is refused, so a write cannot point the app
+                at any other file on the computer that runs the schedule.
+                 */
+        connections?: string;
+        /** Comma-separated accounts or items the run leaves alone. */
+        exclude?: string;
+        /** Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
+        headless?: boolean;
+        /** Write a detailed run log. */
+        verbose?: boolean;
+        /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+        query?: string;
+        /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+        subreddit?: string;
+        /** The order a `watch` ranks results in. The posting client reads `top`
+                or `latest` on every platform, and `latest` when it is left out; its
+                Reddit and GitHub searches refuse any other value.
+                 */
+        sort?: "top" | "latest";
+        /** The time window of a `watch` on `platform` `reddit` that sorts by
+                `top`. A write that sets it with any other platform, or without
+                `sort` `top`, is refused with 400.
+                 */
+        window?: "hour" | "day" | "week" | "month" | "year" | "all";
+        /** Deprecated and ignored: it grants nothing and withholds nothing.
+                Still accepted so existing clients are not refused, and slated
+                for removal in a later API version. Whether Reddit is read is
+                decided by the Read Reddit permission key (scope `platforms:read`)
+                alone; see docs/schedule-contract.md.
+                 */
+        redditConsent?: boolean;
+      };
+      /** Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
+      heldMaxRetries?: number;
+    };
+    /** Whether the schedule is eligible to run. A disabled schedule is never claimed. */
+    enabled: boolean;
+    /** Time the schedule first becomes due. */
+    runAt?: string | null;
+    /** Next time the schedule becomes due. Null when it is never due again. */
+    nextRunAt?: string | null;
+    /** How the schedule repeats once it has run. Empty, `once` and `none`
+        mean run once. `hourly` repeats every hour; `daily`, `weekly` and
+        `monthly` repeat at the same wall-clock time one calendar day, week
+        or month later in the schedule's `timezone`, so a daily schedule
+        keeps its local time across daylight-saving changes. `every:<n>`
+        repeats every `n` minutes (1 to 999999). Occurrences are counted
+        from `runAt` (else from the current `nextRunAt`); the next due time
+        is the first occurrence after the run is released, so missed runs
+        are not replayed.
+         */
+    recurrence?: string;
+    /** IANA time zone name (for example `UTC` or `America/Chicago`) in which
+        `daily`, `weekly` and `monthly` recurrences keep their wall-clock
+        time. Instants (`runAt`, `nextRunAt`) are always absolute. The server
+        refuses a name it does not know with 400.
+         */
+    timezone: string;
+    /** Lifecycle status of a schedule. `pending`: created, not yet
+        due-scheduled. `scheduled`: waiting for its due time. `assigned`:
+        designated for a particular worker but not yet claimed. `claimed`: a
+        worker holds the claim and has not started. `running`: a worker
+        took the claim (the claim sets it) and has not released it; once
+        that claim is stale the schedule is claimable again whatever its
+        stored `running`. `retrying`: the last attempt failed and
+        another is due. `completed` and `failed` are terminal for a run-once
+        schedule; a recurring schedule returns to `scheduled` when its claim
+        is released. `cancelled` is set by a client (it needs the Cancel
+        schedule key) or by a run-once release with a `cancelled` outcome; a
+        cancelled schedule is never claimed until a client re-arms it with
+        `scheduled`.
+         */
+    status:
+      | "pending"
+      | "scheduled"
+      | "assigned"
+      | "claimed"
+      | "running"
+      | "retrying"
+      | "completed"
+      | "failed"
+      | "cancelled";
+    /** Attempts already retried for the current run. */
+    retryCount: number;
+    /** Maximum retries before the run is marked failed. */
+    maxRetries: number;
+    /** Minutes to wait before a retry becomes due. */
+    retryDelayMinutes?: number;
+    /** Time the most recent attempt ended (the release time of its claim). Server-managed. */
+    lastRunAt?: string | null;
+    /** Error reported by the most recent attempt; empty after a successful one. Server-managed. */
+    lastError?: string;
+    /** The schedule's live claim, when one is held. A read-only view of the claim construct; omitted when the schedule is unclaimed. */
+    claim?: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      id: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      organizationId: string;
+      /** Type of the claimed resource, the construct name in snake_case, for example `content_item` or `schedule`. */
+      resourceType: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      resourceId: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      claimantConnectionId?: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      claimantUserId?: string;
+      /** Lifecycle of the claim. `active` while held, `released` once the holder (or a member allowed to release it) lets it go, `expired` once `expiresAt` passed without a renewal or the holding connection was deleted. Expiry is evaluated when the claim is read, so a claim never reads `active` past its `expiresAt`.
+       */
+      status: "active" | "released" | "expired";
+      /** Time the claim was taken. */
+      claimedAt: string;
+      /** Time the claim lapses unless the holder renews it. Always set by the server; a claim past this time is stale. */
+      expiresAt: string;
+      /** Time of the last renewal. Null until the claim is first renewed. */
+      renewedAt?: string | null;
+      /** Time the claim was released. Null while the claim is active or after it expired. */
+      releasedAt?: string | null;
+      /** What the releaser reported when the claim was released: `completed` when the work behind it finished, `failed` when it was attempted and did not succeed, `cancelled` when it was let go without the work being done (including a release by another member). Omitted while the claim is active and on an expired claim.
+       */
+      outcome?: "completed" | "failed" | "cancelled";
+      /** Error reported with a `failed` outcome. Omitted otherwise. */
+      outcomeError?: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      outcomeEventId?: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      releasedBy?: string;
+      /** Timestamp of claim creation. */
+      createdAt: string;
+      /** Timestamp of last claim modification. */
+      updatedAt: string;
+    };
+    /** Time the schedule was paused. Null when the schedule is not paused. Server-managed. */
+    pausedAt?: string | null;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    pausedBy?: string;
+    /** Reason given for pausing the schedule, set with `paused` on create or update. Empty when not paused. */
+    pauseReason?: string;
+    /** Timestamp of schedule creation. */
+    createdAt: string;
+    /** Timestamp of last schedule modification. */
+    updatedAt: string;
+    /** Timestamp when the schedule was soft-deleted. Null while live. */
+    deletedAt?: string | null;
+    /** Optional Posture this schedule runs under, resolved above the
+        profile x platform resolution and below an explicit per-run flag.
+        Omitted when the schedule has no override: it then runs under whatever
+        profile x platform, configuration, environment, account or default
+        resolves to, exactly as before. Any value outside the Posture
+        enum is refused with 400.
+         */
+    posture?: "cautious" | "standard" | "brisk";
+    /** Visibility of the schedule: `public` (the default) allows completed runs
+        to appear on the unauthenticated public activity feed (subject to user
+        preferences), `org` restricts visibility to members of the schedule's
+        organization, and `private` restricts it to the schedule owner.
+         */
+    visibility: "public" | "org" | "private";
+    /** Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
+     */
+    dryRun?: boolean;
+    /** OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.
+     */
+    createdByClient?: string;
+    /** The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
+     */
+    lastOutcome?: "completed" | "failed" | "cancelled";
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    lastOutcomeEventId?: string;
+  };
+  /** The active claim the connection holds on the schedule. */
+  claim: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** Type of the claimed resource, the construct name in snake_case, for example `content_item` or `schedule`. */
+    resourceType: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    resourceId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    claimantConnectionId?: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    claimantUserId?: string;
+    /** Lifecycle of the claim. `active` while held, `released` once the holder (or a member allowed to release it) lets it go, `expired` once `expiresAt` passed without a renewal or the holding connection was deleted. Expiry is evaluated when the claim is read, so a claim never reads `active` past its `expiresAt`.
+     */
+    status: "active" | "released" | "expired";
+    /** Time the claim was taken. */
+    claimedAt: string;
+    /** Time the claim lapses unless the holder renews it. Always set by the server; a claim past this time is stale. */
+    expiresAt: string;
+    /** Time of the last renewal. Null until the claim is first renewed. */
+    renewedAt?: string | null;
+    /** Time the claim was released. Null while the claim is active or after it expired. */
+    releasedAt?: string | null;
+    /** What the releaser reported when the claim was released: `completed` when the work behind it finished, `failed` when it was attempted and did not succeed, `cancelled` when it was let go without the work being done (including a release by another member). Omitted while the claim is active and on an expired claim.
+     */
+    outcome?: "completed" | "failed" | "cancelled";
+    /** Error reported with a `failed` outcome. Omitted otherwise. */
+    outcomeError?: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    outcomeEventId?: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    releasedBy?: string;
+    /** Timestamp of claim creation. */
+    createdAt: string;
+    /** Timestamp of last claim modification. */
+    updatedAt: string;
+  };
+};
+export type CreateScheduleClaimApiArg = {
+  /** Client-chosen key that makes a create safe to retry. The server keeps the organization, the user, the key, a hash of the request and the final response for 24 hours. Only a final response that is not a 5xx is stored. The server answers a 5xx only after it has rolled back the write; a 5xx it answers is not stored and releases the key's claim, so a retry with the same key is processed as new. A response the server has committed is final and is stored, even if a gateway in front of the server later fails the client's connection. A retry with the same key and the same request hash returns the stored response without creating anything again. A retry with the same key and a different request hash answers 422 and creates nothing. A retry with the same key that arrives while the earlier request with that key is still being processed answers 409 with the body `code` `idempotency_key_in_flight` and creates nothing. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new. Precedence: while the first request with a key is in flight, every retry with that key answers 409 whatever its body; only once the first request has finished does a retry with a different body answer 422. The in-flight claim of a request that never finished expires 24 hours after it was taken, the same TTL as the stored response; no shorter in-flight lease applies. A retry after that expiry is processed as new. Omitted, the create is not deduplicated. Use a fresh random value (a UUID) per intended create. */
+  "Idempotency-Key"?: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** Payload for creating or updating a schedule. Contains only
+        client-settable fields; the owning `organizationId`, `createdBy`, the
+        claim, `pausedAt`, `pausedBy`, `lastRunAt`, `lastError` and the
+        timestamps are server-managed and refused as unknown fields, as are
+        `createdByClient`, `lastOutcome`, `lastOutcomeEventId` and
+        `params.rowNumber`. Pausing is a field, not an operation: `paused`
+        pauses or resumes the schedule. `status` accepts only `pending`,
+        `scheduled` and `cancelled` here (otherwise 400); the other values
+        are set by the server as the schedule is claimed and released.
+        `expectedUpdatedAt` is a precondition, not a stored field.
+         */
+    schedule: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      id?: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      workspaceId?: string;
+      /** Human-readable name for the schedule. */
+      name: string;
+      /** The command the posting client runs when it holds the schedule's
+            claim: one of its schedulable commands. Commands that are not here
+            (unfollow, find, star, send, session checks, sign-in) cannot be
+            scheduled. Three maps keyed by action carry the rest of the
+            contract as data: `x-args-schema` names the component schema of the
+            action's `args` (the keys it accepts, their types and the ones it
+            requires), `x-platforms` lists the platforms it may run on (`all`
+            among them where it may run on every platform it supports), and
+            `x-multi-profile` lists the actions whose `params.profile` may be a
+            comma-separated list or `all`; every other action acts as one
+            profile. `x-ad-hoc` marks the ad-hoc engagement schedules, the ones
+            that act on an audience the person did not queue content for: an
+            action mapped to an empty list is always ad-hoc, and an action mapped
+            to argument names is ad-hoc when `args` carries any of them. A server
+            validates a write against these maps, and a live ad-hoc write (not a dry
+            run) follows the approval rule (createSchedule).
+             */
+      action:
+        | "post"
+        | "invite"
+        | "connect"
+        | "accept"
+        | "withdraw"
+        | "reconcile"
+        | "follow"
+        | "comment"
+        | "analytics"
+        | "report"
+        | "watch";
+      /** Type of the resource the schedule acts on (`content_item` or
+            `profile` where the server serves them). Stored and checked, but
+            the posting client does not act on it yet: a `post` schedule
+            posts every approved, due queue item of its profile and platform
+            until the client supports a `content_item` target.
+             */
+      targetType?: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      targetId?: string;
+      /** Client-settable schedule parameters. Sent on a write, it replaces the
+            stored parameters as a whole, except `rowNumber`, which the server
+            assigns on create and keeps on every update; a payload that carries
+            `rowNumber` is refused with 400, as is any other key not listed here.
+            `profile` is required unless the action is `report`, and the server
+            checks `platform` and `args` against the action (`ScheduleAction`).
+            `args.subreddit` and `args.window` are refused with 400 unless
+            `platform` is `reddit`: the posting client refuses them on a Bluesky
+            or GitHub leg before it searches, so a watch on those platforms would
+            never run, and one on `all` (or with no platform) would read only
+            Reddit and fail its other legs on every run.
+             */
+      params?: {
+        /** Name of the publishing profile the action runs as. A
+                comma-separated list or `all` is accepted only for the actions in
+                `x-multi-profile` on `ScheduleAction`. Required unless the action
+                is `report`.
+                 */
+        profile?: string;
+        /** The platform a schedule's action runs on. `all` runs it on every
+                platform the action supports; an omitted `params.platform` reads as
+                `all`. `tiktok` is accepted for `post` only. Which platforms each
+                action accepts is the `x-platforms` map on `ScheduleAction`.
+                 */
+        platform?:
+          | "all"
+          | "bluesky"
+          | "github"
+          | "hn"
+          | "layer5"
+          | "linkedin"
+          | "meshery"
+          | "reddit"
+          | "slack"
+          | "x"
+          | "youtube"
+          | "tiktok";
+        /** How the desktop app drives the browser for the run. `default` (the
+                value an omitted `params.driverMode` reads as) lets the app choose.
+                 */
+        driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
+        /** The action's own options, in camelCase; the posting client maps
+                each key to its command's flag (`olderThan` to `--older-than`).
+                This schema is the union of every action's keys; the keys one
+                action accepts, and the ones it requires, are the component
+                `x-args-schema` names for it on `ScheduleAction`, and a server
+                refuses a key the action does not accept with 400. The run's Posture
+                and visibility are not arguments: they are the schedule's `posture`
+                and `visibility`.
+                 */
+        args?: {
+          /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+          target?: string;
+          /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
+          amplify?: string;
+          /** The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
+          message?: string;
+          /** The page `invite` invites connections to follow. */
+          page?: string;
+          /** Where `invite` finds the people to invite. The client's default is `scrape`. */
+          source?: string;
+          /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
+          limit?: number;
+          /** For `withdraw`, the age in days an invitation must exceed. */
+          olderThan?: number;
+          /** For `analytics`, how many days back to collect. */
+          lookback?: number;
+          /** How many roster entries `connect` or `reconcile` samples. */
+          sample?: number;
+          /** For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
+          apply?: boolean;
+          /** For `connect`, reconcile the roster first. */
+          reconcile?: boolean;
+          /** File name of a connections export in the desktop app's own data
+                    folder, where the app resolves it. A name only: a path (a `/` or
+                    `\`, or a leading `.`) is refused, so a write cannot point the app
+                    at any other file on the computer that runs the schedule.
+                     */
+          connections?: string;
+          /** Comma-separated accounts or items the run leaves alone. */
+          exclude?: string;
+          /** Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
+          headless?: boolean;
+          /** Write a detailed run log. */
+          verbose?: boolean;
+          /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+          query?: string;
+          /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+          subreddit?: string;
+          /** The order a `watch` ranks results in. The posting client reads `top`
+                    or `latest` on every platform, and `latest` when it is left out; its
+                    Reddit and GitHub searches refuse any other value.
+                     */
+          sort?: "top" | "latest";
+          /** The time window of a `watch` on `platform` `reddit` that sorts by
+                    `top`. A write that sets it with any other platform, or without
+                    `sort` `top`, is refused with 400.
+                     */
+          window?: "hour" | "day" | "week" | "month" | "year" | "all";
+          /** Deprecated and ignored: it grants nothing and withholds nothing.
+                    Still accepted so existing clients are not refused, and slated
+                    for removal in a later API version. Whether Reddit is read is
+                    decided by the Read Reddit permission key (scope `platforms:read`)
+                    alone; see docs/schedule-contract.md.
+                     */
+          redditConsent?: boolean;
+        };
+        /** Bookkeeping of the posting client: the schedule's own
+                `maxRetries` while the client raised it for one retry its Posture
+                granted. Written and removed by that client only; other clients
+                leave it out.
+                 */
+        heldMaxRetries?: number;
+      };
+      /** `true` makes every run a rehearsal: the posting client walks the
+            action without acting on any platform and records nothing as
+            done, then releases the claim with the rehearsal's outcome and
+            event. Omitted on create it is false; omitted on update it is
+            kept. A dry-run schedule is never held by the approval rule.
+             */
+      dryRun?: boolean;
+      /** Precondition for an update: the `updatedAt` the schedule carried
+            when it was last read. When it no longer equals the stored
+            `updatedAt` the update is refused with 412 and nothing is
+            written. Ignored on create.
+             */
+      expectedUpdatedAt?: string;
+      /** Whether the schedule is eligible to run. */
+      enabled?: boolean;
+      /** Time the schedule first becomes due. */
+      runAt?: string | null;
+      /** Next time the schedule becomes due. Omitted on create, it defaults to `runAt`; omitted on update, it is kept. Send null for never due again. */
+      nextRunAt?: string | null;
+      /** How the schedule repeats once it has run. Empty, `once` and `none`
+            mean run once. `hourly` repeats every hour; `daily`, `weekly` and
+            `monthly` repeat at the same wall-clock time one calendar day, week
+            or month later in the schedule's `timezone`, so a daily schedule
+            keeps its local time across daylight-saving changes. `every:<n>`
+            repeats every `n` minutes (1 to 999999). Occurrences are counted
+            from `runAt` (else from the current `nextRunAt`); the next due time
+            is the first occurrence after the run is released, so missed runs
+            are not replayed.
+             */
+      recurrence?: string;
+      /** IANA time zone name (for example `UTC` or `America/Chicago`) in which
+            `daily`, `weekly` and `monthly` recurrences keep their wall-clock
+            time. Instants (`runAt`, `nextRunAt`) are always absolute. The server
+            refuses a name it does not know with 400.
+             */
+      timezone?: string;
+      /** The statuses a client may write. `pending` and `scheduled` arm the
+            schedule; `cancelled` ends it without deleting it (moving a schedule
+            into `cancelled` needs the Cancel schedule key). Every other
+            `ScheduleStatus` value is set by the server as the schedule is
+            claimed and released.
+             */
+      status?: "pending" | "scheduled" | "cancelled";
+      /** Retries used so far for the current run, for example 0 to re-arm a schedule. Omitted on update, it is kept. */
+      retryCount?: number;
+      /** Maximum retries before the run is marked failed. */
+      maxRetries?: number;
+      /** Minutes to wait before a retry becomes due. */
+      retryDelayMinutes?: number;
+      /** `true` pauses the schedule so it is never claimed; `false`
+            resumes it. Omit to leave the pause unchanged. The server records
+            `pausedAt` and `pausedBy`.
+             */
+      paused?: boolean;
+      /** Reason for pausing; stored only while `paused` is true and cleared on resume. */
+      pauseReason?: string;
+      /** Optional Posture this schedule runs under, resolved above
+            the profile x platform resolution and below an explicit per-run
+            flag. Omit to inherit: the schedule then runs under whatever
+            profile x platform, configuration, environment, account or
+            default resolves to, exactly as before.
+             */
+      posture?: "cautious" | "standard" | "brisk";
+      /** Visibility of the schedule: `public`, `org`, or `private`.
+            Defaults to `public` on creation. Omitted on update, the existing
+            visibility is preserved.
+             */
+      visibility?: "public" | "org" | "private";
+    };
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    connectionId: string;
+    /** Requested claim duration in minutes; the server applies its default (30) when omitted and may cap it. */
+    durationMinutes?: number;
   };
 };
 export type GetScheduleByIdApiResponse = /** status 200 Schedule response */ {
@@ -28629,6 +32204,8 @@ export type GetSchedulesOfWorkspaceApiResponse = /** status 200 Schedules page *
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     lastOutcomeEventId?: string;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetSchedulesOfWorkspaceApiArg = {
   /** Workspace ID */
@@ -30348,16 +33925,16 @@ export type GetEnvironmentsOfWorkspaceApiResponse = /** status 200 Environments 
     updatedAt?: string;
     /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
     deletedAt?: string | null;
-    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
         
-        Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
+        Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
         
-        At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+        At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
         
-        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
         
         The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-    purpose?: "user" | "administrative";
+    purpose?: "user" | "administrative" | "model-provider";
   }[];
 };
 export type GetEnvironmentsOfWorkspaceApiArg = {
@@ -31521,6 +35098,8 @@ export type GetProfilesOfWorkspaceApiResponse = /** status 200 Profiles */ {
     /** Timestamp when the profile was soft-deleted. Null while the profile remains active. */
     deletedAt?: string | null;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetProfilesOfWorkspaceApiArg = {
   /** Workspace ID */
@@ -31690,6 +35269,9 @@ export const {
   useGetSystemVersionQuery,
   useLazyGetSystemVersionQuery,
   useSendTestEmailMutation,
+  useSubmitLinkClickCountsMutation,
+  useGetLinkClickTotalsQuery,
+  useLazyGetLinkClickTotalsQuery,
   useDeleteBadgeByIdMutation,
   useGetBadgeByIdQuery,
   useLazyGetBadgeByIdQuery,
@@ -31835,12 +35417,20 @@ export const {
   useCreateAccountSignupMutation,
   useVerifyAccountSignupMutation,
   useResendAccountSignupCodeMutation,
+  useListActivitiesQuery,
+  useLazyListActivitiesQuery,
+  useUpsertActivitiesMutation,
   useListActivityMetricsQuery,
   useLazyListActivityMetricsQuery,
+  useListActivityReadingsQuery,
+  useLazyListActivityReadingsQuery,
+  useUpsertActivityReadingsMutation,
   useGetActivityResultQuery,
   useLazyGetActivityResultQuery,
   useListFollowerHistoryQuery,
   useLazyListFollowerHistoryQuery,
+  useListAnalyticsTakeOutQuery,
+  useLazyListAnalyticsTakeOutQuery,
   useGetBlowhornDesktopShellQuery,
   useLazyGetBlowhornDesktopShellQuery,
   useListBlowhornDesktopActivityQuery,
@@ -31887,6 +35477,11 @@ export const {
   useLazyStartGDriveAuthorizationQuery,
   useHandleGDriveCallbackQuery,
   useLazyHandleGDriveCallbackQuery,
+  useStartLinkedInAuthorizationQuery,
+  useLazyStartLinkedInAuthorizationQuery,
+  useHandleLinkedInCallbackQuery,
+  useLazyHandleLinkedInCallbackQuery,
+  useDisconnectLinkedInMutation,
   useListContentItemsQuery,
   useLazyListContentItemsQuery,
   useInsertContentItemMutation,
@@ -31987,6 +35582,17 @@ export const {
   useLazyStartGithubAuthorizationQuery,
   useGithubAppCallbackQuery,
   useLazyGithubAppCallbackQuery,
+  useGetIdentityProvidersEnvironmentQuery,
+  useLazyGetIdentityProvidersEnvironmentQuery,
+  useCreateIdentityProvidersEnvironmentMutation,
+  useDeleteIdentityProvidersEnvironmentMutation,
+  useListIdentityProviderConnectionsQuery,
+  useLazyListIdentityProviderConnectionsQuery,
+  useCreateIdentityProviderConnectionMutation,
+  useGetIdentityProviderConnectionQuery,
+  useLazyGetIdentityProviderConnectionQuery,
+  useUpdateIdentityProviderConnectionMutation,
+  useDeleteIdentityProviderConnectionMutation,
   useGetInvitationQuery,
   useLazyGetInvitationQuery,
   useDeleteInvitationMutation,
@@ -32033,6 +35639,35 @@ export const {
   useLazyGetMentionAliasesQuery,
   useUpsertMentionAliasesMutation,
   useDeleteMentionAliasMutation,
+  useListMetricDailyQuery,
+  useLazyListMetricDailyQuery,
+  useUpsertMetricDailyMutation,
+  useListMetricDefinitionsQuery,
+  useLazyListMetricDefinitionsQuery,
+  useListMetricRollupsQuery,
+  useLazyListMetricRollupsQuery,
+  useUpsertMetricRollupsMutation,
+  useListMetricSubjectsQuery,
+  useLazyListMetricSubjectsQuery,
+  useUpsertMetricSubjectsMutation,
+  useDeleteMetricSubjectMutation,
+  useListMetricTotalsQuery,
+  useLazyListMetricTotalsQuery,
+  useGetModelProviderEnvironmentQuery,
+  useLazyGetModelProviderEnvironmentQuery,
+  useCreateModelProviderEnvironmentMutation,
+  useDeleteModelProviderEnvironmentMutation,
+  useListModelProviderConnectionsQuery,
+  useLazyListModelProviderConnectionsQuery,
+  useCreateModelProviderConnectionMutation,
+  useGetModelProviderConnectionQuery,
+  useLazyGetModelProviderConnectionQuery,
+  useUpdateModelProviderConnectionMutation,
+  useDeleteModelProviderConnectionMutation,
+  useVerifyModelProviderConnectionMutation,
+  useListModelProviderConnectionModelsQuery,
+  useLazyListModelProviderConnectionModelsQuery,
+  useGenerateModelProviderCompletionMutation,
   useGetOauthConsentsQuery,
   useLazyGetOauthConsentsQuery,
   useDeleteOauthConsentMutation,
@@ -32088,9 +35723,14 @@ export const {
   useDenyRequestMutation,
   useListRunsQuery,
   useLazyListRunsQuery,
+  useGetRunSummaryQuery,
+  useLazyGetRunSummaryQuery,
+  useListRunKindsQuery,
+  useLazyListRunKindsQuery,
   useListSchedulesQuery,
   useLazyListSchedulesQuery,
   useCreateScheduleMutation,
+  useCreateScheduleClaimMutation,
   useGetScheduleByIdQuery,
   useLazyGetScheduleByIdQuery,
   useUpdateScheduleMutation,

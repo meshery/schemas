@@ -16,7 +16,7 @@ tags:
 paths:
   /api/events/{eventId}:
     delete:
-      x-internal: ["cloud", "meshery"]
+      x-internal: ["cloud"]
       tags:
       - events
       operationId: deleteEvent
@@ -46,7 +46,7 @@ paths:
           $ref: '#/components/responses/500'
   /api/events/delete:
     post:
-      x-internal: ["cloud", "meshery"]
+      x-internal: ["cloud"]
       tags:
       - events
       operationId: bulkDeleteEvents
@@ -110,7 +110,7 @@ paths:
           $ref: '#/components/responses/500'
   /api/events/status:
     put:
-      x-internal: ["cloud", "meshery"]
+      x-internal: ["cloud"]
       tags:
       - events
       operationId: bulkUpdateEventStatus
@@ -146,7 +146,7 @@ paths:
           $ref: '#/components/responses/500'
   /api/events/{eventId}/status:
     put:
-      x-internal: ["cloud", "meshery"]
+      x-internal: ["cloud"]
       tags:
       - events
       operationId: updateEventStatus
@@ -255,7 +255,7 @@ paths:
         '500':
           $ref: '#/components/responses/MeshkitError500'
     post:
-      x-internal: ["cloud", "meshery"]
+      x-internal: ["cloud"]
       tags:
       - events
       operationId: createEvent
@@ -443,10 +443,16 @@ paths:
       summary: Get events list
       description: >
         Returns a page of events. An `X-Current-Orgid` that is not a UUID
+        answers 400. Optional keyset paging (`cursor` and `limit`,
+        docs/http-api-design.md) orders rows by `createdAt DESC, id DESC` and
+        returns `nextCursor`; omitting both keeps offset paging unchanged.
+        Combining `cursor` or `limit` with `page`, `pagesize`, or `order`
         answers 400.
       parameters:
       - $ref: '#/components/parameters/page'
       - $ref: '#/components/parameters/pagesize'
+      - $ref: '#/components/parameters/cursor'
+      - $ref: '#/components/parameters/limit'
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/order'
       - $ref: '#/components/parameters/getEventsFilter'
@@ -645,6 +651,10 @@ components:
       schema:
         $ref: ../../v1beta2/core/api.yml#/components/schemas/WorkspaceId
       required: true
+    cursor:
+      $ref: ../../v1beta2/core/api.yml#/components/parameters/cursor
+    limit:
+      $ref: ../../v1beta2/core/api.yml#/components/parameters/limit
     page:
       $ref: ../../v1beta2/core/api.yml#/components/parameters/page
     pageSize:
@@ -1377,6 +1387,14 @@ components:
           items:
             $ref: '#/components/schemas/EventResult'
           description: The events returned on the current page.
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: >-
+            Opaque keyset cursor for the next page when paged with `cursor` or
+            `limit`. Send it back unchanged as `cursor` with the same filters;
+            null or omitted on the last cursor page, and omitted in offset mode.
     EventsFilter:
       type: object
       description: >-

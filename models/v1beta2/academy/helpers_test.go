@@ -318,3 +318,60 @@ func TestQuizUnmarshalJSON_CanonicalFieldsWithSlugNestedIDsFallsBackToLegacyComp
 		t.Fatalf("expected underscore question type to normalize during compatibility fallback, got %q", quiz.Questions[0].Type)
 	}
 }
+
+func TestQuizUnmarshalJSON_LegacyQuizWithUUIDNestedIDs(t *testing.T) {
+	const legacyQuizJSON = `{
+		"id": "11111111-1111-1111-1111-111111111111",
+		"org_id": "22222222-2222-2222-2222-222222222222",
+		"file_path": "academy/intro-quiz/index.json",
+		"pass_percentage": 70,
+		"time_limit": 15,
+		"max_attempts": 3,
+		"total_questions": 1,
+		"total_marks": 2,
+		"questions": [
+			{
+				"id": "33333333-3333-3333-3333-333333333333",
+				"type": "multiple_answers",
+				"marks": 2,
+				"correct_answer": "func",
+				"options": [
+					{"id": "44444444-4444-4444-4444-444444444444", "text": "func", "is_correct": true}
+				]
+			}
+		]
+	}`
+
+	var quiz Quiz
+	if err := json.Unmarshal([]byte(legacyQuizJSON), &quiz); err != nil {
+		t.Fatalf("unmarshal legacy quiz: %v", err)
+	}
+
+	if quiz.FilePath != "academy/intro-quiz/index.json" || quiz.PassPercentage != 70 || quiz.TimeLimit != 15 ||
+		quiz.MaxAttempts != 3 || quiz.TotalQuestions != 1 || quiz.TotalMarks != 2 {
+		t.Fatalf("legacy quiz settings were dropped: %+v", quiz)
+	}
+	question := quiz.Questions[0]
+	if question.Type != QuestionTypeMultipleAnswers || question.CorrectAnswer != "func" {
+		t.Fatalf("legacy question fields were dropped: %+v", question)
+	}
+	if !question.Options[0].IsCorrect {
+		t.Fatal("expected is_correct to map to isCorrect")
+	}
+}
+
+func TestQuizUnmarshalJSON_LegacyInfiniteTimeLimit(t *testing.T) {
+	const legacyQuizJSON = `{
+		"org_id": "22222222-2222-2222-2222-222222222222",
+		"time_limit": "infinite",
+		"pass_percentage": 70
+	}`
+
+	var quiz Quiz
+	if err := json.Unmarshal([]byte(legacyQuizJSON), &quiz); err != nil {
+		t.Fatalf("unmarshal legacy quiz: %v", err)
+	}
+	if quiz.TimeLimit != 0 || quiz.PassPercentage != 70 {
+		t.Fatalf("got timeLimit %d, passPercentage %v", quiz.TimeLimit, quiz.PassPercentage)
+	}
+}

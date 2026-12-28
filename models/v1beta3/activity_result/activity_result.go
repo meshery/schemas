@@ -361,11 +361,20 @@ type ContentItemId = core.Uuid
 // CurrentOrgId defines model for currentOrgId.
 type CurrentOrgId = string
 
+// Limit defines model for limit.
+type Limit = int
+
 // Platform defines model for platform.
 type Platform = string
 
 // Profile defines model for profile.
 type Profile = string
+
+// Since defines model for since.
+type Since = time.Time
+
+// Until defines model for until.
+type Until = time.Time
 
 // CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError401 = core.MeshkitError

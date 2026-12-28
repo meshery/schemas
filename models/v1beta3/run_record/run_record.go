@@ -10,6 +10,12 @@ import (
 	core "github.com/meshery/schemas/models/core"
 )
 
+// Defines values for RunKindKind.
+const (
+	RunKindKindRun  RunKindKind = "run"
+	RunKindKindTick RunKindKind = "tick"
+)
+
 // Defines values for RunRecordKind.
 const (
 	RunRecordKindRun  RunRecordKind = "run"
@@ -40,6 +46,22 @@ const (
 	RunRecordPayloadStatusOk        RunRecordPayloadStatus = "ok"
 )
 
+// Defines values for RunSummaryDimension.
+const (
+	RunSummaryDimensionCommand  RunSummaryDimension = "command"
+	RunSummaryDimensionHost     RunSummaryDimension = "host"
+	RunSummaryDimensionKind     RunSummaryDimension = "kind"
+	RunSummaryDimensionPlatform RunSummaryDimension = "platform"
+	RunSummaryDimensionProfile  RunSummaryDimension = "profile"
+	RunSummaryDimensionSource   RunSummaryDimension = "source"
+)
+
+// Defines values for RunSummaryGroupKeyKind.
+const (
+	RunSummaryGroupKeyKindRun  RunSummaryGroupKeyKind = "run"
+	RunSummaryGroupKeyKindTick RunSummaryGroupKeyKind = "tick"
+)
+
 // Defines values for Kind.
 const (
 	Run  Kind = "run"
@@ -60,6 +82,59 @@ const (
 	Noop      Status = "noop"
 	Ok        Status = "ok"
 )
+
+// RunKind One distinct (kind, command, platform) present among the run records.
+type RunKind struct {
+	// Command The action the records performed (for example `post`); never blank.
+	Command string `json:"command" yaml:"command"`
+
+	// Kind An action run (`run`) or a scheduler tick (`tick`).
+	Kind RunKindKind `json:"kind" yaml:"kind"`
+
+	// LatestTs The newest `ts` among them.
+	LatestTs time.Time `json:"latestTs" yaml:"latestTs"`
+
+	// Platform The platform the records are for; empty for records that cover no single platform.
+	Platform string `json:"platform" yaml:"platform"`
+
+	// Records How many records carry this kind, dry runs included.
+	Records int `json:"records" yaml:"records"`
+}
+
+// RunKindKind An action run (`run`) or a scheduler tick (`tick`).
+type RunKindKind string
+
+// RunKindList The distinct run kinds present, sorted by command, platform and kind.
+type RunKindList struct {
+	// RunKinds The kinds present; at most 500.
+	RunKinds []RunKind `json:"runKinds" yaml:"runKinds"`
+
+	// Truncated True when more kinds existed than were answered.
+	Truncated bool `json:"truncated" yaml:"truncated"`
+}
+
+// RunOutcomeCounts How many records ended in each outcome (`status`). Every key is
+// present, 0 when no record ended that way; `none` counts the records
+// that carry no status.
+type RunOutcomeCounts struct {
+	// Cancelled Records with status cancelled.
+	Cancelled int `json:"cancelled" yaml:"cancelled"`
+
+	// Error Records with status error (the run itself broke).
+	Error int `json:"error" yaml:"error"`
+
+	// Failed Records with status failed (the action did not go through).
+	Failed int `json:"failed" yaml:"failed"`
+
+	// None Records that carry no status.
+	None int `json:"none" yaml:"none"`
+
+	// Noop Records with status noop (nothing to do).
+	Noop int `json:"noop" yaml:"noop"`
+
+	// Ok Records with status ok.
+	Ok int `json:"ok" yaml:"ok"`
+}
 
 // RunRecord One run record of the posting client: an action run for one profile and
 // platform, or a scheduler tick. The posting client writes each record to
@@ -236,6 +311,95 @@ type RunRecordPayloadKind string
 // RunRecordPayloadStatus The outcome: ok, failed (the action did not go through), error (the run itself broke), cancelled, or noop (nothing to do). Null when the record carries none.
 type RunRecordPayloadStatus string
 
+// RunSummary The figures of the run records `listRuns` would answer for the same
+// filters, computed on the server, with a breakdown by `groupBy`. It
+// carries no record and no field of one.
+type RunSummary struct {
+	// GroupBy The dimensions the groups are keyed by, as applied (`command` when the request named none).
+	GroupBy []RunSummaryDimension `json:"groupBy" yaml:"groupBy"`
+
+	// Groups One entry per distinct key among the matching records, most records first, then by key values in `groupBy` order; at most 500.
+	Groups []RunSummaryGroup `json:"groups" yaml:"groups"`
+
+	// GroupsTruncated True when more groups existed than were answered. `totals` always covers every matching record.
+	GroupsTruncated bool `json:"groupsTruncated" yaml:"groupsTruncated"`
+
+	// Totals Figures over a set of run records. `records` and `dryRuns` count
+	// every record in the set and the dry runs among them; every other
+	// figure describes only the records that are not dry runs, because a
+	// dry run publishes nothing.
+	Totals RunSummaryFigures `json:"totals" yaml:"totals"`
+}
+
+// RunSummaryDimension A run record field `getRunSummary` can group by.
+type RunSummaryDimension string
+
+// RunSummaryFigures Figures over a set of run records. `records` and `dryRuns` count
+// every record in the set and the dry runs among them; every other
+// figure describes only the records that are not dry runs, because a
+// dry run publishes nothing.
+type RunSummaryFigures struct {
+	// Counts What the run did, by outcome. A count the record does not carry is absent, not zero.
+	Counts RunRecordCounts `json:"counts" yaml:"counts"`
+
+	// DryRuns The records in the set that are dry runs.
+	DryRuns int `json:"dryRuns" yaml:"dryRuns"`
+
+	// EarliestTs The oldest `ts` among the records that are not dry runs; null when there are none.
+	EarliestTs *time.Time `json:"earliestTs" yaml:"earliestTs"`
+
+	// LatestTs The newest `ts` among the records that are not dry runs; null when there are none.
+	LatestTs *time.Time `json:"latestTs" yaml:"latestTs"`
+
+	// Outcomes How many records ended in each outcome (`status`). Every key is
+	// present, 0 when no record ended that way; `none` counts the records
+	// that carry no status.
+	Outcomes RunOutcomeCounts `json:"outcomes" yaml:"outcomes"`
+
+	// Records Every record in the set, dry runs included.
+	Records int `json:"records" yaml:"records"`
+}
+
+// RunSummaryGroup The figures of the matching records that share one key.
+type RunSummaryGroup struct {
+	// Key The value of each `groupBy` dimension that one group shares. Only
+	// the dimensions named in `groupBy` are present. A text value the
+	// records leave out is the empty string.
+	Key RunSummaryGroupKey `json:"key" yaml:"key"`
+
+	// Totals Figures over a set of run records. `records` and `dryRuns` count
+	// every record in the set and the dry runs among them; every other
+	// figure describes only the records that are not dry runs, because a
+	// dry run publishes nothing.
+	Totals RunSummaryFigures `json:"totals" yaml:"totals"`
+}
+
+// RunSummaryGroupKey The value of each `groupBy` dimension that one group shares. Only
+// the dimensions named in `groupBy` are present. A text value the
+// records leave out is the empty string.
+type RunSummaryGroupKey struct {
+	// Command The records' `command`.
+	Command *string `json:"command,omitempty" yaml:"command,omitempty"`
+
+	// Host The records' `host`.
+	Host *string `json:"host,omitempty" yaml:"host,omitempty"`
+
+	// Kind The records' `kind`.
+	Kind *RunSummaryGroupKeyKind `json:"kind,omitempty" yaml:"kind,omitempty"`
+
+	// Platform The records' `platform`.
+	Platform *string `json:"platform,omitempty" yaml:"platform,omitempty"`
+
+	// Profile The records' `profile`.
+	Profile *string `json:"profile,omitempty" yaml:"profile,omitempty"`
+
+	// Source The records' `source`.
+	Source *string `json:"source,omitempty" yaml:"source,omitempty"`
+}
+
+// RunSummaryGroupKeyKind The records' `kind`.
+type RunSummaryGroupKeyKind string
+
 // Command defines model for command.
 type Command = string
 
@@ -244,6 +408,9 @@ type CurrentOrgId = string
 
 // Cursor defines model for cursor.
 type Cursor = string
+
+// GroupBy defines model for groupBy.
+type GroupBy = []RunSummaryDimension
 
 // Kind defines model for kind.
 type Kind string

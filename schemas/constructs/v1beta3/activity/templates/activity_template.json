@@ -1,0 +1,22 @@
+{
+  "id": "00000000-0000-0000-0000-000000000000",
+  "organizationId": "00000000-0000-0000-0000-000000000000",
+  "subjectId": "00000000-0000-0000-0000-000000000000",
+  "platformRef": "",
+  "kind": "post",
+  "publishedAt": null,
+  "contentItemId": "00000000-0000-0000-0000-000000000000",
+  "title": "",
+  "link": "",
+  "postType": null,
+  "postedBy": null,
+  "audience": null,
+  "contentType": null,
+  "contentRow": null,
+  "contentProfile": null,
+  "sourceFile": "",
+  "latestValues": {},
+  "latestReadingDate": null,
+  "createdAt": "0001-01-01T00:00:00Z",
+  "updatedAt": "0001-01-01T00:00:00Z"
+}

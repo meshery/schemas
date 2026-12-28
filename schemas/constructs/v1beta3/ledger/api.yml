@@ -79,10 +79,16 @@ paths:
         `createdAt` or `updatedAt` (`asc` or `desc`); the default is
         `entryKey asc`. A ledger with no entries returns an empty page, and a
         caller who is not a member of the session organization gets `404`.
+        Optional keyset paging (`cursor` and `limit`, docs/http-api-design.md)
+        orders rows by `entryKey ASC` and returns `nextCursor`; omitting both
+        keeps offset paging unchanged. Combining `cursor` or `limit` with
+        `page`, `pageSize`, or `order` answers 400.
       parameters:
         - $ref: "#/components/parameters/ledger"
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
         - $ref: "#/components/parameters/search"
         - $ref: "#/components/parameters/order"
       responses:
@@ -332,6 +338,10 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/500"
 
   parameters:
+    cursor:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/cursor"
+    limit:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/limit"
     page:
       $ref: "../../v1beta2/core/api.yml#/components/parameters/page"
     pageSize:
@@ -393,6 +403,14 @@ components:
             $ref: "#/components/schemas/LedgerEntry"
             x-go-type: LedgerEntry
           description: Ledger entries included on this page of results.
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: >-
+            Opaque keyset cursor for the next page when paged with `cursor` or
+            `limit`. Send it back unchanged as `cursor` with the same filters;
+            null or omitted on the last cursor page, and omitted in offset mode.
 
     LedgerEntryPayload:
       type: object
