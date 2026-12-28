@@ -74,6 +74,8 @@ func (p *PatternFile) ConvertTo(pattern conversion.Hub) error {
 
 // The pattern file indicated by "pattern" is converted to the version to which *PatternFile belongs or simply the package version of the .go file.
 // "pattern" parameter acts as the source and the "p" the destination.
+// Component IDs are selected by conversion.ServiceComponentIDs. A component is
+// an annotation if the service or its component metadata says so.
 func (p *PatternFile) ConvertFrom(pattern conversion.Hub) error {
 	patternFile, err := utils.Cast[*v1alpha2.PatternFile](pattern)
 	if err != nil {
