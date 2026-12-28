@@ -109,6 +109,13 @@ func TestEventShowInNotificationCenterValidation(t *testing.T) {
 	}
 
 	resultSchema := schemaOf(t, doc, "EventResult")
+	if err := resultSchema.VisitJSON(map[string]any{
+		"owner":    sampleUUID,
+		"category": "relationship",
+		"action":   "evaluation",
+	}); err != nil {
+		t.Errorf("EventResult without showInNotificationCenter failed validation: %v", err)
+	}
 	for _, value := range []any{true, false} {
 		row := map[string]any{
 			"owner":                    sampleUUID,
@@ -120,12 +127,14 @@ func TestEventShowInNotificationCenterValidation(t *testing.T) {
 			t.Errorf("EventResult with showInNotificationCenter=%v failed validation: %v", value, err)
 		}
 	}
-	if err := resultSchema.VisitJSON(map[string]any{
-		"owner":                    sampleUUID,
-		"category":                 "relationship",
-		"action":                   "evaluation",
-		"showInNotificationCenter": 0,
-	}); err == nil {
-		t.Error("EventResult accepted integer 0 for boolean showInNotificationCenter")
+	for _, bad := range []any{0, nil} {
+		if err := resultSchema.VisitJSON(map[string]any{
+			"owner":                    sampleUUID,
+			"category":                 "relationship",
+			"action":                   "evaluation",
+			"showInNotificationCenter": bad,
+		}); err == nil {
+			t.Errorf("EventResult accepted %v for boolean showInNotificationCenter", bad)
+		}
 	}
 }
