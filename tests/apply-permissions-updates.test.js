@@ -50,3 +50,24 @@ test("--dry leaves files alone", () => {
   assert.equal(status, 0);
   assert.equal(output, "ViewDesign\n");
 });
+
+test("reports discovery errors while updating discovered files", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "apply-permissions-"));
+  try {
+    const src = path.join(dir, "src");
+    const bin = path.join(dir, "bin");
+    fs.mkdirSync(src);
+    fs.mkdirSync(bin);
+    const file = path.join(src, "a.ts");
+    fs.writeFileSync(file, "ViewDesign\n");
+    fs.writeFileSync(path.join(dir, "diff.json"), JSON.stringify({ updated: [rename("ViewDesign", "ReadDesign")] }));
+    fs.writeFileSync(path.join(bin, "rg"), '#!/bin/sh\nprintf "%s\\n" "$3"/a.ts\nprintf "search failed\\n" >&2\nexit 2\n', { mode: 0o755 });
+    const result = spawnSync(process.execPath, [script, path.join(dir, "diff.json"), "--path", src], {
+      encoding: "utf-8", env: { ...process.env, PATH: bin },
+    });
+    assert.notEqual(result.status, 0);
+    assert.equal(fs.readFileSync(file, "utf-8"), "ReadDesign\n");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

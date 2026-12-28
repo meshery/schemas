@@ -49,15 +49,15 @@ function readDiff(filePath) {
 }
 
 function grepFilesContaining(dir, term) {
-  // Use rg if available, else grep -rl
   let res = spawnSync("rg", ["-l", term, dir], { encoding: "utf-8" });
-  if (res.status !== 0) {
+  if (res.error && res.error.code === "ENOENT") {
     res = spawnSync("grep", ["-R", "-l", term, dir], { encoding: "utf-8" });
   }
-  if (res.status === 0) {
-    return res.stdout.split("\n").filter(Boolean);
+  if (res.error || (res.status !== 0 && res.status !== 1)) {
+    logger.warn(`Failed to discover files for ${term}: ${res.error ? res.error.message : res.stderr || res.status}`);
+    process.exitCode = 1;
   }
-  return [];
+  return (res.stdout || "").split("\n").filter(Boolean);
 }
 
 /**
