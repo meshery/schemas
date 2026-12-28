@@ -122,6 +122,10 @@ func TestContentItemPreviewExamples(t *testing.T) {
 	if err := preview.VisitJSON(decodeExample(t, assetPreview), opts...); err != nil {
 		t.Errorf("ContentItemPreview refused two media assets: %v", err)
 	}
+	unknownPreview := `{"platform":"x","surface":"post","segments":[],"media":{"kind":"unknown","url":null,"items":[{"kind":"unknown","assetId":"0f8fad5b-d9cb-469f-a165-70867728950e"}]},"linkCard":{"appears":false}}`
+	if err := preview.VisitJSON(decodeExample(t, unknownPreview), opts...); err != nil {
+		t.Errorf("ContentItemPreview refused media of unknown kind: %v", err)
+	}
 
 	response := schemaOf(t, doc, "ContentItemPreviewResponse")
 	if err := response.VisitJSON(map[string]any{"renditions": []any{decodeExample(t, validPreview)}}, opts...); err != nil {
