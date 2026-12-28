@@ -6,6 +6,7 @@ const config: ConfigFile = {
   apiImport: "mesheryBaseApi",
   outputFile: "./meshery.ts",
   exportName: "mesheryApi",
+  filterEndpoints: (operationName) => operationName !== "getDesignSourceContent",
   // Keep parity with cloud-rtk-config: lazy query hooks are part of the
   // exported client surface.
   hooks: { queries: true, lazyQueries: true, mutations: true },

@@ -411,6 +411,122 @@ paths:
         "502":
           $ref: "#/components/responses/MeshkitError502"
 
+  /api/pattern/download/{designId}/{sourceType}:
+    get:
+      x-internal: ["meshery"]
+      tags:
+        - designs
+      summary: Download original design source
+      operationId: getDesignSourceContent
+      description: |
+        Returns the stored source bytes. Servers with the OCI download fix
+        return OCI archives as `application/tar` with an attachment filename.
+        Earlier servers label the same bytes `application/x-yaml`.
+
+        Meshery uses the enforced `PROVIDER` when set. Otherwise provider
+        selection uses the `meshery-provider` cookie, the same-named header,
+        then the `provider` query parameter. Remote providers require a
+        session in the `token` cookie. Local does not require a session.
+      security:
+        - mesherySessionCookie: []
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/designId"
+        - name: sourceType
+          in: path
+          required: true
+          description: |
+            Source type associated with the design. `meshery-design` and the
+            legacy `Design` value both identify Meshery designs. Helm accepts
+            `Helm Chart`, `helmchart`, and `helm-chart`. Other source types use
+            the default response media type.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Original design source bytes
+          headers:
+            Content-Disposition:
+              description: |
+                Present only for an OCI image archive returned as
+                `application/tar` by a server with the OCI download fix.
+                The attachment filename is `<designId>.tar`.
+              schema:
+                type: string
+              example: 'attachment; filename=00000000-0000-4000-8000-000000000001.tar'
+          content:
+            application/tar:
+              schema:
+                type: string
+                format: binary
+                description: >-
+                  Original OCI image archive for either Meshery design source type
+                  on a server with the OCI download fix.
+            application/x-tar:
+              schema:
+                type: string
+                format: binary
+                description: Original Helm chart archive.
+            application/x-yaml:
+              schema:
+                type: string
+                format: binary
+                description: >-
+                  Default media type for other sources, including text Meshery designs
+                  and OCI archives on earlier server builds.
+        "302":
+          description: |
+            Meshery redirects to `/provider` when no configured provider
+            resolves. If the selected remote provider requires a new session,
+            Meshery can redirect to sign-in or back to provider selection.
+          headers:
+            Location:
+              schema:
+                type: string
+        "400":
+          description: Invalid or zero design UUID.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesignSourceDownloadError"
+        "401":
+          description: Unauthorized. An enforced-provider mismatch returns an empty body without a Content-Type header.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesignSourceDownloadError"
+            '*/*':
+              schema:
+                type: string
+                format: binary
+                maxLength: 0
+        "404":
+          description: Design source not found, as reported by a remote provider.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesignSourceDownloadError"
+        "500":
+          description: >-
+            Internal error while retrieving the design source, including a missing design
+            with the local provider.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesignSourceDownloadError"
+        "503":
+          description: Provider temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesignSourceDownloadError"
+        default:
+          description: Other error status returned by the source provider.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesignSourceDownloadError"
+
   /api/pattern/import:
     post:
       x-internal: ["cloud", "meshery"]
@@ -1004,6 +1120,11 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    mesherySessionCookie:
+      type: apiKey
+      in: cookie
+      name: token
+      description: Session token issued by the Meshery remote provider sign-in flow.
 
   responses:
     400:
@@ -1060,6 +1181,40 @@ components:
         format: uuid
 
   schemas:
+    DesignSourceDownloadError:
+      type: object
+      description: JSON error returned by Meshery Server for an original design source download.
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: Short, user-facing error message.
+          minLength: 1
+        code:
+          type: string
+          description: MeshKit error identifier, when available.
+          minLength: 1
+        severity:
+          type: string
+          description: MeshKit severity label.
+          minLength: 1
+        probableCause:
+          type: array
+          description: Possible reasons the download failed.
+          items:
+            type: string
+        suggestedRemediation:
+          type: array
+          description: Suggested steps to resolve the failure.
+          items:
+            type: string
+        longDescription:
+          type: array
+          description: Additional details about the failure.
+          items:
+            type: string
+
     DeletePatternModel:
       type: object
       description: Reference to a design for bulk deletion by ID.
