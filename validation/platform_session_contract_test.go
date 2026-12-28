@@ -204,3 +204,63 @@ func TestPlatformSessionSamplesValidate(t *testing.T) {
 		t.Error("a report of 65 sessions validated; it must be bounded at 64")
 	}
 }
+
+// Each discovered session records its own sign-in expiry, the shared
+// SignInExpiresAt, in the install's report and in the getPlatformSessions
+// answer, so a reader can tell when each computer's sign-in ends.
+// docs/platform-session-contract.md carries the prose.
+func TestPlatformSessionExpiresAt(t *testing.T) {
+	raw := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), platformSessionSpec))
+	if ref := mustLookup(t, raw, "components", "schemas", "PlatformSession", "properties", "expiresAt", "$ref"); ref != "#/components/schemas/SignInExpiresAt" {
+		t.Errorf("PlatformSession.expiresAt.$ref = %v, want the shared SignInExpiresAt", ref)
+	}
+	for _, r := range requiredList(t, mustLookup(t, raw, "components", "schemas", "PlatformSession")) {
+		if r == "expiresAt" {
+			t.Error("PlatformSession must not require expiresAt: an install that cannot read the expiry leaves it out")
+		}
+	}
+
+	doc := loadSpec(t, platformSessionSpec)
+	session := func(expiresAt any) map[string]any {
+		s := map[string]any{
+			"platform": "linkedin", "handle": "blowhorn-ai", "state": "signed_in",
+			"lastVerifiedAt":     "2026-12-19T18:40:00Z",
+			"chromeProfile":      map[string]any{"directory": "Profile 2", "displayName": "Blowhorn"},
+			"socialConnectionId": "6f1d3a52-8f0b-4c0e-9d57-2b1e4a7c9a10",
+		}
+		if expiresAt != nil {
+			s["expiresAt"] = expiresAt
+		}
+		return s
+	}
+	// A LinkedIn session whose earliest login cookie ends in January, one
+	// whose expiry the install could not read, and one that already ended.
+	report := map[string]any{"sessions": []any{session("2027-01-18T09:30:00Z")}}
+	if err := schemaOf(t, doc, "PlatformSessionsReport").VisitJSON(report); err != nil {
+		t.Errorf("report with a session expiry refused: %v", err)
+	}
+	for _, ok := range []map[string]any{session(nil), session("2026-12-01T00:00:00-06:00")} {
+		if err := schemaOf(t, doc, "PlatformSession").VisitJSON(ok); err != nil {
+			t.Errorf("session %v refused: %v", ok, err)
+		}
+	}
+	for _, bad := range []any{"in 30 days", "2027-01-18", float64(1800000000), ""} {
+		if err := schemaOf(t, doc, "PlatformSession").VisitJSON(session(bad)); err == nil {
+			t.Errorf("session expiresAt %#v accepted, want an RFC 3339 date-time only", bad)
+		}
+	}
+	page := map[string]any{
+		"locations": []any{map[string]any{
+			"desktop": map[string]any{
+				"connectionId": "0b9c1f7e-3d4a-4e8b-a6c2-5f7d8e9a1b23", "installationId": "3f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+				"hostname": "MacBook-Air.local", "os": "macos", "status": "connected",
+				"lastSeenAt": "2026-12-19T18:41:10Z", "reportedAt": "2026-12-19T18:40:02Z",
+			},
+			"session": session("2027-01-18T09:30:00Z"),
+		}},
+		"totalCount": 1, "page": 0, "pageSize": 10,
+	}
+	if err := schemaOf(t, doc, "PlatformSessionLocationPage").VisitJSON(page); err != nil {
+		t.Errorf("getPlatformSessions answer with a session expiry refused: %v", err)
+	}
+}

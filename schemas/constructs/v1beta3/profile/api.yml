@@ -77,7 +77,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "429":
@@ -107,6 +107,10 @@ paths:
         When `X-Current-Orgid` is also sent, it must name the same
         organization as the `orgId` query; a mismatch is refused with a 400
         (the organization selector in docs/mcp-operation-contract.md).
+        Optional keyset paging (`cursor` and `limit`, docs/http-api-design.md)
+        orders rows by `updatedAt DESC, id ASC` and returns `nextCursor`;
+        omitting both keeps offset paging unchanged. Combining `cursor` or
+        `limit` with `page`, `pageSize`, `pagesize`, or `order` answers 400.
       parameters:
         - $ref: "#/components/parameters/currentOrgId"
         - $ref: "#/components/parameters/search"
@@ -115,6 +119,8 @@ paths:
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
         - $ref: "#/components/parameters/pagesize"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
         - $ref: "#/components/parameters/orgIdQuery"
         - $ref: "#/components/parameters/userIdQuery"
       responses:
@@ -127,7 +133,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "409":
@@ -180,7 +186,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "409":
@@ -229,7 +235,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -272,7 +278,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -303,7 +309,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -357,7 +363,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -390,7 +396,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -415,7 +421,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -429,14 +435,14 @@ components:
   responses:
     "400":
       $ref: "../../v1beta2/core/api.yml#/components/responses/400"
-    "401":
-      $ref: "../../v1beta2/core/api.yml#/components/responses/401"
     "403":
       $ref: "../../v1beta2/core/api.yml#/components/responses/403"
     "404":
       $ref: "../../v1beta2/core/api.yml#/components/responses/404"
     OrganizationSelectionRequired:
       $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
     MeshkitError429:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
     "500":
@@ -503,6 +509,10 @@ components:
       $ref: ../../v1beta2/core/api.yml#/components/parameters/search
     order:
       $ref: ../../v1beta2/core/api.yml#/components/parameters/order
+    cursor:
+      $ref: ../../v1beta2/core/api.yml#/components/parameters/cursor
+    limit:
+      $ref: ../../v1beta2/core/api.yml#/components/parameters/limit
     page:
       $ref: ../../v1beta2/core/api.yml#/components/parameters/page
     pageSize:
@@ -624,6 +634,14 @@ components:
           items:
             x-go-type: Profile
             $ref: "#/components/schemas/Profile"
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: >-
+            Opaque keyset cursor for the next page when paged with `cursor` or
+            `limit`. Send it back unchanged as `cursor` with the same filters;
+            null or omitted on the last cursor page, and omitted in offset mode.
 
     ProfileConnectionMapping:
       type: object

@@ -48,7 +48,8 @@ export interface components {
          *     describes the authenticated caller's roles, plan, entitlements and
          *     permission keys. New fields arrive only with a new `contractVersion`
          *     (1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to
-         *     `session`).
+         *     `session`; 1.3 adds `usageEndpoint`). `diagnosticsEndpoint` and
+         *     `supportEndpoint` are served under 1.2.
          */
         ProviderCapability: {
             /** @description Provider type, for example `remote`. */
@@ -192,7 +193,7 @@ export interface components {
                      * @description Name of the entitled feature.
                      * @enum {string}
                      */
-                    name: "ComponentsInDesign" | "RelationshipsInDesign" | "DesignsInWorkspace" | "WorkspacesInOrganization" | "ImageSizeInDesign" | "SizePerDesign" | "BlowhornProfiles" | "BlowhornBrowserAutomation" | "BlowhornScheduler" | "BlowhornDevicesPerSeat" | "BlowhornPlatformLinkedIn" | "BlowhornPlatformX" | "BlowhornPlatformReddit" | "BlowhornPlatformHackerNews" | "BlowhornPlatformSlack" | "BlowhornPlatformBluesky" | "BlowhornPlatformGitHub" | "BlowhornPlatformBlog";
+                    name: "ComponentsInDesign" | "RelationshipsInDesign" | "DesignsInWorkspace" | "WorkspacesInOrganization" | "ImageSizeInDesign" | "SizePerDesign" | "BlowhornProfiles" | "BlowhornBrowserAutomation" | "BlowhornScheduler" | "BlowhornDevicesPerSeat" | "BlowhornPlatformLinkedIn" | "BlowhornPlatformX" | "BlowhornPlatformReddit" | "BlowhornPlatformHackerNews" | "BlowhornPlatformSlack" | "BlowhornPlatformBluesky" | "BlowhornPlatformGitHub" | "BlowhornPlatformBlog" | "SchedulesPerDay" | "ContentItemsPerDay" | "PendingMediaUploadsPerMember" | "BlowhornAnalyticsHistoryDays" | "BlowhornAnalyticsReports" | "BlowhornAnalyticsRollup";
                     /**
                      * Format: double
                      * @description Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability.
@@ -221,6 +222,12 @@ export interface components {
                     overLimit: boolean;
                 };
             };
+            /** @description Path that accepts anonymous failure diagnostics, for example `/api/diagnostics/failures` (`v1beta1/diagnostics`). Absent when the provider does not serve it. */
+            diagnosticsEndpoint?: string;
+            /** @description Path that accepts anonymous support requests, for example `/api/support/anonymous` (`v1beta1/support`). Absent when the provider does not serve it. */
+            supportEndpoint?: string;
+            /** @description Path that accepts anonymous link click counts, for example `/api/usage/link-clicks` (`v1beta1/usage`). Authenticated by the `X-Client-Key` pre-shared key alone. Absent when the provider does not serve it, and a client then sends no counts and keeps no queue for it. Added in contract 1.3. A path relative to the provider's base URL, never an absolute or protocol-relative URL: a client sends the `X-Client-Key` to it, so a client resolves it against the base URL it fetched the document from and sends the key nowhere else. */
+            usageEndpoint?: string;
             /** @description Extension points; shape owned by the provider. */
             extensions?: {
                 [key: string]: unknown;
@@ -393,7 +400,7 @@ export interface components {
                  * @description Name of the entitled feature.
                  * @enum {string}
                  */
-                name: "ComponentsInDesign" | "RelationshipsInDesign" | "DesignsInWorkspace" | "WorkspacesInOrganization" | "ImageSizeInDesign" | "SizePerDesign" | "BlowhornProfiles" | "BlowhornBrowserAutomation" | "BlowhornScheduler" | "BlowhornDevicesPerSeat" | "BlowhornPlatformLinkedIn" | "BlowhornPlatformX" | "BlowhornPlatformReddit" | "BlowhornPlatformHackerNews" | "BlowhornPlatformSlack" | "BlowhornPlatformBluesky" | "BlowhornPlatformGitHub" | "BlowhornPlatformBlog";
+                name: "ComponentsInDesign" | "RelationshipsInDesign" | "DesignsInWorkspace" | "WorkspacesInOrganization" | "ImageSizeInDesign" | "SizePerDesign" | "BlowhornProfiles" | "BlowhornBrowserAutomation" | "BlowhornScheduler" | "BlowhornDevicesPerSeat" | "BlowhornPlatformLinkedIn" | "BlowhornPlatformX" | "BlowhornPlatformReddit" | "BlowhornPlatformHackerNews" | "BlowhornPlatformSlack" | "BlowhornPlatformBluesky" | "BlowhornPlatformGitHub" | "BlowhornPlatformBlog" | "SchedulesPerDay" | "ContentItemsPerDay" | "PendingMediaUploadsPerMember" | "BlowhornAnalyticsHistoryDays" | "BlowhornAnalyticsReports" | "BlowhornAnalyticsRollup";
                 /**
                  * Format: double
                  * @description Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability.
@@ -455,6 +462,29 @@ export interface components {
                     probableCause?: string[];
                     /** @description MeshKit's suggested remediations for the error. */
                     suggestedRemediation?: string[];
+                    /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                    planRequirement?: {
+                        /**
+                         * Format: uuid
+                         * @description The organization whose plan was checked, the acting organization of the call.
+                         */
+                        organizationId: string;
+                        /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                        feature?: string;
+                        /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                        featureTitle?: string;
+                        /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                        currentPlans: string[];
+                        /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                        eligiblePlans: string[];
+                        /**
+                         * Format: uri
+                         * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                         */
+                        upgradeUrl?: string;
+                        /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                        upgradeRoles: string[];
+                    };
                 };
             };
         };
@@ -668,7 +698,7 @@ export interface operations {
                                  * @description Name of the entitled feature.
                                  * @enum {string}
                                  */
-                                name: "ComponentsInDesign" | "RelationshipsInDesign" | "DesignsInWorkspace" | "WorkspacesInOrganization" | "ImageSizeInDesign" | "SizePerDesign" | "BlowhornProfiles" | "BlowhornBrowserAutomation" | "BlowhornScheduler" | "BlowhornDevicesPerSeat" | "BlowhornPlatformLinkedIn" | "BlowhornPlatformX" | "BlowhornPlatformReddit" | "BlowhornPlatformHackerNews" | "BlowhornPlatformSlack" | "BlowhornPlatformBluesky" | "BlowhornPlatformGitHub" | "BlowhornPlatformBlog";
+                                name: "ComponentsInDesign" | "RelationshipsInDesign" | "DesignsInWorkspace" | "WorkspacesInOrganization" | "ImageSizeInDesign" | "SizePerDesign" | "BlowhornProfiles" | "BlowhornBrowserAutomation" | "BlowhornScheduler" | "BlowhornDevicesPerSeat" | "BlowhornPlatformLinkedIn" | "BlowhornPlatformX" | "BlowhornPlatformReddit" | "BlowhornPlatformHackerNews" | "BlowhornPlatformSlack" | "BlowhornPlatformBluesky" | "BlowhornPlatformGitHub" | "BlowhornPlatformBlog" | "SchedulesPerDay" | "ContentItemsPerDay" | "PendingMediaUploadsPerMember" | "BlowhornAnalyticsHistoryDays" | "BlowhornAnalyticsReports" | "BlowhornAnalyticsRollup";
                                 /**
                                  * Format: double
                                  * @description Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability.
@@ -697,6 +727,12 @@ export interface operations {
                                 overLimit: boolean;
                             };
                         };
+                        /** @description Path that accepts anonymous failure diagnostics, for example `/api/diagnostics/failures` (`v1beta1/diagnostics`). Absent when the provider does not serve it. */
+                        diagnosticsEndpoint?: string;
+                        /** @description Path that accepts anonymous support requests, for example `/api/support/anonymous` (`v1beta1/support`). Absent when the provider does not serve it. */
+                        supportEndpoint?: string;
+                        /** @description Path that accepts anonymous link click counts, for example `/api/usage/link-clicks` (`v1beta1/usage`). Authenticated by the `X-Client-Key` pre-shared key alone. Absent when the provider does not serve it, and a client then sends no counts and keeps no queue for it. Added in contract 1.3. A path relative to the provider's base URL, never an absolute or protocol-relative URL: a client sends the `X-Client-Key` to it, so a client resolves it against the base URL it fetched the document from and sends the key nowhere else. */
+                        usageEndpoint?: string;
                         /** @description Extension points; shape owned by the provider. */
                         extensions?: {
                             [key: string]: unknown;
@@ -746,6 +782,29 @@ export interface operations {
                         probableCause?: string[];
                         /** @description MeshKit's suggested remediations for the error. */
                         suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
                     };
                 };
             };

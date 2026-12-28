@@ -11,6 +11,7 @@ import (
 	"database/sql"
 
 	"github.com/gofrs/uuid"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
@@ -209,7 +210,6 @@ type Endpoint = Text
 type IaCFileTypes string
 
 // Id defines model for Id.
-// Id defines model for id.
 type Id = uuid.UUID
 
 // IdempotencyKeyInFlightError A retry whose Idempotency-Key is still in flight. Nothing was created by this request. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new.
@@ -227,13 +227,16 @@ type IdempotencyKeyInFlightErrorCode string
 // MapObject defines model for MapObject.
 type MapObject map[string]string
 
-// MeshkitError A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+// MeshkitError A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type MeshkitError struct {
 	// Code MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error.
 	Code *string `json:"code,omitempty" yaml:"code,omitempty"`
 
 	// Error The sentence the caller is shown.
 	Error string `json:"error" yaml:"error"`
+
+	// PlanRequirement The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.
+	PlanRequirement *PlanRequirement `json:"planRequirement,omitempty" yaml:"planRequirement,omitempty"`
 
 	// ProbableCause MeshKit's probable causes of the error.
 	ProbableCause *[]string `json:"probableCause,omitempty" yaml:"probableCause,omitempty"`
@@ -287,6 +290,30 @@ type OrganizationSelectionRequiredError struct {
 
 // OrganizationSelectionRequiredErrorCode Machine-readable reason. Always `organization_selection_required` for this body.
 type OrganizationSelectionRequiredErrorCode string
+
+// PlanRequirement The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.
+type PlanRequirement struct {
+	// CurrentPlans The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.
+	CurrentPlans []string `json:"currentPlans" yaml:"currentPlans"`
+
+	// EligiblePlans The names of the plans that include what the call needs. Empty when no plan offered today includes it.
+	EligiblePlans []string `json:"eligiblePlans" yaml:"eligiblePlans"`
+
+	// Feature The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature.
+	Feature *string `json:"feature,omitempty" yaml:"feature,omitempty"`
+
+	// FeatureTitle The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is.
+	FeatureTitle *string `json:"featureTitle,omitempty" yaml:"featureTitle,omitempty"`
+
+	// OrganizationID The organization whose plan was checked, the acting organization of the call.
+	OrganizationID uuid.UUID `json:"organizationId" yaml:"organizationId"`
+
+	// UpgradeRoles The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.
+	UpgradeRoles []string `json:"upgradeRoles" yaml:"upgradeRoles"`
+
+	// UpgradeUrl Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+	UpgradeUrl *string `json:"upgradeUrl,omitempty" yaml:"upgradeUrl,omitempty"`
+}
 
 // ResolvedAlias defines model for ResolvedAlias.
 type ResolvedAlias struct {
@@ -525,7 +552,7 @@ type ComponentStyles struct {
 
 	// ZIndex An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index.
 	ZIndex               *int                   `json:"z-index,omitempty" yaml:"z-index,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // ComponentStylesBorderStyle The style of the node's border
@@ -551,6 +578,9 @@ type CredentialID = uuid.UUID
 
 // DeletedAt Timestamp when the resource was deleted.
 type DeletedAt = NullTime
+
+// DesignId defines model for design_id.
+type DesignId = uuid.UUID
 
 // EdgeStyles defines model for edgeStyles.
 type EdgeStyles struct {
@@ -646,7 +676,7 @@ type EdgeStyles struct {
 
 	// ZIndex An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index.
 	ZIndex               *int                   `json:"z-index,omitempty" yaml:"z-index,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // EdgeStylesCurveStyle The curving method used to separate two or more edges between two nodes; may be haystack (very fast, bundled straight edges for which loops and compounds are unsupported), straight (straight edges with all arrows supported), bezier (bundled curved edges), unbundled-bezier (curved edges for use with manual control points), segments (a series of straight lines), taxi (right-angled lines, hierarchically bundled). Note that haystack edges work best with ellipse, rectangle, or similar nodes. Smaller node shapes, like triangle, will not be as aesthetically pleasing. Also note that edge endpoint arrows are unsupported for haystack edges.
@@ -782,7 +812,7 @@ type RelationshipStyles1 struct {
 
 	// ZIndex An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index.
 	ZIndex               *int                   `json:"z-index,omitempty" yaml:"z-index,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // RelationshipStyles1TextTransform A transformation to apply to the label text
@@ -857,7 +887,7 @@ type Styles struct {
 
 	// ZIndex An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index.
 	ZIndex               *int                   `json:"z-index,omitempty" yaml:"z-index,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // StylesTextTransform A transformation to apply to the label text
@@ -895,6 +925,9 @@ type ViewId = uuid.UUID
 
 // WorkspaceId defines model for workspace_id.
 type WorkspaceId = uuid.UUID
+
+// ActorType defines model for actorType.
+type ActorType = string
 
 // All defines model for all.
 type All = bool
@@ -940,6 +973,9 @@ type Page = string
 
 // Pagesize defines model for pagesize.
 type Pagesize = string
+
+// PagesizeWithAll defines model for pagesizeWithAll.
+type PagesizeWithAll = string
 
 // Playground defines model for playground.
 type Playground = string
@@ -3092,4 +3128,28 @@ func (t RelationshipStyles) MarshalJSON() ([]byte, error) {
 func (t *RelationshipStyles) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a ComponentStyles) MarshalYAML() (interface{}, error) {
+	type yamlFields ComponentStyles
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a EdgeStyles) MarshalYAML() (interface{}, error) {
+	type yamlFields EdgeStyles
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a RelationshipStyles1) MarshalYAML() (interface{}, error) {
+	type yamlFields RelationshipStyles1
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a Styles) MarshalYAML() (interface{}, error) {
+	type yamlFields Styles
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

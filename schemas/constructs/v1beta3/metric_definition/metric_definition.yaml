@@ -1,0 +1,105 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Metric Definition Schema
+description: |
+  One row of the figure catalog: a figure a platform can report. Stored in `metric_definitions`,
+  keyed by (`platform`, `subjectKind`, `scope`, `key`). The catalog is the same for every organization,
+  so it is the one analytics history table with no `organizationId`; it is seeded from
+  `catalog.json` in this construct, and no API writes it. A new platform or figure adds rows here,
+  never a table or a field.
+type: object
+additionalProperties: false
+required:
+  - platform
+  - subjectKind
+  - scope
+  - key
+  - kind
+  - unit
+  - platformName
+  - description
+properties:
+  platform:
+    $ref: ../platform/api.yml#/components/schemas/Platform
+    x-go-type: "platformv1beta3.Platform"
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/v1beta3/platform
+      name: platformv1beta3
+    description: >-
+      The platform that reports the figure.
+    x-oapi-codegen-extra-tags:
+      db: platform
+    x-order: 1
+  subjectKind:
+    $ref: ./api.yml#/components/schemas/MetricSubjectKind
+    description: >-
+      The kind of subject that has the figure.
+    x-oapi-codegen-extra-tags:
+      db: subject_kind
+    x-order: 2
+  scope:
+    type: string
+    enum: [account, activity]
+    description: >-
+      `account` for a figure of the subject itself (`metric_daily`,
+      `metric_rollups`), `activity` for a figure of one post
+      (`activity_readings`).
+    x-oapi-codegen-extra-tags:
+      db: scope
+    x-order: 3
+  key:
+    type: string
+    minLength: 1
+    maxLength: 64
+    pattern: '^[a-z][A-Za-z0-9]*$'
+    description: >-
+      The figure's name in a `values` document.
+    x-oapi-codegen-extra-tags:
+      db: key
+    x-order: 4
+  kind:
+    type: string
+    enum: [flow, stock, cumulative, window]
+    x-enum-varnames: [MetricKindFlow, MetricKindStock, MetricKindCumulative, MetricKindWindow]
+    description: >-
+      How the figure combines. `flow` is a day's amount and adds across days;
+      `stock` is a level at a moment and never adds across days; `cumulative` is a
+      running total, where the latest reading wins; `window` covers a period as
+      the platform measured it (a distinct count, a rate, a 30 day total) and
+      never adds.
+    x-oapi-codegen-extra-tags:
+      db: kind
+    x-order: 5
+  unit:
+    type: string
+    enum: [count, ratio, minutes, seconds]
+    x-enum-varnames: [MetricUnitCount, MetricUnitRatio, MetricUnitMinutes, MetricUnitSeconds]
+    description: >-
+      Unit of the value. A `ratio` is a fraction (0.05 is 5%).
+    x-oapi-codegen-extra-tags:
+      db: unit
+    x-order: 6
+  platformName:
+    type: string
+    maxLength: 128
+    description: >-
+      The platform's own name for the figure, for display.
+    x-oapi-codegen-extra-tags:
+      db: platform_name
+    x-order: 7
+  description:
+    type: string
+    maxLength: 1000
+    description: >-
+      What the figure counts.
+    x-oapi-codegen-extra-tags:
+      db: description
+    x-order: 8
+  shape:
+    $ref: ./api.yml#/components/schemas/MetricShape
+    description: >-
+      What a figure's value is. Omitted means `number`, a figure kept in
+      `values`; `topList` is a ranked list of a window, kept in `topLists`.
+    x-oapi-codegen-extra-tags:
+      db: shape
+      json: "shape,omitempty"
+    x-order: 9

@@ -6,6 +6,9 @@ the typed reads that answer those ledgers, the run records and the activity
 result of one content item, and for the compact entitlement summary. Every
 operation here is a hosted MCP read (`x-mcp`, `expose: true`).
 
+The typed history tables that keep these figures as a time series have their own
+contract: [analytics-history-contract.md](analytics-history-contract.md).
+
 ## Where each dataset lives and which operation reads it
 
 | Dataset | Store | Construct | Operation | Route | Scope | Route key |
@@ -17,6 +20,8 @@ operation here is a hosted MCP read (`x-mcp`, `expose: true`).
 | Page follower demographics | ledger `follower-demographics` | `v1beta3/follower_demographics` | `listFollowerDemographics` | `GET /api/analytics/follower-demographics` | `analytics:read` | View Ledger Entries |
 | Result of one content item | computed per call | `v1beta3/activity_result` | `getActivityResult` | `GET /api/analytics/activity-results/{contentItemId}` | `analytics:read` | View Ledger Entries |
 | Run records | event metadata (category `blowhorn`, action `run`) | `v1beta3/run_record` | `listRuns` | `GET /api/events/runs` | `events:read` | View Events |
+| Run summary | computed per call over the run records | `v1beta3/run_record` | `getRunSummary` | `GET /api/analytics/runs/summary` | `events:read` | View Events |
+| Run kinds present | computed per call over the run records | `v1beta3/run_record` | `listRunKinds` | `GET /api/analytics/run-kinds` | `events:read` | View Events |
 | Entitlement summary | computed per call | `v1beta3/plan` | `getEntitlementSummary` | `GET /api/entitlement/summary` | `account:read` | View Plans |
 
 The metric rows were once described as event metadata. The posting client has
@@ -25,7 +30,8 @@ always stored them as ledger entries, because a ledger keeps one entry per key
 first reading. The constructs now say so. Only the run record is event
 metadata.
 
-`listRuns` sits under `events:read`, not `analytics:read`: it reads events,
+`listRuns`, `getRunSummary` and `listRunKinds` sit under `events:read`, not
+`analytics:read`: they read events,
 and the Analytics View keychain carries only View Ledger Entries. A scope's
 keychain must carry the key its route checks
 (`TestHostedMcpScopesCarryTheRouteKey`).
@@ -66,7 +72,43 @@ how a model tells stale figures from fresh ones.
 `listRuns` filters by `profile`, `platform`, `status`, `kind`, `command` and a
 `since` and `until` time (inclusive, on `ts`), newest first. It drops a record
 whose `organization_id` differs from its event's organization, and keeps one
-of two records with the same (runId, kind, ts, profile, platform).
+of two records with the same (runId, kind, ts, profile, platform). A row's
+`note` is one plain sentence beside a run that went through cleanly but did
+less than its counts suggest (for example, a page with no invite credits
+left), stored in the metadata under `note` like every other field; it is
+information, never an error, so the status stays `ok`, and it is null when
+the run carried none.
+
+## Run summary and run kinds
+
+`getRunSummary` and `listRunKinds` answer figures over the records `listRuns`
+would answer, computed on the server, so a client never downloads run
+history to count it. Neither answers a record or a field of one. Both take
+`listRuns`' own filter parameters by `$ref`, with the same meaning,
+validation, `400` rules, dedupe and organization-mismatch exclusion, and
+neither pages.
+
+- `getRunSummary` takes every `listRuns` filter (`profile`, `platform`,
+  `status`, `kind`, `command`, `since`, `until`, `scope`) and `groupBy`: one
+  or two of `command` (the default), `profile`, `platform`, `host`, `source`
+  and `kind`, comma-separated (`groupBy=profile,command`). `totals` and each
+  group carry `records` and `dryRuns`, and over the records that are not dry
+  runs `outcomes` (fixed keys `ok`, `failed`, `error`, `cancelled`, `noop` and
+  `none` for no status), `counts` (the `RunRecordCounts` shape, summed) and
+  `earliestTs` and `latestTs`. Dry runs
+  are counted apart because they publish nothing; the posting client's
+  `analytics operations` leaves them out the same way. Groups come most
+  records first, at most 500, with `groupsTruncated`. Two dimensions cover
+  the desktop's profile by command view in one call.
+- `listRunKinds` takes `kind`, `since`, `until` and `scope` and answers the
+  distinct (`kind`, `command`, `platform`) present among records whose
+  `command` is not blank, each with `records` (dry runs included) and
+  `latestTs`, sorted by command, platform and kind, at most 500, with
+  `truncated`. The desktop's activity kinds are its `kind` `run` rows, as
+  (`command`, `platform`) pairs.
+
+A grouping by day is not offered: a day depends on the reader's time zone,
+and a client that needs one sends `since` and `until` for each day.
 
 ## Cursor paging
 
@@ -110,6 +152,17 @@ reading at least 7 days after it. Only run records that match the item
 contribute. Anything not collected says so with `collected` false and a
 `reason`. `ActivityResult.contentItemId` names the item.
 
+Three optional parameters bound the work and the answer; without them the
+result is the one the operation answered before they existed. `limit` (1 to
+500, no default) answers the first that many entries in the usual order
+(profile, then platform); the response shape does not change, and a result
+with exactly `limit` entries may have been cut (`profile` reads any one
+entry). `since` and `until` (RFC 3339, inclusive, `since` after `until` is
+`400`) narrow the join on top of its own windows: a run record joins only
+when its `ts` is within them, and a reception or follower reading only when
+its `readingDate` is within their UTC days. A fact outside the range reads as
+not collected, never as zero; the item's recorded outcome always counts.
+
 The key is View Ledger Entries (`analytics:read`) for the whole join, the
 content item and the run records included. This is intended: the result is
 about one item of the organization's own queue, and the run facts it shows
@@ -126,15 +179,20 @@ It needs neither View Events nor View Content Items.
 subscription), `platforms` (the platform capabilities its plan grants, spelled
 as `data.platform`), `browserAutomation`, `scheduler`,
 `publishApprovalRequired`, `profiles` (cap and count), `devicesPerSeat`,
-`aiAppDailyItems` (cap, today's count, `resetsAt`), `mediaPendingPerPerson`
-and `mediaPendingPerClient` (null unless an OAuth client calls). A `limit` of
+`contentItemsPerDay` (the plan's `ContentItemsPerDay` quantity, today's count
+of every create whoever made it, `resetsAt`) and `mediaPendingPerMember` (the
+plan's `PendingMediaUploadsPerMember` quantity and the caller's pending uploads
+whichever caller started them). A `limit` of
 null means no cap. Features are read as `getFeaturesByOrganization` reads them:
 absent means not granted (0), the larger of two quantities wins,
 `999999999999` is no cap. `publishApprovalRequired` is the answer the content
-item writes use for an AI app's write under an inherited policy; it stays
-false until a plan grants publish approval. `EntitlementPlatform` is pinned to
-the platform values of `FeatureName`
-(`TestEntitlementPlatformsMatchThePlatformFeatures`).
+item writes use under an inherited policy for a writer without Decide Content
+Item Approvals; it stays false until a plan grants publish approval. It is a
+plan fact, not computed per caller: a caller who holds that key reads the same
+value and, under an inherited policy, is not held; an explicit
+`approvalPolicy` of `required` still holds it. The platforms are `Platform` values
+(`v1beta3/platform`), and every platform a `FeatureName` can grant is one of
+them (`TestEntitlementPlatformsCoverThePlatformFeatures`).
 
 ## What a server must do
 
@@ -149,17 +207,24 @@ page is a contract a consumer cannot call. Cloud is to:
   the analytics reads, View Events for `listRuns`, View Plans for the summary.
   `listLedgerEntries` and `getLedgerEntry` check View Ledger Entries as well.
 - Port the activity result join from the posting client and share fixtures
-  with it.
+  with it. Apply `limit` to the profiles before the join runs, so entries
+  past it are never assembled, and push `since` and `until` into the run
+  record and ledger reads as SQL bounds.
+- Compute the run summary and run kinds in SQL over the same deduplicated
+  records `listRuns` reads (`GROUP BY` over the metadata fields), never by
+  reading the rows into the server.
 - Compute the summary from the entitling subscriptions, the profile count, the
-  daily AI app count and the pending media counts.
+  organization's daily content item count and the calling member's pending media
+  uploads.
 
 ## Tests
 
 - `validation/analytics_contract_test.go`: every cursor read's parameters,
   responses and page shape, the shared cursor parameters, the ledger wording
   of the metric constructs, the `listRuns` organization-scope rule, the summary
-  platforms, and a valid and several invalid example bodies for each new
-  response.
+  platforms, the run summary and run kinds parameters, bounds and templates,
+  the `getActivityResult` bounds (optional, no default, response unchanged),
+  and a valid and several invalid example bodies for each new response.
 - `validation/record_value_constructs_test.go`: payload and entity agree, the
   templates use null for nullable figures, and net figures accept negatives.
 - `validation/mcp_operation_contract_test.go`: the tool set, the scope, the

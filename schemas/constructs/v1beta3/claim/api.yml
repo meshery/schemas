@@ -4,8 +4,10 @@ info:
   description: |
     OpenAPI schema for claims - generic, time-bound holds that one connection
     takes on one resource so competing workers never act on it twice. Any
-    construct can be claimed, schedules included, through these routes
-    alone; no construct defines its own claim routes. A claim is held by the caller's own
+    construct can be claimed, schedules included, through these routes;
+    the one other way to hold a schedule is `createScheduleClaim`
+    (`POST /api/schedules/claims`), which creates the schedule and takes its
+    claim in one transaction. A claim is held by the caller's own
     live connection in the session organization (`connectionId` on the
     request, `claimantConnectionId` on the claim) on behalf of the session
     user (`claimantUserId`). At most one claim per resource is active in an
@@ -130,7 +132,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -161,7 +163,9 @@ paths:
         state can refuse a claim: a schedule that is disabled, paused (itself
         or by the organization pause) or `cancelled` answers `409`, and
         taking a schedule's claim sets its `status` to `running`
-        (docs/schedule-contract.md).
+        (docs/schedule-contract.md). Claiming a `watch` schedule whose
+        `platform` is `reddit`, `all` or omitted needs the claimant's Read Reddit key
+        (scope `platforms:read`) and answers 403 without it.
       requestBody:
         required: true
         content:
@@ -184,7 +188,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -213,7 +217,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Claim"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -254,7 +258,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -306,7 +310,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -322,14 +326,12 @@ components:
   securitySchemes:
     jwt:
       type: http
-      scheme: Bearer [REDACTED]
+      scheme: bearer
       bearerFormat: JWT
 
   responses:
     400:
       $ref: "../../v1beta2/core/api.yml#/components/responses/400"
-    401:
-      $ref: "../../v1beta2/core/api.yml#/components/responses/401"
     403:
       $ref: "../../v1beta2/core/api.yml#/components/responses/403"
     404:
@@ -340,6 +342,8 @@ components:
         text/plain:
           schema:
             type: string
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
     MeshkitError429:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
     500:

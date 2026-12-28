@@ -1,0 +1,77 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Analytics Take-out Schema
+description: |
+  One page of the rows an organization keeps in one analytics history table,
+  as stored. The array named by `table` is present and the others are absent.
+  Read-only: nothing is stored under this construct.
+type: object
+additionalProperties: false
+required:
+  - table
+  - nextCursor
+properties:
+  table:
+    type: string
+    enum: [metricSubjects, metricDaily, activities, activityReadings, metricRollups]
+    description: >-
+      The table the rows are from, as asked.
+  metricSubjects:
+    type: array
+    maxItems: 500
+    description: >-
+      The rows when `table` is `metricSubjects`.
+    items:
+      $ref: ../metric_subject/api.yml#/components/schemas/MetricSubject
+      x-go-type: "metric_subjectv1beta3.MetricSubject"
+      x-go-type-import:
+        path: github.com/meshery/schemas/models/v1beta3/metric_subject
+        name: metric_subjectv1beta3
+  metricDaily:
+    type: array
+    maxItems: 500
+    description: >-
+      The rows when `table` is `metricDaily`.
+    items:
+      $ref: ../metric_daily/api.yml#/components/schemas/MetricDaily
+      x-go-type: "metric_dailyv1beta3.MetricDaily"
+      x-go-type-import:
+        path: github.com/meshery/schemas/models/v1beta3/metric_daily
+        name: metric_dailyv1beta3
+  activities:
+    type: array
+    maxItems: 500
+    description: >-
+      The rows when `table` is `activities`.
+    items:
+      $ref: ../activity/api.yml#/components/schemas/Activity
+      x-go-type: "activityv1beta3.Activity"
+      x-go-type-import:
+        path: github.com/meshery/schemas/models/v1beta3/activity
+        name: activityv1beta3
+  activityReadings:
+    type: array
+    maxItems: 500
+    description: >-
+      The rows when `table` is `activityReadings`.
+    items:
+      $ref: ../activity_reading/api.yml#/components/schemas/ActivityReading
+      x-go-type: "activity_readingv1beta3.ActivityReading"
+      x-go-type-import:
+        path: github.com/meshery/schemas/models/v1beta3/activity_reading
+        name: activity_readingv1beta3
+  metricRollups:
+    type: array
+    maxItems: 500
+    description: >-
+      The rows when `table` is `metricRollups`, every revision.
+    items:
+      $ref: ../metric_rollup/api.yml#/components/schemas/MetricRollup
+      x-go-type: "metric_rollupv1beta3.MetricRollup"
+      x-go-type-import:
+        path: github.com/meshery/schemas/models/v1beta3/metric_rollup
+        name: metric_rollupv1beta3
+  nextCursor:
+    type: string
+    nullable: true
+    maxLength: 512
+    description: Send it back as `cursor`, with the same filters, for the next page; null on the last page.

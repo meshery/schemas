@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	core "github.com/meshery/schemas/models/core"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	connectionv1beta3 "github.com/meshery/schemas/models/v1beta3/connection"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
@@ -72,6 +73,21 @@ type AddKubernetesConfigResponse struct {
 	RegisteredContexts []connectionv1beta3.K8sContext `json:"registeredContexts" yaml:"registeredContexts"`
 }
 
+// BrokerConnectionSummary Aggregate NATS client connection summary reported by the Meshery Broker controller in `Broker.status.connections`. Mirrors `BrokerConnectionSummary` in meshery/meshery-operator (`api/v1alpha1/broker_types.go`, `api/v1alpha2/broker_types.go`).
+type BrokerConnectionSummary struct {
+	// DesiredReplicas Expected NATS replica count (`spec.size`).
+	DesiredReplicas int32 `json:"desiredReplicas" yaml:"desiredReplicas"`
+
+	// Partial True whenever `reachableReplicas < desiredReplicas` (including `0`). When `true`, `totalClients` is either a partial sum or unavailable.
+	Partial *bool `json:"partial,omitempty" yaml:"partial,omitempty"`
+
+	// ReachableReplicas Number of NATS replicas whose `/connz` endpoint responded.
+	ReachableReplicas int32 `json:"reachableReplicas" yaml:"reachableReplicas"`
+
+	// TotalClients Sum of active client connections reported by reachable NATS replicas. Authoritative only when `partial` is `false`. Consumers should treat `totalClients` as unavailable (not `0`) when `reachableReplicas` is `0`.
+	TotalClients int32 `json:"totalClients" yaml:"totalClients"`
+}
+
 // ConnectionDiagnostics Diagnostics for a kubernetes connection's Meshery controllers, for rendering a "Diagnostics" section in the connection detail view.
 type ConnectionDiagnostics struct {
 	// ConnectionId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
@@ -118,6 +134,9 @@ type ControllerDiagnosticSeverity string
 type ControllerInfo struct {
 	// ConnectionId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	ConnectionId core.Uuid `json:"connectionId" yaml:"connectionId"`
+
+	// Connections Aggregate NATS client connection summary reported by the Meshery Broker controller in `Broker.status.connections`. Mirrors `BrokerConnectionSummary` in meshery/meshery-operator (`api/v1alpha1/broker_types.go`, `api/v1alpha2/broker_types.go`).
+	Connections *BrokerConnectionSummary `json:"connections,omitempty" yaml:"connections,omitempty"`
 
 	// Name Controller name (e.g. MeshSync, MesheryBroker).
 	Name string `json:"name" yaml:"name"`
@@ -226,7 +245,7 @@ type SystemMessageResponse struct {
 type SystemSessionSync struct {
 	// K8sConfig Kubernetes contexts currently tracked by the Meshery server.
 	K8sConfig            *[]SystemSessionSyncK8sContext `json:"k8sConfig,omitempty" yaml:"k8sConfig,omitempty"`
-	AdditionalProperties map[string]interface{}         `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{}         `json:"-" yaml:",inline"`
 }
 
 // SystemSessionSyncK8sContext Kubernetes context tracked by Meshery.
@@ -273,6 +292,9 @@ type SystemVersion struct {
 	// Version Meshery Cloud deployment version.
 	Version *string `json:"version,omitempty" yaml:"version,omitempty"`
 }
+
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
 
 // Getter for additional properties for SystemSessionSync. Returns the specified
 // element and whether it was found
@@ -340,4 +362,10 @@ func (a SystemSessionSync) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(object)
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a SystemSessionSync) MarshalYAML() (interface{}, error) {
+	type yamlFields SystemSessionSync
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

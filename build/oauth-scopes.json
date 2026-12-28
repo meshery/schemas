@@ -68,6 +68,11 @@
       "keychain": "Control Edit",
       "description": "Pause or stop all scheduled work of the organization at once, and lift the pause or stop.",
       "keys": ["WorkflowManagementPauseSchedules", "WorkflowManagementStopSchedules"]
+    },
+    "platforms:read": {
+      "keychain": "Platform Read",
+      "description": "Read Reddit through the signed-in browser of the person.",
+      "keys": ["WorkflowManagementReadReddit"]
     }
   }
 }

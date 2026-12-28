@@ -169,7 +169,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -212,7 +212,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -232,8 +232,6 @@ components:
   responses:
     400:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError400"
-    401:
-      $ref: "../../v1beta2/core/api.yml#/components/responses/401"
     403:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
     404:
@@ -286,6 +284,8 @@ components:
         application/json:
           schema:
             $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
 
   parameters:
     orgId:

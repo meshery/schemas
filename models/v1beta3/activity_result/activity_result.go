@@ -10,6 +10,7 @@ import (
 
 	"github.com/gofrs/uuid"
 	core "github.com/meshery/schemas/models/core"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
@@ -249,7 +250,7 @@ type ActivityMetrics struct {
 
 	// Views Views, for media activities.
 	Views                *float32               `json:"views" yaml:"views"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // ActivityReception How the activity was received. Measured figures with the date they were
@@ -360,13 +361,25 @@ type ContentItemId = core.Uuid
 // CurrentOrgId defines model for currentOrgId.
 type CurrentOrgId = string
 
+// Limit defines model for limit.
+type Limit = int
+
 // Platform defines model for platform.
 type Platform = string
 
 // Profile defines model for profile.
 type Profile = string
 
-// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+// Since defines model for since.
+type Since = time.Time
+
+// Until defines model for until.
+type Until = time.Time
+
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
+
+// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError429 = core.MeshkitError
 
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
@@ -573,4 +586,10 @@ func (a ActivityMetrics) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(object)
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a ActivityMetrics) MarshalYAML() (interface{}, error) {
+	type yamlFields ActivityMetrics
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

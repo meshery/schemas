@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	core "github.com/meshery/schemas/models/core"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	capabilityv1beta1 "github.com/meshery/schemas/models/v1beta1/capability"
 	categoryv1beta1 "github.com/meshery/schemas/models/v1beta1/category"
 	connectionv1beta1 "github.com/meshery/schemas/models/v1beta1/connection"
@@ -203,7 +204,7 @@ type ModelDefinition_Metadata struct {
 
 	// Shape The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes)
 	Shape                *core.Shape            `json:"shape,omitempty" yaml:"shape,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // ModelReference Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models
@@ -512,4 +513,10 @@ func (t ImportBody) MarshalJSON() ([]byte, error) {
 func (t *ImportBody) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a ModelDefinition_Metadata) MarshalYAML() (interface{}, error) {
+	type yamlFields ModelDefinition_Metadata
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

@@ -1,7 +1,8 @@
 # Media asset contract
 
 `schemas/constructs/v1beta3/media_asset` holds image and video files that an
-organization uploads so a content item can post a file with no link. A
+organization uploads, or picks from Google Drive, so a content item can post
+a file with no link. A
 content item refers to an asset by its `id` and never by a URL: content
 items list their assets in `mediaAssetIds`. A download
 URL is minted only when the file is about to be used, and it is never stored.
@@ -10,7 +11,10 @@ URL is minted only when the file is about to be used, and it is never stored.
 
 1. `createMediaAsset` (`POST /api/media-assets`) takes `MediaAssetPayload`:
    `contentType`, `bytes`, `sha256`, `locationStripped` and `backend`, plus
-   optional `name`, `connectionId` and `retainUntil`. `connectionId` is
+   optional `name`, `connectionId`, `retainUntil` and `contentItemId` (with
+   `gdrive`, the file is stored in `Blowhorn/activity/<contentItemId>/` in the
+   person's My Drive; omitted, in the provider's Blowhorn folder outside any
+   activity folder; `400` with `r2`). `connectionId` is
    optional for `gdrive`: omitted, the server uses the caller's single live
    Google Drive connection in the session organization (`404` when there is
    none, `400` asking for `connectionId` when there is more than one). With
@@ -41,17 +45,82 @@ URL is minted only when the file is about to be used, and it is never stored.
 The server derives `kind` (`image` or `video`) from `contentType`. Nothing is
 deduplicated by `sha256`: every create is a new asset.
 
+## Importing a picked Drive file
+
+A person can make a ready asset from a file already in their Google Drive,
+so the post needs no link and nothing is uploaded again. The backend stays
+`gdrive` and the Drive connection keeps its `drive.file` scope, which reaches
+only files the person picked (or the provider created). Three operations make
+the flow, all under the Create Content Item key:
+
+1. `createMediaAssetPickerSession` (`POST /api/media-assets/picker-sessions`,
+   `MediaAssetPickerSessionPayload`) starts a session through the caller's
+   Google Drive connection (`connectionId` as for a create) and answers a
+   `MediaAssetPickerSession`. Its `pickerUrl` is the provider's own Picker
+   page; the desktop app opens it in the system browser. `includeSharedDrives`
+   defaults to `true`, so the person can pick from shared drives as well as My
+   Drive; `false` limits the Picker to My Drive.
+2. The person picks files on that page. The app reads the session with
+   `getMediaAssetPickerSession` (`GET
+   /api/media-assets/picker-sessions/{pickerSessionId}`) until its `status`
+   leaves `pending`: `picked` carries the files in `pickedFiles` (`driveFileId`,
+   `name`, `contentType`), `canceled` means the person closed the page, and
+   `expired` means `expiresAt` passed. A session is the caller's own; anyone
+   else, and an unknown id, receives `404`.
+3. `importMediaAsset` (`POST /api/media-assets/import`,
+   `MediaAssetImportPayload`: `pickerSessionId`, `driveFileId`, optional
+   `contentItemId` and `retainUntil`) answers `201` with a `ready`
+   `MediaAsset`. The server reads the file through the session's connection,
+   checks the type against `MediaAssetQuota.contentTypes` and the size against
+   the per-kind limit, and copies it into the person's My Drive under
+   `Blowhorn/activity/<contentItemId>/` (the provider's Blowhorn folder outside
+   any activity folder when `contentItemId` is omitted), even when the picked
+   file is already in that Drive. `contentType`, `bytes`, `sha256` and `name` are
+   server-derived (a Drive name longer than 255 characters is shortened to 255,
+   keeping its extension, so every pickable file imports), `externalId` is the Drive file id of the copy and
+   `locationStripped` is `false`, because the bytes are copied as they are.
+
+Rules the import enforces:
+
+- `driveFileId` must be one of the session's `pickedFiles` and the session
+  `picked`; otherwise `400` (not picked) or `409` (session not `picked`).
+- A type the provider does not accept, a file over its kind's limit and a
+  non-file (a folder, a Google Docs file) answer `400`. A storage limit answers
+  `409`, as a create does. A Drive read that fails answers `502`.
+- Every import is a new asset; nothing is deduplicated. An import never holds
+  a `pending` asset, so the member's pending limit does not apply.
+- **The copy is what posts.** The asset names the provider's own copy in
+  `Blowhorn/activity/<contentItemId>/`, kept like an uploaded `gdrive` file,
+  so an edit, move or removal of the picked file never changes it. That
+  guarantees the media stays retrievable while a post is drafted and
+  previewed. A different version supplied later is a new import: a new copy and
+  a new asset, and no versions are kept.
+- A `contentItemId` that does not name a live content item of the session
+  organization answers `400` on the import and on `createMediaAsset`, the check
+  `mediaAssetIds` gets, and no folder is made for it.
+- `createMediaAsset` takes the same optional `contentItemId` (`400` with
+  `r2`), so a dropped file lands in the same folder as an imported one.
+- The contract never asks a reader to remove location metadata: the bytes
+  are posted as the person supplied them.
+- The session carries no Google token. `pickerUrl` is a secret for its
+  lifetime: never log it or put it in a content item.
+
+None of these three operations is a hosted MCP tool. The pick happens on a
+browser page only a person can use, and the import reads a file out of that
+person's Drive on a pick an AI app cannot make, so they carry no `x-mcp`.
+
 ## Backends and credentials
 
 | `backend` | Bytes live in | Upload URL | Download URL |
 | --- | --- | --- | --- |
 | `r2` | The provider's private object storage | A signed `PUT` for that one object | A signed `GET` for that one object |
-| `gdrive` | The uploading person's Google Drive, through their Google Drive connection (`connectionId`) | A Drive resumable-upload session for that one file | A signed `getMediaAssetContent` URL on the provider, which relays the bytes from Drive |
+| `gdrive` | The uploading or picking person's My Drive, through their Google Drive connection (`connectionId`) | A Drive resumable-upload session for that one file | A signed `getMediaAssetContent` URL on the provider, which relays the bytes from Drive |
 
 - No request or response carries a storage credential, an access token, a
   bucket name or an object key. The `r2` object location is derived by the
   server and is never on the wire. `externalId` (the Drive file ID) is set
-  only for `gdrive`, where the file is the person's own.
+  only for `gdrive`, where the file is in the person's own My Drive: an
+  import copies a picked file there, even one picked from a shared drive.
 - A transfer URL is the only grant. It covers one transfer of one file and
   lapses at its `expiresAt`. Treat it as a secret: never store it, log it or
   put it in a content item. `MediaAssetTransfer.headers` never contains an
@@ -88,9 +157,15 @@ uploading, so it can refuse a file by name instead of meeting a `400`:
   session organization (`id` and `name`), empty when none. It is server-set,
   and lets a client that holds only the content scopes pick a `connectionId`
   without `connections:read`.
-- A per-client cap: an OAuth client (an AI app) may hold at most a
-  provider-set number of `pending` assets per organization. A create past it
-  answers `429` (`MeshkitError429`). The server counts by `createdByClient`.
+- A per-member limit: a member may hold at most the plan's
+  `PendingMediaUploadsPerMember` quantity ("Pending media uploads per member",
+  see [`feature-entitlement-contract.md`](feature-entitlement-contract.md)) of
+  `pending` assets in the organization. It is a plan entitlement, never a
+  permission: no key lifts it. The server counts the member's live `pending`
+  assets whichever caller started them, a person in the app or an OAuth client
+  acting for them. When the quantity is above 0, a create once the count has
+  reached it answers `429` (`MeshkitError429`); a plan that does not list the
+  feature or lists it with quantity `0` answers the plan-miss `403` instead.
 
 Per-platform limits (for example a platform's own image size limit) are the
 posting client's to check before posting. They are not part of this
@@ -101,7 +176,7 @@ construct.
 | Status | Meaning | `expiresAt` |
 | --- | --- | --- |
 | `pending` | Created, waiting for its upload and completion | End of the upload window |
-| `ready` | Stored bytes matched the declaration | `retainUntil`, or `completedAt` plus `defaultRetentionDays` |
+| `ready` | Stored bytes matched the declaration, or the asset was imported from a picked Drive file | `retainUntil`, or `completedAt` plus `defaultRetentionDays` |
 | `rejected` | Stored bytes did not match (`rejectionReason`) | Unchanged |
 | `expired` | `expiresAt` passed | - |
 
@@ -124,10 +199,13 @@ construct.
 
 `locationStripped` records whether the client removed location metadata
 (EXIF and XMP GPS, maker notes, device serial numbers) before hashing and
-uploading. Stripping happens on the client, so raw location never reaches
-storage. The server records the value as sent and does not inspect the
-bytes. `false` means the bytes may still show where they were captured, for
-example a video whose location the client could not remove.
+uploading. For an upload, stripping happens on the client, so a stripped
+upload never carries raw location into storage. The server records the
+value as sent and does not inspect the bytes. `false` means the bytes may
+still show where they were captured, for example a video whose location
+the client could not remove. An imported Drive file is copied as it is,
+so its asset always has `locationStripped` `false`. Whether a file carries
+location is the person's choice: no reader is required to remove it.
 
 ## Organization scope and authorization
 
@@ -136,14 +214,15 @@ example a video whose location the client could not remove.
   asset, and a caller who is not a member, both get the same `404`.
 - Media assets are the files of content items, so they reuse the Content
   Items keys. View Content Items covers list, get, the quota and downloads.
-  Create Content Item covers create and complete. Edit Content Item covers
+  Create Content Item covers create, complete, import and the Picker session. Edit Content Item covers
   update, and Delete Content Item covers delete.
 - A `connectionId` that is not the caller's own live Google Drive connection
   in the session organization answers `404`, as does a `gdrive` create with no
   `connectionId` when the caller has none. A storage provider that cannot
   start the upload answers `502`.
 - `createdByClient` is the OAuth client ID of the AI app that created the
-  asset. It is server-set from the access token, read-only, absent from
+  asset. It is provenance only: it takes no part in the pending limit. It is
+  server-set from the access token, read-only, absent from
   `MediaAssetPayload`, empty on an asset a person created, and mirrors
   `ContentItem.createdByClient`.
 - Every operation declares `429` (`MeshkitError429`), as the other posting-client route families do.
@@ -178,9 +257,9 @@ when the bytes are not stored yet, so retry; completing a `ready` asset is
 idempotent); then put the asset id in the `mediaAssetIds` of `insertContentItem`
 or `updateContentItem`, which answer `400` for an asset that is not `ready`
 (see "Content items reference only `ready` assets" below).
-An AI app that holds too many `pending` assets gets `429` on create.
+A member who holds as many `pending` assets as the plan's positive quantity allows gets `429` on create; a plan that does not list the feature or lists it with quantity `0` gets the plan-miss `403` with `planRequirement`.
 
-Four operations are not tools:
+Seven operations are not tools (the three Drive import operations above, and these four):
 
 - `deleteMediaAsset`: the hosted server exposes no delete tool (Rule 48). It
   declares `409` for the organization selection.
@@ -209,7 +288,9 @@ of the session organization answers `400`. A `ready` asset's bytes never
 change, so an approver always reviews media whose bytes are final. See
 [content-item-contract.md](content-item-contract.md).
 
-`validation/media_asset_contract_test.go` pins the absence of credential
+`validation/media_asset_contract_test.go` also pins the Drive import
+operations (no `x-mcp`, the payload's server-derived exclusions, the session
+statuses, the shared-drive default and `contentItemId`), and pins the absence of credential
 and URL fields, the payload's server-owned exclusions (including
 `createdByClient`), each operation's success schema and security, the nullable
 `bytesUsed`, `driveConnections`, the `409` of every operation that takes the

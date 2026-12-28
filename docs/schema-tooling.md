@@ -27,17 +27,29 @@ make baseline-consumer-graph  MESHERY_REPO=../meshery CLOUD_REPO=../meshery-clou
 
 ## Advisory baseline
 
-`make audit-schemas` suppresses violations listed in `build/validate-schemas.advisory-baseline.txt` (one `file\tmessage` per line, `#` comments allowed). This file holds the *pre-canonical* backlog, so a `make audit-schemas` run reports only what is not in it. Advisory violations do not block CI: `--warn` runs exit 0, and the `advisory-audit` job runs `make audit-schemas-full`, which ignores the baseline.
+`make audit-schemas` suppresses violations listed in `build/validate-schemas.advisory-baseline.txt` (one `file\tmessage` per line, `#` comments allowed) and always exits 0. This file holds the *pre-canonical* backlog, so a `make audit-schemas` run reports only what is not in it. The `advisory-audit` CI job runs `make audit-schemas-full`, which ignores the baseline.
+
+`make audit-schemas-gate` runs the same audit with `--warn-fail` and is the enforcing gate: it exits 1 on any blocking violation or any design/contract advisory not listed in the baseline. **New design/contract advisories introduced after the baseline was last refreshed block CI** - the baseline is subtractive, not additive. Style-tier checks (such as a new `json:"snake_case"` tag or a missing `orgIdQuery` ref on a list endpoint) are not gated; they are reported by `make audit-schemas-style-full`.
 
 To resolve a baselined violation, migrate the affected resource to the canonical-casing contract and then refresh the baseline:
 
 ```bash
-make audit-schemas-style-full \
+set -o pipefail
+tmp=$(mktemp build/validate-schemas.advisory-baseline.txt.XXXXXX) || exit 1
+trap 'rm -f "$tmp"' EXIT
+make audit-schemas-style-full 2>&1 \
   | awk '/^  schemas\// { f=$1; next } /^    → / { sub(/^    → /, "", $0); if (f) print f "\t" $0 }' \
-  | sort -u > build/validate-schemas.advisory-baseline.txt
+  | sort -u > "$tmp"
+if [ $? -eq 0 ] && [ -s "$tmp" ]; then
+  mv "$tmp" build/validate-schemas.advisory-baseline.txt
+else
+  echo "Baseline refresh failed or produced no output; existing baseline unchanged."
+fi
 ```
 
 Do not add new entries to the baseline by hand - every entry must correspond to a real audit finding that is deferred to a Phase 3 migration.
+
+The exception is a `2xx` that the server answers [with no body](http-api-design.md#http-response-codes). Rule 47 reports it for as long as the contract is right, so copy that one finding into the baseline exactly as the audit prints it, in sorted position.
 
 ## Environment connection response types
 
@@ -72,7 +84,7 @@ The pull-request run happens before any build, so a test reads schema YAML from 
 The consumer audit joins the schemas endpoint index against the routers and RTK Query clients of the downstream repos, producing a per-endpoint coverage and drift report. Three parsers are registered:
 
 - **Gorilla (Go)** - `meshery/meshery`'s `server/router/server.go`.
-- **Echo (Go)** - `meshery-cloud`'s `server/router/router.go` and related handler files.
+- **Echo (Go)** - `meshery-cloud`'s `server/router/router.go` and related handler files. A route takes the prefix of the group it is registered on: the groups in `echoGroupPrefixes` (`validation/consumer_echo.go`), plus each group the router file declares itself as `name := recv.Group("/prefix")` on a known receiver, so a new group such as `clientKeyAPI := s.e.Group("/api")` needs no map entry. A group whose prefix is not a string literal is logged as an unknown receiver and its routes are audited without a prefix.
 - **TypeScript (RTK Query)** - `meshery/meshery/ui/rtk-query`, `meshery-cloud/ui/api` + `meshery-cloud/ui/rtk-query`, and `meshery-extensions/meshmap/src/rtk-query`.
 
 The TS consumer is intentionally regex-based per the Phase 1.F charter; full TypeScript semantic analysis would require the TS compiler. It extracts `builder.query({url, params})` and `builder.mutation({url, params, body})` sites and flags three finding kinds:
@@ -125,6 +137,23 @@ The secret is **provisioned** on `meshery/schemas` and authorises all three sibl
 
 If the secret is ever removed or becomes under-scoped, `actions/checkout@v7` receives an empty `token:` input and falls back to unauthenticated access. The public `meshery/meshery` checkout still succeeds; both private siblings will fail and - thanks to `continue-on-error: true` - be skipped cleanly. The job remains green, the comment surfaces only the public column, and the "Skipped consumer checkouts" note lists which consumers were omitted. When the PAT nears expiry it must be rotated in the repo secrets; the workflow itself needs no change.
 
+## Running no-mistakes from a worktree
+
+Run every `no-mistakes` command through the wrapper, with the same arguments:
+
+```bash
+node build/no-mistakes.js init                         # once, when `no-mistakes status` says "not initialized"
+node build/no-mistakes.js axi run --intent "<goal>"
+node build/no-mistakes.js axi status
+node build/no-mistakes.js axi respond --action approve
+```
+
+- **Why:** `no-mistakes` hands a run to its gate with `git push no-mistakes`, and looks the run up under the repo record of the directory it was started in. All worktrees of one checkout share one git config and so one `remote.no-mistakes.url`. When the shared git directory is a bare repository, `no-mistakes` (v1.106.1) keeps one record and one gate per worktree, and each `no-mistakes init` points the shared URL at its own gate. A bare `no-mistakes axi run` from any other worktree then pushes the branch into that gate: the run starts under the other worktree's record, and the caller's own run fails with `resolve gate head ... unknown revision`.
+- **What the wrapper does:** it reads this worktree's gate from `no-mistakes status` and runs the command with two settings passed through `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_<n>` and `GIT_CONFIG_VALUE_<n>`: `remote.no-mistakes.pushurl` set to that gate, which outranks the shared URL for pushes, and `url.<gate>.insteadOf` set to the shared URL, which covers reads. The read matters because `no-mistakes` runs `git ls-remote no-mistakes` before it pushes and skips a push the remote already has, so a branch an earlier misrouted run left in the other gate would otherwise stop the run from starting. No shared config is written. Because a `no-mistakes` command starts the daemon when it is down, and the daemon keeps the environment it was started with while it serves every worktree, the wrapper first checks `no-mistakes daemon status` and, when the daemon is down, runs `no-mistakes daemon start` without the two settings. Only then does the command run with them. Where worktrees hang off an ordinary clone, `no-mistakes` keeps one gate for all of them and the pin names the gate the URL already names.
+- **When it refuses:** if `no-mistakes status` fails, or answers without naming a gate and without saying the worktree is not initialized, if the caller's `GIT_CONFIG_COUNT` is not a whole number, if the remote already has a `pushurl` naming another gate (git pushes to every push URL, so the pin cannot displace it), if `no-mistakes daemon status` fails or does not say whether the daemon runs, or if the daemon cannot be started, the wrapper exits 1 and starts nothing, so a run never goes out unpinned and the daemon never starts pinned.
+- **What it does not cover:** `no-mistakes init` still rewrites the shared URL, which is harmless to wrapped runs. If it does so in the moment between the wrapper starting and the command's read of the remote, the push stays pinned but that read follows the new URL: when the newly named gate already holds the branch at the same commit, the command skips its push and no run starts. Run the command again. A hand-typed `git push no-mistakes` or `git fetch no-mistakes` uses the shared URL: name the gate path from `no-mistakes status` instead of the remote.
+- **Tests:** `make test-no-mistakes-worktree` builds a bare repository with two worktrees and two gates and checks where a run's push lands, including when the other gate already holds the branch. The `blocking-validation` job in `.github/workflows/schema-audit.yml` runs it.
+
 ## Python client generation (pilot, issue #1240)
 
 Typed Python clients are generated from the already-bundled `_openapi_build` specs with [`openapi-python-client`](https://github.com/openapi-generators/openapi-python-client), pinned to an exact version in `build/lib/config.js` (`config.python`) together with the `ruff` version that runs its post-processing (fix + format), so committed output reproduces byte-for-byte. That object is the single source of truth for both pins, the pilot scope, and the warning allow-list; the CI install steps read the pins from it rather than duplicating them, and `build/generate-python.js` refuses to run against any other generator or ruff version.
@@ -161,7 +190,7 @@ The Rust pilot mirrors the Python pilot above: same pilot scope, same committed-
 - **Pilot scope:** `config.rust.pilotPackages`, which must equal `config.python.pilotPackages` (currently `v1beta2/key`). The guard test enforces that.
 - **Layout:** `rust/` is a crate named `meshery-schemas` (lib `meshery_schemas`) that is not published yet. The name follows `@meshery/schemas` (npm), `meshery-schemas` (PyPI) and `github.com/meshery/schemas` (Go). `Cargo.toml`, `Cargo.lock`, `src/lib.rs`, `README.md` and `tests/` are hand-maintained scaffolding. Each pilot construct lands as a generated module, `src/<construct>/`, which holds `mod.rs` (the `Client`, one async method per operation) and `types/` (the models). Every generated file opens with a `Code generated by build/generate-rust.js ... DO NOT EDIT.` header. The header deliberately avoids the `@generated` marker, because rustfmt skips files that carry it and the output must stay under `cargo fmt --check`. Never hand-edit `src/<construct>/` or `.rust-gen-manifest.json`. Automation owns them on `master`, the same as `python/generated/src/meshery_schemas/<construct>/`.
 - **Errors, not warnings:** progenitor reports a spec it cannot handle as an error, so there is no warning allow-list. Generation also fails on any stderr output from the glue, and when `rust/Cargo.toml` does not declare, verbatim, a dependency line the generated code needs. Nothing under `rust/` is written in either case. The manifest records the generator and toolchain pins, the spec digests, the per-file digests of the generated modules (paths relative to `rust/`), and each construct's required dependency lines.
-- **Spec adjustments:** none. progenitor takes the bundled `merged-openapi.json` of the pilot construct as is (OpenAPI 3.0.0, `x-` extensions ignored), the same file the Python pilot reads.
+- **Spec adjustments:** one. progenitor reads the bundled `merged-openapi.json` of the pilot construct (OpenAPI 3.0.0, `x-` extensions ignored), the same file the Python pilot reads. progenitor 0.17.0 panics on an operation whose error responses do not share one type, so where a JSON error body sits beside plain-text ones, the generator declares every error of that operation plain text in the copy progenitor reads. The Rust client then returns those error bodies as raw bytes; a `MeshkitError` body is read by parsing them. The bundled spec itself is unchanged, and the manifest records its digest.
 - **wasm32:** the whole library, client included, builds for `wasm32-unknown-unknown` (`reqwest` uses the browser's `fetch` there), so the client needs no feature gate. `make test-rust` builds it for that target.
 - **TLS:** the generated client depends on `reqwest` without a TLS backend, as progenitor emits it. For `https://` base URLs on native targets, enable the crate's `rustls` or `native-tls` feature, or a TLS feature on your own `reqwest` dependency. `meshery_schemas::reqwest` re-exports the version the client is built on, so callers can configure it, for example with a default `Authorization` header passed to `Client::new_with_client`.
 - **Wire behaviour to know:** the generated client trims a trailing slash from the base URL, so `https://host.example/meshery/` and `https://host.example/meshery` request the same paths. A nullable member that is not required (for example `Key.deletedAt`) is an `Option`. An explicit `null` and an absent member read the same way, and `None` is serialized by omission. Python keeps `null` and unset apart, Rust does not. Models of schemas with `additionalProperties: false` reject members they do not declare (`deny_unknown_fields`), and string limits such as `maxLength` are enforced when deserializing. Every request carries an `api-version` header with the spec's `info.version` (`v1beta2`), which progenitor always adds. The bundles are dereferenced, so request and response bodies get operation-named copies of the models (`UpsertKeyBody`, `GetKeyByIdResponse`) next to `Key` and `KeyPayload`, as they do in the Python client.

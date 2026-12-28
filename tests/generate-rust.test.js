@@ -19,6 +19,7 @@ const {
   missingDependencyLines,
   parseHostTriple,
   parseToolchainChannel,
+  rawMixedErrorResponses,
   specDigest,
 } = require("../build/generate-rust");
 
@@ -30,6 +31,27 @@ test("parseToolchainChannel accepts only an exact x.y.z release", () => {
   assert.throws(() => parseToolchainChannel('[toolchain]\nchannel = "stable"\n'), /exact release/);
   assert.throws(() => parseToolchainChannel('[toolchain]\nchannel = "1.99"\n'), /exact release/);
   assert.throws(() => parseToolchainChannel("[toolchain]\n"), /no \[toolchain\] channel/);
+});
+
+// Intent: the Rust pilot still generates once the key operations declare
+// Cloud's MeshKit JSON 401 beside its plain-text 400, 404 and 500.
+test("rawMixedErrorResponses leaves progenitor one error type per operation", () => {
+  const bundled = JSON.parse(readRoot(config.getBundledOutputPath(getPilotPackages()[0])));
+  const getKeyById = (spec) => spec.paths["/api/auth/keys/{keyId}"].get.responses;
+  const mediaTypes = (responses) =>
+    Object.fromEntries(Object.entries(responses).map(([status, r]) => [status, Object.keys(r.content || {})]));
+
+  assert.deepEqual(mediaTypes(getKeyById(rawMixedErrorResponses(bundled))), {
+    200: ["application/json"],
+    400: ["text/plain"],
+    401: ["text/plain"],
+    404: ["text/plain"],
+    500: ["text/plain"],
+  });
+  assert.deepEqual(getKeyById(bundled)[401].content["application/json"].schema.required, ["error"]);
+
+  const onlyJson = { paths: { "/x": { get: { responses: { 401: { content: { "application/json": {} } } } } } } };
+  assert.deepEqual(rawMixedErrorResponses(onlyJson), onlyJson);
 });
 
 test("findGlueExecutable reads the binary path from cargo JSON artifacts", () => {

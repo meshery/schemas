@@ -19,7 +19,7 @@ rules in the contract, so it is its own construct.
 | `id`, `createdAt`, `updatedAt` | server | `createdAt` is the first confirmation; `updatedAt` the last. |
 | `organizationId` | server | From the session. Never in a path or body. |
 | `entity` | client | The tag after `@`, without it. 1-100 characters, the tag grammar `^[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?$`. Compared ignoring case; stored in the casing of the last write. |
-| `platform` | client | `MentionAliasPlatform`: `linkedin`, `x`, `bluesky`, `reddit`, `slack`. Closed; a platform joins by adding a value. |
+| `platform` | client | `Platform` (`v1beta3/platform`): any of its values. Closed; a platform joins by being added there. |
 | `handle` | client | 0-200 characters, no surrounding whitespace. Empty is a confirmed answer: send the name as plain text. The server does not check the value against the platform's handle rules. |
 | `confirmedBy` | server | The user whose session last wrote the alias. Omitted once that user is purged. |
 

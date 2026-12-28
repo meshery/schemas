@@ -122,6 +122,13 @@ var oauthScopePins = map[string]oauthScopePin{
 			{"WorkflowManagementStopSchedules", "67643bd8-c6d0-4407-8147-e5106ae877b4"},
 		},
 	},
+	"platforms:read": {
+		keychain:   "Platform Read",
+		keychainID: "98cd7cf3-98b1-42b0-ad15-280fec13037b",
+		keys: []oauthScopeKeyPin{
+			{"WorkflowManagementReadReddit", "926744e0-bbe7-4b48-bcba-b6a3dd6d4576"},
+		},
+	},
 }
 
 // The keys added with the scopes and the request construct.
@@ -129,7 +136,8 @@ var oauthScopePins = map[string]oauthScopePin{
 // granted by controls:write, WorkflowManagementViewRequests by approvals:read,
 // WorkflowManagementCancelSchedule by schedule:write,
 // CatalogManagementRetractContentItem by content:write and
-// WorkflowManagementViewLedgerEntries by analytics:read. The deciding key is
+// WorkflowManagementViewLedgerEntries by analytics:read and
+// WorkflowManagementReadReddit by platforms:read. The deciding key is
 // granted by no scope: TestNoScopeCarriesDeleteOrDecideKey refuses it.
 var oauthNewKeyPins = []oauthScopeKeyPin{
 	{"WorkflowManagementPauseSchedules", "652c24f7-7fce-47c8-8bef-785ea4e788c4"},
@@ -138,6 +146,7 @@ var oauthNewKeyPins = []oauthScopeKeyPin{
 	{"WorkflowManagementCancelSchedule", "926d8a28-1bb4-475a-aeee-dcf4b22141db"},
 	{"CatalogManagementRetractContentItem", "02e10946-c369-47f5-84dc-50eded927c67"},
 	{"WorkflowManagementViewLedgerEntries", "a8eb690d-9e91-4735-85ca-79d82d276c5c"},
+	{"WorkflowManagementReadReddit", "926744e0-bbe7-4b48-bcba-b6a3dd6d4576"},
 	{"CatalogManagementDecideContentItemApprovals", "c7bbef80-dd16-4396-b028-152f1f85f080"},
 }
 

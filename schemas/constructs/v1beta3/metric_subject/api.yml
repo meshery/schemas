@@ -1,0 +1,330 @@
+openapi: 3.0.0
+info:
+  title: Metric Subject
+  description: |
+    The pages and profiles an organization keeps figures for. The read acts only
+    in the organization of the session (X-Current-Orgid, then the selected
+    organization). See docs/analytics-history-contract.md.
+  version: v1beta3
+  contact:
+    name: Meshery Maintainers
+    email: maintainers@meshery.io
+    url: https://meshery.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+security:
+  - jwt: []
+tags:
+  - name: analytics
+    description: The organization's analytics history.
+
+paths:
+  /api/analytics/metric-subjects:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: List metric subjects
+      operationId: listMetricSubjects
+      x-mcp:
+        expose: true
+        title: List analytics subjects
+        scope: analytics:read
+        description: >-
+          Read-only. Returns the profiles and pages whose figures the organization keeps, ordered by `platform`, `kind` and `externalRef`. Filter by `platform`, `kind` and `profileId`. Each row's `id` is the `subjectId` the other analytics reads take. Send `nextCursor` back as `cursor`, with the same filters, until it is null.
+      description: |
+        Returns the organization's subjects ordered by (`platform`, `kind`,
+        `externalRef`). Paging is by cursor (docs/http-api-design.md, cursor
+        paging). Authorization: View Ledger Entries (Workflow Management / Ledgers)
+        in the session organization.
+      parameters:
+        - $ref: "#/components/parameters/platform"
+        - $ref: "#/components/parameters/kind"
+        - $ref: "#/components/parameters/profileId"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: A page of subjects
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MetricSubjectPage"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: Create or update metric subjects
+      operationId: upsertMetricSubjects
+      description: |
+        Upserts each subject by (`platform`, `kind`, `externalRef`) and answers the
+        stored rows in request order, with their IDs. All rows are written or none;
+        a row named twice in one batch answers 400. A `profileId` that is not a
+        profile of the organization answers 404. Authorization: a live member of the
+        session organization, the rule of the ledger writes these replace.
+      parameters:
+        - $ref: "#/components/parameters/currentOrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MetricSubjectsPayload"
+      responses:
+        "200":
+          description: The stored subjects
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MetricSubjects"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/analytics/metric-subjects/{metricSubjectId}:
+    delete:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: Delete a subject and its figures
+      operationId: deleteMetricSubject
+      description: |
+        Deletes the subject with its daily rows, activities, activity readings and
+        rollups. This cannot be undone. An ID that is not a subject of the
+        organization answers 404. Authorization: a live member of the session
+        organization, the rule of the ledger writes these replace.
+      parameters:
+        - $ref: "#/components/parameters/metricSubjectId"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/400"
+    MeshkitError401:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError401"
+    403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/403"
+    404:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
+    MeshkitError429:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
+    500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/500"
+
+  parameters:
+    platform:
+      name: platform
+      in: query
+      required: false
+      description: >-
+        Only rows of subjects on this platform.
+      schema:
+        $ref: "../platform/api.yml#/components/schemas/Platform"
+        x-go-type: "platformv1beta3.Platform"
+        x-go-type-import:
+          path: github.com/meshery/schemas/models/v1beta3/platform
+          name: platformv1beta3
+    cursor:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/cursor"
+    limit:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/limit"
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
+    kind:
+      name: kind
+      in: query
+      required: false
+      description: >-
+        Only pages or only profiles.
+      schema:
+        $ref: "../metric_definition/api.yml#/components/schemas/MetricSubjectKind"
+        x-go-type: "metric_definitionv1beta3.MetricSubjectKind"
+        x-go-type-import:
+          path: github.com/meshery/schemas/models/v1beta3/metric_definition
+          name: metric_definitionv1beta3
+    profileId:
+      name: profileId
+      in: query
+      required: false
+      description: >-
+        Only subjects measured for this posting profile.
+      schema:
+        $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+    metricSubjectId:
+      name: metricSubjectId
+      in: path
+      required: true
+      description: Metric subject ID
+      schema:
+        $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+
+  schemas:
+    MetricSubject:
+      $ref: "./metric_subject.yaml"
+
+    MetricSubjectPayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        One subject to write. Upserted by (`platform`, `kind`, `externalRef`) in the
+        session organization; `organizationId`, `id` and the timestamps are
+        server-managed.
+      required:
+        - platform
+        - kind
+        - externalRef
+        - displayName
+      properties:
+        platform:
+          $ref: ../platform/api.yml#/components/schemas/Platform
+          x-go-type: "platformv1beta3.Platform"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/platform
+            name: platformv1beta3
+          description: >-
+            The platform the subject is on.
+          x-oapi-codegen-extra-tags:
+            db: platform
+        kind:
+          $ref: ../metric_definition/api.yml#/components/schemas/MetricSubjectKind
+          x-go-type: "metric_definitionv1beta3.MetricSubjectKind"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/metric_definition
+            name: metric_definitionv1beta3
+          description: >-
+            Whether the subject is a page or a person's profile.
+          x-oapi-codegen-extra-tags:
+            db: kind
+        externalRef:
+          type: string
+          minLength: 1
+          maxLength: 512
+          description: >-
+            The platform's stable identifier of the subject (a page URN, a channel ID, a
+            DID, a handle). Where only a name is known, as for readings taken from an
+            export, that name.
+          x-oapi-codegen-extra-tags:
+            db: external_ref
+        profileId:
+          $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+          description: >-
+            The organization's posting profile this subject is measured for
+            (`profiles.id`); omitted when none.
+          x-go-name: ProfileID
+          x-oapi-codegen-extra-tags:
+            db: profile_id
+            json: "profileId,omitempty"
+        displayName:
+          type: string
+          maxLength: 255
+          description: >-
+            Name shown for the subject.
+          x-oapi-codegen-extra-tags:
+            db: display_name
+
+    MetricSubjectsPayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        Subjects to write in one request.
+      required:
+        - metricSubjects
+      properties:
+        metricSubjects:
+          type: array
+          description: The rows.
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/MetricSubjectPayload"
+            x-go-type: MetricSubjectPayload
+
+    MetricSubjects:
+      type: object
+      additionalProperties: false
+      description: >-
+        The stored subjects.
+      required:
+        - metricSubjects
+      properties:
+        metricSubjects:
+          type: array
+          description: The rows.
+          minItems: 0
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/MetricSubject"
+            x-go-type: MetricSubject
+
+    MetricSubjectPage:
+      type: object
+      description: One cursor page of metric subjects.
+      additionalProperties: false
+      required:
+        - metricSubjects
+        - nextCursor
+      properties:
+        metricSubjects:
+          type: array
+          description: The rows on this page, in the order the operation states.
+          items:
+            $ref: "#/components/schemas/MetricSubject"
+            x-go-type: MetricSubject
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: Send it back as `cursor`, with the same filters, for the next page; null on the last page.

@@ -1,0 +1,16 @@
+{
+  "organizationId": "00000000-0000-0000-0000-000000000000",
+  "subjectId": "00000000-0000-0000-0000-000000000000",
+  "grain": "week",
+  "periodStart": "0001-01-01",
+  "origin": "computed",
+  "windowDays": 0,
+  "revision": 1,
+  "values": {},
+  "daysCovered": 0,
+  "daysExpected": 1,
+  "closedAt": null,
+  "kernelVersion": "",
+  "createdAt": "0001-01-01T00:00:00Z",
+  "updatedAt": "0001-01-01T00:00:00Z"
+}

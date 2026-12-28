@@ -30,6 +30,10 @@ test("view response, location response, and payload reuse the typed filters sche
     "#/components/schemas/ViewFilters",
   );
   assert.deepEqual(api.components.schemas.ViewPayload.properties.filters.$ref, "#/components/schemas/ViewFilters");
+  assert.deepEqual(
+    api.components.schemas.ViewUpdatePayload.properties.filters.$ref,
+    "#/components/schemas/ViewFilters",
+  );
   assert.equal(entity.properties.metadata.additionalProperties, true);
   assert.equal(api.components.schemas.MesheryViewWithLocation.properties.metadata.additionalProperties, true);
   assert.equal(api.components.schemas.ViewPayload.properties.metadata.additionalProperties, true);
@@ -67,7 +71,7 @@ import type {
 type Filters = NonNullable<GetViewByIdApiResponse["filters"]>;
 type ListFilters = NonNullable<NonNullable<GetViewsApiResponse["views"]>[number]["filters"]>;
 type CreateFilters = NonNullable<CreateViewApiArg["viewPayload"]["filters"]>;
-type UpdateFilters = NonNullable<UpdateViewApiArg["viewPayload"]["filters"]>;
+type UpdateFilters = NonNullable<UpdateViewApiArg["viewUpdatePayload"]["filters"]>;
 
 const filters: Filters = {
   k8sclusterIds: ["00000000-0000-0000-0000-000000000000"],
@@ -93,14 +97,18 @@ const partialCreatePayload: CreateViewApiArg["viewPayload"] = {
   name: "Kind filtered",
   filters: { kinds: ["Pod"] },
 };
-const emptyUpdatePayload: UpdateViewApiArg["viewPayload"] = {
-  name: "Unfiltered",
+const emptyUpdatePayload: UpdateViewApiArg["viewUpdatePayload"] = {
   filters: {},
 };
-const partialUpdatePayload: UpdateViewApiArg["viewPayload"] = {
-  name: "Kind filtered",
+const partialUpdatePayload: UpdateViewApiArg["viewUpdatePayload"] = {
   filters: { kinds: ["Pod"] },
 };
+// meshery/schemas#1147: a visibility-only update is a complete request.
+const visibilityOnly: UpdateViewApiArg["viewUpdatePayload"] = { visibility: "private" };
+// @ts-expect-error Visibility is private, public or published.
+const invalidVisibility: UpdateViewApiArg["viewUpdatePayload"] = { visibility: "editable" };
+// @ts-expect-error Creating a view still takes a name.
+const unnamedCreate: CreateViewApiArg["viewPayload"] = { visibility: "private" };
 // @ts-expect-error Filter arrays contain strings.
 const invalidKinds: Filters["kinds"] = [42];
 void [
@@ -114,6 +122,9 @@ void [
   partialCreatePayload,
   emptyUpdatePayload,
   partialUpdatePayload,
+  visibilityOnly,
+  invalidVisibility,
+  unnamedCreate,
   invalidKinds,
 ];
 `,

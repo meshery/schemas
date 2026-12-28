@@ -55,7 +55,7 @@ paths:
         "200":
           description: The connection is verified and its installation exists. No body.
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/MeshkitError403"
         "404":
@@ -74,11 +74,14 @@ paths:
       operationId: getGithubInstallationRepositories
       description: >
         Returns one page of the repositories a GitHub App installation can
-        access. `id` must name one of the caller's verified GitHub App
-        installations; any other id - another account's, or one that does not
-        exist - is the same `403`, so the route does not reveal which
-        installations exist. `502` means GitHub could not be reached or
-        rejected the request.
+        access, projected to camelCase (`GithubRepositoryPage`); Meshery Cloud
+        does not pass GitHub's snake_case answer through. `id` must name one of
+        the caller's verified GitHub App installations; any other id - another
+        account's, or one that does not exist - is the same `403`, so the route
+        does not reveal which installations exist. `502` means GitHub could not
+        be reached or rejected the request. Meshery Cloud returns 15 repositories
+        per page, and page `0` and page `1` are both the first page; `totalCount` is the number of
+        repositories across all pages.
       parameters:
         - $ref: "#/components/parameters/installationIdQuery"
         - $ref: "#/components/parameters/page"
@@ -88,11 +91,11 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/GithubInstallationRepositoryPage"
+                $ref: "#/components/schemas/GithubRepositoryPage"
         "400":
           $ref: "#/components/responses/MeshkitError400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/MeshkitError403"
         "500":
@@ -136,7 +139,7 @@ paths:
         "400":
           $ref: "#/components/responses/MeshkitError400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/MeshkitError403"
         "409":
@@ -174,7 +177,7 @@ paths:
         "400":
           $ref: "#/components/responses/MeshkitError400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/MeshkitError403"
         "500":
@@ -216,13 +219,63 @@ paths:
         "400":
           $ref: "#/components/responses/MeshkitError400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/MeshkitError403"
         "500":
           $ref: "#/components/responses/MeshkitError500"
         "502":
           $ref: "#/components/responses/MeshkitError502"
+
+  /api/integrations/github/app:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - github
+      summary: Resolve the GitHub App installation URL (JSON)
+      operationId: getGithubAppInstallation
+      description: >
+        The JSON counterpart of `startGithubAuthorization` for clients that
+        cannot follow a browser redirect, such as Kanvas calling through
+        Meshery Server's extension proxy. Issues the same single-use state
+        bound to the signed-in user (consumed once, five-minute lifetime) and
+        returns the GitHub App installation URL carrying it, so the client
+        never bakes the per-environment App URL into its build. `503` means no
+        GitHub App is configured for the environment; a client reports a
+        configuration error instead of navigating nowhere, while `502` means
+        GitHub could not be reached to resolve the URL.
+        The `state` is single-use and expires, so a client requests a new URL
+        for each install attempt and never reuses a cached one (for example
+        the lazy query with no cache preference); the `200` is sent with
+        `Cache-Control: no-store`.
+        `returnTo` is optional and is only for a same-tab flow. It must be a
+        relative path (starting with a single `/`; absolute URLs, `//host` and
+        backslashes are refused with `400`), at most 2048 characters. It is
+        stored with the issued state, not in the URL. On a successful
+        `githubAppCallback` Meshery Cloud resolves it against a Meshery Server
+        origin it already trusts for the caller and redirects there instead of
+        to its own connection wizard. Omit it for the popup flow, where the
+        client polls `getConnections` (`kind=github`) until the connection
+        appears.
+      parameters:
+        - $ref: "#/components/parameters/returnTo"
+      responses:
+        "200":
+          description: The installation URL and the App's slug.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GithubAppInstallation"
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "401":
+          $ref: "#/components/responses/401"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+        "502":
+          $ref: "#/components/responses/MeshkitError502"
+        "503":
+          $ref: "#/components/responses/MeshkitError503"
 
   /api/integrations/github/authorize:
     get:
@@ -246,7 +299,7 @@ paths:
         "302":
           description: Redirect to GitHub, or to the connection wizard with a reason.
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
 
   /api/integrations/github/callback:
     get:
@@ -257,7 +310,7 @@ paths:
       operationId: githubAppCallback
       description: >
         Browser navigation, not a data call. GitHub returns the browser here
-        with the `state` issued by `startGithubAuthorization` and a one-time
+        with the `state` issued by `startGithubAuthorization` or `getGithubAppInstallation` and a one-time
         `code`. A missing, expired, reused or foreign `state` is refused
         before the code is exchanged or any connection is touched
         (`githubError=authorization-stale`). The server then exchanges the
@@ -267,12 +320,16 @@ paths:
         GitHub connection - creating it, or updating it in place. An
         `installation_id` not in that set is never stored, and a result of
         zero installations never deletes or replaces an existing connection.
-        Always answers a `302`: to
-        `/connect/github/verify?githubLogin=true&id=<installation>[&setup_action=update]`
-        on success, else to `/connect/github/new/<userId>?githubError=<reason>`,
-        `reason` one of `authorization-failed`, `authorization-stale`,
-        `authorization-unavailable`, `connection-failed`,
-        `installation-not-verified`, `no-installations`.
+        Always answers a `302`. On success: when the state was issued by
+        `getGithubAppInstallation` with a `returnTo`, to that relative path on
+        the trusted Meshery Server origin; otherwise to
+        `/connect/github/verify?githubLogin=true&id=<installation>[&setup_action=update]`.
+        On failure, always to Cloud's own wizard,
+        `/connect/github/new/<userId>?githubError=<reason>`, with or without a
+        `returnTo`; `reason` is one of `authorization-failed`,
+        `authorization-stale`, `authorization-unavailable`,
+        `connection-failed`, `installation-not-verified`,
+        `no-installations`, `organization-unresolved`.
         The `installation_id` and `setup_action` query parameter names are
         GitHub's and are kept as GitHub sends them.
       parameters:
@@ -282,9 +339,9 @@ paths:
         - $ref: "#/components/parameters/githubSetupAction"
       responses:
         "302":
-          description: Redirect to the connection wizard, as described.
+          description: Redirect to the return path, the connection wizard or its error page, as described.
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
 
 components:
   securitySchemes:
@@ -298,6 +355,8 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/401"
     MeshkitError400:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError400"
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
     MeshkitError403:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
     MeshkitError404:
@@ -308,6 +367,12 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError500"
     MeshkitError502:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError502"
+    MeshkitError503:
+      description: Service unavailable - no GitHub App is configured for this environment
+      content:
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
 
   parameters:
     page:
@@ -367,6 +432,17 @@ components:
       description: Repository name, without its owner.
       schema:
         type: string
+    returnTo:
+      name: returnTo
+      in: query
+      required: false
+      description: >-
+        Relative path on the calling Meshery Server to return to after the
+        install completes. Validated by Meshery Cloud; see
+        `getGithubAppInstallation`.
+      schema:
+        type: string
+        maxLength: 2048
     flow:
       name: flow
       in: query
@@ -383,7 +459,7 @@ components:
       name: state
       in: query
       required: true
-      description: The single-use state `startGithubAuthorization` issued.
+      description: The single-use state `startGithubAuthorization` or `getGithubAppInstallation` issued.
       schema:
         type: string
     code:
@@ -416,12 +492,89 @@ components:
           - request
 
   schemas:
-    GithubInstallationRepositoryPage:
+    GithubRepositoryPage:
       type: object
       description: >-
-        One page of GitHub's `GET /installation/repositories` answer, passed
-        through as GitHub returns it (`total_count`, `repositories`).
-      additionalProperties: true
+        One page of the repositories a GitHub App installation can access,
+        projected from GitHub's `GET /installation/repositories` answer to the
+        fields clients need.
+      additionalProperties: false
+      required:
+        - totalCount
+        - repositories
+      properties:
+        totalCount:
+          type: integer
+          minimum: 0
+          description: Number of repositories the installation can access, across all pages.
+        repositories:
+          type: array
+          description: The repositories on this page.
+          items:
+            $ref: "#/components/schemas/GithubRepository"
+
+    GithubRepository:
+      type: object
+      description: One repository an installation can access.
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - fullName
+        - private
+        - defaultBranch
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: GitHub's repository id.
+          x-id-format: external
+          minimum: 1
+          maximum: 9007199254740991
+        name:
+          type: string
+          maxLength: 255
+          description: Repository name, without its owner.
+        fullName:
+          type: string
+          maxLength: 512
+          description: Repository as `<owner>/<repo>`.
+        private:
+          type: boolean
+          description: Whether the repository is private.
+        defaultBranch:
+          type: string
+          maxLength: 255
+          description: The repository's default branch.
+        htmlUrl:
+          type: string
+          format: uri
+          maxLength: 2048
+          description: URL of the repository on GitHub.
+        ownerLogin:
+          type: string
+          maxLength: 255
+          description: Login of the account that owns the repository.
+
+    GithubAppInstallation:
+      type: object
+      description: Where a client sends the browser to install or reconfigure the GitHub App.
+      additionalProperties: false
+      required:
+        - installUrl
+        - appSlug
+      properties:
+        installUrl:
+          type: string
+          format: uri
+          maxLength: 2048
+          description: >-
+            `https://github.com/apps/<appSlug>/installations/new`, carrying
+            the issued single-use `state` as a query parameter.
+        appSlug:
+          type: string
+          maxLength: 255
+          description: The GitHub App's slug.
 
     GithubRepositoryTree:
       type: array
@@ -468,7 +621,7 @@ components:
       properties:
         status:
           type: string
-          description: "`ok` when no workflow is present; `error` when one is (`fileUrl` names it) or the check failed (`error` says why)."
+          description: "`ok` when no workflow is present; `error` when one already exists (`fileUrl` names it). A check GitHub refused or did not answer is the `502` response, not a status."
           enum:
             - ok
             - error

@@ -48,7 +48,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TokenPage'
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '500':
           $ref: '#/components/responses/500'
     post:
@@ -92,7 +92,7 @@ paths:
         '400':
           $ref: '#/components/responses/400'
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '403':
           $ref: '#/components/responses/403'
         '500':
@@ -117,7 +117,7 @@ paths:
         '400':
           $ref: '#/components/responses/400'
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '500':
           $ref: '#/components/responses/500'
   /api/identity/tokens/{tokenId}:
@@ -139,7 +139,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserToken'
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '404':
           $ref: '#/components/responses/404'
         '500':
@@ -171,7 +171,7 @@ paths:
         '400':
           $ref: '#/components/responses/400'
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '403':
           $ref: '#/components/responses/403'
         '500':
@@ -226,7 +226,7 @@ paths:
         '400':
           $ref: '#/components/responses/400'
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '403':
           $ref: '#/components/responses/403'
         '426':
@@ -500,6 +500,8 @@ components:
         text/plain:
           schema:
             type: string
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
   parameters:
     tokenId:
       name: tokenId

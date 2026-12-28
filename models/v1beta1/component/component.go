@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	core "github.com/meshery/schemas/models/core"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	capabilityv1beta1 "github.com/meshery/schemas/models/v1beta1/capability"
 	modelv1beta1 "github.com/meshery/schemas/models/v1beta1/model"
 )
@@ -126,7 +127,7 @@ type ComponentDefinition_Metadata struct {
 
 	// ConfigurationUISchema Defines the UI schema for rendering the component's configuration. For more details, visit: https://rjsf-team.github.io/react-jsonschema-form/docs/api-reference/uiSchema/ .
 	ConfigurationUISchema string                 `json:"configurationUISchema" yaml:"configurationUISchema"`
-	AdditionalProperties  map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties  map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // Getter for additional properties for ComponentDefinition_Metadata. Returns the specified
@@ -258,4 +259,10 @@ func (a ComponentDefinition_Metadata) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(object)
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a ComponentDefinition_Metadata) MarshalYAML() (interface{}, error) {
+	type yamlFields ComponentDefinition_Metadata
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

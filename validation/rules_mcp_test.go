@@ -737,7 +737,7 @@ func TestRule48_ScopesComeFromTheExtensionSchema(t *testing.T) {
 	}
 	want := []string{
 		"content:read", "content:write", "schedule:read", "schedule:write", "connections:read", "events:read", "account:read",
-		"profiles:read", "profiles:write", "approvals:read", "analytics:read", "controls:write",
+		"profiles:read", "profiles:write", "approvals:read", "analytics:read", "controls:write", "platforms:read",
 	}
 	for _, scope := range want {
 		if !scopes[scope] {

@@ -64,8 +64,37 @@ func TestEventOrganizationIDIsServerAssigned(t *testing.T) {
 
 	create := mustLookup(t, doc, "paths", "/api/events", "post")
 	desc, _ := mustValue(create, "description").(string)
-	if !strings.Contains(desc, "session") {
-		t.Errorf("createEvent description = %q, want it to say the server assigns the organization from the session", desc)
+	if !strings.Contains(desc, "X-Current-Orgid") {
+		t.Errorf("createEvent description = %q, want it to say which organization X-Current-Orgid selects", desc)
+	}
+	params, _ := mustLookup(t, create, "parameters").([]any)
+	if len(params) == 0 {
+		t.Fatalf("createEvent declares no parameters, want the X-Current-Orgid reference")
+	}
+	header := params[0]
+	if got := mustValue(header, "name"); got != "X-Current-Orgid" {
+		t.Errorf("createEvent parameters[0] name = %v, want X-Current-Orgid", got)
+	}
+	if got := mustValue(header, "in"); got != "header" {
+		t.Errorf("createEvent X-Current-Orgid in = %v, want header", got)
+	}
+	if got := mustValue(header, "required"); got != false {
+		t.Errorf("createEvent X-Current-Orgid required = %v, want false", got)
+	}
+	// `all` is a documented value, so the declaration is a plain string: a
+	// `format: uuid` would refuse it.
+	if got := mustLookup(t, header, "schema", "type"); got != "string" {
+		t.Errorf("createEvent X-Current-Orgid schema type = %v, want string", got)
+	}
+	if _, has := mappingValue(mustLookup(t, header, "schema"), "format"); has {
+		t.Errorf("createEvent X-Current-Orgid schema declares a format, but the value may be `all`")
+	}
+	// The create is never refused over its organization: no 404 or 409 answer.
+	responses := mustLookup(t, create, "responses")
+	for _, status := range []string{"404", "409"} {
+		if _, has := mappingValue(responses, status); has {
+			t.Errorf("createEvent declares %s, but a create is never refused over its organization", status)
+		}
 	}
 	if got := mustLookup(t, create, "requestBody", "content", "application/json", "schema", "$ref"); got != "#/components/schemas/EventPayload" {
 		t.Errorf("createEvent requestBody = %v, want EventPayload", got)

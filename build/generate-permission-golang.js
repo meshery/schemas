@@ -44,7 +44,7 @@ const { execSync } = require("child_process");
 const fs = require("fs");
 const logger = require("./lib/logger");
 const paths = require("./lib/paths");
-const { loadPermissionsSource, loadOAuthScopes, generateGoFile, buildIndex, saveIndex } = require("./lib/permissions");
+const { loadPermissionsSource, loadOAuthScopes, loadOAuthVerifiedClients, generateGoFile, buildIndex, saveIndex } = require("./lib/permissions");
 const { formatGoFile, requireGofmt } = require("./lib/gofmt");
 
 // Default values
@@ -164,12 +164,13 @@ async function main() {
 
 // Phase 1: build and save index (hash-based id)
 const scopes = loadOAuthScopes(csvContent, { gid: options.gid });
+const verifiedClients = loadOAuthVerifiedClients();
 const index = buildIndex(permissions);
 const indexPath = saveIndex(index);
 logger.info(`Saved permissions index: ${paths.relativePath(indexPath)}`);
 
 // Phase 2: generate Go file from index
-const goContent = generateGoFile(index.items, index.id, scopes);
+const goContent = generateGoFile(index.items, index.id, scopes, verifiedClients);
 
 // Resolve output path
     let outputPath = options.output;

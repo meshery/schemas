@@ -10,6 +10,7 @@ import (
 
 	"github.com/lib/pq"
 	core "github.com/meshery/schemas/models/core"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	"github.com/oapi-codegen/runtime"
 )
 
@@ -57,7 +58,6 @@ const (
 // Defines values for ContentItemPlatform.
 const (
 	ContentItemPlatformBluesky  ContentItemPlatform = "bluesky"
-	ContentItemPlatformBsky     ContentItemPlatform = "bsky"
 	ContentItemPlatformGithub   ContentItemPlatform = "github"
 	ContentItemPlatformHn       ContentItemPlatform = "hn"
 	ContentItemPlatformLayer5   ContentItemPlatform = "layer5"
@@ -82,9 +82,10 @@ const (
 // `approved`; this value only says whether approval is needed.
 // Interim: until the upstream platform, workspace and profile policies
 // exist, `inherit` and an absent value resolve with approval source
-// `fallback`, by the organization's plan: to `required` for a write by
-// an AI app (an OAuth client) when the plan has publish approval, and to
-// `not_required` for every other write, a person's write included. The
+// `fallback`, by the organization's plan: to `required` when the plan has
+// publish approval and the writer lacks Decide Content Item Approvals
+// (read in the session organization, narrowed by the token's scopes),
+// and to `not_required` otherwise, a person holding the key included. The
 // user preference `agentsActWithoutApproval` is not consulted during the
 // interim.
 type ApprovalPolicy string
@@ -151,7 +152,7 @@ type ContentItem struct {
 	// Approved Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
 	Approved bool `db:"approved" json:"approved" yaml:"approved"`
 
-	// CreatedByClient OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
+	// CreatedByClient OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
 	CreatedByClient *string `db:"created_by_client" json:"createdByClient,omitempty" yaml:"createdByClient,omitempty"`
 
 	// ApprovalPolicy Whether an item needs a person's approval before it runs. `required`
@@ -166,14 +167,15 @@ type ContentItem struct {
 	// `approved`; this value only says whether approval is needed.
 	// Interim: until the upstream platform, workspace and profile policies
 	// exist, `inherit` and an absent value resolve with approval source
-	// `fallback`, by the organization's plan: to `required` for a write by
-	// an AI app (an OAuth client) when the plan has publish approval, and to
-	// `not_required` for every other write, a person's write included. The
+	// `fallback`, by the organization's plan: to `required` when the plan has
+	// publish approval and the writer lacks Decide Content Item Approvals
+	// (read in the session organization, narrowed by the token's scopes),
+	// and to `not_required` otherwise, a person holding the key included. The
 	// user preference `agentsActWithoutApproval` is not consulted during the
 	// interim.
 	ApprovalPolicy *ApprovalPolicy `db:"approval_policy" json:"approvalPolicy,omitempty" yaml:"approvalPolicy,omitempty"`
 
-	// ApprovalRequired Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped.
+	// ApprovalRequired Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
 	ApprovalRequired *bool `db:"approval_required" json:"approvalRequired,omitempty" yaml:"approvalRequired,omitempty"`
 
 	// ApprovalPolicySource Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
@@ -279,11 +281,17 @@ type ContentItemData struct {
 	// Hacker News text submission.
 	MessageText *string `json:"message_text" yaml:"message_text"`
 
-	// Platform The platform an item posts to, in every spelling the posting client
-	// reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-	// use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-	// the posting run does not publish to: such an item stays queued and
-	// is refused at posting time. Lower case only.
+	// Platform The platform an item posts to: the platforms the posting client
+	// publishes to, each spelled once in canonical lower case. Bluesky is
+	// `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+	// `layer5` and `meshery` name blog platforms the posting run does not
+	// publish to: such an item stays queued and is refused at posting time.
+	// The enum lists only these canonical values, which generated clients
+	// and the hosted MCP server send. Matching is case-insensitive: on
+	// create, replace and merge the server accepts a listed platform in
+	// any case, and `bsky`, and stores the canonical value (lowercased,
+	// `bsky` as `bluesky`); a stored value is answered in that form. An
+	// unknown platform is refused with 400.
 	Platform *ContentItemPlatform `json:"platform,omitempty" yaml:"platform,omitempty"`
 
 	// PromoteOn The earliest time the item may post, an RFC 3339 time with a
@@ -305,7 +313,7 @@ type ContentItemData struct {
 	// VideoUrl An http or https link to the video to attach on X or LinkedIn,
 	// or to upload to YouTube, fetched without credentials.
 	VideoUrl             *string                `json:"video_url" yaml:"video_url"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // ContentItemDataExtra Values beside the posting columns: the YouTube settings, the record
@@ -327,7 +335,7 @@ type ContentItemDataExtra struct {
 
 	// Visibility YouTube only. Who can see the upload.
 	Visibility           *ContentItemDataExtraVisibility `json:"Visibility" yaml:"Visibility"`
-	AdditionalProperties map[string]interface{}          `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{}          `json:"-" yaml:",inline"`
 }
 
 // ContentItemDataExtraCommunity YouTube only. Whether the upload is shared to the channel's community.
@@ -359,9 +367,10 @@ type ContentItemFieldsPayload struct {
 	// `approved`; this value only says whether approval is needed.
 	// Interim: until the upstream platform, workspace and profile policies
 	// exist, `inherit` and an absent value resolve with approval source
-	// `fallback`, by the organization's plan: to `required` for a write by
-	// an AI app (an OAuth client) when the plan has publish approval, and to
-	// `not_required` for every other write, a person's write included. The
+	// `fallback`, by the organization's plan: to `required` when the plan has
+	// publish approval and the writer lacks Decide Content Item Approvals
+	// (read in the session organization, narrowed by the token's scopes),
+	// and to `not_required` otherwise, a person holding the key included. The
 	// user preference `agentsActWithoutApproval` is not consulted during the
 	// interim.
 	ApprovalPolicy *ApprovalPolicy `json:"approvalPolicy,omitempty" yaml:"approvalPolicy,omitempty"`
@@ -427,6 +436,9 @@ type ContentItemPage struct {
 	// ContentItems Content items included on this page of results.
 	ContentItems *[]ContentItem `json:"contentItems,omitempty" yaml:"contentItems,omitempty"`
 
+	// NextCursor Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode.
+	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
+
 	// Page Current page number of the result set.
 	Page *int `json:"page,omitempty" yaml:"page,omitempty"`
 
@@ -463,9 +475,10 @@ type ContentItemPayload struct {
 	// `approved`; this value only says whether approval is needed.
 	// Interim: until the upstream platform, workspace and profile policies
 	// exist, `inherit` and an absent value resolve with approval source
-	// `fallback`, by the organization's plan: to `required` for a write by
-	// an AI app (an OAuth client) when the plan has publish approval, and to
-	// `not_required` for every other write, a person's write included. The
+	// `fallback`, by the organization's plan: to `required` when the plan has
+	// publish approval and the writer lacks Decide Content Item Approvals
+	// (read in the session organization, narrowed by the token's scopes),
+	// and to `not_required` otherwise, a person holding the key included. The
 	// user preference `agentsActWithoutApproval` is not consulted during the
 	// interim.
 	ApprovalPolicy *ApprovalPolicy `json:"approvalPolicy,omitempty" yaml:"approvalPolicy,omitempty"`
@@ -524,11 +537,17 @@ type ContentItemPayload struct {
 	RowNumber *int `json:"rowNumber,omitempty" yaml:"rowNumber,omitempty"`
 }
 
-// ContentItemPlatform The platform an item posts to, in every spelling the posting client
-// reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-// use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-// the posting run does not publish to: such an item stays queued and
-// is refused at posting time. Lower case only.
+// ContentItemPlatform The platform an item posts to: the platforms the posting client
+// publishes to, each spelled once in canonical lower case. Bluesky is
+// `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+// `layer5` and `meshery` name blog platforms the posting run does not
+// publish to: such an item stays queued and is refused at posting time.
+// The enum lists only these canonical values, which generated clients
+// and the hosted MCP server send. Matching is case-insensitive: on
+// create, replace and merge the server accepts a listed platform in
+// any case, and `bsky`, and stores the canonical value (lowercased,
+// `bsky` as `bluesky`); a stored value is answered in that form. An
+// unknown platform is refused with 400.
 type ContentItemPlatform string
 
 // ContentItemRetractPayload Body of `retractContentItem`. Both fields are optional, so `{}`
@@ -551,11 +570,17 @@ type ContentItemId = core.Uuid
 // CurrentOrgId defines model for currentOrgId.
 type CurrentOrgId = string
 
+// Cursor defines model for cursor.
+type Cursor = string
+
 // ExpectedFingerprint defines model for expectedFingerprint.
 type ExpectedFingerprint = string
 
 // IdempotencyKey defines model for idempotencyKey.
 type IdempotencyKey = string
+
+// Limit defines model for limit.
+type Limit = int
 
 // Order defines model for order.
 type Order = string
@@ -577,7 +602,10 @@ type InsertConflict struct {
 	union json.RawMessage
 }
 
-// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
+
+// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError429 = core.MeshkitError
 
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
@@ -1063,4 +1091,16 @@ func (t InsertConflict) MarshalJSON() ([]byte, error) {
 func (t *InsertConflict) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a ContentItemData) MarshalYAML() (interface{}, error) {
+	type yamlFields ContentItemData
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a ContentItemDataExtra) MarshalYAML() (interface{}, error) {
+	type yamlFields ContentItemDataExtra
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

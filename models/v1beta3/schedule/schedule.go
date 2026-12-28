@@ -47,6 +47,7 @@ const (
 	ScheduleActionPost      ScheduleAction = "post"
 	ScheduleActionReconcile ScheduleAction = "reconcile"
 	ScheduleActionReport    ScheduleAction = "report"
+	ScheduleActionWatch     ScheduleAction = "watch"
 	ScheduleActionWithdraw  ScheduleAction = "withdraw"
 )
 
@@ -94,6 +95,22 @@ const (
 	ScheduleVisibilityOrg     ScheduleVisibility = "org"
 	ScheduleVisibilityPrivate ScheduleVisibility = "private"
 	ScheduleVisibilityPublic  ScheduleVisibility = "public"
+)
+
+// Defines values for ScheduleWatchSort.
+const (
+	ScheduleWatchSortLatest ScheduleWatchSort = "latest"
+	ScheduleWatchSortTop    ScheduleWatchSort = "top"
+)
+
+// Defines values for ScheduleWatchWindow.
+const (
+	ScheduleWatchWindowAll   ScheduleWatchWindow = "all"
+	ScheduleWatchWindowDay   ScheduleWatchWindow = "day"
+	ScheduleWatchWindowHour  ScheduleWatchWindow = "hour"
+	ScheduleWatchWindowMonth ScheduleWatchWindow = "month"
+	ScheduleWatchWindowWeek  ScheduleWatchWindow = "week"
+	ScheduleWatchWindowYear  ScheduleWatchWindow = "year"
 )
 
 // Defines values for ScheduleWritableStatus.
@@ -163,8 +180,8 @@ type PublicActivityFeedPage struct {
 // (`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and
 // its outcome. Schedules belong to an organization and may be linked to a
 // workspace. A worker takes a schedule through the generic `claim`
-// construct (`POST /api/claims` with `resourceType` `schedule`); there is
-// no schedule-specific claim route. While the claim is live no other worker
+// construct (`POST /api/claims` with `resourceType` `schedule`), or creates
+// and claims one in a single call with `POST /api/schedules/claims`. While the claim is live no other worker
 // can take the schedule, and a claim past its `expiresAt` is stale so the
 // schedule is claimable again. Releasing the claim records the run's
 // outcome on the schedule in the same transaction (see `status`,
@@ -319,7 +336,7 @@ type Schedule struct {
 	// DryRun Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
 	DryRun *bool `db:"dry_run" json:"dryRun,omitempty" yaml:"dryRun,omitempty"`
 
-	// CreatedByClient OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.
+	// CreatedByClient OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.
 	CreatedByClient *string `db:"created_by_client" json:"createdByClient,omitempty" yaml:"createdByClient,omitempty"`
 
 	// LastOutcome The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -346,8 +363,8 @@ type ScheduleLastOutcome string
 // that act on an audience the person did not queue content for: an
 // action mapped to an empty list is always ad-hoc, and an action mapped
 // to argument names is ad-hoc when `args` carries any of them. A server
-// validates a write against these maps, and an AI app's ad-hoc write
-// that is not a dry run follows the approval rule (createSchedule).
+// validates a write against these maps, and a live ad-hoc write (not a dry
+// run) follows the approval rule (createSchedule).
 type ScheduleAction string
 
 // ScheduleArgs The action's own options, in camelCase; the posting client maps
@@ -377,7 +394,7 @@ type ScheduleArgs struct {
 	// Headless Run the browser without a window (true) or with one (false). Omitted lets the app choose.
 	Headless *bool `json:"headless,omitempty" yaml:"headless,omitempty"`
 
-	// Limit The most people or accounts one run acts on. For `follow`, 0 follows the target alone.
+	// Limit The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100.
 	Limit *int `json:"limit,omitempty" yaml:"limit,omitempty"`
 
 	// Lookback For `analytics`, how many days back to collect.
@@ -392,20 +409,44 @@ type ScheduleArgs struct {
 	// Page The page `invite` invites connections to follow.
 	Page *string `json:"page,omitempty" yaml:"page,omitempty"`
 
+	// Query The words `watch` searches for. The posting client accepts Lucene syntax.
+	Query *string `json:"query,omitempty" yaml:"query,omitempty"`
+
 	// Reconcile For `connect`, reconcile the roster first.
 	Reconcile *bool `json:"reconcile,omitempty" yaml:"reconcile,omitempty"`
+
+	// RedditConsent Deprecated and ignored: it grants nothing and withholds nothing.
+	// Still accepted so existing clients are not refused, and slated
+	// for removal in a later API version. Whether Reddit is read is
+	// decided by the Read Reddit permission key (scope `platforms:read`)
+	// alone; see docs/schedule-contract.md.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	RedditConsent *bool `json:"redditConsent,omitempty" yaml:"redditConsent,omitempty"`
 
 	// Sample How many roster entries `connect` or `reconcile` samples.
 	Sample *int `json:"sample,omitempty" yaml:"sample,omitempty"`
 
+	// Sort The order a `watch` ranks results in. The posting client reads `top`
+	// or `latest` on every platform, and `latest` when it is left out; its
+	// Reddit and GitHub searches refuse any other value.
+	Sort *ScheduleWatchSort `json:"sort,omitempty" yaml:"sort,omitempty"`
+
 	// Source Where `invite` finds the people to invite. The client's default is `scrape`.
 	Source *string `json:"source,omitempty" yaml:"source,omitempty"`
+
+	// Subreddit For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400.
+	Subreddit *string `json:"subreddit,omitempty" yaml:"subreddit,omitempty"`
 
 	// Target What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.
 	Target *string `json:"target,omitempty" yaml:"target,omitempty"`
 
 	// Verbose Write a detailed run log.
 	Verbose *bool `json:"verbose,omitempty" yaml:"verbose,omitempty"`
+
+	// Window The time window of a `watch` on `platform` `reddit` that sorts by
+	// `top`. A write that sets it with any other platform, or without
+	// `sort` `top`, is refused with 400.
+	Window *ScheduleWatchWindow `json:"window,omitempty" yaml:"window,omitempty"`
 }
 
 // ScheduleArgsAccept The `args` `accept` accepts.
@@ -567,6 +608,42 @@ type ScheduleArgsReport struct {
 	Verbose *bool `json:"verbose,omitempty" yaml:"verbose,omitempty"`
 }
 
+// ScheduleArgsWatch The `args` `watch` accepts. `query` is required: an unattended watch
+// has nothing to search for without it. `window` is refused with 400
+// unless `sort` is `top`, the only order the posting client reads a
+// Reddit time window with. The schedule's `posture` sets the pace of
+// its reads.
+type ScheduleArgsWatch struct {
+	// Headless Run the browser without a window (true) or with one (false); omitted lets the app choose.
+	Headless *bool `json:"headless,omitempty" yaml:"headless,omitempty"`
+
+	// Limit The most results each platform reads per run, 1 to 100; the posting client reads 25 when it is left out.
+	Limit *int `json:"limit,omitempty" yaml:"limit,omitempty"`
+
+	// Query The words to search for; the posting client accepts Lucene syntax.
+	Query string `json:"query" yaml:"query"`
+
+	// RedditConsent Deprecated and ignored; still accepted, slated for removal. The Read Reddit key (scope `platforms:read`) alone decides whether Reddit is read.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	RedditConsent *bool `json:"redditConsent,omitempty" yaml:"redditConsent,omitempty"`
+
+	// Sort The order a `watch` ranks results in. The posting client reads `top`
+	// or `latest` on every platform, and `latest` when it is left out; its
+	// Reddit and GitHub searches refuse any other value.
+	Sort *ScheduleWatchSort `json:"sort,omitempty" yaml:"sort,omitempty"`
+
+	// Subreddit With `platform` `reddit` only, refused with 400 otherwise: the one subreddit to search, named without the `r/` prefix.
+	Subreddit *string `json:"subreddit,omitempty" yaml:"subreddit,omitempty"`
+
+	// Verbose Write a detailed run log.
+	Verbose *bool `json:"verbose,omitempty" yaml:"verbose,omitempty"`
+
+	// Window The time window of a `watch` on `platform` `reddit` that sorts by
+	// `top`. A write that sets it with any other platform, or without
+	// `sort` `top`, is refused with 400.
+	Window *ScheduleWatchWindow `json:"window,omitempty" yaml:"window,omitempty"`
+}
+
 // ScheduleArgsWithdraw The `args` `withdraw` accepts. It takes no Posture.
 type ScheduleArgsWithdraw struct {
 	// Apply Withdraw instead of previewing.
@@ -588,12 +665,78 @@ type ScheduleArgsWithdraw struct {
 	Verbose *bool `json:"verbose,omitempty" yaml:"verbose,omitempty"`
 }
 
+// ScheduleClaim A schedule created and claimed in one call: the schedule as `getScheduleById` answers it (`status` `running`, its live claim in `claim`) and the claim as `createClaim` answers it.
+type ScheduleClaim struct {
+	// Claim Server-returned claim: a time-bound hold that one connection takes on one
+	// resource so that competing workers never act on it twice. A claim is
+	// generic: it names the resource it holds by type and ID, and any construct
+	// can be claimed. A claim is held by a connection (`claimantConnectionId`,
+	// for example the connection a desktop client registered for its machine)
+	// on behalf of the user whose session took it (`claimantUserId`). At most
+	// one claim per resource is `active` in an organization. A claim whose
+	// `expiresAt` has passed reads as `expired` and the resource may be claimed
+	// again, so a holder that disappears never strands the resource. Released
+	// and expired claims are kept as history: a handoff is an `expired` claim
+	// followed by an `active` claim on the same resource. The holder reports
+	// what happened (`outcome`) when it releases the claim. The race between
+	// claimants is decided server-side in a single statement.
+	Claim claimv1beta3.Claim `json:"claim" yaml:"claim"`
+
+	// Schedule Server-returned schedule. A schedule is a job: an action to run, what it
+	// acts on (`targetType`, `targetId`) and its parameters, when it is due
+	// (`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and
+	// its outcome. Schedules belong to an organization and may be linked to a
+	// workspace. A worker takes a schedule through the generic `claim`
+	// construct (`POST /api/claims` with `resourceType` `schedule`), or creates
+	// and claims one in a single call with `POST /api/schedules/claims`. While the claim is live no other worker
+	// can take the schedule, and a claim past its `expiresAt` is stale so the
+	// schedule is claimable again. Releasing the claim records the run's
+	// outcome on the schedule in the same transaction (see `status`,
+	// `lastOutcome` and `lastOutcomeEventId`). The `claim` and the status
+	// values `assigned`, `claimed` and `running` are server-managed; taking the
+	// claim sets `running`. Pausing is data, not an operation: a client sets
+	// `paused` (and optionally `pauseReason`) on create or update, and the
+	// server records `pausedAt` and `pausedBy`. Cancelling is data too: a
+	// client sets `status` `cancelled`, and the schedule is never claimed
+	// again until it is re-armed. Server-managed fields are absent from
+	// SchedulePayload, so a write that carries one is refused
+	// (docs/schedule-contract.md).
+	Schedule Schedule `json:"schedule" yaml:"schedule"`
+}
+
+// ScheduleClaimPayload Payload for creating a schedule and taking its claim in one call: the
+// `createSchedule` body and the `createClaim` holder. The owning
+// `organizationId`, `claimantUserId`, `status` and timestamps are
+// server-managed.
+type ScheduleClaimPayload struct {
+	// ConnectionId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ConnectionID core.Uuid `json:"connectionId" yaml:"connectionId"`
+
+	// DurationMinutes Requested claim duration in minutes; the server applies its default (30) when omitted and may cap it.
+	DurationMinutes *int `json:"durationMinutes,omitempty" yaml:"durationMinutes,omitempty"`
+
+	// Schedule Payload for creating or updating a schedule. Contains only
+	// client-settable fields; the owning `organizationId`, `createdBy`, the
+	// claim, `pausedAt`, `pausedBy`, `lastRunAt`, `lastError` and the
+	// timestamps are server-managed and refused as unknown fields, as are
+	// `createdByClient`, `lastOutcome`, `lastOutcomeEventId` and
+	// `params.rowNumber`. Pausing is a field, not an operation: `paused`
+	// pauses or resumes the schedule. `status` accepts only `pending`,
+	// `scheduled` and `cancelled` here (otherwise 400); the other values
+	// are set by the server as the schedule is claimed and released.
+	// `expectedUpdatedAt` is a precondition, not a stored field.
+	Schedule SchedulePayload `json:"schedule" yaml:"schedule"`
+}
+
 // ScheduleDriverMode How the desktop app drives the browser for the run. `default` (the
 // value an omitted `params.driverMode` reads as) lets the app choose.
 type ScheduleDriverMode string
 
 // SchedulePage Paginated collection of schedules.
 type SchedulePage struct {
+	// NextCursor Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode.
+	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
+
 	// Page Current page number of the result set.
 	Page int `json:"page" yaml:"page"`
 
@@ -651,6 +794,11 @@ type ScheduleParams struct {
 // `rowNumber` is refused with 400, as is any other key not listed here.
 // `profile` is required unless the action is `report`, and the server
 // checks `platform` and `args` against the action (`ScheduleAction`).
+// `args.subreddit` and `args.window` are refused with 400 unless
+// `platform` is `reddit`: the posting client refuses them on a Bluesky
+// or GitHub leg before it searches, so a watch on those platforms would
+// never run, and one on `all` (or with no platform) would read only
+// Reddit and fail its other legs on every run.
 type ScheduleParamsPayload struct {
 	// Profile Name of the publishing profile the action runs as. A
 	// comma-separated list or `all` is accepted only for the actions in
@@ -710,8 +858,8 @@ type SchedulePayload struct {
 	// that act on an audience the person did not queue content for: an
 	// action mapped to an empty list is always ad-hoc, and an action mapped
 	// to argument names is ad-hoc when `args` carries any of them. A server
-	// validates a write against these maps, and an AI app's ad-hoc write
-	// that is not a dry run follows the approval rule (createSchedule).
+	// validates a write against these maps, and a live ad-hoc write (not a dry
+	// run) follows the approval rule (createSchedule).
 	Action ScheduleAction `json:"action" yaml:"action"`
 
 	// DryRun `true` makes every run a rehearsal: the posting client walks the
@@ -748,6 +896,11 @@ type SchedulePayload struct {
 	// `rowNumber` is refused with 400, as is any other key not listed here.
 	// `profile` is required unless the action is `report`, and the server
 	// checks `platform` and `args` against the action (`ScheduleAction`).
+	// `args.subreddit` and `args.window` are refused with 400 unless
+	// `platform` is `reddit`: the posting client refuses them on a Bluesky
+	// or GitHub leg before it searches, so a watch on those platforms would
+	// never run, and one on `all` (or with no platform) would read only
+	// Reddit and fail its other legs on every run.
 	Params *ScheduleParamsPayload `json:"params,omitempty" yaml:"params,omitempty"`
 
 	// PauseReason Reason for pausing; stored only while `paused` is true and cleared on resume.
@@ -876,6 +1029,16 @@ type ScheduleTimezone = string
 // `private` restricts it to the schedule owner.
 type ScheduleVisibility string
 
+// ScheduleWatchSort The order a `watch` ranks results in. The posting client reads `top`
+// or `latest` on every platform, and `latest` when it is left out; its
+// Reddit and GitHub searches refuse any other value.
+type ScheduleWatchSort string
+
+// ScheduleWatchWindow The time window of a `watch` on `platform` `reddit` that sorts by
+// `top`. A write that sets it with any other platform, or without
+// `sort` `top`, is refused with 400.
+type ScheduleWatchWindow string
+
 // ScheduleWritableStatus The statuses a client may write. `pending` and `scheduled` arm the
 // schedule; `cancelled` ends it without deleting it (moving a schedule
 // into `cancelled` needs the Cancel schedule key). Every other
@@ -886,11 +1049,17 @@ type ScheduleWritableStatus string
 // CurrentOrgId defines model for currentOrgId.
 type CurrentOrgId = string
 
+// Cursor defines model for cursor.
+type Cursor = string
+
 // IdempotencyKey defines model for idempotencyKey.
 type IdempotencyKey = string
 
 // IfMatch defines model for ifMatch.
 type IfMatch = string
+
+// Limit defines model for limit.
+type Limit = int
 
 // Order defines model for order.
 type Order = string
@@ -936,11 +1105,19 @@ type CreateConflict struct {
 // CoreIdempotencyKeyInFlight A retry whose Idempotency-Key is still in flight. Nothing was created by this request. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new.
 type CoreIdempotencyKeyInFlight = core.IdempotencyKeyInFlightError
 
-// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
+
+// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError429 = core.MeshkitError
 
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
 type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError
+
+// ScheduleClaimConflict defines model for ScheduleClaimConflict.
+type ScheduleClaimConflict struct {
+	union json.RawMessage
+}
 
 // AsExternalRef0IdempotencyKeyInFlightError returns the union data inside the CreateConflict as a core.IdempotencyKeyInFlightError
 func (t CreateConflict) AsExternalRef0IdempotencyKeyInFlightError() (core.IdempotencyKeyInFlightError, error) {
@@ -1000,6 +1177,94 @@ func (t CreateConflict) MarshalJSON() ([]byte, error) {
 }
 
 func (t *CreateConflict) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsExternalRef0IdempotencyKeyInFlightError returns the union data inside the ScheduleClaimConflict as a core.IdempotencyKeyInFlightError
+func (t ScheduleClaimConflict) AsExternalRef0IdempotencyKeyInFlightError() (core.IdempotencyKeyInFlightError, error) {
+	var body core.IdempotencyKeyInFlightError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExternalRef0IdempotencyKeyInFlightError overwrites any union data inside the ScheduleClaimConflict as the provided core.IdempotencyKeyInFlightError
+func (t *ScheduleClaimConflict) FromExternalRef0IdempotencyKeyInFlightError(v core.IdempotencyKeyInFlightError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExternalRef0IdempotencyKeyInFlightError performs a merge with any union data inside the ScheduleClaimConflict, using the provided core.IdempotencyKeyInFlightError
+func (t *ScheduleClaimConflict) MergeExternalRef0IdempotencyKeyInFlightError(v core.IdempotencyKeyInFlightError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsExternalRef0OrganizationSelectionRequiredError returns the union data inside the ScheduleClaimConflict as a core.OrganizationSelectionRequiredError
+func (t ScheduleClaimConflict) AsExternalRef0OrganizationSelectionRequiredError() (core.OrganizationSelectionRequiredError, error) {
+	var body core.OrganizationSelectionRequiredError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExternalRef0OrganizationSelectionRequiredError overwrites any union data inside the ScheduleClaimConflict as the provided core.OrganizationSelectionRequiredError
+func (t *ScheduleClaimConflict) FromExternalRef0OrganizationSelectionRequiredError(v core.OrganizationSelectionRequiredError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExternalRef0OrganizationSelectionRequiredError performs a merge with any union data inside the ScheduleClaimConflict, using the provided core.OrganizationSelectionRequiredError
+func (t *ScheduleClaimConflict) MergeExternalRef0OrganizationSelectionRequiredError(v core.OrganizationSelectionRequiredError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsExternalRef0MeshkitError returns the union data inside the ScheduleClaimConflict as a core.MeshkitError
+func (t ScheduleClaimConflict) AsExternalRef0MeshkitError() (core.MeshkitError, error) {
+	var body core.MeshkitError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExternalRef0MeshkitError overwrites any union data inside the ScheduleClaimConflict as the provided core.MeshkitError
+func (t *ScheduleClaimConflict) FromExternalRef0MeshkitError(v core.MeshkitError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExternalRef0MeshkitError performs a merge with any union data inside the ScheduleClaimConflict, using the provided core.MeshkitError
+func (t *ScheduleClaimConflict) MergeExternalRef0MeshkitError(v core.MeshkitError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ScheduleClaimConflict) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ScheduleClaimConflict) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

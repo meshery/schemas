@@ -22,6 +22,7 @@ var rateLimitedOperations = map[string][]string{
 	"provider_capability": nil,
 	"media_asset":         nil,
 	"account_signup":      nil,
+	"blowhorn_desktop":    nil,
 	"connection":          {"registerConnection", "recordConnectionHeartbeat", "deregisterDesktopConnection"},
 }
 

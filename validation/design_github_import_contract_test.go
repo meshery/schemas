@@ -132,6 +132,10 @@ func TestGithubImportOperationsContract(t *testing.T) {
 			// Every error response must resolve, so a status the Cloud server
 			// answers with is never a dangling reference.
 			for _, code := range op.responseCodes[1:] {
+				// Pinned by TestCloudOperationsDeclareTheUnauthorizedBodyCloudSends.
+				if code == "401" {
+					continue
+				}
 				name := code
 				if slices.Contains(op.meshkitCodes, code) {
 					name = "MeshkitError" + code

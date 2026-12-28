@@ -15,7 +15,12 @@ info:
     live schedules of the organization, and never written by a client.
     Workers take a schedule through the generic `claim` construct, with
     `resourceType` `schedule` on `POST /api/claims`; there is one claim
-    path and no schedule-specific claim route. The race between workers is
+    path. The one other way to hold a schedule is `POST
+    /api/schedules/claims` (`createScheduleClaim`), which creates a schedule
+    and takes its claim for the caller's connection in one transaction, so
+    a worker that starts an activity at once records and holds it in one
+    call; it applies the create rules and the claim rules unchanged and
+    stores neither when either refuses. The race between workers is
     decided server-side in a single statement, only the holder renews, and
     a claim past its `expiresAt` is stale so the schedule is claimable
     again. Taking a schedule's claim sets its `status` to `running` in the
@@ -52,8 +57,10 @@ info:
     organization (Workflow Management / Schedules: View Schedules for the
     reads, Create schedule, Edit schedule and Delete schedule for the
     writes); a write that moves a schedule into `status` `cancelled` also
-    requires Cancel schedule. A caller without the key receives a 403
-    before any row is read.
+    requires Cancel schedule, and a write that creates or arms a `watch`
+    whose `platform` is `reddit`, `all` or omitted requires Read Reddit (Workflow
+    Management / Platforms, scope `platforms:read`). A caller without the
+    key receives a 403 before any row is read.
   version: v1beta3
   contact:
     name: Meshery Maintainers
@@ -89,10 +96,16 @@ paths:
         schedule carries its live claim, when one is held. The live claim names
         the connection (typically a desktop app install) that is currently
         running the schedule.
+        Optional keyset paging (`cursor` and `limit`, docs/http-api-design.md)
+        orders rows by `updatedAt DESC, id DESC` and returns `nextCursor`;
+        omitting both keeps offset paging unchanged. Combining `cursor` or
+        `limit` with `page`, `pageSize`, or `order` answers 400.
       parameters:
         - $ref: "#/components/parameters/currentOrgId"
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
         - $ref: "#/components/parameters/search"
         - $ref: "#/components/parameters/order"
         - $ref: "#/components/parameters/workspaceIdQuery"
@@ -107,7 +120,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "409":
@@ -127,7 +140,7 @@ paths:
         title: Create a schedule
         scope: schedule:write
         description: >-
-          Creates a schedule: one action that a signed-in desktop app of the organization runs when it is due. Send `name`, `action` (`post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`, `comment`, `analytics` or `report`) and `params`: `profile` (required unless the action is `report`), `platform` (omit for every platform the action supports) and `args`, the action's own options; a key the action does not accept, a platform it does not run on, or `params.rowNumber` answers 400 (the server assigns the row number). For a one-time run leave `recurrence` empty and set `runAt`; a `runAt` of now runs as soon as a desktop app of the organization picks it up, usually within about a minute, while one is online and the organization is not paused or stopped. For a recurring run set `recurrence` (`hourly`, `daily`, `weekly`, `monthly` or `every:<minutes>`) and `timezone`. Set `dryRun` to true to rehearse the action without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. A `post` schedule posts every approved, due queue item of its profile and platform; `targetType` and `targetId` are stored but not acted on until the desktop app supports a `content_item` target. When the organization's plan has publish approval, an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 for an AI app: a person creates it in the app. Send an `Idempotency-Key` so a retry is safe: the same key with the same request returns the first result, and with a different request answers 422. A per-organization daily limit on schedules created by AI apps answers 429. Follow a run with `getScheduleById`: `status`, `lastOutcome`, `lastError` and `lastOutcomeEventId` (the event with the run's detail). An `X-Current-Orgid` that is not a UUID answers 400.
+          Creates a schedule: one action that a signed-in desktop app of the organization runs when it is due. Send `name`, `action` (`post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`, `comment`, `analytics`, `report` or `watch`) and `params`: `profile` (required unless the action is `report`), `platform` (omit for every platform the action supports) and `args`, the action's own options; a key the action does not accept, a platform it does not run on, or `params.rowNumber` answers 400. For a one-time run leave `recurrence` empty and set `runAt`; a `runAt` of now runs as soon as a desktop app of the organization picks it up, usually within about a minute, while one is online and the organization is not paused or stopped. For a recurring run set `recurrence` (`hourly`, `daily`, `weekly`, `monthly` or `every:<minutes>`) and `timezone`. Set `dryRun` to true to rehearse the action without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. A `post` schedule posts every approved, due queue item of its profile and platform; `targetType` and `targetId` are stored but not acted on until the desktop app supports a `content_item` target. When the organization's plan has publish approval, a write that arms a live ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, a `post` with `args.amplify`; not a dry run) answers 403 without the key Decide Content Item Approvals. An `Idempotency-Key` makes a retry safe: the same request returns the first result, a different one 422. A `reddit`, `all` or platformless `watch` needs `platforms:read`, else 403. The plan's SchedulesPerDay quantity reached (every create since UTC midnight counts, deleted included) answers 429. Follow a run with `getScheduleById`: `status`, `lastOutcome`, `lastError` and `lastOutcomeEventId`. An `X-Current-Orgid` that is not a UUID answers 400.
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
         - $ref: "#/components/parameters/currentOrgId"
@@ -140,7 +153,7 @@ paths:
         resource of `targetType` in the organization, else 400. Send
         `paused: true` to create the schedule already paused. `visibility`
         defaults to `public`. `createdByClient` is set from the access
-        token's OAuth client.
+        token's OAuth client; it records provenance only and decides nothing.
         `params.rowNumber` is assigned by the server in the same transaction
         as the insert: one more than the highest row number the
         organization's schedules have used, counting soft-deleted schedules,
@@ -150,17 +163,28 @@ paths:
         commands (`ScheduleAction` and the `x-args-schema` and `x-platforms`
         maps on it): an unknown action, an argument the action does not
         accept, a missing required argument, a platform the action does not
-        run on, a missing `params.profile` (unless the action is `report`)
-        and a profile list or `all` for an action that acts as one profile
-        are each refused with 400, so a schedule the posting client would
-        skip as invalid is never stored.
+        run on, a missing `params.profile` (unless the action is `report`),
+        a profile list or `all` for an action that acts as one profile, and
+        `args.subreddit` or `args.window` unless `platform` is `reddit`, and
+        `args.window` unless `args.sort` is `top` are each refused with 400,
+        so a schedule the posting client would skip as invalid is never
+        stored.
         Approval: when the organization's plan has publish approval, a write
-        by an AI app (an OAuth client) that stores an ad-hoc engagement
-        schedule (`ScheduleAction` `x-ad-hoc`) with `dryRun` false is refused
-        with 403 and nothing is stored; a person's write, and any write when
-        the plan has no publish approval, is stored. A per-organization daily
-        limit on the schedules created by AI apps (counted by
-        `createdByClient`) answers 429.
+        that stores a live ad-hoc engagement schedule (`ScheduleAction`
+        `x-ad-hoc`) with `dryRun` false is refused with 403 and nothing is
+        stored unless the caller holds the Decide Content Item Approvals key;
+        a token's scopes narrow the key like any other, so a token whose
+        scopes do not carry it does not hold it. Any write when the plan has
+        no publish approval, and any dry run, is stored. The daily limit is a
+        plan entitlement, not a permission: `SchedulesPerDay` is the
+        most schedules the organization may create per UTC day, counting
+        every create since UTC midnight, deleted schedules included, whoever
+        made it. At the quantity a create answers 429 for any caller, and no
+        key lifts it.
+        A `watch` whose `platform` is `reddit`, `all` or omitted also needs the Read
+        Reddit key (scope `platforms:read`) of the writer, for every caller
+        and for a dry run too; without it the write answers 403
+        and nothing is stored. `args.redditConsent` is deprecated and ignored.
         The optional `Idempotency-Key` header makes the create safe to
         retry: within 24 hours the same key with the same request hash
         returns the first response without creating another schedule, and
@@ -188,15 +212,120 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
-          $ref: "#/components/responses/403"
+          description: >-
+            Forbidden - the caller lacks the Create schedule key; or the plan
+            has publish approval and the write arms a live ad-hoc engagement
+            schedule (`dryRun` false) for a caller without the Decide Content
+            Item Approvals key (narrowed by a token's scopes); or a `watch`
+            on `reddit`, `all` or no platform needs the Read Reddit key the
+            caller lacks. Nothing is stored. When the organization's plan does
+            not list `SchedulesPerDay`, the refusal is a plan miss: a
+            `MeshkitError` body that carries `planRequirement`.
+          content:
+            application/json:
+              schema:
+                $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+            text/plain:
+              schema:
+                type: string
         "404":
           $ref: "#/components/responses/404"
         "422":
           $ref: "#/components/responses/422"
         "409":
           $ref: "#/components/responses/CreateConflict"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/schedules/claims:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - schedules
+      summary: Create a schedule and claim it
+      operationId: createScheduleClaim
+      description: |
+        Creates a schedule and takes its claim for the caller's connection in
+        one transaction, and answers with both. It is `createSchedule`
+        followed by `createClaim` (`resourceType` `schedule`), and either both
+        happen or neither does: a refusal at any step stores no schedule and
+        no claim, so a refused start leaves no schedule row behind. It is for
+        a worker that begins an activity the moment it is asked and must also
+        record it: the schedule is the record, the claim is the right to run
+        it.
+        `schedule` is the `createSchedule` body, validated and refused by the
+        same rules (`SchedulePayload`: the commands and arguments, the plan
+        approval rule for live ad-hoc engagement, the Read Reddit key for a
+        watch, the `SchedulesPerDay` quantity). `connectionId` and
+        `durationMinutes` are the `createClaim` body, with the same rules:
+        `connectionId` must be the caller's own live connection in the
+        session organization (`404` otherwise, the same answer as an unknown
+        organization), and the server applies its default duration. The claim
+        is refused with `409` when the new schedule may not be taken now: it
+        is created disabled, paused or `cancelled`, or the organization's
+        schedule pause or stop is in force. The schedule is new, so no other
+        claimant can hold it: a held-by-another `409` and a replayed claim
+        cannot occur, and success is always `201`. Taking the claim sets the
+        schedule's `status` to `running`, so the answer's `schedule` carries
+        `status` `running` and its live `claim`. A claim on a `watch` that
+        reads Reddit needs the Read Reddit key (`403` without it).
+        The caller needs both keys, each checked in the session organization:
+        Create schedule and Take and renew claims. The optional
+        `Idempotency-Key` header makes a retry safe exactly as for
+        `createSchedule`: the same key and request returns the first answer
+        without creating another schedule or claim, and a different request
+        under the same key answers 422. The replayed `201` is the stored first
+        answer, so its claim is a snapshot of that moment: it may since have
+        expired or been released. `getScheduleById` reads the live claim.
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+        - $ref: "#/components/parameters/currentOrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleClaimPayload"
+      responses:
+        "201":
+          description: Schedule created and claimed
+          headers:
+            ETag:
+              $ref: "#/components/headers/ScheduleETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleClaim"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          description: >-
+            Forbidden - the caller lacks the Create schedule or Take and renew
+            claims key; or the plan has publish approval and the write arms a
+            live ad-hoc engagement schedule for a caller without the Decide
+            Content Item Approvals key; or a `watch` on `reddit`, `all` or no
+            platform needs the Read Reddit key the caller lacks. Nothing is
+            stored. A plan without `SchedulesPerDay` is a plan miss whose
+            body carries `planRequirement`.
+          content:
+            application/json:
+              schema:
+                $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+            text/plain:
+              schema:
+                type: string
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/ScheduleClaimConflict"
+        "422":
+          $ref: "#/components/responses/422"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -234,7 +363,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "409":
@@ -255,7 +384,7 @@ paths:
         scope: schedule:write
         destructive: true
         description: >-
-          Changes the schedule with the given ID. Send `name` and `action` on every call; any other field you omit keeps its stored value. Send `expectedUpdatedAt` with the `updatedAt` of your latest read: a stale value answers 412 and changes nothing. `params`, when sent, replaces the stored params as a whole, so send `profile`, `platform` and `args` together; never send `params.rowNumber`, which the server keeps (sending it answers 400). Pause or resume the schedule with `paused` (and an optional `pauseReason`). Cancel it with `status` `cancelled`: it is never claimed again, a run already in progress finishes, and it stays readable; cancelling needs the Cancel schedule permission. Run a schedule again now with `status` `scheduled`, `nextRunAt` now and `retryCount` 0; a desktop app of the organization usually picks it up within about a minute. Set `dryRun` to rehearse runs without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. When the organization's plan has publish approval, a change that leaves an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 for an AI app when the write adds or re-arms engagement (it changes `action`, `params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status` scheduled or pending, `paused` false or `enabled` true); a write that only cancels, pauses or disables is never refused for approval. An `X-Current-Orgid` that is not a UUID answers 400.
+          Changes the schedule with the given ID. Send `name` and `action` on every call; any other field you omit keeps its stored value. Send `expectedUpdatedAt` with the `updatedAt` of your latest read: a stale value answers 412 and changes nothing. `params`, when sent, replaces the stored params as a whole, so send `profile`, `platform` and `args` together; never send `params.rowNumber`, which the server keeps (sending it answers 400). Pause or resume the schedule with `paused` (and an optional `pauseReason`). Cancel it with `status` `cancelled`: it is never claimed again, a run already in progress finishes, and it stays readable; cancelling needs the Cancel schedule permission. Run a schedule again now with `status` `scheduled`, `nextRunAt` now and `retryCount` 0; a desktop app of the organization usually picks it up within about a minute. Set `dryRun` to rehearse runs without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. When the organization's plan has publish approval, a change that leaves an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 unless the caller holds Decide Content Item Approvals (a token's scopes narrow it) when the write adds or re-arms engagement (it changes `action`, `params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status` scheduled or pending, `paused` false or `enabled` true); a write that only cancels, pauses or disables is never refused for approval. A change that adds or re-arms a `watch` on `reddit`, `all` or no platform (the same writes) also needs the Read Reddit permission (scope `platforms:read`) and answers 403 without it. An `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Updates the client-settable fields present in the payload; an
         omitted optional field keeps its stored value, and `null` clears a
@@ -276,9 +405,18 @@ paths:
         the server then records `pausedAt` and `pausedBy`. Pausing a paused
         schedule keeps its original `pausedAt`; omitting `paused` leaves the
         pause unchanged.
+        A write that leaves a `watch` on `platform` `reddit`, `all` or omitted and
+        adds or re-arms it also needs the Read Reddit key (scope
+        `platforms:read`) of the writer, for every caller and
+        for a dry run too: it changes `action`, `params`, `dryRun`, `runAt` or
+        `nextRunAt`, or sets `status` scheduled or pending, `paused` false or
+        `enabled` true. Without the key it answers 403 and nothing is written.
+        A write that only cancels, pauses or disables never needs it.
         Approval: when the organization's plan has publish approval, a write
-        by an AI app that leaves the schedule an ad-hoc engagement schedule
-        with `dryRun` false is refused with 403 and nothing is written, but
+        that leaves the schedule a live ad-hoc engagement schedule with
+        `dryRun` false is refused with 403 and nothing is written unless the
+        caller holds the Decide Content Item Approvals key (narrowed by a
+        token's scopes), but
         only when the write adds or re-arms engagement: it changes `action`,
         `params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status`
         scheduled or pending, `paused` false or `enabled` true. A write that
@@ -316,9 +454,19 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
-          $ref: "#/components/responses/403"
+          description: >-
+            Forbidden - the caller lacks the Edit schedule key; or the plan
+            has publish approval and the write arms a live ad-hoc engagement
+            schedule (`dryRun` false) for a caller without the Decide Content
+            Item Approvals key (narrowed by a token's scopes); or a write
+            that cancels needs the Cancel schedule key, or a `watch` write
+            needs the Read Reddit key the caller lacks. Nothing is written.
+          content:
+            text/plain:
+              schema:
+                type: string
         "404":
           $ref: "#/components/responses/404"
         "409":
@@ -348,7 +496,7 @@ paths:
         "204":
           description: Schedule deleted
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "429":
@@ -382,7 +530,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "429":
@@ -414,7 +562,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "429":
@@ -437,7 +585,7 @@ paths:
         "204":
           description: Schedule unlinked
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "429":
@@ -503,7 +651,7 @@ components:
   securitySchemes:
     jwt:
       type: http
-      scheme: Bearer [REDACTED]
+      scheme: bearer
       bearerFormat: JWT
 
   responses:
@@ -530,14 +678,36 @@ components:
             oneOf:
               - $ref: "../../v1beta2/core/api.yml#/components/schemas/IdempotencyKeyInFlightError"
               - $ref: "../../v1beta2/core/api.yml#/components/schemas/OrganizationSelectionRequiredError"
+    ScheduleClaimConflict:
+      description: >
+        Conflict on create-and-claim. The new schedule may not be taken now
+        (created disabled, paused or `cancelled`, or the organization's
+        schedule pause or stop is in force), which the claim construct's
+        refusal answers as a `MeshkitError` or plain text; or the body's
+        `code` is `idempotency_key_in_flight` (a retry whose first request
+        with the same Idempotency-Key is still being processed) or
+        `organization_selection_required` (the call needs an organization,
+        none was named, and more than one of the caller's organizations
+        qualifies: repeat the call with one of `choices[].id` as
+        `X-Current-Orgid`). Nothing is stored in any case.
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: "../../v1beta2/core/api.yml#/components/schemas/IdempotencyKeyInFlightError"
+              - $ref: "../../v1beta2/core/api.yml#/components/schemas/OrganizationSelectionRequiredError"
+              - $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+        text/plain:
+          schema:
+            type: string
     400:
       $ref: "../../v1beta2/core/api.yml#/components/responses/400"
-    401:
-      $ref: "../../v1beta2/core/api.yml#/components/responses/401"
     403:
       $ref: "../../v1beta2/core/api.yml#/components/responses/403"
     404:
       $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
     MeshkitError429:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
     500:
@@ -596,6 +766,10 @@ components:
       description: Only schedules in this status.
       schema:
         $ref: "#/components/schemas/ScheduleStatus"
+    cursor:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/cursor"
+    limit:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/limit"
     page:
       $ref: "../../v1beta2/core/api.yml#/components/parameters/page"
     pageSize:
@@ -741,8 +915,8 @@ components:
         that act on an audience the person did not queue content for: an
         action mapped to an empty list is always ad-hoc, and an action mapped
         to argument names is ad-hoc when `args` carries any of them. A server
-        validates a write against these maps, and an AI app's ad-hoc write
-        that is not a dry run follows the approval rule (createSchedule).
+        validates a write against these maps, and a live ad-hoc write (not a dry
+        run) follows the approval rule (createSchedule).
       enum:
         - post
         - invite
@@ -754,6 +928,7 @@ components:
         - comment
         - analytics
         - report
+        - watch
       x-enum-varnames:
         - ScheduleActionPost
         - ScheduleActionInvite
@@ -765,6 +940,7 @@ components:
         - ScheduleActionComment
         - ScheduleActionAnalytics
         - ScheduleActionReport
+        - ScheduleActionWatch
       x-enumDescriptions:
         post: Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.
         invite: Invite connections to follow a page (`args.page`).
@@ -776,6 +952,7 @@ components:
         comment: Comment on a post - the queued comment item, or `args.message` on `args.target`.
         analytics: Collect analytics for the profile.
         report: Build the activity report.
+        watch: Search for the keywords `args.query` as one profile and keep what each run finds; on a `reddit`, `all` or no-platform watch, creating, arming or claiming it needs the Read Reddit key (scope `platforms:read`).
       x-args-schema:
         post: ScheduleArgsPost
         invite: ScheduleArgsInvite
@@ -787,6 +964,7 @@ components:
         comment: ScheduleArgsComment
         analytics: ScheduleArgsAnalytics
         report: ScheduleArgsReport
+        watch: ScheduleArgsWatch
       x-platforms:
         post: [all, bluesky, github, hn, layer5, linkedin, meshery, reddit, slack, x, youtube, tiktok]
         invite: [all, linkedin]
@@ -796,8 +974,9 @@ components:
         reconcile: [all, linkedin]
         follow: [all, bluesky, github, x]
         comment: [all, bluesky, linkedin, reddit]
-        analytics: [all, bluesky, linkedin, x, youtube]
+        analytics: [all, bluesky, github, linkedin, x, youtube]
         report: [all]
+        watch: [all, bluesky, github, reddit]
       x-multi-profile: [post, invite, accept, follow, comment, analytics, report]
       x-ad-hoc:
         follow: []
@@ -871,6 +1050,22 @@ components:
         `rowNumber` is refused with 400, as is any other key not listed here.
         `profile` is required unless the action is `report`, and the server
         checks `platform` and `args` against the action (`ScheduleAction`).
+        `args.subreddit` and `args.window` are refused with 400 unless
+        `platform` is `reddit`: the posting client refuses them on a Bluesky
+        or GitHub leg before it searches, so a watch on those platforms would
+        never run, and one on `all` (or with no platform) would read only
+        Reddit and fail its other legs on every run.
+      not:
+        required:
+          - args
+        properties:
+          platform:
+            not:
+              enum: [reddit]
+          args:
+            anyOf:
+              - required: [subreddit]
+              - required: [window]
       properties:
         profile:
           type: string
@@ -982,7 +1177,7 @@ components:
           maxLength: 255
         limit:
           type: integer
-          description: The most people or accounts one run acts on. For `follow`, 0 follows the target alone.
+          description: The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100.
           minimum: 0
         olderThan:
           type: integer
@@ -1023,6 +1218,29 @@ components:
         verbose:
           type: boolean
           description: Write a detailed run log.
+        query:
+          type: string
+          description: The words `watch` searches for. The posting client accepts Lucene syntax.
+          minLength: 1
+          maxLength: 2048
+        subreddit:
+          type: string
+          description: For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400.
+          minLength: 1
+          maxLength: 255
+        sort:
+          $ref: "#/components/schemas/ScheduleWatchSort"
+        window:
+          $ref: "#/components/schemas/ScheduleWatchWindow"
+        redditConsent:
+          type: boolean
+          deprecated: true
+          description: |
+            Deprecated and ignored: it grants nothing and withholds nothing.
+            Still accepted so existing clients are not refused, and slated
+            for removal in a later API version. Whether Reddit is read is
+            decided by the Read Reddit permission key (scope `platforms:read`)
+            alone; see docs/schedule-contract.md.
 
     ScheduleArgsPost:
       type: object
@@ -1137,6 +1355,67 @@ components:
       properties:
         exclude: {type: string, minLength: 1, maxLength: 2048, description: Items the report leaves out.}
         verbose: {type: boolean, description: Write a detailed run log.}
+
+    ScheduleArgsWatch:
+      type: object
+      additionalProperties: false
+      description: |
+        The `args` `watch` accepts. `query` is required: an unattended watch
+        has nothing to search for without it. `window` is refused with 400
+        unless `sort` is `top`, the only order the posting client reads a
+        Reddit time window with. The schedule's `posture` sets the pace of
+        its reads.
+      required:
+        - query
+      not:
+        required: [window]
+        properties:
+          sort:
+            not:
+              enum: [top]
+      properties:
+        query: {type: string, minLength: 1, maxLength: 2048, description: The words to search for; the posting client accepts Lucene syntax.}
+        subreddit: {type: string, minLength: 1, maxLength: 255, description: "With `platform` `reddit` only, refused with 400 otherwise: the one subreddit to search, named without the `r/` prefix."}
+        sort: {$ref: "#/components/schemas/ScheduleWatchSort"}
+        window: {$ref: "#/components/schemas/ScheduleWatchWindow"}
+        limit: {type: integer, minimum: 1, maximum: 100, description: "The most results each platform reads per run, 1 to 100; the posting client reads 25 when it is left out."}
+        redditConsent: {type: boolean, deprecated: true, description: "Deprecated and ignored; still accepted, slated for removal. The Read Reddit key (scope `platforms:read`) alone decides whether Reddit is read."}
+        headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
+        verbose: {type: boolean, description: Write a detailed run log.}
+
+    ScheduleWatchSort:
+      type: string
+      description: |
+        The order a `watch` ranks results in. The posting client reads `top`
+        or `latest` on every platform, and `latest` when it is left out; its
+        Reddit and GitHub searches refuse any other value.
+      enum:
+        - top
+        - latest
+      x-enum-varnames:
+        - ScheduleWatchSortTop
+        - ScheduleWatchSortLatest
+
+    ScheduleWatchWindow:
+      type: string
+      description: |
+        The time window of a `watch` on `platform` `reddit` that sorts by
+        `top`. A write that sets it with any other platform, or without
+        `sort` `top`, is refused with 400.
+      enum:
+        - hour
+        - day
+        - week
+        - month
+        - year
+        - all
+      x-enum-varnames:
+        - ScheduleWatchWindowHour
+        - ScheduleWatchWindowDay
+        - ScheduleWatchWindowWeek
+        - ScheduleWatchWindowMonth
+        - ScheduleWatchWindowYear
+        - ScheduleWatchWindowAll
 
     SchedulePayload:
       type: object
@@ -1286,6 +1565,57 @@ components:
           x-oapi-codegen-extra-tags:
             json: "visibility,omitempty"
 
+    ScheduleClaimPayload:
+      type: object
+      additionalProperties: false
+      description: |
+        Payload for creating a schedule and taking its claim in one call: the
+        `createSchedule` body and the `createClaim` holder. The owning
+        `organizationId`, `claimantUserId`, `status` and timestamps are
+        server-managed.
+      required:
+        - schedule
+        - connectionId
+      properties:
+        schedule:
+          $ref: "#/components/schemas/SchedulePayload"
+          description: The schedule to create, exactly as `createSchedule` takes it.
+        connectionId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: >
+            ID of the connection taking the claim: the caller's own live
+            connection in the session organization, as for `createClaim`.
+          x-go-name: ConnectionID
+          x-go-type-skip-optional-pointer: true
+        durationMinutes:
+          type: integer
+          description: Requested claim duration in minutes; the server applies its default (30) when omitted and may cap it.
+          minimum: 1
+          maximum: 1440
+
+    ScheduleClaim:
+      type: object
+      description: >
+        A schedule created and claimed in one call: the schedule as
+        `getScheduleById` answers it (`status` `running`, its live claim in
+        `claim`) and the claim as `createClaim` answers it.
+      required:
+        - schedule
+        - claim
+      additionalProperties: false
+      properties:
+        schedule:
+          $ref: "#/components/schemas/Schedule"
+          description: The created schedule.
+        claim:
+          $ref: "../claim/api.yml#/components/schemas/Claim"
+          x-go-type: claimv1beta3.Claim
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/claim
+            name: claimv1beta3
+          x-go-type-skip-optional-pointer: true
+          description: The active claim the connection holds on the schedule.
+
     SchedulePage:
       type: object
       description: Paginated collection of schedules.
@@ -1313,6 +1643,14 @@ components:
             $ref: "#/components/schemas/Schedule"
             x-go-type: Schedule
           description: Schedules included on this page of results.
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: >-
+            Opaque keyset cursor for the next page when paged with `cursor` or
+            `limit`. Send it back unchanged as `cursor` with the same filters;
+            null or omitted on the last cursor page, and omitted in offset mode.
 
     PublicActivityFeedItem:
       type: object

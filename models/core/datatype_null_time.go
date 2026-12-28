@@ -57,7 +57,7 @@ func (nt *NullTime) Scan(value any) error {
 var scanLayouts = []string{
 	"2006-01-02 15:04:05.999999999-07:00", // SQLite, with offset
 	"2006-01-02 15:04:05.999999999",       // SQLite, fractional seconds
-	"2006-01-02 15:04:05",                  // SQLite DATETIME()
+	"2006-01-02 15:04:05",                 // SQLite DATETIME()
 	time.RFC3339Nano,
 	time.RFC3339,
 }
@@ -106,7 +106,11 @@ func (nt NullTime) MarshalJSON() ([]byte, error) {
 // we need support for JSON object as provider is using sql.NullTime now for DeletedAt field
 // which is marshaled to json as such object
 // and is returned from api
+//
+// Both Time and Valid are reset on entry, so null, empty, and failed parses all
+// leave the receiver zeroed (Valid=false, Time=time.Time{}).
 func (nt *NullTime) UnmarshalJSON(text []byte) error {
+	nt.Time = time.Time{}
 	nt.Valid = false
 
 	if string(text) == "null" || len(text) == 0 {
@@ -142,8 +146,18 @@ func (nt NullTime) MarshalYAML() (any, error) {
 	return nt.Time.Format(time.RFC3339), nil
 }
 
+// UnmarshalYAML decodes a YAML scalar node into NullTime, resetting any prior
+// state first and safely handling nil nodes. Note: gopkg.in/yaml.v3 skips
+// invoking UnmarshalYAML for `null`/`~` on non-pointer struct receivers, so
+// callers reusing structs across yaml.Unmarshal calls should use *NullTime
+// (which yaml.v3 resets to nil on null) or decode into a fresh struct.
 func (nt *NullTime) UnmarshalYAML(value *yaml.Node) error {
+	nt.Time = time.Time{}
 	nt.Valid = false
+
+	if value == nil {
+		return nil
+	}
 
 	if value.Kind != yaml.ScalarNode {
 		return fmt.Errorf("expected scalar node for time string, got: %v", value.Kind)

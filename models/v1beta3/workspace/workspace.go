@@ -63,8 +63,8 @@ type MesheryDesignPage struct {
 // MesheryView A view enriched with the workspace and organization it belongs to.
 type MesheryView = viewv1beta1.MesheryViewWithLocation
 
-// Page defines model for page.
-type Page = int
+// MesheryViewPage Paginated list of views with location enrichment.
+type MesheryViewPage = viewv1beta1.MesheryViewPage
 
 // Workspace A workspace is a logical grouping of resources within an organization. Workspaces provide a way to organize environments, designs, teams, and views. Learn more at https://docs.meshery.io/concepts/logical/workspaces
 type Workspace struct {
@@ -334,8 +334,8 @@ type Order = string
 // OrgIdQuery defines model for orgIdQuery.
 type OrgIdQuery = uuid.UUID
 
-// CorePage defines model for page.
-type CorePage = int
+// Page defines model for page.
+type Page = int
 
 // PageSize defines model for pageSize.
 type PageSize = int
@@ -357,6 +357,9 @@ type ViewId = core.ViewId
 
 // WorkspaceId defines model for workspaceId.
 type WorkspaceId = core.WorkspaceId
+
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
 
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
 type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError
