@@ -428,7 +428,7 @@ type ConnectionPage struct {
 	StatusSummary *map[ConnectionStatusValue]int `json:"statusSummary,omitempty" yaml:"statusSummary,omitempty"`
 
 	// NextCursor Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode.
-	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
+	NextCursor *string `json:"nextCursor,omitempty" yaml:"nextCursor,omitempty"`
 }
 
 // ConnectionPayload Payload for creating or updating a connection. `organizationId` is not a client field. The server assigns it from the session organization.
