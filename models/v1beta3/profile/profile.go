@@ -111,7 +111,7 @@ type ProfileConnectionSummaryPage struct {
 // ProfilePage Paginated list of profiles.
 type ProfilePage struct {
 	// NextCursor Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode.
-	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
+	NextCursor *string `json:"nextCursor,omitempty" yaml:"nextCursor,omitempty"`
 
 	// Page Zero-based page index returned in this response.
 	Page int `json:"page" yaml:"page"`

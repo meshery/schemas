@@ -5,7 +5,7 @@ properties:
   visibility:
     type: string
     description: >-
-      Who can see the event. `private` (the default, set by Layer5 Cloud)
+      Who can see the event. `private` (the default)
       means visible only inside the event's organization. `public` means the
       event may appear on the unauthenticated event feed, subject to the
       owner's `shareActivityPublicly` preference at read time.

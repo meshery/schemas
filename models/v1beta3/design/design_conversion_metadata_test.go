@@ -93,6 +93,11 @@ func TestConvertFromPreservesExistingMetadata(t *testing.T) {
 		if len(legacy.Services) != 1 {
 			t.Fatalf("exported %d services, want 1", len(legacy.Services))
 		}
+		wantTraits := map[string]interface{}{
+			"dependsOn":      []string{"db"},
+			"whiteboardData": map[string]interface{}{"notes": []string{"original"}},
+			"fieldRefData":   []interface{}{map[string]interface{}{"path": "spec.name"}},
+		}
 		for _, converted := range legacy.Services {
 			if converted.Name != "nginx" || converted.Namespace != "web" {
 				t.Fatalf("exported name and namespace = %q, %q, want nginx, web", converted.Name, converted.Namespace)
@@ -107,6 +112,18 @@ func TestConvertFromPreservesExistingMetadata(t *testing.T) {
 			if !reflect.DeepEqual(converted.Settings["metadata"], wantMetadata) {
 				t.Fatalf("round-trip metadata = %#v, want %#v", converted.Settings["metadata"], wantMetadata)
 			}
+			meshmap := converted.Traits["meshmap"].(map[string]interface{})
+			exportedTraits := map[string]interface{}{
+				"dependsOn":      converted.DependsOn,
+				"whiteboardData": meshmap["whiteboardData"],
+				"fieldRefData":   meshmap["fieldRefData"],
+			}
+			if !reflect.DeepEqual(exportedTraits, wantTraits) {
+				t.Fatalf("exported traits = %#v, want %#v", exportedTraits, wantTraits)
+			}
+			converted.DependsOn[0] = "exported dependency"
+			meshmap["whiteboardData"].(map[string]interface{})["notes"].([]string)[0] = "exported note"
+			meshmap["fieldRefData"].([]interface{})[0].(map[string]interface{})["path"] = "exported path"
 		}
 		metadata["name"] = "changed"
 		metadata["labels"].(map[string]interface{})["app"] = "changed"
@@ -114,6 +131,11 @@ func TestConvertFromPreservesExistingMetadata(t *testing.T) {
 		mutateNestedConfiguration(dest.Components[0].Configuration)
 		dest.Components[0].Configuration["spec"] = nil
 		traits := dest.Components[0].Metadata.AdditionalProperties
+		for name, want := range wantTraits {
+			if got := traits[name]; !reflect.DeepEqual(got, want) {
+				t.Errorf("component %s after export mutation = %#v, want %#v", name, got, want)
+			}
+		}
 		traits["dependsOn"].([]string)[0] = "changed"
 		traits["whiteboardData"].(map[string]interface{})["notes"].([]string)[0] = "changed"
 		traits["fieldRefData"].([]interface{})[0].(map[string]interface{})["path"] = "changed"

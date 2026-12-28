@@ -198,12 +198,7 @@ func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, serv
 	if cmp.Metadata.AdditionalProperties == nil {
 		cmp.Metadata.AdditionalProperties = make(map[string]interface{})
 	}
-	// Clone the imported values before exposing them as mutable component metadata.
-	maps.Copy(cmp.Metadata.AdditionalProperties, conversion.CloneConfiguration(map[string]interface{}{
-		"dependsOn":      service.DependsOn,
-		"whiteboardData": extensionsMetadata["whiteboardData"],
-		"fieldRefData":   extensionsMetadata["fieldRefData"],
-	}))
+	conversion.ServiceTraitsToMetadata(service, extensionsMetadata, cmp.Metadata.AdditionalProperties)
 
 	return nil
 }
@@ -234,45 +229,20 @@ func (p *PatternFile) convertToTraits(service *v1alpha2.Service, cmp *component.
 		}
 	}
 
-	extensionsMetadata := make(map[string]interface{}, 0)
-	extensionsMetadata["meshmap"] = map[string]interface{}{
+	extensionsMetadata := map[string]interface{}{
 		"id":                 cmp.ID.String(),
 		"meshmodel-data":     modelData,
 		"meshmodel-metadata": metadata,
 		"position":           nodePosition,
-		"whiteboardData":     cmp.Metadata.AdditionalProperties["whiteboardData"],
-		"fieldRefData":       cmp.Metadata.AdditionalProperties["fieldRefData"],
 	}
 
-	serviceDependencies, err := toStringSlice(cmp.Metadata.AdditionalProperties["dependsOn"])
-	if err != nil {
-		// this error can be ignored IMO
-		return errors.Wrapf(err, "unable to extract dependOn (service.dependsOn)")
+	if err := conversion.ServiceTraitsFromMetadata(cmp.Metadata.AdditionalProperties, extensionsMetadata, service); err != nil {
+		return err
 	}
 
-	service.DependsOn = serviceDependencies
-	service.Traits = extensionsMetadata
+	service.Traits = map[string]interface{}{"meshmap": extensionsMetadata}
 	// Handle relationships
 	return nil
-}
-
-// toStringSlice converts value to a []string. It also accepts the []interface{}
-// produced by decoding JSON, provided every element is a string. An absent (nil)
-// value yields a nil slice.
-func toStringSlice(value interface{}) ([]string, error) {
-	generic, ok := value.([]interface{})
-	if !ok {
-		return conversion.CastIfPresent[[]string](value)
-	}
-	result := make([]string, 0, len(generic))
-	for index, item := range generic {
-		str, ok := item.(string)
-		if !ok {
-			return nil, errors.Errorf("element %d is not a string", index)
-		}
-		result = append(result, str)
-	}
-	return result, nil
 }
 
 // toDecodedMap returns value in the shape decoding its JSON produces, except that
