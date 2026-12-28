@@ -9394,7 +9394,7 @@ const ContentItemSchema: Record<string, unknown> = {
       "ContentItemLinkPreview": {
         "type": "object",
         "additionalProperties": false,
-        "description": "The fetched and parsed metadata of one link that appears in a\ncontent item: a link in `message_text`, or the `comment_on` or\n`amplify` target. This is the unfurl result for that URL. It is an\nAPI shape computed per dialog session and never stored, so it has no\ntable and no endpoint in this contract.\n",
+        "description": "The fetched and parsed metadata of one link that appears in a\ncontent item: a link in `message_text`, the `comment_on` or\n`amplify` target, or the link a Hacker News submission points at\n(`destination`). This is the unfurl result for that URL. It is an\nAPI shape computed per dialog session and never stored, so it has no\ntable and no endpoint in this contract.\n",
         "required": [
           "url"
         ],

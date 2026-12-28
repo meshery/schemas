@@ -1521,8 +1521,9 @@ components:
       additionalProperties: false
       description: |
         The fetched and parsed metadata of one link that appears in a
-        content item: a link in `message_text`, or the `comment_on` or
-        `amplify` target. This is the unfurl result for that URL. It is an
+        content item: a link in `message_text`, the `comment_on` or
+        `amplify` target, or the link a Hacker News submission points at
+        (`destination`). This is the unfurl result for that URL. It is an
         API shape computed per dialog session and never stored, so it has no
         table and no endpoint in this contract.
       required:
