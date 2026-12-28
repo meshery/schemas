@@ -1433,6 +1433,698 @@ export interface components {
             /** @description Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
             nextCursor?: string | null;
         };
+        /**
+         * @description The surface of one destination: `post` for a new post, `reply` for a
+         *     comment on a target (`comment_on`), or `engagement` for a promotional
+         *     action on a target (`amplify`).
+         * @enum {string}
+         */
+        ContentItemPreviewSurface: "post" | "reply" | "engagement";
+        /**
+         * @description One text segment of a Rendition, after the posting module's own
+         *     split. A post that the platform splits into a thread has one segment
+         *     per thread post, in posting order.
+         */
+        ContentItemPreviewSegment: {
+            /** @description Zero-based position of this segment in posting order. */
+            index: number;
+            /** @description The text Blowhorn will put in this segment, exactly as the posting module splits it. */
+            text: string;
+        };
+        /**
+         * @description One file a Rendition attaches. A file from `mediaAssetIds` is named
+         *     by `assetId`; a file from `image_url`, `video_url` or `gdrive_link`
+         *     is given by `url`.
+         */
+        ContentItemPreviewMediaItem: {
+            /**
+             * @description Whether this file is an image or a video.
+             * @enum {string}
+             */
+            kind: "image" | "video";
+            /** @description ID of the media asset, when the file comes from `mediaAssetIds`. */
+            assetId?: string | null;
+            /** @description The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`. */
+            url?: string | null;
+        };
+        /**
+         * @description The media a Rendition carries for its destination, taken from the
+         *     item's `mediaAssetIds`, `image_url`, `video_url` or `gdrive_link`.
+         *     `items` lists every file in posting order; `kind` and `url` describe
+         *     the first one.
+         */
+        ContentItemPreviewMedia: {
+            /**
+             * @description Which media the destination attaches. `none` when it attaches none.
+             * @enum {string}
+             */
+            kind: "none" | "image" | "video";
+            /** @description The media link the posting module will attach. Absent or `null` when `kind` is `none` or the first file is a media asset. */
+            url?: string | null;
+            /** @description The files the destination attaches, in posting order. Absent or empty when `kind` is `none`. */
+            items?: {
+                /**
+                 * @description Whether this file is an image or a video.
+                 * @enum {string}
+                 */
+                kind: "image" | "video";
+                /** @description ID of the media asset, when the file comes from `mediaAssetIds`. */
+                assetId?: string | null;
+                /** @description The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`. */
+                url?: string | null;
+            }[];
+        };
+        /**
+         * @description The layout of a link card: `summary` (small thumbnail),
+         *     `summary_large_image` (large image above or beside the text),
+         *     `thumbnail` (a link post's small thumbnail, as on Reddit),
+         *     `unfurl` (an unfurled attachment, as in Slack), or `none` when no
+         *     card is drawn.
+         * @enum {string}
+         */
+        ContentItemLinkCardType: "none" | "summary" | "summary_large_image" | "thumbnail" | "unfurl";
+        /**
+         * @description The image of a link preview. Width, height, type and byte size are
+         *     the probed values of the image itself, not the sizes the page
+         *     declares. An image is carried inline as a `data:` URL when the
+         *     consumer must not widen its content security policy.
+         */
+        ContentItemLinkImage: {
+            /** @description The image location, an http or https URL or a `data:` URL. */
+            url: string;
+            /** @description Probed width in pixels. `null` when the image could not be probed. */
+            width?: number | null;
+            /** @description Probed height in pixels. `null` when the image could not be probed. */
+            height?: number | null;
+            /** @description Probed media type, for example `image/png`. */
+            contentType?: string | null;
+            /** @description Size of the image in bytes. */
+            bytes?: number | null;
+            /** @description Alternative text the page gives for the image. */
+            alt?: string | null;
+        };
+        /**
+         * @description One problem found in a link preview, such as a missing image or a
+         *     title the page does not give.
+         */
+        ContentItemPreviewIssue: {
+            /**
+             * @description What is wrong with the link preview.
+             * @enum {string}
+             */
+            code: "missing_image" | "http_image" | "image_too_small" | "wrong_ratio" | "missing_title" | "missing_description" | "fetch_failed";
+            /**
+             * @description How much the issue changes what the platform shows.
+             * @enum {string}
+             */
+            severity: "error" | "warning" | "info";
+            /** @description A short human-readable statement of the issue. */
+            message?: string;
+            /** @description The platforms the issue affects. Empty or absent means every platform. */
+            platforms?: ("linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "youtube" | "layer5" | "meshery")[];
+            /** @description An optional markup snippet that fixes the issue, for example the missing meta tag. */
+            fixSnippet?: string | null;
+        };
+        /**
+         * @description The link card as one platform resolves it from the fetched
+         *     metadata: the card type, and the title, description, image and
+         *     domain that platform will show after its own fallbacks and
+         *     truncation.
+         */
+        ContentItemResolvedCard: {
+            /**
+             * @description The platform an item posts to: the platforms the posting client
+             *     publishes to, each spelled once in canonical lower case. Bluesky is
+             *     `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+             *     `layer5` and `meshery` name blog platforms the posting run does not
+             *     publish to: such an item stays queued and is refused at posting time.
+             *     The enum lists only these canonical values, which generated clients
+             *     and the hosted MCP server send. Matching is case-insensitive: on
+             *     create, replace and merge the server accepts a listed platform in
+             *     any case, and `bsky`, and stores the canonical value (lowercased,
+             *     `bsky` as `bluesky`); a stored value is answered in that form. An
+             *     unknown platform is refused with 400.
+             * @enum {string}
+             */
+            platform: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "youtube" | "layer5" | "meshery";
+            /**
+             * @description The layout of a link card: `summary` (small thumbnail),
+             *     `summary_large_image` (large image above or beside the text),
+             *     `thumbnail` (a link post's small thumbnail, as on Reddit),
+             *     `unfurl` (an unfurled attachment, as in Slack), or `none` when no
+             *     card is drawn.
+             * @enum {string}
+             */
+            cardType: "none" | "summary" | "summary_large_image" | "thumbnail" | "unfurl";
+            /** @description The title as this platform shows it, after truncation. */
+            title?: string | null;
+            /** @description The description as this platform shows it, after truncation. */
+            description?: string | null;
+            /** @description The image this platform shows on the card. Absent or `null` when it shows none. */
+            image?: {
+                /** @description The image location, an http or https URL or a `data:` URL. */
+                url: string;
+                /** @description Probed width in pixels. `null` when the image could not be probed. */
+                width?: number | null;
+                /** @description Probed height in pixels. `null` when the image could not be probed. */
+                height?: number | null;
+                /** @description Probed media type, for example `image/png`. */
+                contentType?: string | null;
+                /** @description Size of the image in bytes. */
+                bytes?: number | null;
+                /** @description Alternative text the page gives for the image. */
+                alt?: string | null;
+            } | null;
+            /** @description The domain this platform shows on the card. */
+            domain?: string | null;
+            /** @description The fallbacks applied to fill the card, for example `og:title from <title>`. */
+            usedFallbacks?: string[];
+            /** @description Whether this platform cuts the title or the description. */
+            truncated?: boolean;
+        };
+        /**
+         * @description The fetched and parsed metadata of one link that appears in a
+         *     content item: a link in `message_text`, the `comment_on` or
+         *     `amplify` target, or the link a Hacker News submission points at
+         *     (`destination`). This is the unfurl result for that URL. It is an
+         *     API shape computed per dialog session and never stored, so it has no
+         *     table and no endpoint in this contract.
+         */
+        ContentItemLinkPreview: {
+            /** @description The link that was unfurled, as it appears in the item. */
+            url: string;
+            /** @description The URL reached after redirects. */
+            finalUrl?: string | null;
+            /** @description The link title, from the page metadata. */
+            title?: string | null;
+            /** @description The link description, from the page metadata. */
+            description?: string | null;
+            /** @description The domain shown on the card. */
+            domain?: string | null;
+            /** @description The site name the page gives (`og:site_name`). */
+            siteName?: string | null;
+            /** @description The layout of the link card. Absent or `null` when the page gives no card type. */
+            cardType?: ("none" | "summary" | "summary_large_image" | "thumbnail" | "unfurl") | null;
+            /** @description The probed image of the link preview. Absent or `null` when the link has no image. */
+            image?: {
+                /** @description The image location, an http or https URL or a `data:` URL. */
+                url: string;
+                /** @description Probed width in pixels. `null` when the image could not be probed. */
+                width?: number | null;
+                /** @description Probed height in pixels. `null` when the image could not be probed. */
+                height?: number | null;
+                /** @description Probed media type, for example `image/png`. */
+                contentType?: string | null;
+                /** @description Size of the image in bytes. */
+                bytes?: number | null;
+                /** @description Alternative text the page gives for the image. */
+                alt?: string | null;
+            } | null;
+            /** @description The fallbacks applied while parsing, for example `og:title from <title>`. */
+            usedFallbacks?: string[];
+            /** @description Problems found in the link preview. */
+            issues?: {
+                /**
+                 * @description What is wrong with the link preview.
+                 * @enum {string}
+                 */
+                code: "missing_image" | "http_image" | "image_too_small" | "wrong_ratio" | "missing_title" | "missing_description" | "fetch_failed";
+                /**
+                 * @description How much the issue changes what the platform shows.
+                 * @enum {string}
+                 */
+                severity: "error" | "warning" | "info";
+                /** @description A short human-readable statement of the issue. */
+                message?: string;
+                /** @description The platforms the issue affects. Empty or absent means every platform. */
+                platforms?: ("linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "youtube" | "layer5" | "meshery")[];
+                /** @description An optional markup snippet that fixes the issue, for example the missing meta tag. */
+                fixSnippet?: string | null;
+            }[];
+            /** @description The card as each platform resolves it, when the caller asks per platform. */
+            cards?: {
+                /**
+                 * @description The platform an item posts to: the platforms the posting client
+                 *     publishes to, each spelled once in canonical lower case. Bluesky is
+                 *     `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+                 *     `layer5` and `meshery` name blog platforms the posting run does not
+                 *     publish to: such an item stays queued and is refused at posting time.
+                 *     The enum lists only these canonical values, which generated clients
+                 *     and the hosted MCP server send. Matching is case-insensitive: on
+                 *     create, replace and merge the server accepts a listed platform in
+                 *     any case, and `bsky`, and stores the canonical value (lowercased,
+                 *     `bsky` as `bluesky`); a stored value is answered in that form. An
+                 *     unknown platform is refused with 400.
+                 * @enum {string}
+                 */
+                platform: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "youtube" | "layer5" | "meshery";
+                /**
+                 * @description The layout of a link card: `summary` (small thumbnail),
+                 *     `summary_large_image` (large image above or beside the text),
+                 *     `thumbnail` (a link post's small thumbnail, as on Reddit),
+                 *     `unfurl` (an unfurled attachment, as in Slack), or `none` when no
+                 *     card is drawn.
+                 * @enum {string}
+                 */
+                cardType: "none" | "summary" | "summary_large_image" | "thumbnail" | "unfurl";
+                /** @description The title as this platform shows it, after truncation. */
+                title?: string | null;
+                /** @description The description as this platform shows it, after truncation. */
+                description?: string | null;
+                /** @description The image this platform shows on the card. Absent or `null` when it shows none. */
+                image?: {
+                    /** @description The image location, an http or https URL or a `data:` URL. */
+                    url: string;
+                    /** @description Probed width in pixels. `null` when the image could not be probed. */
+                    width?: number | null;
+                    /** @description Probed height in pixels. `null` when the image could not be probed. */
+                    height?: number | null;
+                    /** @description Probed media type, for example `image/png`. */
+                    contentType?: string | null;
+                    /** @description Size of the image in bytes. */
+                    bytes?: number | null;
+                    /** @description Alternative text the page gives for the image. */
+                    alt?: string | null;
+                } | null;
+                /** @description The domain this platform shows on the card. */
+                domain?: string | null;
+                /** @description The fallbacks applied to fill the card, for example `og:title from <title>`. */
+                usedFallbacks?: string[];
+                /** @description Whether this platform cuts the title or the description. */
+                truncated?: boolean;
+            }[];
+        };
+        /**
+         * @description Whether a destination shows a link card, and the fields that card
+         *     carries. A Mockup may draw a card only when `appears` is true. For
+         *     example, Bluesky shows the link as plain text until the engine
+         *     attaches a link card.
+         */
+        ContentItemPreviewLinkCard: {
+            /** @description Whether Blowhorn will attach or the platform will show a link card on this destination. */
+            appears: boolean;
+            /** @description The link the card points at. */
+            url?: string | null;
+            /** @description The card fields as this destination shows them. Absent or `null` when `appears` is false. */
+            card?: {
+                /**
+                 * @description The platform an item posts to: the platforms the posting client
+                 *     publishes to, each spelled once in canonical lower case. Bluesky is
+                 *     `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+                 *     `layer5` and `meshery` name blog platforms the posting run does not
+                 *     publish to: such an item stays queued and is refused at posting time.
+                 *     The enum lists only these canonical values, which generated clients
+                 *     and the hosted MCP server send. Matching is case-insensitive: on
+                 *     create, replace and merge the server accepts a listed platform in
+                 *     any case, and `bsky`, and stores the canonical value (lowercased,
+                 *     `bsky` as `bluesky`); a stored value is answered in that form. An
+                 *     unknown platform is refused with 400.
+                 * @enum {string}
+                 */
+                platform: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "youtube" | "layer5" | "meshery";
+                /**
+                 * @description The layout of a link card: `summary` (small thumbnail),
+                 *     `summary_large_image` (large image above or beside the text),
+                 *     `thumbnail` (a link post's small thumbnail, as on Reddit),
+                 *     `unfurl` (an unfurled attachment, as in Slack), or `none` when no
+                 *     card is drawn.
+                 * @enum {string}
+                 */
+                cardType: "none" | "summary" | "summary_large_image" | "thumbnail" | "unfurl";
+                /** @description The title as this platform shows it, after truncation. */
+                title?: string | null;
+                /** @description The description as this platform shows it, after truncation. */
+                description?: string | null;
+                /** @description The image this platform shows on the card. Absent or `null` when it shows none. */
+                image?: {
+                    /** @description The image location, an http or https URL or a `data:` URL. */
+                    url: string;
+                    /** @description Probed width in pixels. `null` when the image could not be probed. */
+                    width?: number | null;
+                    /** @description Probed height in pixels. `null` when the image could not be probed. */
+                    height?: number | null;
+                    /** @description Probed media type, for example `image/png`. */
+                    contentType?: string | null;
+                    /** @description Size of the image in bytes. */
+                    bytes?: number | null;
+                    /** @description Alternative text the page gives for the image. */
+                    alt?: string | null;
+                } | null;
+                /** @description The domain this platform shows on the card. */
+                domain?: string | null;
+                /** @description The fallbacks applied to fill the card, for example `og:title from <title>`. */
+                usedFallbacks?: string[];
+                /** @description Whether this platform cuts the title or the description. */
+                truncated?: boolean;
+            } | null;
+        };
+        /**
+         * @description The target post of a reply or engagement destination, as the
+         *     Rendition names it. When the target's content cannot be read, only
+         *     `url` and a label parsed from it are set.
+         */
+        ContentItemPreviewTarget: {
+            /** @description The target link, the item's `comment_on` or `amplify`. */
+            url: string;
+            /** @description A label naming the target from its URL, for example the handle or the subreddit and post slug. */
+            label?: string | null;
+            /** @description The target author's display name, when read. */
+            author?: string | null;
+            /** @description The target post's text, when read. */
+            text?: string | null;
+        };
+        /**
+         * @description The Rendition of a content item for one destination (one platform,
+         *     one surface and one desk): what Blowhorn will actually put there.
+         *     It holds the text segments after the posting module's own split,
+         *     the title, the fold point, the media, and whether a link card
+         *     appears and which fields it carries. The engine computes it from
+         *     its own posting rules; a Mockup may only draw what the Rendition
+         *     holds. It is derived from `ContentItemData`, computed per dialog
+         *     session and never stored, so it has no table and no endpoint in
+         *     this contract.
+         */
+        ContentItemPreview: {
+            /**
+             * @description The platform an item posts to: the platforms the posting client
+             *     publishes to, each spelled once in canonical lower case. Bluesky is
+             *     `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+             *     `layer5` and `meshery` name blog platforms the posting run does not
+             *     publish to: such an item stays queued and is refused at posting time.
+             *     The enum lists only these canonical values, which generated clients
+             *     and the hosted MCP server send. Matching is case-insensitive: on
+             *     create, replace and merge the server accepts a listed platform in
+             *     any case, and `bsky`, and stores the canonical value (lowercased,
+             *     `bsky` as `bluesky`); a stored value is answered in that form. An
+             *     unknown platform is refused with 400.
+             * @enum {string}
+             */
+            platform: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "youtube" | "layer5" | "meshery";
+            /**
+             * @description The surface of one destination: `post` for a new post, `reply` for a
+             *     comment on a target (`comment_on`), or `engagement` for a promotional
+             *     action on a target (`amplify`).
+             * @enum {string}
+             */
+            surface: "post" | "reply" | "engagement";
+            /** @description The desk this destination posts from, the item's `profile`. */
+            profile?: string | null;
+            /** @description Where the post goes on that platform, the item's `destination`. */
+            destination?: string | null;
+            /** @description The text segments after the posting module's own split, in posting order. */
+            segments: {
+                /** @description Zero-based position of this segment in posting order. */
+                index: number;
+                /** @description The text Blowhorn will put in this segment, exactly as the posting module splits it. */
+                text: string;
+            }[];
+            /** @description The title as it will be posted, after the posting module's title split. Used where the platform takes a title. */
+            title?: string | null;
+            /**
+             * @description Offset in the first segment where the platform folds the text (for
+             *     example behind "see more"), counted in Unicode code points (scalar
+             *     values, as Rust `chars`), so it falls on a code point boundary. A
+             *     JavaScript consumer counts with `Array.from(text)`, not with the
+             *     UTF-16 code units of `slice` or `length`. `null` when this text is
+             *     not folded.
+             */
+            foldOffset?: number | null;
+            /**
+             * @description The text limit the posting module applies to this destination,
+             *     counted in Unicode code points (scalar values, as Rust `chars`). A
+             *     JavaScript consumer counts with `Array.from(text).length`, not with
+             *     the UTF-16 code units of `length`.
+             */
+            textLimit?: number | null;
+            /**
+             * @description The media a Rendition carries for its destination, taken from the
+             *     item's `mediaAssetIds`, `image_url`, `video_url` or `gdrive_link`.
+             *     `items` lists every file in posting order; `kind` and `url` describe
+             *     the first one.
+             */
+            media: {
+                /**
+                 * @description Which media the destination attaches. `none` when it attaches none.
+                 * @enum {string}
+                 */
+                kind: "none" | "image" | "video";
+                /** @description The media link the posting module will attach. Absent or `null` when `kind` is `none` or the first file is a media asset. */
+                url?: string | null;
+                /** @description The files the destination attaches, in posting order. Absent or empty when `kind` is `none`. */
+                items?: {
+                    /**
+                     * @description Whether this file is an image or a video.
+                     * @enum {string}
+                     */
+                    kind: "image" | "video";
+                    /** @description ID of the media asset, when the file comes from `mediaAssetIds`. */
+                    assetId?: string | null;
+                    /** @description The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`. */
+                    url?: string | null;
+                }[];
+            };
+            /**
+             * @description Whether a destination shows a link card, and the fields that card
+             *     carries. A Mockup may draw a card only when `appears` is true. For
+             *     example, Bluesky shows the link as plain text until the engine
+             *     attaches a link card.
+             */
+            linkCard: {
+                /** @description Whether Blowhorn will attach or the platform will show a link card on this destination. */
+                appears: boolean;
+                /** @description The link the card points at. */
+                url?: string | null;
+                /** @description The card fields as this destination shows them. Absent or `null` when `appears` is false. */
+                card?: {
+                    /**
+                     * @description The platform an item posts to: the platforms the posting client
+                     *     publishes to, each spelled once in canonical lower case. Bluesky is
+                     *     `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+                     *     `layer5` and `meshery` name blog platforms the posting run does not
+                     *     publish to: such an item stays queued and is refused at posting time.
+                     *     The enum lists only these canonical values, which generated clients
+                     *     and the hosted MCP server send. Matching is case-insensitive: on
+                     *     create, replace and merge the server accepts a listed platform in
+                     *     any case, and `bsky`, and stores the canonical value (lowercased,
+                     *     `bsky` as `bluesky`); a stored value is answered in that form. An
+                     *     unknown platform is refused with 400.
+                     * @enum {string}
+                     */
+                    platform: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "youtube" | "layer5" | "meshery";
+                    /**
+                     * @description The layout of a link card: `summary` (small thumbnail),
+                     *     `summary_large_image` (large image above or beside the text),
+                     *     `thumbnail` (a link post's small thumbnail, as on Reddit),
+                     *     `unfurl` (an unfurled attachment, as in Slack), or `none` when no
+                     *     card is drawn.
+                     * @enum {string}
+                     */
+                    cardType: "none" | "summary" | "summary_large_image" | "thumbnail" | "unfurl";
+                    /** @description The title as this platform shows it, after truncation. */
+                    title?: string | null;
+                    /** @description The description as this platform shows it, after truncation. */
+                    description?: string | null;
+                    /** @description The image this platform shows on the card. Absent or `null` when it shows none. */
+                    image?: {
+                        /** @description The image location, an http or https URL or a `data:` URL. */
+                        url: string;
+                        /** @description Probed width in pixels. `null` when the image could not be probed. */
+                        width?: number | null;
+                        /** @description Probed height in pixels. `null` when the image could not be probed. */
+                        height?: number | null;
+                        /** @description Probed media type, for example `image/png`. */
+                        contentType?: string | null;
+                        /** @description Size of the image in bytes. */
+                        bytes?: number | null;
+                        /** @description Alternative text the page gives for the image. */
+                        alt?: string | null;
+                    } | null;
+                    /** @description The domain this platform shows on the card. */
+                    domain?: string | null;
+                    /** @description The fallbacks applied to fill the card, for example `og:title from <title>`. */
+                    usedFallbacks?: string[];
+                    /** @description Whether this platform cuts the title or the description. */
+                    truncated?: boolean;
+                } | null;
+            };
+            /** @description The target of a reply or engagement destination. Absent on a post. */
+            target?: {
+                /** @description The target link, the item's `comment_on` or `amplify`. */
+                url: string;
+                /** @description A label naming the target from its URL, for example the handle or the subreddit and post slug. */
+                label?: string | null;
+                /** @description The target author's display name, when read. */
+                author?: string | null;
+                /** @description The target post's text, when read. */
+                text?: string | null;
+            } | null;
+            /** @description The promotional action Blowhorn will press on an engagement destination. `null` on a post or reply. */
+            engagementAction?: string | null;
+        };
+        /**
+         * @description The response of the engine's preview command: one Rendition
+         *     (`ContentItemPreview`) per destination of the unsaved content item.
+         */
+        ContentItemPreviewResponse: {
+            /** @description One Rendition per destination, in the order the destinations were given. */
+            renditions: {
+                /**
+                 * @description The platform an item posts to: the platforms the posting client
+                 *     publishes to, each spelled once in canonical lower case. Bluesky is
+                 *     `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+                 *     `layer5` and `meshery` name blog platforms the posting run does not
+                 *     publish to: such an item stays queued and is refused at posting time.
+                 *     The enum lists only these canonical values, which generated clients
+                 *     and the hosted MCP server send. Matching is case-insensitive: on
+                 *     create, replace and merge the server accepts a listed platform in
+                 *     any case, and `bsky`, and stores the canonical value (lowercased,
+                 *     `bsky` as `bluesky`); a stored value is answered in that form. An
+                 *     unknown platform is refused with 400.
+                 * @enum {string}
+                 */
+                platform: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "youtube" | "layer5" | "meshery";
+                /**
+                 * @description The surface of one destination: `post` for a new post, `reply` for a
+                 *     comment on a target (`comment_on`), or `engagement` for a promotional
+                 *     action on a target (`amplify`).
+                 * @enum {string}
+                 */
+                surface: "post" | "reply" | "engagement";
+                /** @description The desk this destination posts from, the item's `profile`. */
+                profile?: string | null;
+                /** @description Where the post goes on that platform, the item's `destination`. */
+                destination?: string | null;
+                /** @description The text segments after the posting module's own split, in posting order. */
+                segments: {
+                    /** @description Zero-based position of this segment in posting order. */
+                    index: number;
+                    /** @description The text Blowhorn will put in this segment, exactly as the posting module splits it. */
+                    text: string;
+                }[];
+                /** @description The title as it will be posted, after the posting module's title split. Used where the platform takes a title. */
+                title?: string | null;
+                /**
+                 * @description Offset in the first segment where the platform folds the text (for
+                 *     example behind "see more"), counted in Unicode code points (scalar
+                 *     values, as Rust `chars`), so it falls on a code point boundary. A
+                 *     JavaScript consumer counts with `Array.from(text)`, not with the
+                 *     UTF-16 code units of `slice` or `length`. `null` when this text is
+                 *     not folded.
+                 */
+                foldOffset?: number | null;
+                /**
+                 * @description The text limit the posting module applies to this destination,
+                 *     counted in Unicode code points (scalar values, as Rust `chars`). A
+                 *     JavaScript consumer counts with `Array.from(text).length`, not with
+                 *     the UTF-16 code units of `length`.
+                 */
+                textLimit?: number | null;
+                /**
+                 * @description The media a Rendition carries for its destination, taken from the
+                 *     item's `mediaAssetIds`, `image_url`, `video_url` or `gdrive_link`.
+                 *     `items` lists every file in posting order; `kind` and `url` describe
+                 *     the first one.
+                 */
+                media: {
+                    /**
+                     * @description Which media the destination attaches. `none` when it attaches none.
+                     * @enum {string}
+                     */
+                    kind: "none" | "image" | "video";
+                    /** @description The media link the posting module will attach. Absent or `null` when `kind` is `none` or the first file is a media asset. */
+                    url?: string | null;
+                    /** @description The files the destination attaches, in posting order. Absent or empty when `kind` is `none`. */
+                    items?: {
+                        /**
+                         * @description Whether this file is an image or a video.
+                         * @enum {string}
+                         */
+                        kind: "image" | "video";
+                        /** @description ID of the media asset, when the file comes from `mediaAssetIds`. */
+                        assetId?: string | null;
+                        /** @description The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`. */
+                        url?: string | null;
+                    }[];
+                };
+                /**
+                 * @description Whether a destination shows a link card, and the fields that card
+                 *     carries. A Mockup may draw a card only when `appears` is true. For
+                 *     example, Bluesky shows the link as plain text until the engine
+                 *     attaches a link card.
+                 */
+                linkCard: {
+                    /** @description Whether Blowhorn will attach or the platform will show a link card on this destination. */
+                    appears: boolean;
+                    /** @description The link the card points at. */
+                    url?: string | null;
+                    /** @description The card fields as this destination shows them. Absent or `null` when `appears` is false. */
+                    card?: {
+                        /**
+                         * @description The platform an item posts to: the platforms the posting client
+                         *     publishes to, each spelled once in canonical lower case. Bluesky is
+                         *     `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+                         *     `layer5` and `meshery` name blog platforms the posting run does not
+                         *     publish to: such an item stays queued and is refused at posting time.
+                         *     The enum lists only these canonical values, which generated clients
+                         *     and the hosted MCP server send. Matching is case-insensitive: on
+                         *     create, replace and merge the server accepts a listed platform in
+                         *     any case, and `bsky`, and stores the canonical value (lowercased,
+                         *     `bsky` as `bluesky`); a stored value is answered in that form. An
+                         *     unknown platform is refused with 400.
+                         * @enum {string}
+                         */
+                        platform: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "youtube" | "layer5" | "meshery";
+                        /**
+                         * @description The layout of a link card: `summary` (small thumbnail),
+                         *     `summary_large_image` (large image above or beside the text),
+                         *     `thumbnail` (a link post's small thumbnail, as on Reddit),
+                         *     `unfurl` (an unfurled attachment, as in Slack), or `none` when no
+                         *     card is drawn.
+                         * @enum {string}
+                         */
+                        cardType: "none" | "summary" | "summary_large_image" | "thumbnail" | "unfurl";
+                        /** @description The title as this platform shows it, after truncation. */
+                        title?: string | null;
+                        /** @description The description as this platform shows it, after truncation. */
+                        description?: string | null;
+                        /** @description The image this platform shows on the card. Absent or `null` when it shows none. */
+                        image?: {
+                            /** @description The image location, an http or https URL or a `data:` URL. */
+                            url: string;
+                            /** @description Probed width in pixels. `null` when the image could not be probed. */
+                            width?: number | null;
+                            /** @description Probed height in pixels. `null` when the image could not be probed. */
+                            height?: number | null;
+                            /** @description Probed media type, for example `image/png`. */
+                            contentType?: string | null;
+                            /** @description Size of the image in bytes. */
+                            bytes?: number | null;
+                            /** @description Alternative text the page gives for the image. */
+                            alt?: string | null;
+                        } | null;
+                        /** @description The domain this platform shows on the card. */
+                        domain?: string | null;
+                        /** @description The fallbacks applied to fill the card, for example `og:title from <title>`. */
+                        usedFallbacks?: string[];
+                        /** @description Whether this platform cuts the title or the description. */
+                        truncated?: boolean;
+                    } | null;
+                };
+                /** @description The target of a reply or engagement destination. Absent on a post. */
+                target?: {
+                    /** @description The target link, the item's `comment_on` or `amplify`. */
+                    url: string;
+                    /** @description A label naming the target from its URL, for example the handle or the subreddit and post slug. */
+                    label?: string | null;
+                    /** @description The target author's display name, when read. */
+                    author?: string | null;
+                    /** @description The target post's text, when read. */
+                    text?: string | null;
+                } | null;
+                /** @description The promotional action Blowhorn will press on an engagement destination. `null` on a post or reply. */
+                engagementAction?: string | null;
+            }[];
+        };
     };
     responses: {
         /** @description Invalid request body or request param */
