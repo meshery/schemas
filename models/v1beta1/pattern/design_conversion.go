@@ -27,7 +27,7 @@ type position struct {
 
 // ConvertTo exports the receiver into the legacy v1alpha2 PatternFile passed
 // as pattern. See [conversion.ConfigurationToService] for the settings and
-// Kubernetes metadata rules.
+// Kubernetes metadata rules and [conversion.ServiceTraitsFromMetadata] for traits.
 func (p *PatternFile) ConvertTo(pattern conversion.Hub) error {
 	patternFile, err := utils.Cast[*v1alpha2.PatternFile](pattern)
 	if err != nil {
@@ -74,7 +74,7 @@ func (p *PatternFile) ConvertTo(pattern conversion.Hub) error {
 
 // ConvertFrom imports the legacy v1alpha2 PatternFile passed as pattern into
 // the receiver. See [conversion.ConfigurationFromService] for the settings and
-// Kubernetes metadata rules.
+// Kubernetes metadata rules and [conversion.ServiceTraitsToMetadata] for traits.
 // Component IDs are selected by [conversion.ServiceComponentIDs]. A component is
 // an annotation if the service or its component metadata says so.
 func (p *PatternFile) ConvertFrom(pattern conversion.Hub) error {

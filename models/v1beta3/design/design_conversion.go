@@ -41,6 +41,8 @@ type position struct {
 // also apply to v1beta1 pattern.PatternFile. See
 // [conversion.ConfigurationToService] and [conversion.ConfigurationFromService]
 // for the service settings and Kubernetes metadata rules shared by both versions.
+// See [conversion.ServiceTraitsFromMetadata] and [conversion.ServiceTraitsToMetadata]
+// for the shared trait conversion rules.
 func (p *PatternFile) ConvertTo(pattern conversion.Hub) error {
 	patternFile, err := utils.Cast[*v1alpha2.PatternFile](pattern)
 	if err != nil {

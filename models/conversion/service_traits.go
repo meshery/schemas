@@ -8,11 +8,16 @@ import (
 	"github.com/pkg/errors"
 )
 
+// ServiceTraitsToMetadata imports independent copies of service.dependsOn and
+// traits.meshmap's whiteboardData and fieldRefData into component metadata.
 func ServiceTraitsToMetadata(service *v1alpha2.Service, meshmap, metadata map[string]interface{}) {
 	metadata["dependsOn"] = slices.Clone(service.DependsOn)
 	copyMeshmapTraits(metadata, meshmap)
 }
 
+// ServiceTraitsFromMetadata exports independent copies of the fields described
+// by [ServiceTraitsToMetadata] to their legacy locations. It returns an error
+// if dependsOn has a value that cannot be read as a list of strings.
 func ServiceTraitsFromMetadata(metadata, meshmap map[string]interface{}, service *v1alpha2.Service) error {
 	dependencies, err := copyServiceDependencies(metadata["dependsOn"])
 	if err != nil {
