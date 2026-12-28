@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -148,13 +149,25 @@ func (w *previewRefWalker) follow(path, docPath, ref string) {
 	if fragment != "" {
 		for _, segment := range strings.Split(strings.TrimPrefix(fragment, "/"), "/") {
 			segment = strings.ReplaceAll(strings.ReplaceAll(segment, "~1", "/"), "~0", "~")
-			object, _ := target.(map[string]any)
-			next, exists := object[segment]
-			if !exists {
+			switch node := target.(type) {
+			case map[string]any:
+				next, exists := node[segment]
+				if !exists {
+					w.t.Errorf("preview endpoint guard cannot resolve $ref %q from %s: no %q", ref, docPath, segment)
+					return
+				}
+				target = next
+			case []any:
+				index, err := strconv.Atoi(segment)
+				if err != nil || index < 0 || index >= len(node) {
+					w.t.Errorf("preview endpoint guard cannot resolve $ref %q from %s: no index %q", ref, docPath, segment)
+					return
+				}
+				target = node[index]
+			default:
 				w.t.Errorf("preview endpoint guard cannot resolve $ref %q from %s: no %q", ref, docPath, segment)
 				return
 			}
-			target = next
 		}
 	}
 	w.walk(path, targetPath, target)
@@ -216,6 +229,7 @@ func TestContentItemPreviewWalkerFollowsExternalRefs(t *testing.T) {
 	write("nested.yaml", "type: object\nproperties:\n  preview:\n    $ref: \"./api.yml#/components/schemas/ContentItemPreview\"\n")
 	write("external.yaml", "type: object\nproperties:\n  nested:\n    $ref: \"./nested.yaml\"\n")
 	write("clean.yaml", "type: object\nproperties:\n  name:\n    type: string\n")
+	write("array.yaml", "allOf:\n  - $ref: \"./api.yml#/components/schemas/ContentItemPreview\"\n  - type: object\n")
 
 	root := map[string]any{"components": map[string]any{"schemas": map[string]any{
 		"ContentItemPreview": map[string]any{"type": "object"},
@@ -245,6 +259,35 @@ func TestContentItemPreviewWalkerFollowsExternalRefs(t *testing.T) {
 	}}
 	if violations := previewEndpointViolations(t, filepath.Join(dir, "api.yml"), clean, []string{"ContentItemPreview"}); len(violations) != 0 {
 		t.Errorf("clean external ref flagged: %v", violations)
+	}
+
+	// A fragment into an array element (./array.yaml#/allOf/0) is a valid
+	// ref and must resolve, not fail the guard as unresolvable.
+	viaArray := map[string]any{"paths": map[string]any{
+		"/array": map[string]any{"get": map[string]any{
+			"responses": map[string]any{"200": map[string]any{
+				"content": map[string]any{"application/json": map[string]any{
+					"schema": map[string]any{"$ref": "./array.yaml#/allOf/1"},
+				}},
+			}},
+		}},
+	}}
+	if violations := previewEndpointViolations(t, filepath.Join(dir, "api.yml"), viaArray, []string{"ContentItemPreview"}); len(violations) != 0 {
+		t.Errorf("clean array-element ref flagged: %v", violations)
+	}
+	viaArrayPreview := map[string]any{"components": map[string]any{"schemas": map[string]any{
+		"ContentItemPreview": map[string]any{"type": "object"},
+	}}, "paths": map[string]any{
+		"/array": map[string]any{"get": map[string]any{
+			"responses": map[string]any{"200": map[string]any{
+				"content": map[string]any{"application/json": map[string]any{
+					"schema": map[string]any{"$ref": "./array.yaml#/allOf/0"},
+				}},
+			}},
+		}},
+	}}
+	if violations := previewEndpointViolations(t, filepath.Join(dir, "api.yml"), viaArrayPreview, []string{"ContentItemPreview"}); len(violations) != 1 {
+		t.Errorf("preview ref via array element not caught: %v", violations)
 	}
 }
 
