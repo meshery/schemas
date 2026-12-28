@@ -78,6 +78,26 @@ func TestSignupRequestsPageGoModelDecodesTheProviderWire(t *testing.T) {
 	}
 }
 
+// An empty Go page must leave signupData out rather than send null: the spec
+// does not allow null, and the omitted key is a valid empty page.
+func TestSignupRequestsPageGoModelEncodesAnEmptyPageAsValid(t *testing.T) {
+	encoded, err := json.Marshal(invitationv1beta3.SignupRequestsPage{PageSize: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(encoded, &body); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := body["signupData"]; ok {
+		t.Errorf("an empty page encodes as %s, want signupData omitted", encoded)
+	}
+	page := signupRequestsResponseSchema(t, mustLoadAPISpec(t, invitationV1beta3Spec))
+	if err := page.VisitJSON(body); err != nil {
+		t.Errorf("an empty page %s does not validate: %v", encoded, err)
+	}
+}
+
 func signupRequestsResponseSchema(t *testing.T, spec *openapi3.T) *openapi3.Schema {
 	t.Helper()
 	operation := spec.Paths.Value("/api/identity/users/request").GetOperation(http.MethodGet)
