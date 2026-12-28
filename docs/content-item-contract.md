@@ -630,3 +630,26 @@ backfill is the only time `Approved?` sets `approved`.
   `ContentItemData`, stops sending the thread fields (Cloud now answers `400`
   for them) and drops `rulesOfEngagement` from its `ContentItemPayload`
   projection, and may use `updateContentItemFields` for its result write-back.
+
+## Activity Preview shapes
+
+The Activity Preview shows what an unsaved content item will look like on
+each destination it goes to. Its shapes are components of this construct
+(`ContentItemPreview`, `ContentItemLinkPreview` and their supporting
+components in `api.yml`), not a new construct. They are API shapes computed
+per dialog session and never stored, so they add no table, no column and no
+endpoint here.
+
+- `ContentItemPreview` is the Rendition of a content item for one
+  destination (one platform, one surface `post`, `reply` or `engagement`,
+  and one desk): the text `segments` after the posting module's own split,
+  the `title`, the `foldOffset`, the `textLimit`, the `media`, and the
+  `linkCard` (whether a card appears and the fields it carries). A reply or
+  engagement Rendition names its `target`, and an engagement names its
+  `engagementAction`. `ContentItemPreviewResponse` carries one Rendition per
+  destination.
+- `ContentItemLinkPreview` is the unfurl result of one link in the item: the
+  URL, title, description, domain, site name, card type, probed image
+  (`ContentItemLinkImage`), fallbacks used, issues
+  (`ContentItemPreviewIssue`), and optionally the card as each platform
+  resolves it (`ContentItemResolvedCard`).
