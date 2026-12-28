@@ -29,6 +29,8 @@ make baseline-consumer-graph  MESHERY_REPO=../meshery CLOUD_REPO=../meshery-clou
 
 Each finding names its rule after the file path, as in `[Rule 37]`. To work through one rule at a time, pass `--rule` with one number or a comma-separated list, for example `go run ./cmd/validate-schemas --warn --no-baseline --rule 37,38`. Only those rules are reported, and the exit status reflects only them.
 
+Rule numbers must be positive whole numbers. Unknown numbers are accepted and match no findings; a success message names the selected rules. Omit `--rule` to report all enabled rules.
+
 `make audit-schemas` suppresses violations listed in `build/validate-schemas.advisory-baseline.txt` (one `file\tmessage` per line, `#` comments allowed) and always exits 0. This file holds the *pre-canonical* backlog, so a `make audit-schemas` run reports only what is not in it. The `advisory-audit` CI job runs `make audit-schemas-full`, which ignores the baseline.
 
 `make audit-schemas-gate` runs the same audit with `--warn-fail` and is the enforcing gate: it exits 1 on any blocking violation or any design/contract advisory not listed in the baseline. **New design/contract advisories introduced after the baseline was last refreshed block CI** - the baseline is subtractive, not additive. Style-tier checks (such as a new `json:"snake_case"` tag or a missing `orgIdQuery` ref on a list endpoint) are not gated; they are reported by `make audit-schemas-style-full`.
