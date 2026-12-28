@@ -215,7 +215,7 @@ type Event struct {
 	SystemID  core.SystemId `db:"system_id" json:"systemId" yaml:"systemId"`
 	UpdatedAt core.Time     `db:"updated_at" json:"updatedAt" yaml:"updatedAt"`
 
-	// EventVisibility Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.
+	// EventVisibility Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.
 	EventVisibility EventVisibility `db:"visibility" json:"visibility" yaml:"visibility"`
 
 	// CorrelationKey Key of the ongoing condition the event records (see EventPayload.correlationKey and createEvent); omitted for an event that reports no condition.
@@ -323,7 +323,7 @@ type EventFeedItem struct {
 	Action    string    `json:"action" yaml:"action"`
 	CreatedAt core.Time `json:"createdAt" yaml:"createdAt"`
 
-	// EventVisibility Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.
+	// EventVisibility Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.
 	EventVisibility EventVisibility `json:"visibility" yaml:"visibility"`
 
 	// Platform Platform from ScheduleCompletedEventMetadata.
@@ -428,7 +428,7 @@ type EventPayload struct {
 	// Type CloudEvents-compatible `type`: a reverse-DNS name of the kind of occurrence, for example `io.meshery.user.signup`. It does not replace `category` and `action`, which stay two free strings; `type` is for CloudEvents-aware consumers.
 	Type *string `json:"type,omitempty" yaml:"type,omitempty"`
 
-	// EventVisibility Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.
+	// EventVisibility Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.
 	EventVisibility      *EventVisibility       `json:"visibility,omitempty" yaml:"visibility,omitempty"`
 	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
@@ -525,11 +525,11 @@ type EventResult struct {
 	// UpdatedAt Timestamp when the event was last updated (see Event.updatedAt).
 	UpdatedAt *time.Time `db:"updated_at" json:"updatedAt,omitempty" yaml:"updatedAt,omitempty"`
 
-	// Visibility Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
+	// Visibility Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
 	Visibility EventResultVisibility `db:"visibility" json:"visibility" yaml:"visibility"`
 }
 
-// EventResultVisibility Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
+// EventResultVisibility Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
 type EventResultVisibility string
 
 // EventSpecVersion A CloudEvents specification version a Meshery event is compatible with. Only `1.0` is defined.
@@ -562,7 +562,7 @@ type EventType struct {
 	Category *string `json:"category,omitempty" yaml:"category,omitempty"`
 }
 
-// EventVisibility Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.
+// EventVisibility Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.
 type EventVisibility string
 
 // EventsAggregate Aggregated event counts across categories.

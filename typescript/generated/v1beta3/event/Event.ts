@@ -357,7 +357,7 @@ export interface components {
         /** @description EventResult entity schema. */
         EventResult: {
             /**
-             * @description Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
+             * @description Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
              * @default private
              * @enum {string}
              */
@@ -584,7 +584,7 @@ export interface components {
             /** @description The events returned on the current page. */
             data?: {
                 /**
-                 * @description Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
+                 * @description Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
                  * @default private
                  * @enum {string}
                  */
@@ -747,7 +747,7 @@ export interface components {
          */
         EventSpecVersion: "1.0";
         /**
-         * @description Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.
+         * @description Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.
          * @default private
          * @enum {string}
          */
@@ -2237,7 +2237,7 @@ export interface operations {
                         /** @description The events returned on the current page. */
                         data?: {
                             /**
-                             * @description Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
+                             * @description Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
                              * @default private
                              * @enum {string}
                              */
@@ -3195,7 +3195,7 @@ export interface operations {
                         /** @description The events returned on the current page. */
                         data?: {
                             /**
-                             * @description Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
+                             * @description Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
                              * @default private
                              * @enum {string}
                              */
