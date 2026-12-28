@@ -129,6 +129,27 @@ test("does not write through a symlink that leaves the folder", () => {
   );
 });
 
+test("updates the target of an explicitly named file symlink", () => {
+  runTree(
+    ({ dir, src }) => {
+      fs.writeFileSync(path.join(dir, "target.ts"), "ViewDesign\n");
+      fs.symlinkSync(path.join(dir, "target.ts"), path.join(src, "link.ts"));
+    },
+    viewToRead,
+    ({ dir, src }) => {
+      const link = path.join(src, "link.ts");
+      const result = spawnSync(
+        process.execPath,
+        [script, path.join(dir, "diff.json"), "--path", link],
+        { encoding: "utf-8" },
+      );
+      assert.equal(result.status, 0);
+      assert.equal(fs.lstatSync(link).isSymbolicLink(), true);
+      assert.equal(fs.readFileSync(path.join(dir, "target.ts"), "utf-8"), "ReadDesign\n");
+    },
+  );
+});
+
 test("refuses conflicting renames of one name before touching any file", () => {
   runTree(
     ({ write }) => write("a.ts", "ViewDesign\n"),

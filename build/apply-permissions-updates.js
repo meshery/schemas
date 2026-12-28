@@ -91,6 +91,7 @@ function listFiles(target, onError) {
 
 /** Replace a file's content, leaving the original intact if the write fails. */
 function writeAtomically(file, content) {
+  file = fs.realpathSync(file);
   const temp = `${file}.${process.pid}.tmp`;
   const { mode } = fs.statSync(file);
   let created = false;
