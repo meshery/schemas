@@ -9,10 +9,10 @@ import (
 )
 
 // ServiceComponentIDs returns the ID each service's component takes in
-// ConvertFrom: a non-nil traits.meshmap.id takes precedence. Otherwise, a
-// service.id is used if it is not claimed by another selected traits ID or
-// another service without a valid traits ID. An absent or nil result needs a
-// new ID.
+// ConvertFrom: a non-nil traits.meshmap.id takes precedence. Otherwise a
+// service.id is used if no other service claims it, either as its service.id or
+// as its traits ID. A service that is absent from the result, or maps to
+// uuid.Nil, needs a new ID.
 func ServiceComponentIDs(services map[string]*v1alpha2.Service) map[*v1alpha2.Service]uuid.UUID {
 	ids := make(map[*v1alpha2.Service]uuid.UUID, len(services))
 	claims := make(map[uuid.UUID]int, len(services))
@@ -24,13 +24,15 @@ func ServiceComponentIDs(services map[string]*v1alpha2.Service) map[*v1alpha2.Se
 		}
 		meshmap, _ := service.Traits["meshmap"].(map[string]interface{})
 		raw, _ := meshmap["id"].(string)
+		if service.Id != nil {
+			claims[*service.Id]++
+		}
 		if id := uuid.FromStringOrNil(raw); id != uuid.Nil {
 			ids[service] = id
 			claims[id]++
 			continue
 		}
 		if service.Id != nil {
-			claims[*service.Id]++
 			withoutTraitsID = append(withoutTraitsID, service)
 		}
 	}

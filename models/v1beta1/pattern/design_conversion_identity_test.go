@@ -121,6 +121,19 @@ func TestConvertFromKeepsComponentIDsDistinct(t *testing.T) {
 			want:     map[string]uuid.UUID{"a": uuid.Nil, "b": uuid.Nil},
 		},
 		{
+			name: "service id shared with a service that has its own traits id",
+			services: map[string]v1alpha2.Service{
+				"a": {Id: &shared},
+				"b": {Id: &shared, Traits: traits(own.String())},
+			},
+			want: map[string]uuid.UUID{"a": uuid.Nil, "b": own},
+		},
+		{
+			name:     "traits id equal to the service's own id",
+			services: map[string]v1alpha2.Service{"a": {Id: &own, Traits: traits(own.String())}},
+			want:     map[string]uuid.UUID{"a": own},
+		},
+		{
 			name: "service id claimed by another service's traits",
 			services: map[string]v1alpha2.Service{
 				"a": {Id: &shared},
