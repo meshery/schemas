@@ -521,18 +521,11 @@ type ContentItemLinkPreview struct {
 	// SiteName The site name the page gives (`og:site_name`).
 	SiteName *string `json:"siteName" yaml:"siteName"`
 
-	// CardType The layout of a link card: `summary` (small thumbnail),
-	// `summary_large_image` (large image above or beside the text),
-	// `thumbnail` (a link post's small thumbnail, as on Reddit),
-	// `unfurl` (an unfurled attachment, as in Slack), or `none` when no
-	// card is drawn.
-	CardType *ContentItemLinkCardType `json:"cardType,omitempty" yaml:"cardType,omitempty"`
+	// CardType The layout of the link card. Absent or `null` when the page gives no card type.
+	CardType *ContentItemLinkCardType `json:"cardType" yaml:"cardType"`
 
-	// Image The image of a link preview. Width, height, type and byte size are
-	// the probed values of the image itself, not the sizes the page
-	// declares. An image is carried inline as a `data:` URL when the
-	// consumer must not widen its content security policy.
-	Image *ContentItemLinkImage `json:"image,omitempty" yaml:"image,omitempty"`
+	// Image The probed image of the link preview. Absent or `null` when the link has no image.
+	Image *ContentItemLinkImage `json:"image" yaml:"image"`
 
 	// UsedFallbacks The fallbacks applied while parsing, for example `og:title from <title>`.
 	UsedFallbacks *[]string `json:"usedFallbacks,omitempty" yaml:"usedFallbacks,omitempty"`
@@ -848,11 +841,8 @@ type ContentItemResolvedCard struct {
 	// Description The description as this platform shows it, after truncation.
 	Description *string `json:"description" yaml:"description"`
 
-	// Image The image of a link preview. Width, height, type and byte size are
-	// the probed values of the image itself, not the sizes the page
-	// declares. An image is carried inline as a `data:` URL when the
-	// consumer must not widen its content security policy.
-	Image *ContentItemLinkImage `json:"image,omitempty" yaml:"image,omitempty"`
+	// Image The image this platform shows on the card. Absent or `null` when it shows none.
+	Image *ContentItemLinkImage `json:"image" yaml:"image"`
 
 	// Domain The domain this platform shows on the card.
 	Domain *string `json:"domain" yaml:"domain"`

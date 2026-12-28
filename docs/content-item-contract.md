@@ -646,8 +646,11 @@ endpoint here.
   the `title`, the `foldOffset`, the `textLimit`, the `media`, and the
   `linkCard` (whether a card appears and the fields it carries). A reply or
   engagement Rendition names its `target`, and an engagement names its
-  `engagementAction`. `ContentItemPreviewResponse` carries one Rendition per
-  destination.
+  `engagementAction`; the schema leaves both optional, and the engine fills
+  them for those surfaces. Every object here is closed
+  (`additionalProperties: false`). An optional field may be absent or, where
+  it is declared `nullable`, `null`.
+  `ContentItemPreviewResponse` carries one Rendition per destination.
 - `ContentItemLinkPreview` is the unfurl result of one link in the item: the
   URL, title, description, domain, site name, card type, probed image
   (`ContentItemLinkImage`), fallbacks used, issues

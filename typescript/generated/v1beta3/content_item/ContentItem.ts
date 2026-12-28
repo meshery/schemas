@@ -1550,12 +1550,7 @@ export interface components {
             title?: string | null;
             /** @description The description as this platform shows it, after truncation. */
             description?: string | null;
-            /**
-             * @description The image of a link preview. Width, height, type and byte size are
-             *     the probed values of the image itself, not the sizes the page
-             *     declares. An image is carried inline as a `data:` URL when the
-             *     consumer must not widen its content security policy.
-             */
+            /** @description The image this platform shows on the card. Absent or `null` when it shows none. */
             image?: {
                 /** @description The image location, an http or https URL or a `data:` URL. */
                 url: string;
@@ -1569,7 +1564,7 @@ export interface components {
                 bytes?: number | null;
                 /** @description Alternative text the page gives for the image. */
                 alt?: string | null;
-            };
+            } | null;
             /** @description The domain this platform shows on the card. */
             domain?: string | null;
             /** @description The fallbacks applied to fill the card, for example `og:title from <title>`. */
@@ -1597,21 +1592,9 @@ export interface components {
             domain?: string | null;
             /** @description The site name the page gives (`og:site_name`). */
             siteName?: string | null;
-            /**
-             * @description The layout of a link card: `summary` (small thumbnail),
-             *     `summary_large_image` (large image above or beside the text),
-             *     `thumbnail` (a link post's small thumbnail, as on Reddit),
-             *     `unfurl` (an unfurled attachment, as in Slack), or `none` when no
-             *     card is drawn.
-             * @enum {string}
-             */
-            cardType?: "none" | "summary" | "summary_large_image" | "thumbnail" | "unfurl";
-            /**
-             * @description The image of a link preview. Width, height, type and byte size are
-             *     the probed values of the image itself, not the sizes the page
-             *     declares. An image is carried inline as a `data:` URL when the
-             *     consumer must not widen its content security policy.
-             */
+            /** @description The layout of the link card. Absent or `null` when the page gives no card type. */
+            cardType?: ("none" | "summary" | "summary_large_image" | "thumbnail" | "unfurl") | null;
+            /** @description The probed image of the link preview. Absent or `null` when the link has no image. */
             image?: {
                 /** @description The image location, an http or https URL or a `data:` URL. */
                 url: string;
@@ -1625,7 +1608,7 @@ export interface components {
                 bytes?: number | null;
                 /** @description Alternative text the page gives for the image. */
                 alt?: string | null;
-            };
+            } | null;
             /** @description The fallbacks applied while parsing, for example `og:title from <title>`. */
             usedFallbacks?: string[];
             /** @description Problems found in the link preview. */
@@ -1677,12 +1660,7 @@ export interface components {
                 title?: string | null;
                 /** @description The description as this platform shows it, after truncation. */
                 description?: string | null;
-                /**
-                 * @description The image of a link preview. Width, height, type and byte size are
-                 *     the probed values of the image itself, not the sizes the page
-                 *     declares. An image is carried inline as a `data:` URL when the
-                 *     consumer must not widen its content security policy.
-                 */
+                /** @description The image this platform shows on the card. Absent or `null` when it shows none. */
                 image?: {
                     /** @description The image location, an http or https URL or a `data:` URL. */
                     url: string;
@@ -1696,7 +1674,7 @@ export interface components {
                     bytes?: number | null;
                     /** @description Alternative text the page gives for the image. */
                     alt?: string | null;
-                };
+                } | null;
                 /** @description The domain this platform shows on the card. */
                 domain?: string | null;
                 /** @description The fallbacks applied to fill the card, for example `og:title from <title>`. */
@@ -1746,12 +1724,7 @@ export interface components {
                 title?: string | null;
                 /** @description The description as this platform shows it, after truncation. */
                 description?: string | null;
-                /**
-                 * @description The image of a link preview. Width, height, type and byte size are
-                 *     the probed values of the image itself, not the sizes the page
-                 *     declares. An image is carried inline as a `data:` URL when the
-                 *     consumer must not widen its content security policy.
-                 */
+                /** @description The image this platform shows on the card. Absent or `null` when it shows none. */
                 image?: {
                     /** @description The image location, an http or https URL or a `data:` URL. */
                     url: string;
@@ -1765,7 +1738,7 @@ export interface components {
                     bytes?: number | null;
                     /** @description Alternative text the page gives for the image. */
                     alt?: string | null;
-                };
+                } | null;
                 /** @description The domain this platform shows on the card. */
                 domain?: string | null;
                 /** @description The fallbacks applied to fill the card, for example `og:title from <title>`. */
@@ -1894,12 +1867,7 @@ export interface components {
                     title?: string | null;
                     /** @description The description as this platform shows it, after truncation. */
                     description?: string | null;
-                    /**
-                     * @description The image of a link preview. Width, height, type and byte size are
-                     *     the probed values of the image itself, not the sizes the page
-                     *     declares. An image is carried inline as a `data:` URL when the
-                     *     consumer must not widen its content security policy.
-                     */
+                    /** @description The image this platform shows on the card. Absent or `null` when it shows none. */
                     image?: {
                         /** @description The image location, an http or https URL or a `data:` URL. */
                         url: string;
@@ -1913,7 +1881,7 @@ export interface components {
                         bytes?: number | null;
                         /** @description Alternative text the page gives for the image. */
                         alt?: string | null;
-                    };
+                    } | null;
                     /** @description The domain this platform shows on the card. */
                     domain?: string | null;
                     /** @description The fallbacks applied to fill the card, for example `og:title from <title>`. */
@@ -2036,12 +2004,7 @@ export interface components {
                         title?: string | null;
                         /** @description The description as this platform shows it, after truncation. */
                         description?: string | null;
-                        /**
-                         * @description The image of a link preview. Width, height, type and byte size are
-                         *     the probed values of the image itself, not the sizes the page
-                         *     declares. An image is carried inline as a `data:` URL when the
-                         *     consumer must not widen its content security policy.
-                         */
+                        /** @description The image this platform shows on the card. Absent or `null` when it shows none. */
                         image?: {
                             /** @description The image location, an http or https URL or a `data:` URL. */
                             url: string;
@@ -2055,7 +2018,7 @@ export interface components {
                             bytes?: number | null;
                             /** @description Alternative text the page gives for the image. */
                             alt?: string | null;
-                        };
+                        } | null;
                         /** @description The domain this platform shows on the card. */
                         domain?: string | null;
                         /** @description The fallbacks applied to fill the card, for example `og:title from <title>`. */

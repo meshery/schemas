@@ -1493,7 +1493,10 @@ components:
           description: The description as this platform shows it, after truncation.
           x-order: 4
         image:
-          $ref: "#/components/schemas/ContentItemLinkImage"
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/ContentItemLinkImage"
+          description: The image this platform shows on the card. Absent or `null` when it shows none.
           x-order: 5
         domain:
           type: string
@@ -1561,10 +1564,16 @@ components:
           description: The site name the page gives (`og:site_name`).
           x-order: 6
         cardType:
-          $ref: "#/components/schemas/ContentItemLinkCardType"
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/ContentItemLinkCardType"
+          description: The layout of the link card. Absent or `null` when the page gives no card type.
           x-order: 7
         image:
-          $ref: "#/components/schemas/ContentItemLinkImage"
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/ContentItemLinkImage"
+          description: The probed image of the link preview. Absent or `null` when the link has no image.
           x-order: 8
         usedFallbacks:
           type: array

@@ -9311,56 +9311,62 @@ const ContentItemSchema: Record<string, unknown> = {
             "x-order": 4
           },
           "image": {
-            "x-order": 5,
-            "type": "object",
-            "additionalProperties": false,
-            "description": "The image of a link preview. Width, height, type and byte size are\nthe probed values of the image itself, not the sizes the page\ndeclares. An image is carried inline as a `data:` URL when the\nconsumer must not widen its content security policy.\n",
-            "required": [
-              "url"
-            ],
-            "properties": {
-              "url": {
-                "type": "string",
-                "maxLength": 2097152,
-                "description": "The image location, an http or https URL or a `data:` URL.",
-                "x-order": 1
-              },
-              "width": {
-                "type": "integer",
-                "nullable": true,
-                "minimum": 0,
-                "description": "Probed width in pixels. `null` when the image could not be probed.",
-                "x-order": 2
-              },
-              "height": {
-                "type": "integer",
-                "nullable": true,
-                "minimum": 0,
-                "description": "Probed height in pixels. `null` when the image could not be probed.",
-                "x-order": 3
-              },
-              "contentType": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 255,
-                "description": "Probed media type, for example `image/png`.",
-                "x-order": 4
-              },
-              "bytes": {
-                "type": "integer",
-                "nullable": true,
-                "minimum": 0,
-                "description": "Size of the image in bytes.",
-                "x-order": 5
-              },
-              "alt": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 2048,
-                "description": "Alternative text the page gives for the image.",
-                "x-order": 6
+            "nullable": true,
+            "allOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "The image of a link preview. Width, height, type and byte size are\nthe probed values of the image itself, not the sizes the page\ndeclares. An image is carried inline as a `data:` URL when the\nconsumer must not widen its content security policy.\n",
+                "required": [
+                  "url"
+                ],
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "maxLength": 2097152,
+                    "description": "The image location, an http or https URL or a `data:` URL.",
+                    "x-order": 1
+                  },
+                  "width": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0,
+                    "description": "Probed width in pixels. `null` when the image could not be probed.",
+                    "x-order": 2
+                  },
+                  "height": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0,
+                    "description": "Probed height in pixels. `null` when the image could not be probed.",
+                    "x-order": 3
+                  },
+                  "contentType": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 255,
+                    "description": "Probed media type, for example `image/png`.",
+                    "x-order": 4
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0,
+                    "description": "Size of the image in bytes.",
+                    "x-order": 5
+                  },
+                  "alt": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 2048,
+                    "description": "Alternative text the page gives for the image.",
+                    "x-order": 6
+                  }
+                }
               }
-            }
+            ],
+            "description": "The image this platform shows on the card. Absent or `null` when it shows none.",
+            "x-order": 5
           },
           "domain": {
             "type": "string",
@@ -9435,75 +9441,87 @@ const ContentItemSchema: Record<string, unknown> = {
             "x-order": 6
           },
           "cardType": {
-            "x-order": 7,
-            "type": "string",
-            "description": "The layout of a link card: `summary` (small thumbnail),\n`summary_large_image` (large image above or beside the text),\n`thumbnail` (a link post's small thumbnail, as on Reddit),\n`unfurl` (an unfurled attachment, as in Slack), or `none` when no\ncard is drawn.\n",
-            "enum": [
-              "none",
-              "summary",
-              "summary_large_image",
-              "thumbnail",
-              "unfurl"
+            "nullable": true,
+            "allOf": [
+              {
+                "type": "string",
+                "description": "The layout of a link card: `summary` (small thumbnail),\n`summary_large_image` (large image above or beside the text),\n`thumbnail` (a link post's small thumbnail, as on Reddit),\n`unfurl` (an unfurled attachment, as in Slack), or `none` when no\ncard is drawn.\n",
+                "enum": [
+                  "none",
+                  "summary",
+                  "summary_large_image",
+                  "thumbnail",
+                  "unfurl"
+                ],
+                "x-enum-varnames": [
+                  "ContentItemLinkCardTypeNone",
+                  "ContentItemLinkCardTypeSummary",
+                  "ContentItemLinkCardTypeSummaryLargeImage",
+                  "ContentItemLinkCardTypeThumbnail",
+                  "ContentItemLinkCardTypeUnfurl"
+                ]
+              }
             ],
-            "x-enum-varnames": [
-              "ContentItemLinkCardTypeNone",
-              "ContentItemLinkCardTypeSummary",
-              "ContentItemLinkCardTypeSummaryLargeImage",
-              "ContentItemLinkCardTypeThumbnail",
-              "ContentItemLinkCardTypeUnfurl"
-            ]
+            "description": "The layout of the link card. Absent or `null` when the page gives no card type.",
+            "x-order": 7
           },
           "image": {
-            "x-order": 8,
-            "type": "object",
-            "additionalProperties": false,
-            "description": "The image of a link preview. Width, height, type and byte size are\nthe probed values of the image itself, not the sizes the page\ndeclares. An image is carried inline as a `data:` URL when the\nconsumer must not widen its content security policy.\n",
-            "required": [
-              "url"
-            ],
-            "properties": {
-              "url": {
-                "type": "string",
-                "maxLength": 2097152,
-                "description": "The image location, an http or https URL or a `data:` URL.",
-                "x-order": 1
-              },
-              "width": {
-                "type": "integer",
-                "nullable": true,
-                "minimum": 0,
-                "description": "Probed width in pixels. `null` when the image could not be probed.",
-                "x-order": 2
-              },
-              "height": {
-                "type": "integer",
-                "nullable": true,
-                "minimum": 0,
-                "description": "Probed height in pixels. `null` when the image could not be probed.",
-                "x-order": 3
-              },
-              "contentType": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 255,
-                "description": "Probed media type, for example `image/png`.",
-                "x-order": 4
-              },
-              "bytes": {
-                "type": "integer",
-                "nullable": true,
-                "minimum": 0,
-                "description": "Size of the image in bytes.",
-                "x-order": 5
-              },
-              "alt": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 2048,
-                "description": "Alternative text the page gives for the image.",
-                "x-order": 6
+            "nullable": true,
+            "allOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "The image of a link preview. Width, height, type and byte size are\nthe probed values of the image itself, not the sizes the page\ndeclares. An image is carried inline as a `data:` URL when the\nconsumer must not widen its content security policy.\n",
+                "required": [
+                  "url"
+                ],
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "maxLength": 2097152,
+                    "description": "The image location, an http or https URL or a `data:` URL.",
+                    "x-order": 1
+                  },
+                  "width": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0,
+                    "description": "Probed width in pixels. `null` when the image could not be probed.",
+                    "x-order": 2
+                  },
+                  "height": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0,
+                    "description": "Probed height in pixels. `null` when the image could not be probed.",
+                    "x-order": 3
+                  },
+                  "contentType": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 255,
+                    "description": "Probed media type, for example `image/png`.",
+                    "x-order": 4
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0,
+                    "description": "Size of the image in bytes.",
+                    "x-order": 5
+                  },
+                  "alt": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 2048,
+                    "description": "Alternative text the page gives for the image.",
+                    "x-order": 6
+                  }
+                }
               }
-            }
+            ],
+            "description": "The probed image of the link preview. Absent or `null` when the link has no image.",
+            "x-order": 8
           },
           "usedFallbacks": {
             "type": "array",
@@ -9693,56 +9711,62 @@ const ContentItemSchema: Record<string, unknown> = {
                   "x-order": 4
                 },
                 "image": {
-                  "x-order": 5,
-                  "type": "object",
-                  "additionalProperties": false,
-                  "description": "The image of a link preview. Width, height, type and byte size are\nthe probed values of the image itself, not the sizes the page\ndeclares. An image is carried inline as a `data:` URL when the\nconsumer must not widen its content security policy.\n",
-                  "required": [
-                    "url"
-                  ],
-                  "properties": {
-                    "url": {
-                      "type": "string",
-                      "maxLength": 2097152,
-                      "description": "The image location, an http or https URL or a `data:` URL.",
-                      "x-order": 1
-                    },
-                    "width": {
-                      "type": "integer",
-                      "nullable": true,
-                      "minimum": 0,
-                      "description": "Probed width in pixels. `null` when the image could not be probed.",
-                      "x-order": 2
-                    },
-                    "height": {
-                      "type": "integer",
-                      "nullable": true,
-                      "minimum": 0,
-                      "description": "Probed height in pixels. `null` when the image could not be probed.",
-                      "x-order": 3
-                    },
-                    "contentType": {
-                      "type": "string",
-                      "nullable": true,
-                      "maxLength": 255,
-                      "description": "Probed media type, for example `image/png`.",
-                      "x-order": 4
-                    },
-                    "bytes": {
-                      "type": "integer",
-                      "nullable": true,
-                      "minimum": 0,
-                      "description": "Size of the image in bytes.",
-                      "x-order": 5
-                    },
-                    "alt": {
-                      "type": "string",
-                      "nullable": true,
-                      "maxLength": 2048,
-                      "description": "Alternative text the page gives for the image.",
-                      "x-order": 6
+                  "nullable": true,
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "description": "The image of a link preview. Width, height, type and byte size are\nthe probed values of the image itself, not the sizes the page\ndeclares. An image is carried inline as a `data:` URL when the\nconsumer must not widen its content security policy.\n",
+                      "required": [
+                        "url"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "maxLength": 2097152,
+                          "description": "The image location, an http or https URL or a `data:` URL.",
+                          "x-order": 1
+                        },
+                        "width": {
+                          "type": "integer",
+                          "nullable": true,
+                          "minimum": 0,
+                          "description": "Probed width in pixels. `null` when the image could not be probed.",
+                          "x-order": 2
+                        },
+                        "height": {
+                          "type": "integer",
+                          "nullable": true,
+                          "minimum": 0,
+                          "description": "Probed height in pixels. `null` when the image could not be probed.",
+                          "x-order": 3
+                        },
+                        "contentType": {
+                          "type": "string",
+                          "nullable": true,
+                          "maxLength": 255,
+                          "description": "Probed media type, for example `image/png`.",
+                          "x-order": 4
+                        },
+                        "bytes": {
+                          "type": "integer",
+                          "nullable": true,
+                          "minimum": 0,
+                          "description": "Size of the image in bytes.",
+                          "x-order": 5
+                        },
+                        "alt": {
+                          "type": "string",
+                          "nullable": true,
+                          "maxLength": 2048,
+                          "description": "Alternative text the page gives for the image.",
+                          "x-order": 6
+                        }
+                      }
                     }
-                  }
+                  ],
+                  "description": "The image this platform shows on the card. Absent or `null` when it shows none.",
+                  "x-order": 5
                 },
                 "domain": {
                   "type": "string",
@@ -9868,56 +9892,62 @@ const ContentItemSchema: Record<string, unknown> = {
                     "x-order": 4
                   },
                   "image": {
-                    "x-order": 5,
-                    "type": "object",
-                    "additionalProperties": false,
-                    "description": "The image of a link preview. Width, height, type and byte size are\nthe probed values of the image itself, not the sizes the page\ndeclares. An image is carried inline as a `data:` URL when the\nconsumer must not widen its content security policy.\n",
-                    "required": [
-                      "url"
-                    ],
-                    "properties": {
-                      "url": {
-                        "type": "string",
-                        "maxLength": 2097152,
-                        "description": "The image location, an http or https URL or a `data:` URL.",
-                        "x-order": 1
-                      },
-                      "width": {
-                        "type": "integer",
-                        "nullable": true,
-                        "minimum": 0,
-                        "description": "Probed width in pixels. `null` when the image could not be probed.",
-                        "x-order": 2
-                      },
-                      "height": {
-                        "type": "integer",
-                        "nullable": true,
-                        "minimum": 0,
-                        "description": "Probed height in pixels. `null` when the image could not be probed.",
-                        "x-order": 3
-                      },
-                      "contentType": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 255,
-                        "description": "Probed media type, for example `image/png`.",
-                        "x-order": 4
-                      },
-                      "bytes": {
-                        "type": "integer",
-                        "nullable": true,
-                        "minimum": 0,
-                        "description": "Size of the image in bytes.",
-                        "x-order": 5
-                      },
-                      "alt": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 2048,
-                        "description": "Alternative text the page gives for the image.",
-                        "x-order": 6
+                    "nullable": true,
+                    "allOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "The image of a link preview. Width, height, type and byte size are\nthe probed values of the image itself, not the sizes the page\ndeclares. An image is carried inline as a `data:` URL when the\nconsumer must not widen its content security policy.\n",
+                        "required": [
+                          "url"
+                        ],
+                        "properties": {
+                          "url": {
+                            "type": "string",
+                            "maxLength": 2097152,
+                            "description": "The image location, an http or https URL or a `data:` URL.",
+                            "x-order": 1
+                          },
+                          "width": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 0,
+                            "description": "Probed width in pixels. `null` when the image could not be probed.",
+                            "x-order": 2
+                          },
+                          "height": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 0,
+                            "description": "Probed height in pixels. `null` when the image could not be probed.",
+                            "x-order": 3
+                          },
+                          "contentType": {
+                            "type": "string",
+                            "nullable": true,
+                            "maxLength": 255,
+                            "description": "Probed media type, for example `image/png`.",
+                            "x-order": 4
+                          },
+                          "bytes": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 0,
+                            "description": "Size of the image in bytes.",
+                            "x-order": 5
+                          },
+                          "alt": {
+                            "type": "string",
+                            "nullable": true,
+                            "maxLength": 2048,
+                            "description": "Alternative text the page gives for the image.",
+                            "x-order": 6
+                          }
+                        }
                       }
-                    }
+                    ],
+                    "description": "The image this platform shows on the card. Absent or `null` when it shows none.",
+                    "x-order": 5
                   },
                   "domain": {
                     "type": "string",
@@ -10237,56 +10267,62 @@ const ContentItemSchema: Record<string, unknown> = {
                         "x-order": 4
                       },
                       "image": {
-                        "x-order": 5,
-                        "type": "object",
-                        "additionalProperties": false,
-                        "description": "The image of a link preview. Width, height, type and byte size are\nthe probed values of the image itself, not the sizes the page\ndeclares. An image is carried inline as a `data:` URL when the\nconsumer must not widen its content security policy.\n",
-                        "required": [
-                          "url"
-                        ],
-                        "properties": {
-                          "url": {
-                            "type": "string",
-                            "maxLength": 2097152,
-                            "description": "The image location, an http or https URL or a `data:` URL.",
-                            "x-order": 1
-                          },
-                          "width": {
-                            "type": "integer",
-                            "nullable": true,
-                            "minimum": 0,
-                            "description": "Probed width in pixels. `null` when the image could not be probed.",
-                            "x-order": 2
-                          },
-                          "height": {
-                            "type": "integer",
-                            "nullable": true,
-                            "minimum": 0,
-                            "description": "Probed height in pixels. `null` when the image could not be probed.",
-                            "x-order": 3
-                          },
-                          "contentType": {
-                            "type": "string",
-                            "nullable": true,
-                            "maxLength": 255,
-                            "description": "Probed media type, for example `image/png`.",
-                            "x-order": 4
-                          },
-                          "bytes": {
-                            "type": "integer",
-                            "nullable": true,
-                            "minimum": 0,
-                            "description": "Size of the image in bytes.",
-                            "x-order": 5
-                          },
-                          "alt": {
-                            "type": "string",
-                            "nullable": true,
-                            "maxLength": 2048,
-                            "description": "Alternative text the page gives for the image.",
-                            "x-order": 6
+                        "nullable": true,
+                        "allOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "description": "The image of a link preview. Width, height, type and byte size are\nthe probed values of the image itself, not the sizes the page\ndeclares. An image is carried inline as a `data:` URL when the\nconsumer must not widen its content security policy.\n",
+                            "required": [
+                              "url"
+                            ],
+                            "properties": {
+                              "url": {
+                                "type": "string",
+                                "maxLength": 2097152,
+                                "description": "The image location, an http or https URL or a `data:` URL.",
+                                "x-order": 1
+                              },
+                              "width": {
+                                "type": "integer",
+                                "nullable": true,
+                                "minimum": 0,
+                                "description": "Probed width in pixels. `null` when the image could not be probed.",
+                                "x-order": 2
+                              },
+                              "height": {
+                                "type": "integer",
+                                "nullable": true,
+                                "minimum": 0,
+                                "description": "Probed height in pixels. `null` when the image could not be probed.",
+                                "x-order": 3
+                              },
+                              "contentType": {
+                                "type": "string",
+                                "nullable": true,
+                                "maxLength": 255,
+                                "description": "Probed media type, for example `image/png`.",
+                                "x-order": 4
+                              },
+                              "bytes": {
+                                "type": "integer",
+                                "nullable": true,
+                                "minimum": 0,
+                                "description": "Size of the image in bytes.",
+                                "x-order": 5
+                              },
+                              "alt": {
+                                "type": "string",
+                                "nullable": true,
+                                "maxLength": 2048,
+                                "description": "Alternative text the page gives for the image.",
+                                "x-order": 6
+                              }
+                            }
                           }
-                        }
+                        ],
+                        "description": "The image this platform shows on the card. Absent or `null` when it shows none.",
+                        "x-order": 5
                       },
                       "domain": {
                         "type": "string",
@@ -10633,56 +10669,62 @@ const ContentItemSchema: Record<string, unknown> = {
                               "x-order": 4
                             },
                             "image": {
-                              "x-order": 5,
-                              "type": "object",
-                              "additionalProperties": false,
-                              "description": "The image of a link preview. Width, height, type and byte size are\nthe probed values of the image itself, not the sizes the page\ndeclares. An image is carried inline as a `data:` URL when the\nconsumer must not widen its content security policy.\n",
-                              "required": [
-                                "url"
-                              ],
-                              "properties": {
-                                "url": {
-                                  "type": "string",
-                                  "maxLength": 2097152,
-                                  "description": "The image location, an http or https URL or a `data:` URL.",
-                                  "x-order": 1
-                                },
-                                "width": {
-                                  "type": "integer",
-                                  "nullable": true,
-                                  "minimum": 0,
-                                  "description": "Probed width in pixels. `null` when the image could not be probed.",
-                                  "x-order": 2
-                                },
-                                "height": {
-                                  "type": "integer",
-                                  "nullable": true,
-                                  "minimum": 0,
-                                  "description": "Probed height in pixels. `null` when the image could not be probed.",
-                                  "x-order": 3
-                                },
-                                "contentType": {
-                                  "type": "string",
-                                  "nullable": true,
-                                  "maxLength": 255,
-                                  "description": "Probed media type, for example `image/png`.",
-                                  "x-order": 4
-                                },
-                                "bytes": {
-                                  "type": "integer",
-                                  "nullable": true,
-                                  "minimum": 0,
-                                  "description": "Size of the image in bytes.",
-                                  "x-order": 5
-                                },
-                                "alt": {
-                                  "type": "string",
-                                  "nullable": true,
-                                  "maxLength": 2048,
-                                  "description": "Alternative text the page gives for the image.",
-                                  "x-order": 6
+                              "nullable": true,
+                              "allOf": [
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "description": "The image of a link preview. Width, height, type and byte size are\nthe probed values of the image itself, not the sizes the page\ndeclares. An image is carried inline as a `data:` URL when the\nconsumer must not widen its content security policy.\n",
+                                  "required": [
+                                    "url"
+                                  ],
+                                  "properties": {
+                                    "url": {
+                                      "type": "string",
+                                      "maxLength": 2097152,
+                                      "description": "The image location, an http or https URL or a `data:` URL.",
+                                      "x-order": 1
+                                    },
+                                    "width": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 0,
+                                      "description": "Probed width in pixels. `null` when the image could not be probed.",
+                                      "x-order": 2
+                                    },
+                                    "height": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 0,
+                                      "description": "Probed height in pixels. `null` when the image could not be probed.",
+                                      "x-order": 3
+                                    },
+                                    "contentType": {
+                                      "type": "string",
+                                      "nullable": true,
+                                      "maxLength": 255,
+                                      "description": "Probed media type, for example `image/png`.",
+                                      "x-order": 4
+                                    },
+                                    "bytes": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 0,
+                                      "description": "Size of the image in bytes.",
+                                      "x-order": 5
+                                    },
+                                    "alt": {
+                                      "type": "string",
+                                      "nullable": true,
+                                      "maxLength": 2048,
+                                      "description": "Alternative text the page gives for the image.",
+                                      "x-order": 6
+                                    }
+                                  }
                                 }
-                              }
+                              ],
+                              "description": "The image this platform shows on the card. Absent or `null` when it shows none.",
+                              "x-order": 5
                             },
                             "domain": {
                               "type": "string",

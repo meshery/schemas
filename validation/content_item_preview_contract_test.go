@@ -38,6 +38,23 @@ func TestContentItemPreviewComponentsDeclared(t *testing.T) {
 			}
 		}
 	}
+	for _, name := range []string{
+		"ContentItemPreview",
+		"ContentItemPreviewResponse",
+		"ContentItemPreviewSegment",
+		"ContentItemPreviewMedia",
+		"ContentItemPreviewLinkCard",
+		"ContentItemPreviewTarget",
+		"ContentItemLinkPreview",
+		"ContentItemLinkImage",
+		"ContentItemPreviewIssue",
+		"ContentItemResolvedCard",
+	} {
+		schema := schemaOf(t, doc, name)
+		if schema.AdditionalProperties.Has == nil || *schema.AdditionalProperties.Has {
+			t.Errorf("%s must be a closed object (additionalProperties: false)", name)
+		}
+	}
 }
 
 func TestContentItemPreviewExamples(t *testing.T) {
@@ -71,6 +88,11 @@ func TestContentItemPreviewExamples(t *testing.T) {
 	if err := link.VisitJSON(decodeExample(t, validLink), opts...); err != nil {
 		t.Errorf("valid ContentItemLinkPreview refused: %v", err)
 	}
+	nullRefs := `{"url":"https://example.com/post","cardType":null,"image":null,"cards":[{"platform":"x","cardType":"none","image":null}]}`
+	if err := link.VisitJSON(decodeExample(t, nullRefs), opts...); err != nil {
+		t.Errorf("ContentItemLinkPreview refused null optional refs: %v", err)
+	}
+
 	for name, broken := range map[string]string{
 		"missing url":        `{"title":"A post"}`,
 		"unknown card type":  `{"url":"https://example.com/post","cardType":"banner"}`,
