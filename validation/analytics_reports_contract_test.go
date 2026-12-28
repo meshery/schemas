@@ -384,6 +384,7 @@ func TestReportScheduleListColumnsAreSQLTypedAndRevisionsAreNotAColumn(t *testin
 // Sending figures outside the organization needs keys of their own, not the
 // read key the analytics:read scope grants.
 func TestReportWritesNeedTheirOwnKeys(t *testing.T) {
+	createOp := map[string]string{"report_schedule": "createReportSchedule", "snapshot_share": "createSnapshotShare"}
 	raw, err := os.ReadFile(filepath.Join(repoRootDir(t), "build", "permissions.csv"))
 	if err != nil {
 		t.Fatal(err)
@@ -427,6 +428,23 @@ func TestReportWritesNeedTheirOwnKeys(t *testing.T) {
 		}
 		if !found {
 			t.Errorf("the permissions sheet has no key %q", key)
+		}
+	}
+	for construct, key := range map[string]string{"report_schedule": "Manage report schedules", "snapshot_share": "Share analytics snapshots"} {
+		spec := reportsSpec(t, construct)
+		for path, item := range spec.Paths.Map() {
+			for method, op := range item.Operations() {
+				if method == "GET" {
+					continue
+				}
+				if op.Security != nil && len(*op.Security) == 0 {
+					continue
+				}
+				text := strings.Join(strings.Fields(op.Description), " ")
+				if !strings.Contains(text, key) && !strings.Contains(text, "Authorization as `"+createOp[construct]+"`") {
+					t.Errorf("%s %s must name %q as its authorization", method, path, key)
+				}
+			}
 		}
 	}
 }
