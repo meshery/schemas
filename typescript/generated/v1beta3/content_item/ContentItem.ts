@@ -1452,8 +1452,26 @@ export interface components {
             text: string;
         };
         /**
+         * @description One file a Rendition attaches. A file from `mediaAssetIds` is named
+         *     by `assetId`; a file from `image_url`, `video_url` or `gdrive_link`
+         *     is given by `url`.
+         */
+        ContentItemPreviewMediaItem: {
+            /**
+             * @description Whether this file is an image or a video.
+             * @enum {string}
+             */
+            kind: "image" | "video";
+            /** @description ID of the media asset, when the file comes from `mediaAssetIds`. */
+            assetId?: string | null;
+            /** @description The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`. */
+            url?: string | null;
+        };
+        /**
          * @description The media a Rendition carries for its destination, taken from the
-         *     item's `image_url`, `video_url` or `gdrive_link`.
+         *     item's `mediaAssetIds`, `image_url`, `video_url` or `gdrive_link`.
+         *     `items` lists every file in posting order; `kind` and `url` describe
+         *     the first one.
          */
         ContentItemPreviewMedia: {
             /**
@@ -1461,8 +1479,20 @@ export interface components {
              * @enum {string}
              */
             kind: "none" | "image" | "video";
-            /** @description The media link the posting module will attach. Absent or `null` when `kind` is `none`. */
+            /** @description The media link the posting module will attach. Absent or `null` when `kind` is `none` or the first file is a media asset. */
             url?: string | null;
+            /** @description The files the destination attaches, in posting order. Absent or empty when `kind` is `none`. */
+            items?: {
+                /**
+                 * @description Whether this file is an image or a video.
+                 * @enum {string}
+                 */
+                kind: "image" | "video";
+                /** @description ID of the media asset, when the file comes from `mediaAssetIds`. */
+                assetId?: string | null;
+                /** @description The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`. */
+                url?: string | null;
+            }[];
         };
         /**
          * @description The layout of a link card: `summary` (small thumbnail),
@@ -1810,13 +1840,27 @@ export interface components {
             }[];
             /** @description The title as it will be posted, after the posting module's title split. Used where the platform takes a title. */
             title?: string | null;
-            /** @description Character offset in the first segment where the platform folds the text (for example behind "see more"). `null` when this text is not folded. */
+            /**
+             * @description Offset in the first segment where the platform folds the text (for
+             *     example behind "see more"), counted in Unicode code points (scalar
+             *     values, as Rust `chars`), so it falls on a code point boundary. A
+             *     JavaScript consumer counts with `Array.from(text)`, not with the
+             *     UTF-16 code units of `slice` or `length`. `null` when this text is
+             *     not folded.
+             */
             foldOffset?: number | null;
-            /** @description The text limit the posting module applies to this destination. */
+            /**
+             * @description The text limit the posting module applies to this destination,
+             *     counted in Unicode code points (scalar values, as Rust `chars`). A
+             *     JavaScript consumer counts with `Array.from(text).length`, not with
+             *     the UTF-16 code units of `length`.
+             */
             textLimit?: number | null;
             /**
              * @description The media a Rendition carries for its destination, taken from the
-             *     item's `image_url`, `video_url` or `gdrive_link`.
+             *     item's `mediaAssetIds`, `image_url`, `video_url` or `gdrive_link`.
+             *     `items` lists every file in posting order; `kind` and `url` describe
+             *     the first one.
              */
             media: {
                 /**
@@ -1824,8 +1868,20 @@ export interface components {
                  * @enum {string}
                  */
                 kind: "none" | "image" | "video";
-                /** @description The media link the posting module will attach. Absent or `null` when `kind` is `none`. */
+                /** @description The media link the posting module will attach. Absent or `null` when `kind` is `none` or the first file is a media asset. */
                 url?: string | null;
+                /** @description The files the destination attaches, in posting order. Absent or empty when `kind` is `none`. */
+                items?: {
+                    /**
+                     * @description Whether this file is an image or a video.
+                     * @enum {string}
+                     */
+                    kind: "image" | "video";
+                    /** @description ID of the media asset, when the file comes from `mediaAssetIds`. */
+                    assetId?: string | null;
+                    /** @description The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`. */
+                    url?: string | null;
+                }[];
             };
             /**
              * @description Whether a destination shows a link card, and the fields that card
@@ -1947,13 +2003,27 @@ export interface components {
                 }[];
                 /** @description The title as it will be posted, after the posting module's title split. Used where the platform takes a title. */
                 title?: string | null;
-                /** @description Character offset in the first segment where the platform folds the text (for example behind "see more"). `null` when this text is not folded. */
+                /**
+                 * @description Offset in the first segment where the platform folds the text (for
+                 *     example behind "see more"), counted in Unicode code points (scalar
+                 *     values, as Rust `chars`), so it falls on a code point boundary. A
+                 *     JavaScript consumer counts with `Array.from(text)`, not with the
+                 *     UTF-16 code units of `slice` or `length`. `null` when this text is
+                 *     not folded.
+                 */
                 foldOffset?: number | null;
-                /** @description The text limit the posting module applies to this destination. */
+                /**
+                 * @description The text limit the posting module applies to this destination,
+                 *     counted in Unicode code points (scalar values, as Rust `chars`). A
+                 *     JavaScript consumer counts with `Array.from(text).length`, not with
+                 *     the UTF-16 code units of `length`.
+                 */
                 textLimit?: number | null;
                 /**
                  * @description The media a Rendition carries for its destination, taken from the
-                 *     item's `image_url`, `video_url` or `gdrive_link`.
+                 *     item's `mediaAssetIds`, `image_url`, `video_url` or `gdrive_link`.
+                 *     `items` lists every file in posting order; `kind` and `url` describe
+                 *     the first one.
                  */
                 media: {
                     /**
@@ -1961,8 +2031,20 @@ export interface components {
                      * @enum {string}
                      */
                     kind: "none" | "image" | "video";
-                    /** @description The media link the posting module will attach. Absent or `null` when `kind` is `none`. */
+                    /** @description The media link the posting module will attach. Absent or `null` when `kind` is `none` or the first file is a media asset. */
                     url?: string | null;
+                    /** @description The files the destination attaches, in posting order. Absent or empty when `kind` is `none`. */
+                    items?: {
+                        /**
+                         * @description Whether this file is an image or a video.
+                         * @enum {string}
+                         */
+                        kind: "image" | "video";
+                        /** @description ID of the media asset, when the file comes from `mediaAssetIds`. */
+                        assetId?: string | null;
+                        /** @description The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`. */
+                        url?: string | null;
+                    }[];
                 };
                 /**
                  * @description Whether a destination shows a link card, and the fields that card

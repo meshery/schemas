@@ -9039,10 +9039,56 @@ const ContentItemSchema: Record<string, unknown> = {
           }
         }
       },
+      "ContentItemPreviewMediaItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One file a Rendition attaches. A file from `mediaAssetIds` is named\nby `assetId`; a file from `image_url`, `video_url` or `gdrive_link`\nis given by `url`.\n",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "Whether this file is an image or a video.",
+            "enum": [
+              "image",
+              "video"
+            ],
+            "x-enum-varnames": [
+              "ContentItemPreviewMediaItemKindImage",
+              "ContentItemPreviewMediaItemKindVideo"
+            ],
+            "x-order": 1
+          },
+          "assetId": {
+            "nullable": true,
+            "allOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                "x-go-type": "uuid.UUID",
+                "x-go-type-import": {
+                  "path": "github.com/gofrs/uuid"
+                }
+              }
+            ],
+            "description": "ID of the media asset, when the file comes from `mediaAssetIds`.",
+            "x-order": 2
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2048,
+            "description": "The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`.",
+            "x-order": 3
+          }
+        }
+      },
       "ContentItemPreviewMedia": {
         "type": "object",
         "additionalProperties": false,
-        "description": "The media a Rendition carries for its destination, taken from the\nitem's `image_url`, `video_url` or `gdrive_link`.\n",
+        "description": "The media a Rendition carries for its destination, taken from the\nitem's `mediaAssetIds`, `image_url`, `video_url` or `gdrive_link`.\n`items` lists every file in posting order; `kind` and `url` describe\nthe first one.\n",
         "required": [
           "kind"
         ],
@@ -9066,8 +9112,60 @@ const ContentItemSchema: Record<string, unknown> = {
             "type": "string",
             "nullable": true,
             "maxLength": 2048,
-            "description": "The media link the posting module will attach. Absent or `null` when `kind` is `none`.",
+            "description": "The media link the posting module will attach. Absent or `null` when `kind` is `none` or the first file is a media asset.",
             "x-order": 2
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "The files the destination attaches, in posting order. Absent or empty when `kind` is `none`.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "One file a Rendition attaches. A file from `mediaAssetIds` is named\nby `assetId`; a file from `image_url`, `video_url` or `gdrive_link`\nis given by `url`.\n",
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "description": "Whether this file is an image or a video.",
+                  "enum": [
+                    "image",
+                    "video"
+                  ],
+                  "x-enum-varnames": [
+                    "ContentItemPreviewMediaItemKindImage",
+                    "ContentItemPreviewMediaItemKindVideo"
+                  ],
+                  "x-order": 1
+                },
+                "assetId": {
+                  "nullable": true,
+                  "allOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      }
+                    }
+                  ],
+                  "description": "ID of the media asset, when the file comes from `mediaAssetIds`.",
+                  "x-order": 2
+                },
+                "url": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 2048,
+                  "description": "The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`.",
+                  "x-order": 3
+                }
+              }
+            },
+            "x-order": 3
           }
         }
       },
@@ -10126,21 +10224,21 @@ const ContentItemSchema: Record<string, unknown> = {
             "type": "integer",
             "nullable": true,
             "minimum": 0,
-            "description": "Character offset in the first segment where the platform folds the text (for example behind \"see more\"). `null` when this text is not folded.",
+            "description": "Offset in the first segment where the platform folds the text (for\nexample behind \"see more\"), counted in Unicode code points (scalar\nvalues, as Rust `chars`), so it falls on a code point boundary. A\nJavaScript consumer counts with `Array.from(text)`, not with the\nUTF-16 code units of `slice` or `length`. `null` when this text is\nnot folded.\n",
             "x-order": 7
           },
           "textLimit": {
             "type": "integer",
             "nullable": true,
             "minimum": 0,
-            "description": "The text limit the posting module applies to this destination.",
+            "description": "The text limit the posting module applies to this destination,\ncounted in Unicode code points (scalar values, as Rust `chars`). A\nJavaScript consumer counts with `Array.from(text).length`, not with\nthe UTF-16 code units of `length`.\n",
             "x-order": 8
           },
           "media": {
             "x-order": 9,
             "type": "object",
             "additionalProperties": false,
-            "description": "The media a Rendition carries for its destination, taken from the\nitem's `image_url`, `video_url` or `gdrive_link`.\n",
+            "description": "The media a Rendition carries for its destination, taken from the\nitem's `mediaAssetIds`, `image_url`, `video_url` or `gdrive_link`.\n`items` lists every file in posting order; `kind` and `url` describe\nthe first one.\n",
             "required": [
               "kind"
             ],
@@ -10164,8 +10262,60 @@ const ContentItemSchema: Record<string, unknown> = {
                 "type": "string",
                 "nullable": true,
                 "maxLength": 2048,
-                "description": "The media link the posting module will attach. Absent or `null` when `kind` is `none`.",
+                "description": "The media link the posting module will attach. Absent or `null` when `kind` is `none` or the first file is a media asset.",
                 "x-order": 2
+              },
+              "items": {
+                "type": "array",
+                "maxItems": 20,
+                "description": "The files the destination attaches, in posting order. Absent or empty when `kind` is `none`.",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "One file a Rendition attaches. A file from `mediaAssetIds` is named\nby `assetId`; a file from `image_url`, `video_url` or `gdrive_link`\nis given by `url`.\n",
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "description": "Whether this file is an image or a video.",
+                      "enum": [
+                        "image",
+                        "video"
+                      ],
+                      "x-enum-varnames": [
+                        "ContentItemPreviewMediaItemKindImage",
+                        "ContentItemPreviewMediaItemKindVideo"
+                      ],
+                      "x-order": 1
+                    },
+                    "assetId": {
+                      "nullable": true,
+                      "allOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          }
+                        }
+                      ],
+                      "description": "ID of the media asset, when the file comes from `mediaAssetIds`.",
+                      "x-order": 2
+                    },
+                    "url": {
+                      "type": "string",
+                      "nullable": true,
+                      "maxLength": 2048,
+                      "description": "The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`.",
+                      "x-order": 3
+                    }
+                  }
+                },
+                "x-order": 3
               }
             }
           },
@@ -10528,21 +10678,21 @@ const ContentItemSchema: Record<string, unknown> = {
                   "type": "integer",
                   "nullable": true,
                   "minimum": 0,
-                  "description": "Character offset in the first segment where the platform folds the text (for example behind \"see more\"). `null` when this text is not folded.",
+                  "description": "Offset in the first segment where the platform folds the text (for\nexample behind \"see more\"), counted in Unicode code points (scalar\nvalues, as Rust `chars`), so it falls on a code point boundary. A\nJavaScript consumer counts with `Array.from(text)`, not with the\nUTF-16 code units of `slice` or `length`. `null` when this text is\nnot folded.\n",
                   "x-order": 7
                 },
                 "textLimit": {
                   "type": "integer",
                   "nullable": true,
                   "minimum": 0,
-                  "description": "The text limit the posting module applies to this destination.",
+                  "description": "The text limit the posting module applies to this destination,\ncounted in Unicode code points (scalar values, as Rust `chars`). A\nJavaScript consumer counts with `Array.from(text).length`, not with\nthe UTF-16 code units of `length`.\n",
                   "x-order": 8
                 },
                 "media": {
                   "x-order": 9,
                   "type": "object",
                   "additionalProperties": false,
-                  "description": "The media a Rendition carries for its destination, taken from the\nitem's `image_url`, `video_url` or `gdrive_link`.\n",
+                  "description": "The media a Rendition carries for its destination, taken from the\nitem's `mediaAssetIds`, `image_url`, `video_url` or `gdrive_link`.\n`items` lists every file in posting order; `kind` and `url` describe\nthe first one.\n",
                   "required": [
                     "kind"
                   ],
@@ -10566,8 +10716,60 @@ const ContentItemSchema: Record<string, unknown> = {
                       "type": "string",
                       "nullable": true,
                       "maxLength": 2048,
-                      "description": "The media link the posting module will attach. Absent or `null` when `kind` is `none`.",
+                      "description": "The media link the posting module will attach. Absent or `null` when `kind` is `none` or the first file is a media asset.",
                       "x-order": 2
+                    },
+                    "items": {
+                      "type": "array",
+                      "maxItems": 20,
+                      "description": "The files the destination attaches, in posting order. Absent or empty when `kind` is `none`.",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "One file a Rendition attaches. A file from `mediaAssetIds` is named\nby `assetId`; a file from `image_url`, `video_url` or `gdrive_link`\nis given by `url`.\n",
+                        "required": [
+                          "kind"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "description": "Whether this file is an image or a video.",
+                            "enum": [
+                              "image",
+                              "video"
+                            ],
+                            "x-enum-varnames": [
+                              "ContentItemPreviewMediaItemKindImage",
+                              "ContentItemPreviewMediaItemKindVideo"
+                            ],
+                            "x-order": 1
+                          },
+                          "assetId": {
+                            "nullable": true,
+                            "allOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                                "x-go-type": "uuid.UUID",
+                                "x-go-type-import": {
+                                  "path": "github.com/gofrs/uuid"
+                                }
+                              }
+                            ],
+                            "description": "ID of the media asset, when the file comes from `mediaAssetIds`.",
+                            "x-order": 2
+                          },
+                          "url": {
+                            "type": "string",
+                            "nullable": true,
+                            "maxLength": 2048,
+                            "description": "The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`.",
+                            "x-order": 3
+                          }
+                        }
+                      },
+                      "x-order": 3
                     }
                   }
                 },

@@ -23,6 +23,7 @@ func TestContentItemPreviewComponentsDeclared(t *testing.T) {
 		"ContentItemPreviewSurface",
 		"ContentItemPreviewSegment",
 		"ContentItemPreviewMedia",
+		"ContentItemPreviewMediaItem",
 		"ContentItemPreviewLinkCard",
 		"ContentItemPreviewTarget",
 		"ContentItemLinkPreview",
@@ -81,6 +82,7 @@ func TestContentItemPreviewComponentsDeclared(t *testing.T) {
 		"ContentItemPreviewResponse",
 		"ContentItemPreviewSegment",
 		"ContentItemPreviewMedia",
+		"ContentItemPreviewMediaItem",
 		"ContentItemPreviewLinkCard",
 		"ContentItemPreviewTarget",
 		"ContentItemLinkPreview",
@@ -114,6 +116,11 @@ func TestContentItemPreviewExamples(t *testing.T) {
 		if err := preview.VisitJSON(decodeExample(t, broken), opts...); err == nil {
 			t.Errorf("ContentItemPreview accepted %s: %s", name, broken)
 		}
+	}
+
+	assetPreview := `{"platform":"x","surface":"post","segments":[],"media":{"kind":"image","url":null,"items":[{"kind":"image","assetId":"0f8fad5b-d9cb-469f-a165-70867728950e"},{"kind":"video","assetId":"7c9e6679-7425-40de-944b-e07fc1f90ae7","url":null}]},"linkCard":{"appears":false}}`
+	if err := preview.VisitJSON(decodeExample(t, assetPreview), opts...); err != nil {
+		t.Errorf("ContentItemPreview refused two media assets: %v", err)
 	}
 
 	response := schemaOf(t, doc, "ContentItemPreviewResponse")

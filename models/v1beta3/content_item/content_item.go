@@ -104,6 +104,12 @@ const (
 	ContentItemPreviewMediaKindVideo ContentItemPreviewMediaKind = "video"
 )
 
+// Defines values for ContentItemPreviewMediaItemKind.
+const (
+	ContentItemPreviewMediaItemKindImage ContentItemPreviewMediaItemKind = "image"
+	ContentItemPreviewMediaItemKindVideo ContentItemPreviewMediaItemKind = "video"
+)
+
 // Defines values for ContentItemPreviewSurface.
 const (
 	ContentItemPreviewSurfaceEngagement ContentItemPreviewSurface = "engagement"
@@ -695,14 +701,24 @@ type ContentItemPreview struct {
 	// Title The title as it will be posted, after the posting module's title split. Used where the platform takes a title.
 	Title *string `json:"title" yaml:"title"`
 
-	// FoldOffset Character offset in the first segment where the platform folds the text (for example behind "see more"). `null` when this text is not folded.
+	// FoldOffset Offset in the first segment where the platform folds the text (for
+	// example behind "see more"), counted in Unicode code points (scalar
+	// values, as Rust `chars`), so it falls on a code point boundary. A
+	// JavaScript consumer counts with `Array.from(text)`, not with the
+	// UTF-16 code units of `slice` or `length`. `null` when this text is
+	// not folded.
 	FoldOffset *int `json:"foldOffset" yaml:"foldOffset"`
 
-	// TextLimit The text limit the posting module applies to this destination.
+	// TextLimit The text limit the posting module applies to this destination,
+	// counted in Unicode code points (scalar values, as Rust `chars`). A
+	// JavaScript consumer counts with `Array.from(text).length`, not with
+	// the UTF-16 code units of `length`.
 	TextLimit *int `json:"textLimit" yaml:"textLimit"`
 
 	// Media The media a Rendition carries for its destination, taken from the
-	// item's `image_url`, `video_url` or `gdrive_link`.
+	// item's `mediaAssetIds`, `image_url`, `video_url` or `gdrive_link`.
+	// `items` lists every file in posting order; `kind` and `url` describe
+	// the first one.
 	Media ContentItemPreviewMedia `json:"media" yaml:"media"`
 
 	// LinkCard Whether a destination shows a link card, and the fields that card
@@ -759,17 +775,39 @@ type ContentItemPreviewLinkCard struct {
 }
 
 // ContentItemPreviewMedia The media a Rendition carries for its destination, taken from the
-// item's `image_url`, `video_url` or `gdrive_link`.
+// item's `mediaAssetIds`, `image_url`, `video_url` or `gdrive_link`.
+// `items` lists every file in posting order; `kind` and `url` describe
+// the first one.
 type ContentItemPreviewMedia struct {
 	// Kind Which media the destination attaches. `none` when it attaches none.
 	Kind ContentItemPreviewMediaKind `json:"kind" yaml:"kind"`
 
-	// Url The media link the posting module will attach. Absent or `null` when `kind` is `none`.
+	// Url The media link the posting module will attach. Absent or `null` when `kind` is `none` or the first file is a media asset.
 	Url *string `json:"url" yaml:"url"`
+
+	// Items The files the destination attaches, in posting order. Absent or empty when `kind` is `none`.
+	Items *[]ContentItemPreviewMediaItem `json:"items,omitempty" yaml:"items,omitempty"`
 }
 
 // ContentItemPreviewMediaKind Which media the destination attaches. `none` when it attaches none.
 type ContentItemPreviewMediaKind string
+
+// ContentItemPreviewMediaItem One file a Rendition attaches. A file from `mediaAssetIds` is named
+// by `assetId`; a file from `image_url`, `video_url` or `gdrive_link`
+// is given by `url`.
+type ContentItemPreviewMediaItem struct {
+	// Kind Whether this file is an image or a video.
+	Kind ContentItemPreviewMediaItemKind `json:"kind" yaml:"kind"`
+
+	// AssetId ID of the media asset, when the file comes from `mediaAssetIds`.
+	AssetId *core.Uuid `json:"assetId" yaml:"assetId"`
+
+	// Url The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`.
+	Url *string `json:"url" yaml:"url"`
+}
+
+// ContentItemPreviewMediaItemKind Whether this file is an image or a video.
+type ContentItemPreviewMediaItemKind string
 
 // ContentItemPreviewResponse The response of the engine's preview command: one Rendition
 // (`ContentItemPreview`) per destination of the unsaved content item.

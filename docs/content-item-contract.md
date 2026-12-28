@@ -651,6 +651,15 @@ endpoint here.
   (`additionalProperties: false`). An optional field may be absent or, where
   it is declared `nullable`, `null`.
   `ContentItemPreviewResponse` carries one Rendition per destination.
+- `media.items` (`ContentItemPreviewMediaItem`) lists up to 20 files in
+  posting order. Each has a `kind` (`image` or `video`), and an `assetId`
+  when it comes from `mediaAssetIds` or a `url` when it comes from
+  `image_url`, `video_url` or `gdrive_link`. `media.kind` and `media.url`
+  describe the first file; `media.kind` is `none` when there is none.
+- `foldOffset` and `textLimit` are counted in Unicode code points (scalar
+  values, as Rust `chars`), and an offset falls on a code point boundary. A
+  JavaScript consumer counts with `Array.from(text)`, not with the UTF-16
+  code units of `String.prototype.slice` or `length`.
 - `ContentItemLinkPreview` is the unfurl result of one link in the item: the
   URL, title, description, domain, site name, card type, probed image
   (`ContentItemLinkImage`), fallbacks used, issues
