@@ -2,7 +2,10 @@
 package relationship
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -78,13 +81,41 @@ func (r RelationshipDefinition) WriteRelationshipDefinition(relDirPath string, f
 	default:
 		return fmt.Errorf("unsupported output format %q: expected \"json\" or \"yaml\"", fileType)
 	}
-	relPath := filepath.Join(relDirPath, fmt.Sprintf("%s-%s.%s", r.Kind, utils.GetRandomAlphabetsOfDigit(3), fileType))
-	if fileType == "yaml" {
-		err := utils.WriteYamlToFile[RelationshipDefinition](relPath, r)
+	relPath, err := r.reserveFile(relDirPath, fileType)
+	if err != nil {
 		return err
 	}
-	err := utils.WriteJSONToFile[RelationshipDefinition](relPath, r)
+	if fileType == "yaml" {
+		err = utils.WriteYamlToFile[RelationshipDefinition](relPath, r)
+	} else {
+		err = utils.WriteJSONToFile[RelationshipDefinition](relPath, r)
+	}
+	if err != nil {
+		_ = os.Remove(relPath) // don't leave the reserved file behind
+	}
 	return err
+}
+
+// reserveFile creates an empty <kind>-<suffix>.<fileType> in dir under a name
+// no other file has, and returns its path. The suffix is random, so it can
+// repeat; it grows when the short names are crowded.
+func (r RelationshipDefinition) reserveFile(dir string, fileType string) (string, error) {
+	var path string
+	var err error
+	for length := 3; length <= 8; length++ {
+		for attempt := 0; attempt < 10; attempt++ {
+			path = filepath.Join(dir, fmt.Sprintf("%s-%s.%s", r.Kind, utils.GetRandomAlphabetsOfDigit(length), fileType))
+			var file *os.File
+			file, err = os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+			if err == nil {
+				return path, file.Close()
+			}
+			if !errors.Is(err, fs.ErrExist) {
+				return "", utils.ErrCreateFile(err, path)
+			}
+		}
+	}
+	return "", utils.ErrCreateFile(err, path)
 }
 
 func (r *RelationshipDefinition) GetDefaultEvaluationQuery() string {
