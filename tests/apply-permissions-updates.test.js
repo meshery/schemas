@@ -255,6 +255,27 @@ test("never makes the temporary copy readable by others", () => {
   );
 });
 
+test("fails on a named binary file that holds an old name", () => {
+  runTree(
+    ({ write }) => write("a.ts", "ViewDesign\0\n"),
+    viewToRead,
+    ({ dir, src, read }) => {
+      // Found by walking the folder, it is skipped; named directly, it is an error.
+      const file = path.join(src, "a.ts");
+      const result = spawnSync(
+        process.execPath,
+        [script, path.join(dir, "diff.json"), "--path", file],
+        { encoding: "utf-8" },
+      );
+      const log = result.stdout + result.stderr;
+      assert.notEqual(result.status, 0);
+      assert.match(log, /binary file/);
+      assert.doesNotMatch(log, /Updates applied/);
+      assert.equal(read("a.ts"), "ViewDesign\0\n");
+    },
+  );
+});
+
 test("a failed write keeps the original and is not reported as success", { skip: isRoot }, () => {
   runTree(
     ({ src, write }) => {

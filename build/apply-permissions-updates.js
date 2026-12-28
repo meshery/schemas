@@ -13,7 +13,8 @@
  *   names as literal text. `.git`, `node_modules`, symlinks and binary files
  *   found inside it are skipped. A file counts as binary if it holds a NUL byte.
  * - The `--path` you name is always followed, even if it is a symlink or one of
- *   those folders.
+ *   those folders. If it names a binary file that holds an old name, the file is
+ *   left unchanged and reported as a failure.
  * - A non-UTF-8 file without NUL bytes that contains an old name is reported
  *   and left untouched.
  * - TypeScript identifiers written with Unicode escapes are out of scope.
@@ -116,12 +117,14 @@ function writeAtomically(file, content) {
 /**
  * Apply every rename to one file in a single pass, so a chain such as
  * A -> B, B -> C does not rename A twice. Only whole identifiers match.
+ * @param {boolean} named - True if the operator passed this file as `--path`
  * @returns {boolean} True if the file changed (or would, on a dry run)
  */
-function applyToFile(file, renames, dry) {
+function applyToFile(file, renames, dry, named) {
   const bytes = fs.readFileSync(file);
   const oldNames = [...renames.keys()];
-  if (bytes.includes(0) || !oldNames.some((name) => bytes.includes(name))) return false;
+  const binary = bytes.includes(0);
+  if ((binary && !named) || !oldNames.some((name) => bytes.includes(name))) return false;
   if (!isUtf8(bytes)) throw new Error("not valid UTF-8");
 
   const names = oldNames.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
@@ -129,6 +132,7 @@ function applyToFile(file, renames, dry) {
   const before = bytes.toString("utf-8");
   const after = before.replace(pattern, (name) => renames.get(name));
   if (after === before) return false;
+  if (binary) throw new Error("binary file holds an old name; left unchanged");
   if (!dry) writeAtomically(file, after);
   logger.info(`${dry ? "Would update" : "Updated"} ${paths.relativePath(file)}`);
   return true;
@@ -150,7 +154,7 @@ function main() {
   };
   for (const file of listFiles(opts.dir, fail)) {
     try {
-      if (applyToFile(file, renames, opts.dry)) changedFiles++;
+      if (applyToFile(file, renames, opts.dry, file === opts.dir)) changedFiles++;
     } catch (err) {
       fail(file, err);
     }
