@@ -90,3 +90,78 @@ func TestConvertFromKeepsServiceIDAndAnnotation(t *testing.T) {
 		})
 	}
 }
+
+func TestConvertFromKeepsComponentIDsDistinct(t *testing.T) {
+	shared := uuid.Must(uuid.NewV4())
+	own := uuid.Must(uuid.NewV4())
+	traits := func(id string) map[string]interface{} {
+		return map[string]interface{}{"meshmap": map[string]interface{}{"id": id}}
+	}
+
+	cases := []struct {
+		name     string
+		services map[string]v1alpha2.Service
+		// want maps a service name to the component ID it must get; uuid.Nil
+		// stands for any new, non-nil ID.
+		want map[string]uuid.UUID
+	}{
+		{
+			name:     "nil traits id falls back to service id",
+			services: map[string]v1alpha2.Service{"a": {Id: &own, Traits: traits(uuid.Nil.String())}},
+			want:     map[string]uuid.UUID{"a": own},
+		},
+		{
+			name:     "nil traits id without service id",
+			services: map[string]v1alpha2.Service{"a": {Traits: traits(uuid.Nil.String())}},
+			want:     map[string]uuid.UUID{"a": uuid.Nil},
+		},
+		{
+			name:     "service id shared by two services",
+			services: map[string]v1alpha2.Service{"a": {Id: &shared}, "b": {Id: &shared}},
+			want:     map[string]uuid.UUID{"a": uuid.Nil, "b": uuid.Nil},
+		},
+		{
+			name: "service id claimed by another service's traits",
+			services: map[string]v1alpha2.Service{
+				"a": {Id: &shared},
+				"b": {Id: &own, Traits: traits(shared.String())},
+			},
+			want: map[string]uuid.UUID{"a": uuid.Nil, "b": shared},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			src := &v1alpha2.PatternFile{Services: map[string]*v1alpha2.Service{}}
+			for name, service := range tc.services {
+				service.Name, service.Type = name, "Comment"
+				src.Services[name] = &service
+			}
+
+			var dst PatternFile
+			if err := dst.ConvertFrom(src); err != nil {
+				t.Fatalf("ConvertFrom: %v", err)
+			}
+			if len(dst.Components) != len(tc.want) {
+				t.Fatalf("expected %d components, got %d", len(tc.want), len(dst.Components))
+			}
+			seen := map[string]bool{}
+			for _, cmp := range dst.Components {
+				got := cmp.ID.String()
+				want := tc.want[cmp.DisplayName]
+				switch {
+				case want != uuid.Nil:
+					if got != want.String() {
+						t.Errorf("%s: component id = %s, want %s", cmp.DisplayName, got, want)
+					}
+				case got == uuid.Nil.String() || got == shared.String() || got == own.String():
+					t.Errorf("%s: component id = %s, want a new one", cmp.DisplayName, got)
+				}
+				if seen[got] {
+					t.Errorf("component id %s is used twice", got)
+				}
+				seen[got] = true
+			}
+		})
+	}
+}

@@ -86,8 +86,9 @@ func (p *PatternFile) ConvertTo(pattern conversion.Hub) error {
 // ConvertFrom converts the v1alpha2 PatternFile wrapped by `pattern` into
 // the receiver (v1beta3). `pattern` is the source and the receiver is the
 // destination. It does not mutate the source.
-// A component takes its ID from traits.meshmap.id, then service.id, and is an
-// annotation if the service or its component metadata says so.
+// A component takes its ID from traits.meshmap.id, then from a service.id no
+// other service claims, and is an annotation if the service or its component
+// metadata says so.
 func (p *PatternFile) ConvertFrom(pattern conversion.Hub) error {
 	patternFile, err := utils.Cast[*v1alpha2.PatternFile](pattern)
 	if err != nil {
@@ -101,6 +102,7 @@ func (p *PatternFile) ConvertFrom(pattern conversion.Hub) error {
 
 	services := patternFile.Services
 
+	componentIDs := conversion.ServiceComponentIDs(services)
 	for _, service := range services {
 		if service == nil {
 			continue
@@ -129,7 +131,7 @@ func (p *PatternFile) ConvertFrom(pattern conversion.Hub) error {
 			return err
 		}
 
-		err = p.convertFromTraits(&cmp, service)
+		err = p.convertFromTraits(&cmp, service, componentIDs[service])
 		if err != nil {
 			return err
 		}
@@ -140,24 +142,16 @@ func (p *PatternFile) ConvertFrom(pattern conversion.Hub) error {
 	return nil
 }
 
-func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, service *v1alpha2.Service) error {
+func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, service *v1alpha2.Service, componentID uuid.UUID) error {
 	extensionsMetadata, err := castIfPresent[map[string]interface{}](service.Traits["meshmap"])
 	if err != nil {
 		return errors.Wrapf(err, "failed to extract meshmap traits for the design file")
 	}
 
-	// Handle node id: traits.meshmap.id, else service.id, else a new one.
-	compNodeUUID, _ := uuid.NewV4()
-	if service.Id != nil && *service.Id != uuid.Nil {
-		compNodeUUID = *service.Id
-	}
-
-	compNodeID, ok := extensionsMetadata["id"].(string)
-	if ok {
-		nodeID, err := uuid.FromString(compNodeID)
-		if err == nil {
-			compNodeUUID = nodeID
-		}
+	// componentID comes from conversion.ServiceComponentIDs.
+	compNodeUUID := componentID
+	if compNodeUUID == uuid.Nil {
+		compNodeUUID, _ = uuid.NewV4()
 	}
 
 	isNamespaced := false
