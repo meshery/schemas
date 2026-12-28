@@ -108,7 +108,11 @@ func (r RelationshipDefinition) reserveFile(dir string, fileType string) (string
 			var file *os.File
 			file, err = os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 			if err == nil {
-				return path, file.Close()
+				if err = file.Close(); err != nil {
+					_ = os.Remove(path)
+					return "", err
+				}
+				return path, nil
 			}
 			if !errors.Is(err, fs.ErrExist) {
 				return "", utils.ErrCreateFile(err, path)
