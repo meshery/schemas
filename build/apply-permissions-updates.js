@@ -10,7 +10,7 @@
  *
  * Notes:
  * - Uses `rg`, or `grep` if that is unavailable, to find the files to edit.
- * - Exits non-zero if a file cannot be updated.
+ * - Exits non-zero if file discovery or an update fails.
  */
 
 const fs = require("fs");
