@@ -411,6 +411,51 @@ paths:
         "502":
           $ref: "#/components/responses/MeshkitError502"
 
+  /api/pattern:
+    post:
+      x-internal: ["meshery"]
+      tags:
+        - designs
+      summary: Save a design
+      operationId: saveDesign
+      description: >-
+        Creates a design, or updates the one named by `id`. On an update the
+        fields left out of the body keep their stored values.
+        `expectedUpdatedAt`, when present, applies the update only if the
+        stored design's `updatedAt` equals it exactly; clients echo the
+        `updatedAt` they last read. A mismatch answers `412` and changes
+        nothing, so a client holding an older copy cannot overwrite a newer
+        save. Without it the save is unconditional. Meshery Server checks it
+        for designs kept by its built-in provider; a remote provider saves the
+        design on its side and does not receive it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DesignSavePayload"
+      responses:
+        "200":
+          description: >-
+            Design saved. The body is a JSON array with the saved design as its
+            only element.
+          content:
+            application/json:
+              schema:
+                type: array
+                description: The saved design, always a single element.
+                minItems: 1
+                items:
+                  $ref: "#/components/schemas/MesheryPattern"
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "412":
+          $ref: "#/components/responses/412"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+
   /api/pattern/import:
     post:
       x-internal: ["cloud", "meshery"]
@@ -1016,10 +1061,20 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/409"
     500:
       $ref: "../../v1beta2/core/api.yml#/components/responses/500"
+    412:
+      description: Precondition Failed - expectedUpdatedAt does not match the stored design, so nothing was changed
+      content:
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+    MeshkitError400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError400"
     MeshkitError401:
       $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
     MeshkitError403:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
+    MeshkitError500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError500"
     MeshkitError502:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError502"
 
@@ -1434,6 +1489,55 @@ components:
           description: Human-readable design name.
           minLength: 1
           maxLength: 255
+
+    DesignSavePayload:
+      type: object
+      description: >
+        Body for POST /api/pattern. Holds the fields a client may set on a
+        design, and the optional `expectedUpdatedAt` precondition.
+      properties:
+        id:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Id"
+          description: Existing design ID for updates; omit on create.
+          x-oapi-codegen-extra-tags:
+            json: "id,omitempty"
+        name:
+          type: string
+          description: Human-readable design name.
+          minLength: 1
+          maxLength: 255
+        designFile:
+          $ref: "#/components/schemas/PatternFile"
+          description: Design to store. Omit on an update to keep the stored one.
+        visibility:
+          type: string
+          description: >
+            Who may view the design - private, public (anyone with the link,
+            view-only) or published (listed in the catalog).
+          enum:
+            - private
+            - public
+            - published
+          x-enum-casing-exempt: true
+          maxLength: 32
+        catalogData:
+          $ref: "../../v1beta2/catalog/api.yml#/components/schemas/CatalogData"
+          description: Catalog metadata to attach to the design.
+          x-go-type: catalogv1alpha2.CatalogData
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1alpha2/catalog
+            name: catalogv1alpha2
+        expectedUpdatedAt:
+          type: string
+          format: date-time
+          description: >
+            Optional precondition. When present, the update applies only if the
+            stored design's updatedAt equals this instant exactly. Clients echo
+            the updatedAt they last read. Omit the property to skip this check.
+          x-go-type: core.NullTime
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
 
     MesheryPatternImportRequestBody:
       description: "Body for POST /api/pattern/import. Consumed by the server as application/json. Exactly one of two variants must be supplied: a File Import carrying base64-encoded bytes plus a file name, or a URL Import naming a remote location the server will fetch. Sending both variants at once, or neither, is rejected with 400."
