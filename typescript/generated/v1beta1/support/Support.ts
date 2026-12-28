@@ -212,6 +212,18 @@ export interface components {
              * @description When the person agreed to share it, RFC 3339.
              */
             consentTime?: string;
+            /**
+             * Case kind
+             * @description Distinguishes user-submitted support requests (`user`, the default when omitted) from automated platform-drift diagnostic cases (`platform-drift`).
+             * @default user
+             * @enum {string}
+             */
+            kind?: "user" | "platform-drift";
+            /**
+             * Drift fingerprint
+             * @description Lowercase hex SHA-256 fingerprint identifying a platform-drift incident for issue deduplication. Used when `kind` is `platform-drift`.
+             */
+            driftFingerprint?: string;
         };
         /** @description The 201 answer of createSupportCase, the case state plus the management token that creating the case issues. */
         SupportCaseCreated: {
@@ -1167,6 +1179,18 @@ export interface operations {
                      * @description When the person agreed to share it, RFC 3339.
                      */
                     consentTime?: string;
+                    /**
+                     * Case kind
+                     * @description Distinguishes user-submitted support requests (`user`, the default when omitted) from automated platform-drift diagnostic cases (`platform-drift`).
+                     * @default user
+                     * @enum {string}
+                     */
+                    kind?: "user" | "platform-drift";
+                    /**
+                     * Drift fingerprint
+                     * @description Lowercase hex SHA-256 fingerprint identifying a platform-drift incident for issue deduplication. Used when `kind` is `platform-drift`.
+                     */
+                    driftFingerprint?: string;
                 };
             };
         };

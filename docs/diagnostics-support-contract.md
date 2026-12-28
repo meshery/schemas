@@ -210,6 +210,13 @@ hand-written payload structs.
   which version it came from. Cloud decodes the body without rejecting
   unknown keys today, so a client that sends `appVersion` before Cloud reads
   it is not refused; Cloud adopting the field is a follow-up in that repo.
+- `kind` is optional, `user` (the default when omitted) or `platform-drift`.
+  `platform-drift` marks an automated platform-drift diagnostic case rather
+  than a person's request.
+- `driftFingerprint` is optional, 64 lowercase hex characters (a SHA-256). It
+  identifies a platform-drift incident so Cloud can deduplicate issues. The
+  schema does not tie it to `kind`: a `platform-drift` case without one, or a
+  `user` case with one, validates, and the server decides what to do with it.
 - The creation proof is the `X-Support-Creation-Proof` header (64 lowercase
   hex), never a body field, so body-capturing request logs never hold it. It
   is a random secret the client generates once per case and keeps, never a
