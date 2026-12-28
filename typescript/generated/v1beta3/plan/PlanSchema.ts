@@ -367,7 +367,8 @@ const PlanSchema: Record<string, unknown> = {
                     "profiles",
                     "devicesPerSeat",
                     "contentItemsPerDay",
-                    "mediaPendingPerMember"
+                    "mediaPendingPerMember",
+                    "voices"
                   ],
                   "properties": {
                     "organizationId": {
@@ -567,6 +568,42 @@ const PlanSchema: Record<string, unknown> = {
                         }
                       ],
                       "description": "The plan's `PendingMediaUploadsPerMember` quantity, and how many unfinished (`pending`) media uploads the calling member holds in the organization, whichever caller started them."
+                    },
+                    "voices": {
+                      "type": "object",
+                      "description": "The voices the plan includes and how many the organization uses. A voice is a v1beta3 profile. Profiles past the included count sit out, the ones added last first.",
+                      "additionalProperties": false,
+                      "required": [
+                        "included",
+                        "counted",
+                        "sittingOutProfileIds"
+                      ],
+                      "properties": {
+                        "included": {
+                          "type": "integer",
+                          "nullable": true,
+                          "minimum": 0,
+                          "description": "The plan's `BlowhornVoices` quantity; null when there is no cap, 0 when none is granted."
+                        },
+                        "counted": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "How many voices the organization has, one per v1beta3 profile."
+                        },
+                        "sittingOutProfileIds": {
+                          "type": "array",
+                          "description": "The ids of the profiles that sit out because they are past `included`. Empty when every voice fits.",
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            }
+                          }
+                        }
+                      }
                     }
                   }
                 }
@@ -1598,7 +1635,8 @@ const PlanSchema: Record<string, unknown> = {
           "profiles",
           "devicesPerSeat",
           "contentItemsPerDay",
-          "mediaPendingPerMember"
+          "mediaPendingPerMember",
+          "voices"
         ],
         "properties": {
           "organizationId": {
@@ -1798,6 +1836,78 @@ const PlanSchema: Record<string, unknown> = {
               }
             ],
             "description": "The plan's `PendingMediaUploadsPerMember` quantity, and how many unfinished (`pending`) media uploads the calling member holds in the organization, whichever caller started them."
+          },
+          "voices": {
+            "type": "object",
+            "description": "The voices the plan includes and how many the organization uses. A voice is a v1beta3 profile. Profiles past the included count sit out, the ones added last first.",
+            "additionalProperties": false,
+            "required": [
+              "included",
+              "counted",
+              "sittingOutProfileIds"
+            ],
+            "properties": {
+              "included": {
+                "type": "integer",
+                "nullable": true,
+                "minimum": 0,
+                "description": "The plan's `BlowhornVoices` quantity; null when there is no cap, 0 when none is granted."
+              },
+              "counted": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "How many voices the organization has, one per v1beta3 profile."
+              },
+              "sittingOutProfileIds": {
+                "type": "array",
+                "description": "The ids of the profiles that sit out because they are past `included`. Empty when every voice fits.",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "format": "uuid",
+                  "x-go-type": "uuid.UUID",
+                  "x-go-type-import": {
+                    "path": "github.com/gofrs/uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "EntitlementVoices": {
+        "type": "object",
+        "description": "The voices the plan includes and how many the organization uses. A voice is a v1beta3 profile. Profiles past the included count sit out, the ones added last first.",
+        "additionalProperties": false,
+        "required": [
+          "included",
+          "counted",
+          "sittingOutProfileIds"
+        ],
+        "properties": {
+          "included": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "description": "The plan's `BlowhornVoices` quantity; null when there is no cap, 0 when none is granted."
+          },
+          "counted": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many voices the organization has, one per v1beta3 profile."
+          },
+          "sittingOutProfileIds": {
+            "type": "array",
+            "description": "The ids of the profiles that sit out because they are past `included`. Empty when every voice fits.",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "x-go-type": "uuid.UUID",
+              "x-go-type-import": {
+                "path": "github.com/gofrs/uuid"
+              }
+            }
           }
         }
       },

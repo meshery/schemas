@@ -217,6 +217,24 @@ export interface components {
                 /** @description How much is in use now. It can exceed `limit` when the cap was lowered. */
                 used: number;
             };
+            /** @description The voices the plan includes and how many the organization uses. A voice is a v1beta3 profile. Profiles past the included count sit out, the ones added last first. */
+            voices: {
+                /** @description The plan's `BlowhornVoices` quantity; null when there is no cap, 0 when none is granted. */
+                included: number | null;
+                /** @description How many voices the organization has, one per v1beta3 profile. */
+                counted: number;
+                /** @description The ids of the profiles that sit out because they are past `included`. Empty when every voice fits. */
+                sittingOutProfileIds: string[];
+            };
+        };
+        /** @description The voices the plan includes and how many the organization uses. A voice is a v1beta3 profile. Profiles past the included count sit out, the ones added last first. */
+        EntitlementVoices: {
+            /** @description The plan's `BlowhornVoices` quantity; null when there is no cap, 0 when none is granted. */
+            included: number | null;
+            /** @description How many voices the organization has, one per v1beta3 profile. */
+            counted: number;
+            /** @description The ids of the profiles that sit out because they are past `included`. Empty when every voice fits. */
+            sittingOutProfileIds: string[];
         };
         /** @description The plan that entitles the organization; null when no active or trialing subscription does. */
         EntitlementPlan: {
@@ -617,6 +635,15 @@ export interface operations {
                             limit: number | null;
                             /** @description How much is in use now. It can exceed `limit` when the cap was lowered. */
                             used: number;
+                        };
+                        /** @description The voices the plan includes and how many the organization uses. A voice is a v1beta3 profile. Profiles past the included count sit out, the ones added last first. */
+                        voices: {
+                            /** @description The plan's `BlowhornVoices` quantity; null when there is no cap, 0 when none is granted. */
+                            included: number | null;
+                            /** @description How many voices the organization has, one per v1beta3 profile. */
+                            counted: number;
+                            /** @description The ids of the profiles that sit out because they are past `included`. Empty when every voice fits. */
+                            sittingOutProfileIds: string[];
                         };
                     };
                 };

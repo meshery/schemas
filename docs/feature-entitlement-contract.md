@@ -16,8 +16,8 @@ which kind it is.
 
 | Kind | Reading | Examples |
 | --- | --- | --- |
-| Cap | `quantity` is the maximum. `999999999999` is the unlimited sentinel. | `ComponentsInDesign`, `BlowhornProfiles`, `BlowhornDevicesPerSeat`, `SchedulesPerDay`, `ContentItemsPerDay`, `PendingMediaUploadsPerMember` |
-| Capability | Any `quantity` greater than `0` grants it. `0` refuses it. | `BlowhornBrowserAutomation`, `BlowhornScheduler`, every `BlowhornPlatform*` |
+| Cap | `quantity` is the maximum. `999999999999` is the unlimited sentinel. | `ComponentsInDesign`, `BlowhornProfiles`, `BlowhornDevicesPerSeat`, `SchedulesPerDay`, `ContentItemsPerDay`, `PendingMediaUploadsPerMember`, `BlowhornVoices` |
+| Capability | Any `quantity` greater than `0` grants it. `0` refuses it. | `BlowhornBrowserAutomation`, `BlowhornScheduler`, `BlowhornPublishApproval`, every `BlowhornPlatform*` |
 
 Two rules hold for both kinds:
 
@@ -86,6 +86,24 @@ it. It replaces the per-app and per-person server settings. An organization whos
 list the feature, or lists it with `quantity` `0`, gets the plan-miss refusal
 (`403` with `planRequirement`, below): a cap of 0 is not granted. The `429` is described in
 [media-asset-contract.md](media-asset-contract.md).
+
+## The voice features
+
+`BlowhornVoices` ("Blowhorn voices") is a cap: how many voices an organization
+may run. A voice is a `v1beta3` profile; a brand with several handles in one
+profile is one voice, and a delegated account counts where its profile lives.
+The count is of the organization's profiles. Profiles past the cap sit out, the
+ones added last first; nothing is deleted, and a sitting-out profile does not
+publish. It is separate from `BlowhornProfiles`, which a plan may stop listing
+once it grants voices. Extra voices bought on a paid plan raise the quantity
+the plan grants; a server reads the larger quantity as for any cap. The
+entitlement summary reports the cap, the count and the profiles that sit out
+(see [analytics-contract.md](analytics-contract.md#entitlement-summary)).
+
+`BlowhornPublishApproval` ("Blowhorn approval before publishing") is a
+capability granted by the Team plan: with `quantity` greater than `0`, the
+organization may hold a content item for approval before it publishes. The
+summary reads it as `publishApprovalRequired`.
 
 ## The analytics features
 

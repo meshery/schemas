@@ -3852,7 +3852,9 @@ export type GetFeaturesApiResponse = /** status 200 Features response */ {
     | "PendingMediaUploadsPerMember"
     | "BlowhornAnalyticsHistoryDays"
     | "BlowhornAnalyticsReports"
-    | "BlowhornAnalyticsRollup";
+    | "BlowhornAnalyticsRollup"
+    | "BlowhornVoices"
+    | "BlowhornPublishApproval";
   /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
   quantity: number;
   /** Timestamp when the resource was created. */
@@ -3913,7 +3915,9 @@ export type GetFeaturesByOrganizationApiResponse = /** status 200 Features respo
     | "PendingMediaUploadsPerMember"
     | "BlowhornAnalyticsHistoryDays"
     | "BlowhornAnalyticsReports"
-    | "BlowhornAnalyticsRollup";
+    | "BlowhornAnalyticsRollup"
+    | "BlowhornVoices"
+    | "BlowhornPublishApproval";
   /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
   quantity: number;
   /** Timestamp when the resource was created. */
@@ -29036,6 +29040,15 @@ export type GetEntitlementSummaryApiResponse = /** status 200 The entitlement su
     /** How much is in use now. It can exceed `limit` when the cap was lowered. */
     used: number;
   };
+  /** The voices the plan includes and how many the organization uses. A voice is a v1beta3 profile. Profiles past the included count sit out, the ones added last first. */
+  voices: {
+    /** The plan's `BlowhornVoices` quantity; null when there is no cap, 0 when none is granted. */
+    included: number | null;
+    /** How many voices the organization has, one per v1beta3 profile. */
+    counted: number;
+    /** The ids of the profiles that sit out because they are past `included`. Empty when every voice fits. */
+    sittingOutProfileIds: string[];
+  };
 };
 export type GetEntitlementSummaryApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
@@ -29717,7 +29730,9 @@ export type GetProviderCapabilitiesApiResponse = /** status 200 The capabilities
         | "PendingMediaUploadsPerMember"
         | "BlowhornAnalyticsHistoryDays"
         | "BlowhornAnalyticsReports"
-        | "BlowhornAnalyticsRollup";
+        | "BlowhornAnalyticsRollup"
+        | "BlowhornVoices"
+        | "BlowhornPublishApproval";
       /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
       quantity: number;
       /** Timestamp when the resource was created. */

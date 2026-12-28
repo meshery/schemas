@@ -104,6 +104,9 @@ type EntitlementSummary struct {
 
 	// Scheduler Whether the plan lets the organization run scheduled publishes.
 	Scheduler bool `json:"scheduler" yaml:"scheduler"`
+
+	// Voices The voices the plan includes and how many the organization uses. A voice is a v1beta3 profile. Profiles past the included count sit out, the ones added last first.
+	Voices EntitlementVoices `json:"voices" yaml:"voices"`
 }
 
 // EntitlementUsage A cap and how much of it is in use.
@@ -113,6 +116,18 @@ type EntitlementUsage struct {
 
 	// Used How much is in use now. It can exceed `limit` when the cap was lowered.
 	Used int `json:"used" yaml:"used"`
+}
+
+// EntitlementVoices The voices the plan includes and how many the organization uses. A voice is a v1beta3 profile. Profiles past the included count sit out, the ones added last first.
+type EntitlementVoices struct {
+	// Counted How many voices the organization has, one per v1beta3 profile.
+	Counted int `json:"counted" yaml:"counted"`
+
+	// Included The plan's `BlowhornVoices` quantity; null when there is no cap, 0 when none is granted.
+	Included *int `json:"included" yaml:"included"`
+
+	// SittingOutProfileIds The ids of the profiles that sit out because they are past `included`. Empty when every voice fits.
+	SittingOutProfileIds []uuid.UUID `json:"sittingOutProfileIds" yaml:"sittingOutProfileIds"`
 }
 
 // Plan Plan entity schema.

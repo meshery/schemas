@@ -182,7 +182,11 @@ as `data.platform`), `browserAutomation`, `scheduler`,
 `contentItemsPerDay` (the plan's `ContentItemsPerDay` quantity, today's count
 of every create whoever made it, `resetsAt`) and `mediaPendingPerMember` (the
 plan's `PendingMediaUploadsPerMember` quantity and the caller's pending uploads
-whichever caller started them). A `limit` of
+whichever caller started them), and `voices`: `included` (the plan's
+`BlowhornVoices` quantity, null for no cap, 0 when none is granted), `counted`
+(the organization's `v1beta3` profiles) and `sittingOutProfileIds` (the ids of
+profiles past `included`, the ones added last first; empty when `counted` fits).
+A `limit` of
 null means no cap. Features are read as `getFeaturesByOrganization` reads them:
 absent means not granted (0), the larger of two quantities wins,
 `999999999999` is no cap. `publishApprovalRequired` is the answer the content
