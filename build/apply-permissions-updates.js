@@ -11,7 +11,9 @@
  * Notes:
  * - Searches every file under the directory, hidden ones included, for the old
  *   names as literal text. `.git`, `node_modules`, symlinks and binary files
- *   are skipped.
+ *   found inside it are skipped. A file counts as binary if it holds a NUL byte.
+ * - The `--path` you name is always followed, even if it is a symlink or one of
+ *   those folders.
  * - A non-UTF-8 file without NUL bytes that contains an old name is reported
  *   and left untouched.
  * - Exits non-zero if the diff is contradictory, or a file or folder cannot be
