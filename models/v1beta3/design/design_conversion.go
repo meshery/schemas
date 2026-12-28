@@ -86,9 +86,8 @@ func (p *PatternFile) ConvertTo(pattern conversion.Hub) error {
 // ConvertFrom converts the v1alpha2 PatternFile wrapped by `pattern` into
 // the receiver (v1beta3). `pattern` is the source and the receiver is the
 // destination. It does not mutate the source.
-// A component takes its ID from traits.meshmap.id, then from a service.id no
-// other service claims, and is an annotation if the service or its component
-// metadata says so.
+// Component IDs are selected by conversion.ServiceComponentIDs. A component is
+// an annotation if the service or its component metadata says so.
 func (p *PatternFile) ConvertFrom(pattern conversion.Hub) error {
 	patternFile, err := utils.Cast[*v1alpha2.PatternFile](pattern)
 	if err != nil {
