@@ -1458,10 +1458,12 @@ export interface components {
          */
         ContentItemPreviewMediaItem: {
             /**
-             * @description Whether this file is an image or a video.
+             * @description Whether this file is an image or a video. `unknown` when media is
+             *     present but its type was not determined offline (for example an
+             *     uploaded asset id or a Google Drive link with no type hint).
              * @enum {string}
              */
-            kind: "image" | "video";
+            kind: "image" | "video" | "unknown";
             /** @description ID of the media asset, when the file comes from `mediaAssetIds`. */
             assetId?: string | null;
             /** @description The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`. */
@@ -1476,18 +1478,23 @@ export interface components {
         ContentItemPreviewMedia: {
             /**
              * @description Which media the destination attaches. `none` when it attaches none.
+             *     `unknown` when media is present but its type was not determined
+             *     offline (for example an uploaded asset id or a Google Drive link
+             *     with no type hint).
              * @enum {string}
              */
-            kind: "none" | "image" | "video";
+            kind: "none" | "image" | "video" | "unknown";
             /** @description The media link the posting module will attach. Absent or `null` when `kind` is `none` or the first file is a media asset. */
             url?: string | null;
             /** @description The files the destination attaches, in posting order. Absent or empty when `kind` is `none`. */
             items?: {
                 /**
-                 * @description Whether this file is an image or a video.
+                 * @description Whether this file is an image or a video. `unknown` when media is
+                 *     present but its type was not determined offline (for example an
+                 *     uploaded asset id or a Google Drive link with no type hint).
                  * @enum {string}
                  */
-                kind: "image" | "video";
+                kind: "image" | "video" | "unknown";
                 /** @description ID of the media asset, when the file comes from `mediaAssetIds`. */
                 assetId?: string | null;
                 /** @description The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`. */
@@ -1865,18 +1872,23 @@ export interface components {
             media: {
                 /**
                  * @description Which media the destination attaches. `none` when it attaches none.
+                 *     `unknown` when media is present but its type was not determined
+                 *     offline (for example an uploaded asset id or a Google Drive link
+                 *     with no type hint).
                  * @enum {string}
                  */
-                kind: "none" | "image" | "video";
+                kind: "none" | "image" | "video" | "unknown";
                 /** @description The media link the posting module will attach. Absent or `null` when `kind` is `none` or the first file is a media asset. */
                 url?: string | null;
                 /** @description The files the destination attaches, in posting order. Absent or empty when `kind` is `none`. */
                 items?: {
                     /**
-                     * @description Whether this file is an image or a video.
+                     * @description Whether this file is an image or a video. `unknown` when media is
+                     *     present but its type was not determined offline (for example an
+                     *     uploaded asset id or a Google Drive link with no type hint).
                      * @enum {string}
                      */
-                    kind: "image" | "video";
+                    kind: "image" | "video" | "unknown";
                     /** @description ID of the media asset, when the file comes from `mediaAssetIds`. */
                     assetId?: string | null;
                     /** @description The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`. */
@@ -2028,18 +2040,23 @@ export interface components {
                 media: {
                     /**
                      * @description Which media the destination attaches. `none` when it attaches none.
+                     *     `unknown` when media is present but its type was not determined
+                     *     offline (for example an uploaded asset id or a Google Drive link
+                     *     with no type hint).
                      * @enum {string}
                      */
-                    kind: "none" | "image" | "video";
+                    kind: "none" | "image" | "video" | "unknown";
                     /** @description The media link the posting module will attach. Absent or `null` when `kind` is `none` or the first file is a media asset. */
                     url?: string | null;
                     /** @description The files the destination attaches, in posting order. Absent or empty when `kind` is `none`. */
                     items?: {
                         /**
-                         * @description Whether this file is an image or a video.
+                         * @description Whether this file is an image or a video. `unknown` when media is
+                         *     present but its type was not determined offline (for example an
+                         *     uploaded asset id or a Google Drive link with no type hint).
                          * @enum {string}
                          */
-                        kind: "image" | "video";
+                        kind: "image" | "video" | "unknown";
                         /** @description ID of the media asset, when the file comes from `mediaAssetIds`. */
                         assetId?: string | null;
                         /** @description The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`. */

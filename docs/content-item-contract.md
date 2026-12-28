@@ -652,10 +652,13 @@ endpoint here.
   it is declared `nullable`, `null`.
   `ContentItemPreviewResponse` carries one Rendition per destination.
 - `media.items` (`ContentItemPreviewMediaItem`) lists up to 20 files in
-  posting order. Each has a `kind` (`image` or `video`), and an `assetId`
-  when it comes from `mediaAssetIds` or a `url` when it comes from
+  posting order. Each has a `kind` (`image`, `video` or `unknown`), and an
+  `assetId` when it comes from `mediaAssetIds` or a `url` when it comes from
   `image_url`, `video_url` or `gdrive_link`. `media.kind` and `media.url`
-  describe the first file; `media.kind` is `none` when there is none.
+  describe the first file; `media.kind` is `none` when there is none. In both
+  `kind` fields, `unknown` means media is present but its type was not
+  determined offline (for example an uploaded asset id or a Google Drive link
+  with no type hint).
 - `foldOffset` and `textLimit` are counted in Unicode code points (scalar
   values, as Rust `chars`), and an offset falls on a code point boundary. A
   JavaScript consumer counts with `Array.from(text)`, not with the UTF-16
