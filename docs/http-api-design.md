@@ -846,3 +846,12 @@ cursor-paged reads under `/api/analytics/` that filter by subject and day;
 the ledger reads carry no `x-mcp`, because their free `ledger` argument
 would also reach ledgers holding other people's contact details
 ([analytics-contract.md](analytics-contract.md)).
+
+## Design saves
+
+`POST /api/pattern` (`saveDesign`, Meshery Server) creates or updates a design.
+The optional `expectedUpdatedAt` makes an update conditional, as it does on a
+ledger entry: echo the `updatedAt` last read, and a stored design that changed
+since answers `412` and is left as it is. Without it the save is unconditional,
+so existing clients keep working. Meshery Server checks it for designs kept by
+its built-in provider. It does not pass it on to a remote provider.
