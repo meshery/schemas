@@ -179,7 +179,10 @@ test("keeps the file mode", () => {
   runTree(
     ({ write }) => fs.chmodSync(write("run.sh", "ViewDesign\n"), 0o755),
     viewToRead,
-    ({ src }) => assert.equal(fs.statSync(path.join(src, "run.sh")).mode & 0o777, 0o755),
+    ({ src, read }) => {
+      assert.equal(read("run.sh"), "ReadDesign\n");
+      assert.equal(fs.statSync(path.join(src, "run.sh")).mode & 0o777, 0o755);
+    },
   );
 });
 
@@ -206,7 +209,48 @@ test("preserves a pre-existing temporary file when an update fails", () => {
       );
       assert.notEqual(result.status, 0);
       assert.equal(read("a.ts"), "ViewDesign\n");
-      assert.equal(read(`a.ts.${result.pid}.tmp`), "existing content");
+      const [temp] = fs.readdirSync(src).filter((name) => name.endsWith(".tmp"));
+      assert.equal(read(temp), "existing content");
+    },
+  );
+});
+
+test("updates a file whose name is at the length limit", () => {
+  const name = `${"a".repeat(252)}.ts`;
+  runTree(
+    ({ write }) => write(name, "ViewDesign\n"),
+    viewToRead,
+    ({ status, read }) => {
+      assert.equal(status, 0);
+      assert.equal(read(name), "ReadDesign\n");
+    },
+  );
+});
+
+test("never makes the temporary copy readable by others", () => {
+  runTree(
+    ({ dir, write }) => {
+      fs.chmodSync(write("a.ts", ""), 0o600);
+      fs.writeFileSync(path.join(dir, "preload.js"), `
+        const fs = require("node:fs");
+        const chmod = fs.chmodSync;
+        fs.chmodSync = function (file, mode) {
+          process.stdout.write("created:" + (fs.statSync(file).mode & 0o777).toString(8));
+          return chmod.call(this, file, mode);
+        };
+      `);
+    },
+    viewToRead,
+    ({ dir, src }) => {
+      const file = path.join(src, "a.ts");
+      fs.writeFileSync(file, "ViewDesign\n");
+      const result = spawnSync(
+        process.execPath,
+        ["--require", path.join(dir, "preload.js"), script, path.join(dir, "diff.json"), "--path", file],
+        { encoding: "utf-8" },
+      );
+      assert.equal(result.status, 0);
+      assert.match(result.stdout, /created:600/);
     },
   );
 });

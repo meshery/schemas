@@ -24,6 +24,7 @@
 const fs = require("fs");
 const path = require("path");
 const { isUtf8 } = require("buffer");
+const { randomBytes } = require("crypto");
 const logger = require("./lib/logger");
 const paths = require("./lib/paths");
 
@@ -92,11 +93,12 @@ function listFiles(target, onError) {
 /** Replace a file's content, leaving the original intact if the write fails. */
 function writeAtomically(file, content) {
   file = fs.realpathSync(file);
-  const temp = `${file}.${process.pid}.tmp`;
+  // A short name of its own: appending to a long file name can pass the limit.
+  const temp = path.join(path.dirname(file), `.rename-${randomBytes(8).toString("hex")}.tmp`);
   const { mode } = fs.statSync(file);
   let created = false;
   try {
-    const fd = fs.openSync(temp, "wx");
+    const fd = fs.openSync(temp, "wx", 0o600);
     created = true;
     try {
       fs.writeFileSync(fd, content);
