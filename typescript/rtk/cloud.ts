@@ -2659,7 +2659,13 @@ const injectedRtkApi = api
         DeleteModelProviderEnvironmentApiResponse,
         DeleteModelProviderEnvironmentApiArg
       >({
-        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/model-provider`, method: "DELETE" }),
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/model-provider`,
+          method: "DELETE",
+          params: {
+            environmentId: queryArg?.environmentId,
+          },
+        }),
         invalidatesTags: ["ModelProvider_ModelProviders"],
       }),
       listModelProviderConnections: build.query<
@@ -27365,6 +27371,8 @@ export type DeleteModelProviderEnvironmentApiResponse = unknown;
 export type DeleteModelProviderEnvironmentApiArg = {
   /** Organization ID */
   orgId: string;
+  /** ID of the model-provider environment to delete. When the organization's live environment is another one, the answer is `409` and nothing is deleted. When there is no live environment, the answer is `204`. */
+  environmentId?: string;
 };
 export type ListModelProviderConnectionsApiResponse = /** status 200 The organization's model-provider connections. */ {
   /** The connections. */
