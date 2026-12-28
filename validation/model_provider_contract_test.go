@@ -93,6 +93,26 @@ func runModelProviderCases(t *testing.T, spec *openapi3.T, cases []modelProvider
 	}
 }
 
+// A repeated delete must be able to name the environment it was meant for, and
+// the parameter stays optional so that existing callers keep working.
+func TestModelProviderEnvironmentDeleteCanNameItsEnvironment(t *testing.T) {
+	spec := mustLoadAPISpec(t, modelProviderAPI)
+	op := spec.Paths.Value("/api/orgs/{orgId}/environments/model-provider").Delete
+	param := op.Parameters.GetByInAndName("query", "environmentId")
+	if param == nil {
+		t.Fatal("deleteModelProviderEnvironment has no environmentId query parameter")
+	}
+	if param.Required {
+		t.Error("environmentId is required, want optional")
+	}
+	if param.Schema == nil || param.Schema.Value == nil {
+		t.Fatal("environmentId has no schema")
+	}
+	if param.Schema.Value.Format != "uuid" {
+		t.Errorf("environmentId format = %q, want uuid", param.Schema.Value.Format)
+	}
+}
+
 func TestModelProviderOperations(t *testing.T) {
 	spec := mustLoadAPISpec(t, modelProviderAPI)
 
@@ -106,7 +126,7 @@ func TestModelProviderOperations(t *testing.T) {
 	}{
 		{env, "GET", "getModelProviderEnvironment", map[string]string{"200": "Environment"}, nil},
 		{env, "POST", "createModelProviderEnvironment", map[string]string{"200": "Environment", "201": "Environment"}, nil},
-		{env, "DELETE", "deleteModelProviderEnvironment", map[string]string{"204": ""}, nil},
+		{env, "DELETE", "deleteModelProviderEnvironment", map[string]string{"204": ""}, []string{"409"}},
 		{list, "GET", "listModelProviderConnections", map[string]string{"200": "ModelProviderConnectionList"}, nil},
 		{list, "POST", "createModelProviderConnection", map[string]string{"201": "ModelProviderConnection"}, []string{"409"}},
 		{one, "GET", "getModelProviderConnection", map[string]string{"200": "ModelProviderConnection"}, nil},

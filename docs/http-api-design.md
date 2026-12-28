@@ -791,6 +791,16 @@ through them by keyset without breaking offset-paged callers:
   `pagesize`, or `order` answers `400`. An out-of-range `limit`, a cursor
   the server did not issue (or issued for another route), or a cursor sent
   with different filter parameters answers `400`.
+- **Generated Go**: each of the seven page schemas declares
+  `x-omitempty: true` on `nextCursor`, so the generated field is
+  `json:"nextCursor,omitempty"` and a server that encodes the page with a nil
+  `NextCursor` sends no member. oapi-codegen leaves `omitempty` off a
+  nullable property without that extension, which answers
+  `"nextCursor": null` in offset mode. A new page schema with an optional
+  `nextCursor` declares the extension too. A cursor-only page, which requires
+  `nextCursor`, never declares it: its last page sends `null`.
+  `TestNextCursorOmitemptyFollowsRequired` holds both rules across every
+  construct.
 
 ## Ledgers
 
@@ -846,3 +856,12 @@ cursor-paged reads under `/api/analytics/` that filter by subject and day;
 the ledger reads carry no `x-mcp`, because their free `ledger` argument
 would also reach ledgers holding other people's contact details
 ([analytics-contract.md](analytics-contract.md)).
+
+## Design saves
+
+`POST /api/pattern` (`saveDesign`, Meshery Server) creates or updates a design.
+The optional `expectedUpdatedAt` makes an update conditional, as it does on a
+ledger entry: echo the `updatedAt` last read, and a stored design that changed
+since answers `412` and is left as it is. Without it the save is unconditional,
+so existing clients keep working. Meshery Server checks it for designs kept by
+its built-in provider. It does not pass it on to a remote provider.

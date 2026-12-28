@@ -1,6 +1,7 @@
 package main
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/meshery/schemas/validation"
@@ -45,5 +46,41 @@ func TestExitCode(t *testing.T) {
 				t.Errorf("exitCode(warn=%v, warnFail=%v) = %d, want %d", tt.warn, tt.warnFail, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestParseRules(t *testing.T) {
+	got, err := parseRules("4, 37,38")
+	if err != nil || !reflect.DeepEqual(got, []int{4, 37, 38}) {
+		t.Errorf("parseRules = %v, %v, want [4 37 38]", got, err)
+	}
+	for _, value := range []string{"", "0", "-1", "abc", "1.5", "4,", "4,x"} {
+		if _, err := parseRules(value); err == nil {
+			t.Errorf("parseRules(%q) succeeded, want an error", value)
+		}
+	}
+}
+
+func TestFilterRules(t *testing.T) {
+	result := validation.AuditResult{
+		Blocking: []validation.Violation{{RuleNumber: 4}, {RuleNumber: 12}},
+		Advisory: []validation.Violation{{RuleNumber: 37}, {RuleNumber: 38}},
+	}
+
+	if got := filterRules(result, nil); !reflect.DeepEqual(got, result) {
+		t.Errorf("no rules = %v, want the result unchanged", got)
+	}
+
+	want := validation.AuditResult{
+		Blocking: []validation.Violation{{RuleNumber: 4}},
+		Advisory: []validation.Violation{{RuleNumber: 37}},
+	}
+	if got := filterRules(result, []int{4, 37}); !reflect.DeepEqual(got, want) {
+		t.Errorf("rules 4,37 = %v, want %v", got, want)
+	}
+
+	// A blocking violation of an unselected rule does not fail the run.
+	if got := exitCode(false, false, filterRules(result, []int{37})); got != 0 {
+		t.Errorf("exit code = %d, want 0", got)
 	}
 }

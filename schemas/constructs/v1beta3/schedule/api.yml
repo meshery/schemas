@@ -1646,6 +1646,7 @@ components:
         nextCursor:
           type: string
           nullable: true
+          x-omitempty: true
           maxLength: 512
           description: >-
             Opaque keyset cursor for the next page when paged with `cursor` or

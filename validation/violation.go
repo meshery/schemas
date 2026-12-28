@@ -39,8 +39,15 @@ type Violation struct {
 	RuleNumber int
 }
 
+// String renders the file and rule number on the first line and the message on
+// the second. The rule number follows the path so that scripts reading the path
+// as the first field, or the message after the arrow, are unaffected.
 func (v Violation) String() string {
-	return fmt.Sprintf("  %s\n    → %s", v.File, v.Message)
+	location := v.File
+	if v.RuleNumber > 0 {
+		location = fmt.Sprintf("%s [Rule %d]", v.File, v.RuleNumber)
+	}
+	return fmt.Sprintf("  %s\n    → %s", location, v.Message)
 }
 
 // AuditOptions configures the behavior of an Audit run.

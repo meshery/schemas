@@ -55,6 +55,15 @@ const (
 	RowNumberTaken ContentItemInsertConflictCode = "row_number_taken"
 )
 
+// Defines values for ContentItemLinkCardType.
+const (
+	ContentItemLinkCardTypeNone              ContentItemLinkCardType = "none"
+	ContentItemLinkCardTypeSummary           ContentItemLinkCardType = "summary"
+	ContentItemLinkCardTypeSummaryLargeImage ContentItemLinkCardType = "summary_large_image"
+	ContentItemLinkCardTypeThumbnail         ContentItemLinkCardType = "thumbnail"
+	ContentItemLinkCardTypeUnfurl            ContentItemLinkCardType = "unfurl"
+)
+
 // Defines values for ContentItemPlatform.
 const (
 	ContentItemPlatformBluesky  ContentItemPlatform = "bluesky"
@@ -70,13 +79,51 @@ const (
 	ContentItemPlatformYoutube  ContentItemPlatform = "youtube"
 )
 
+// Defines values for ContentItemPreviewIssueCode.
+const (
+	ContentItemPreviewIssueCodeFetchFailed        ContentItemPreviewIssueCode = "fetch_failed"
+	ContentItemPreviewIssueCodeHttpImage          ContentItemPreviewIssueCode = "http_image"
+	ContentItemPreviewIssueCodeImageTooSmall      ContentItemPreviewIssueCode = "image_too_small"
+	ContentItemPreviewIssueCodeMissingDescription ContentItemPreviewIssueCode = "missing_description"
+	ContentItemPreviewIssueCodeMissingImage       ContentItemPreviewIssueCode = "missing_image"
+	ContentItemPreviewIssueCodeMissingTitle       ContentItemPreviewIssueCode = "missing_title"
+	ContentItemPreviewIssueCodeWrongRatio         ContentItemPreviewIssueCode = "wrong_ratio"
+)
+
+// Defines values for ContentItemPreviewIssueSeverity.
+const (
+	ContentItemPreviewIssueSeverityError   ContentItemPreviewIssueSeverity = "error"
+	ContentItemPreviewIssueSeverityInfo    ContentItemPreviewIssueSeverity = "info"
+	ContentItemPreviewIssueSeverityWarning ContentItemPreviewIssueSeverity = "warning"
+)
+
+// Defines values for ContentItemPreviewMediaKind.
+const (
+	ContentItemPreviewMediaKindImage   ContentItemPreviewMediaKind = "image"
+	ContentItemPreviewMediaKindNone    ContentItemPreviewMediaKind = "none"
+	ContentItemPreviewMediaKindUnknown ContentItemPreviewMediaKind = "unknown"
+	ContentItemPreviewMediaKindVideo   ContentItemPreviewMediaKind = "video"
+)
+
+// Defines values for ContentItemPreviewMediaItemKind.
+const (
+	ContentItemPreviewMediaItemKindImage   ContentItemPreviewMediaItemKind = "image"
+	ContentItemPreviewMediaItemKindUnknown ContentItemPreviewMediaItemKind = "unknown"
+	ContentItemPreviewMediaItemKindVideo   ContentItemPreviewMediaItemKind = "video"
+)
+
+// Defines values for ContentItemPreviewSurface.
+const (
+	ContentItemPreviewSurfaceEngagement ContentItemPreviewSurface = "engagement"
+	ContentItemPreviewSurfacePost       ContentItemPreviewSurface = "post"
+	ContentItemPreviewSurfaceReply      ContentItemPreviewSurface = "reply"
+)
+
 // ApprovalPolicy Whether an item needs a person's approval before it runs. `required`
 // and `not_required` are explicit and win over every higher-level
 // setting. `inherit`, and an absent value, inherit from higher-level
-// settings (platform, workspace, profile), hierarchy defined in
-// https://github.com/layer5io/meshery-cloud/issues/6365. When no level
-// sets a value, approval is required (fail closed); this fallback is
-// still open for confirmation in that issue. The effective result is
+// settings (platform, workspace, profile). When no level
+// sets a value, approval is required (fail closed). The effective result is
 // resolved at insert, again at each content edit, and again when the
 // stored value changes. AI apps can never set
 // `approved`; this value only says whether approval is needed.
@@ -158,10 +205,8 @@ type ContentItem struct {
 	// ApprovalPolicy Whether an item needs a person's approval before it runs. `required`
 	// and `not_required` are explicit and win over every higher-level
 	// setting. `inherit`, and an absent value, inherit from higher-level
-	// settings (platform, workspace, profile), hierarchy defined in
-	// https://github.com/layer5io/meshery-cloud/issues/6365. When no level
-	// sets a value, approval is required (fail closed); this fallback is
-	// still open for confirmation in that issue. The effective result is
+	// settings (platform, workspace, profile). When no level
+	// sets a value, approval is required (fail closed). The effective result is
 	// resolved at insert, again at each content edit, and again when the
 	// stored value changes. AI apps can never set
 	// `approved`; this value only says whether approval is needed.
@@ -175,10 +220,10 @@ type ContentItem struct {
 	// interim.
 	ApprovalPolicy *ApprovalPolicy `db:"approval_policy" json:"approvalPolicy,omitempty" yaml:"approvalPolicy,omitempty"`
 
-	// ApprovalRequired Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
+	// ApprovalRequired Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings. Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
 	ApprovalRequired *bool `db:"approval_required" json:"approvalRequired,omitempty" yaml:"approvalRequired,omitempty"`
 
-	// ApprovalPolicySource Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+	// ApprovalPolicySource Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order. Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
 	ApprovalPolicySource *ContentItemApprovalPolicySource `db:"approval_policy_source" json:"approvalPolicySource,omitempty" yaml:"approvalPolicySource,omitempty"`
 
 	// RetractedAt When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
@@ -194,7 +239,7 @@ type ContentItem struct {
 	RetractionReason *string `db:"retraction_reason" json:"retractionReason,omitempty" yaml:"retractionReason,omitempty"`
 }
 
-// ContentItemApprovalPolicySource Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+// ContentItemApprovalPolicySource Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order. Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
 type ContentItemApprovalPolicySource string
 
 // ContentItemData The content values of one item: the keys the posting client reads to
@@ -358,10 +403,8 @@ type ContentItemFieldsPayload struct {
 	// ApprovalPolicy Whether an item needs a person's approval before it runs. `required`
 	// and `not_required` are explicit and win over every higher-level
 	// setting. `inherit`, and an absent value, inherit from higher-level
-	// settings (platform, workspace, profile), hierarchy defined in
-	// https://github.com/layer5io/meshery-cloud/issues/6365. When no level
-	// sets a value, approval is required (fail closed); this fallback is
-	// still open for confirmation in that issue. The effective result is
+	// settings (platform, workspace, profile). When no level
+	// sets a value, approval is required (fail closed). The effective result is
 	// resolved at insert, again at each content edit, and again when the
 	// stored value changes. AI apps can never set
 	// `approved`; this value only says whether approval is needed.
@@ -431,13 +474,85 @@ type ContentItemInsertConflict struct {
 // ContentItemInsertConflictCode `row_number_taken`: a live item of the organization holds the `rowNumber`.
 type ContentItemInsertConflictCode string
 
+// ContentItemLinkCardType The layout of a link card: `summary` (small thumbnail),
+// `summary_large_image` (large image above or beside the text),
+// `thumbnail` (a link post's small thumbnail, as on Reddit),
+// `unfurl` (an unfurled attachment, as in Slack), or `none` when no
+// card is drawn.
+type ContentItemLinkCardType string
+
+// ContentItemLinkImage The image of a link preview. Width, height, type and byte size are
+// the probed values of the image itself, not the sizes the page
+// declares. An image is carried inline as a `data:` URL when the
+// consumer must not widen its content security policy.
+type ContentItemLinkImage struct {
+	// Url The image location, an http or https URL or a `data:` URL.
+	Url string `json:"url" yaml:"url"`
+
+	// Width Probed width in pixels. `null` when the image could not be probed.
+	Width *int `json:"width" yaml:"width"`
+
+	// Height Probed height in pixels. `null` when the image could not be probed.
+	Height *int `json:"height" yaml:"height"`
+
+	// ContentType Probed media type, for example `image/png`.
+	ContentType *string `json:"contentType" yaml:"contentType"`
+
+	// Bytes Size of the image in bytes.
+	Bytes *int `json:"bytes" yaml:"bytes"`
+
+	// Alt Alternative text the page gives for the image.
+	Alt *string `json:"alt" yaml:"alt"`
+}
+
+// ContentItemLinkPreview The fetched and parsed metadata of one link that appears in a
+// content item: a link in `message_text`, the `comment_on` or
+// `amplify` target, or the link a Hacker News submission points at
+// (`destination`). This is the unfurl result for that URL. It is an
+// API shape computed per dialog session and never stored, so it has no
+// table and no endpoint in this contract.
+type ContentItemLinkPreview struct {
+	// Url The link that was unfurled, as it appears in the item.
+	Url string `json:"url" yaml:"url"`
+
+	// FinalUrl The URL reached after redirects.
+	FinalUrl *string `json:"finalUrl" yaml:"finalUrl"`
+
+	// Title The link title, from the page metadata.
+	Title *string `json:"title" yaml:"title"`
+
+	// Description The link description, from the page metadata.
+	Description *string `json:"description" yaml:"description"`
+
+	// Domain The domain shown on the card.
+	Domain *string `json:"domain" yaml:"domain"`
+
+	// SiteName The site name the page gives (`og:site_name`).
+	SiteName *string `json:"siteName" yaml:"siteName"`
+
+	// CardType The layout of the link card. Absent or `null` when the page gives no card type.
+	CardType *ContentItemLinkCardType `json:"cardType" yaml:"cardType"`
+
+	// Image The probed image of the link preview. Absent or `null` when the link has no image.
+	Image *ContentItemLinkImage `json:"image" yaml:"image"`
+
+	// UsedFallbacks The fallbacks applied while parsing, for example `og:title from <title>`.
+	UsedFallbacks *[]string `json:"usedFallbacks,omitempty" yaml:"usedFallbacks,omitempty"`
+
+	// Issues Problems found in the link preview.
+	Issues *[]ContentItemPreviewIssue `json:"issues,omitempty" yaml:"issues,omitempty"`
+
+	// Cards The card as each platform resolves it, when the caller asks per platform.
+	Cards *[]ContentItemResolvedCard `json:"cards,omitempty" yaml:"cards,omitempty"`
+}
+
 // ContentItemPage Paginated collection of content items.
 type ContentItemPage struct {
 	// ContentItems Content items included on this page of results.
 	ContentItems *[]ContentItem `json:"contentItems,omitempty" yaml:"contentItems,omitempty"`
 
 	// NextCursor Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode.
-	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
+	NextCursor *string `json:"nextCursor,omitempty" yaml:"nextCursor,omitempty"`
 
 	// Page Current page number of the result set.
 	Page *int `json:"page,omitempty" yaml:"page,omitempty"`
@@ -466,10 +581,8 @@ type ContentItemPayload struct {
 	// ApprovalPolicy Whether an item needs a person's approval before it runs. `required`
 	// and `not_required` are explicit and win over every higher-level
 	// setting. `inherit`, and an absent value, inherit from higher-level
-	// settings (platform, workspace, profile), hierarchy defined in
-	// https://github.com/layer5io/meshery-cloud/issues/6365. When no level
-	// sets a value, approval is required (fail closed); this fallback is
-	// still open for confirmation in that issue. The effective result is
+	// settings (platform, workspace, profile). When no level
+	// sets a value, approval is required (fail closed). The effective result is
 	// resolved at insert, again at each content edit, and again when the
 	// stored value changes. AI apps can never set
 	// `approved`; this value only says whether approval is needed.
@@ -549,6 +662,248 @@ type ContentItemPayload struct {
 // `bsky` as `bluesky`); a stored value is answered in that form. An
 // unknown platform is refused with 400.
 type ContentItemPlatform string
+
+// ContentItemPreview The Rendition of a content item for one destination (one platform,
+// one surface and one desk): what Blowhorn will actually put there.
+// It holds the text segments after the posting module's own split,
+// the title, the fold point, the media, and whether a link card
+// appears and which fields it carries. The engine computes it from
+// its own posting rules; a Mockup may only draw what the Rendition
+// holds. It is derived from `ContentItemData`, computed per dialog
+// session and never stored, so it has no table and no endpoint in
+// this contract.
+type ContentItemPreview struct {
+	// Platform The platform an item posts to: the platforms the posting client
+	// publishes to, each spelled once in canonical lower case. Bluesky is
+	// `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+	// `layer5` and `meshery` name blog platforms the posting run does not
+	// publish to: such an item stays queued and is refused at posting time.
+	// The enum lists only these canonical values, which generated clients
+	// and the hosted MCP server send. Matching is case-insensitive: on
+	// create, replace and merge the server accepts a listed platform in
+	// any case, and `bsky`, and stores the canonical value (lowercased,
+	// `bsky` as `bluesky`); a stored value is answered in that form. An
+	// unknown platform is refused with 400.
+	Platform ContentItemPlatform `json:"platform" yaml:"platform"`
+
+	// Surface The surface of one destination: `post` for a new post, `reply` for a
+	// comment on a target (`comment_on`), or `engagement` for a promotional
+	// action on a target (`amplify`).
+	Surface ContentItemPreviewSurface `json:"surface" yaml:"surface"`
+
+	// Profile The desk this destination posts from, the item's `profile`.
+	Profile *string `json:"profile" yaml:"profile"`
+
+	// Destination Where the post goes on that platform, the item's `destination`.
+	Destination *string `json:"destination" yaml:"destination"`
+
+	// Segments The text segments after the posting module's own split, in posting order.
+	Segments []ContentItemPreviewSegment `json:"segments" yaml:"segments"`
+
+	// Title The title as it will be posted, after the posting module's title split. Used where the platform takes a title.
+	Title *string `json:"title" yaml:"title"`
+
+	// FoldOffset Offset in the first segment where the platform folds the text (for
+	// example behind "see more"), counted in Unicode code points (scalar
+	// values, as Rust `chars`), so it falls on a code point boundary. A
+	// JavaScript consumer counts with `Array.from(text)`, not with the
+	// UTF-16 code units of `slice` or `length`. `null` when this text is
+	// not folded.
+	FoldOffset *int `json:"foldOffset" yaml:"foldOffset"`
+
+	// TextLimit The text limit the posting module applies to this destination,
+	// counted in Unicode code points (scalar values, as Rust `chars`). A
+	// JavaScript consumer counts with `Array.from(text).length`, not with
+	// the UTF-16 code units of `length`.
+	TextLimit *int `json:"textLimit" yaml:"textLimit"`
+
+	// Media The media a Rendition carries for its destination, taken from the
+	// item's `mediaAssetIds`, `image_url`, `video_url` or `gdrive_link`.
+	// `items` lists every file in posting order; `kind` and `url` describe
+	// the first one.
+	Media ContentItemPreviewMedia `json:"media" yaml:"media"`
+
+	// LinkCard Whether a destination shows a link card, and the fields that card
+	// carries. A Mockup may draw a card only when `appears` is true. For
+	// example, Bluesky shows the link as plain text until the engine
+	// attaches a link card.
+	LinkCard ContentItemPreviewLinkCard `json:"linkCard" yaml:"linkCard"`
+
+	// Target The target of a reply or engagement destination. Absent on a post.
+	Target *ContentItemPreviewTarget `json:"target" yaml:"target"`
+
+	// EngagementAction The promotional action Blowhorn will press on an engagement destination. `null` on a post or reply.
+	EngagementAction *string `json:"engagementAction" yaml:"engagementAction"`
+}
+
+// ContentItemPreviewIssue One problem found in a link preview, such as a missing image or a
+// title the page does not give.
+type ContentItemPreviewIssue struct {
+	// Code What is wrong with the link preview.
+	Code ContentItemPreviewIssueCode `json:"code" yaml:"code"`
+
+	// Severity How much the issue changes what the platform shows.
+	Severity ContentItemPreviewIssueSeverity `json:"severity" yaml:"severity"`
+
+	// Message A short human-readable statement of the issue.
+	Message *string `json:"message,omitempty" yaml:"message,omitempty"`
+
+	// Platforms The platforms the issue affects. Empty or absent means every platform.
+	Platforms *[]ContentItemPlatform `json:"platforms,omitempty" yaml:"platforms,omitempty"`
+
+	// FixSnippet An optional markup snippet that fixes the issue, for example the missing meta tag.
+	FixSnippet *string `json:"fixSnippet" yaml:"fixSnippet"`
+}
+
+// ContentItemPreviewIssueCode What is wrong with the link preview.
+type ContentItemPreviewIssueCode string
+
+// ContentItemPreviewIssueSeverity How much the issue changes what the platform shows.
+type ContentItemPreviewIssueSeverity string
+
+// ContentItemPreviewLinkCard Whether a destination shows a link card, and the fields that card
+// carries. A Mockup may draw a card only when `appears` is true. For
+// example, Bluesky shows the link as plain text until the engine
+// attaches a link card.
+type ContentItemPreviewLinkCard struct {
+	// Appears Whether Blowhorn will attach or the platform will show a link card on this destination.
+	Appears bool `json:"appears" yaml:"appears"`
+
+	// Url The link the card points at.
+	Url *string `json:"url" yaml:"url"`
+
+	// Card The card fields as this destination shows them. Absent or `null` when `appears` is false.
+	Card *ContentItemResolvedCard `json:"card" yaml:"card"`
+}
+
+// ContentItemPreviewMedia The media a Rendition carries for its destination, taken from the
+// item's `mediaAssetIds`, `image_url`, `video_url` or `gdrive_link`.
+// `items` lists every file in posting order; `kind` and `url` describe
+// the first one.
+type ContentItemPreviewMedia struct {
+	// Kind Which media the destination attaches. `none` when it attaches none.
+	// `unknown` when media is present but its type was not determined
+	// offline (for example an uploaded asset id or a Google Drive link
+	// with no type hint).
+	Kind ContentItemPreviewMediaKind `json:"kind" yaml:"kind"`
+
+	// Url The media link the posting module will attach. Absent or `null` when `kind` is `none` or the first file is a media asset.
+	Url *string `json:"url" yaml:"url"`
+
+	// Items The files the destination attaches, in posting order. Absent or empty when `kind` is `none`.
+	Items *[]ContentItemPreviewMediaItem `json:"items,omitempty" yaml:"items,omitempty"`
+}
+
+// ContentItemPreviewMediaKind Which media the destination attaches. `none` when it attaches none.
+// `unknown` when media is present but its type was not determined
+// offline (for example an uploaded asset id or a Google Drive link
+// with no type hint).
+type ContentItemPreviewMediaKind string
+
+// ContentItemPreviewMediaItem One file a Rendition attaches. A file from `mediaAssetIds` is named
+// by `assetId`; a file from `image_url`, `video_url` or `gdrive_link`
+// is given by `url`.
+type ContentItemPreviewMediaItem struct {
+	// Kind Whether this file is an image or a video. `unknown` when media is
+	// present but its type was not determined offline (for example an
+	// uploaded asset id or a Google Drive link with no type hint).
+	Kind ContentItemPreviewMediaItemKind `json:"kind" yaml:"kind"`
+
+	// AssetId ID of the media asset, when the file comes from `mediaAssetIds`.
+	AssetId *core.Uuid `json:"assetId" yaml:"assetId"`
+
+	// Url The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`.
+	Url *string `json:"url" yaml:"url"`
+}
+
+// ContentItemPreviewMediaItemKind Whether this file is an image or a video. `unknown` when media is
+// present but its type was not determined offline (for example an
+// uploaded asset id or a Google Drive link with no type hint).
+type ContentItemPreviewMediaItemKind string
+
+// ContentItemPreviewResponse The response of the engine's preview command: one Rendition
+// (`ContentItemPreview`) per destination of the unsaved content item.
+type ContentItemPreviewResponse struct {
+	// Renditions One Rendition per destination, in the order the destinations were given.
+	Renditions []ContentItemPreview `json:"renditions" yaml:"renditions"`
+}
+
+// ContentItemPreviewSegment One text segment of a Rendition, after the posting module's own
+// split. A post that the platform splits into a thread has one segment
+// per thread post, in posting order.
+type ContentItemPreviewSegment struct {
+	// Index Zero-based position of this segment in posting order.
+	Index int `json:"index" yaml:"index"`
+
+	// Text The text Blowhorn will put in this segment, exactly as the posting module splits it.
+	Text string `json:"text" yaml:"text"`
+}
+
+// ContentItemPreviewSurface The surface of one destination: `post` for a new post, `reply` for a
+// comment on a target (`comment_on`), or `engagement` for a promotional
+// action on a target (`amplify`).
+type ContentItemPreviewSurface string
+
+// ContentItemPreviewTarget The target post of a reply or engagement destination, as the
+// Rendition names it. When the target's content cannot be read, only
+// `url` and a label parsed from it are set.
+type ContentItemPreviewTarget struct {
+	// Url The target link, the item's `comment_on` or `amplify`.
+	Url string `json:"url" yaml:"url"`
+
+	// Label A label naming the target from its URL, for example the handle or the subreddit and post slug.
+	Label *string `json:"label" yaml:"label"`
+
+	// Author The target author's display name, when read.
+	Author *string `json:"author" yaml:"author"`
+
+	// Text The target post's text, when read.
+	Text *string `json:"text" yaml:"text"`
+}
+
+// ContentItemResolvedCard The link card as one platform resolves it from the fetched
+// metadata: the card type, and the title, description, image and
+// domain that platform will show after its own fallbacks and
+// truncation.
+type ContentItemResolvedCard struct {
+	// Platform The platform an item posts to: the platforms the posting client
+	// publishes to, each spelled once in canonical lower case. Bluesky is
+	// `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+	// `layer5` and `meshery` name blog platforms the posting run does not
+	// publish to: such an item stays queued and is refused at posting time.
+	// The enum lists only these canonical values, which generated clients
+	// and the hosted MCP server send. Matching is case-insensitive: on
+	// create, replace and merge the server accepts a listed platform in
+	// any case, and `bsky`, and stores the canonical value (lowercased,
+	// `bsky` as `bluesky`); a stored value is answered in that form. An
+	// unknown platform is refused with 400.
+	Platform ContentItemPlatform `json:"platform" yaml:"platform"`
+
+	// CardType The layout of a link card: `summary` (small thumbnail),
+	// `summary_large_image` (large image above or beside the text),
+	// `thumbnail` (a link post's small thumbnail, as on Reddit),
+	// `unfurl` (an unfurled attachment, as in Slack), or `none` when no
+	// card is drawn.
+	CardType ContentItemLinkCardType `json:"cardType" yaml:"cardType"`
+
+	// Title The title as this platform shows it, after truncation.
+	Title *string `json:"title" yaml:"title"`
+
+	// Description The description as this platform shows it, after truncation.
+	Description *string `json:"description" yaml:"description"`
+
+	// Image The image this platform shows on the card. Absent or `null` when it shows none.
+	Image *ContentItemLinkImage `json:"image" yaml:"image"`
+
+	// Domain The domain this platform shows on the card.
+	Domain *string `json:"domain" yaml:"domain"`
+
+	// UsedFallbacks The fallbacks applied to fill the card, for example `og:title from <title>`.
+	UsedFallbacks *[]string `json:"usedFallbacks,omitempty" yaml:"usedFallbacks,omitempty"`
+
+	// Truncated Whether this platform cuts the title or the description.
+	Truncated *bool `json:"truncated,omitempty" yaml:"truncated,omitempty"`
+}
 
 // ContentItemRetractPayload Body of `retractContentItem`. Both fields are optional, so `{}`
 // retracts the item as it is.
