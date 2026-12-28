@@ -2,15 +2,15 @@
 /**
  * apply-permissions-updates.js (simplified)
  *
- * Uses Unix tools (fd/rg + sed) to apply renames from a permissions diff JSON.
+ * Applies renames from a permissions diff JSON, matching whole identifiers only.
  * Only processes `updated`: [{ id, old_name, new_name }].
  *
  * Usage:
  *   node build/apply-permissions-updates.js <diff.json> [--path <dir>] [--dry]
  *
  * Notes:
- * - Requires `fd` (or falls back to recursive scan) and `sed`.
- * - Performs global replacements: s/old_name/new_name/g
+ * - Uses `rg`, or `grep` if that is unavailable, to find the files to edit.
+ * - Exits non-zero if a file cannot be updated.
  */
 
 const fs = require("fs");
@@ -60,28 +60,19 @@ function grepFilesContaining(dir, term) {
   return [];
 }
 
-function escapeSed(str) {
-  return str.replace(/[\\/]/g, (m) => `\\${m}`);
-}
-
-function applyWithSed(file, oldName, newName, dry) {
-  const search = escapeSed(oldName);
-  const replace = escapeSed(newName);
-  const sedExpr = `s/${search}/${replace}/g`;
-  if (dry) {
-    const res = spawnSync("grep", ["-n", oldName, file], { encoding: "utf-8" });
-    if (res.status === 0 && res.stdout) {
-      logger.info(`Would update ${oldName} -> ${newName} in ${paths.relativePath(file)}`);
-      return true;
-    }
-    return false;
-  }
-  const res = spawnSync("sed", ["-i", sedExpr, file], { encoding: "utf-8" });
-  if (res.status !== 0) {
-    logger.warn(`sed failed on ${paths.relativePath(file)}: ${res.stderr || res.status}`);
-    return false;
-  }
-  logger.info(`Updated ${oldName} -> ${newName} in ${paths.relativePath(file)}`);
+/**
+ * Apply every rename to one file in a single pass, so a chain such as
+ * A -> B, B -> C does not rename A twice. Only whole identifiers match.
+ * @returns {boolean} True if the file changed (or would, on a dry run)
+ */
+function applyToFile(file, renames, dry) {
+  const names = [...renames.keys()].map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const pattern = new RegExp(`(?<![A-Za-z0-9_$])(?:${names.join("|")})(?![A-Za-z0-9_$])`, "g");
+  const before = fs.readFileSync(file, "utf-8");
+  const after = before.replace(pattern, (name) => renames.get(name));
+  if (after === before) return false;
+  if (!dry) fs.writeFileSync(file, after);
+  logger.info(`${dry ? "Would update" : "Updated"} ${paths.relativePath(file)}`);
   return true;
 }
 
@@ -90,18 +81,27 @@ function main() {
   const updates = readDiff(opts.diffPath);
   if (!updates.length) { logger.warn("No updates found in diff."); process.exit(0); }
 
-  logger.header(`✏️ Applying ${updates.length} permission renames (sed)`);
+  logger.header(`✏️ Applying ${updates.length} permission renames`);
+  const renames = new Map(updates.map((u) => [u.old_name, u.new_name]));
+  const files = new Set(updates.flatMap((u) => grepFilesContaining(opts.dir, u.old_name)));
   let changedFiles = 0;
-  for (const u of updates) {
-    const files = grepFilesContaining(opts.dir, u.old_name);
-    for (const f of files) {
-      if (applyWithSed(f, u.old_name, u.new_name, opts.dry)) changedFiles++;
+  let failedFiles = 0;
+  for (const f of files) {
+    try {
+      if (applyToFile(f, renames, opts.dry)) changedFiles++;
+    } catch (err) {
+      logger.warn(`Failed to update ${paths.relativePath(f)}: ${err.message}`);
+      failedFiles++;
     }
   }
 
   logger.blank();
   if (opts.dry) logger.success(`Dry-run complete. ${changedFiles} files would be updated.`);
   else logger.success(`Updates applied. ${changedFiles} files modified.`);
+  if (failedFiles) {
+    logger.warn(`${failedFiles} files could not be updated.`);
+    process.exitCode = 1;
+  }
 }
 
 main();

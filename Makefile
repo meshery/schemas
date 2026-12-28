@@ -175,6 +175,10 @@ test-oauth-scopes:
 test-oauth-verified-clients:
 	node --test tests/oauth-verified-clients.test.js
 
+## Run the permission rename script tests (build/apply-permissions-updates.js)
+test-apply-permissions:
+	node --test tests/apply-permissions-updates.test.js
+
 ## Run the build/no-mistakes.js tests (a run reaches its own worktree's gate)
 test-no-mistakes-worktree:
 	node --test tests/no-mistakes-worktree.test.js
