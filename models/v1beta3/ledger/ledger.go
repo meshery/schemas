@@ -51,7 +51,7 @@ type LedgerEntryPage struct {
 	LedgerEntries []LedgerEntry `json:"ledgerEntries" yaml:"ledgerEntries"`
 
 	// NextCursor Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode.
-	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
+	NextCursor *string `json:"nextCursor,omitempty" yaml:"nextCursor,omitempty"`
 
 	// Page Current page number of the result set.
 	Page int `json:"page" yaml:"page"`
