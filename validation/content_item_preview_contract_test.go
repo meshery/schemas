@@ -1,10 +1,14 @@
 package validation
 
 import (
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"gopkg.in/yaml.v3"
 )
 
 // Activity Preview shapes live as components of the existing content_item
@@ -16,7 +20,7 @@ const contentItemPreviewSpec = "schemas/constructs/v1beta3/content_item/api.yml"
 
 func TestContentItemPreviewComponentsDeclared(t *testing.T) {
 	doc := loadSpec(t, contentItemPreviewSpec)
-	previewRefs := map[string]bool{}
+	var previewNames []string
 	for _, name := range []string{
 		"ContentItemPreview",
 		"ContentItemPreviewResponse",
@@ -33,7 +37,7 @@ func TestContentItemPreviewComponentsDeclared(t *testing.T) {
 		"ContentItemResolvedCard",
 	} {
 		schemaOf(t, doc, name)
-		previewRefs["#/components/schemas/"+name] = true
+		previewNames = append(previewNames, name)
 	}
 
 	raw, err := doc.MarshalJSON()
@@ -41,40 +45,9 @@ func TestContentItemPreviewComponentsDeclared(t *testing.T) {
 		t.Fatalf("marshal spec: %v", err)
 	}
 	root := decodeExample(t, string(raw))
-	followed := map[string]bool{}
-	var walk func(path string, node any)
-	walk = func(path string, node any) {
-		switch value := node.(type) {
-		case []any:
-			for _, child := range value {
-				walk(path, child)
-			}
-		case map[string]any:
-			if ref, ok := value["$ref"].(string); ok && !followed[ref] {
-				followed[ref] = true
-				if previewRefs[ref] {
-					t.Errorf("preview shapes add no Cloud endpoint, but %s reaches %s", path, ref)
-				}
-				if pointer, local := strings.CutPrefix(ref, "#/"); local {
-					target := any(root)
-					for _, key := range strings.Split(pointer, "/") {
-						object, _ := target.(map[string]any)
-						target = object[key]
-					}
-					walk(path, target)
-				}
-			}
-			for _, child := range value {
-				walk(path, child)
-			}
-		}
-	}
-	paths, _ := root["paths"].(map[string]any)
-	if len(paths) == 0 {
-		t.Fatal("spec declares no paths to check")
-	}
-	for path, item := range paths {
-		walk(path, item)
+	mainPath := filepath.Join(repoRootDir(t), contentItemPreviewSpec)
+	for _, violation := range previewEndpointViolations(t, mainPath, root, previewNames) {
+		t.Error(violation)
 	}
 
 	for _, name := range []string{
@@ -94,6 +67,184 @@ func TestContentItemPreviewComponentsDeclared(t *testing.T) {
 		if schema.AdditionalProperties.Has == nil || *schema.AdditionalProperties.Has {
 			t.Errorf("%s must be a closed object (additionalProperties: false)", name)
 		}
+	}
+}
+
+// previewEndpointViolations walks every path in the spec at mainPath and
+// reports each preview component reachable from an endpoint. It follows
+// external $refs (for example ./content_item.yaml, or a fragment into another
+// file) as well as local ones, resolving each relative to the file that
+// declares it, so a preview reference hidden inside an externally referenced
+// body is caught too. A ref that cannot be resolved fails the test rather
+// than passing the guard unchecked.
+func previewEndpointViolations(t *testing.T, mainPath string, root map[string]any, previewNames []string) []string {
+	t.Helper()
+	preview := map[string]bool{}
+	for _, name := range previewNames {
+		preview["/components/schemas/"+name] = true
+	}
+	w := &previewRefWalker{
+		t:        t,
+		mainPath: filepath.Clean(mainPath),
+		preview:  preview,
+		docs:     map[string]any{filepath.Clean(mainPath): root},
+		followed: map[string]bool{},
+	}
+	paths, _ := root["paths"].(map[string]any)
+	if len(paths) == 0 {
+		t.Fatal("spec declares no paths to check")
+	}
+	for path, item := range paths {
+		w.walk(path, w.mainPath, item)
+	}
+	return w.violations
+}
+
+type previewRefWalker struct {
+	t          *testing.T
+	mainPath   string
+	preview    map[string]bool
+	docs       map[string]any
+	followed   map[string]bool
+	violations []string
+}
+
+func (w *previewRefWalker) walk(path, docPath string, node any) {
+	switch value := node.(type) {
+	case []any:
+		for _, child := range value {
+			w.walk(path, docPath, child)
+		}
+	case map[string]any:
+		if ref, ok := value["$ref"].(string); ok {
+			w.follow(path, docPath, ref)
+		}
+		for _, child := range value {
+			w.walk(path, docPath, child)
+		}
+	}
+}
+
+func (w *previewRefWalker) follow(path, docPath, ref string) {
+	file, fragment, _ := strings.Cut(ref, "#")
+	targetPath := docPath
+	if file != "" {
+		if strings.Contains(file, "://") {
+			w.t.Errorf("preview endpoint guard cannot follow remote $ref %q from %s", ref, docPath)
+			return
+		}
+		targetPath = filepath.Clean(filepath.Join(filepath.Dir(docPath), filepath.FromSlash(file)))
+	}
+	key := targetPath + "#" + fragment
+	if w.followed[key] {
+		return
+	}
+	w.followed[key] = true
+	if targetPath == w.mainPath && w.preview[fragment] {
+		w.violations = append(w.violations, fmt.Sprintf(
+			"preview shapes add no Cloud endpoint, but %s reaches %s (via %s)", path, fragment, ref))
+	}
+	target := w.document(targetPath)
+	if fragment != "" {
+		for _, segment := range strings.Split(strings.TrimPrefix(fragment, "/"), "/") {
+			segment = strings.ReplaceAll(strings.ReplaceAll(segment, "~1", "/"), "~0", "~")
+			object, _ := target.(map[string]any)
+			next, exists := object[segment]
+			if !exists {
+				w.t.Errorf("preview endpoint guard cannot resolve $ref %q from %s: no %q", ref, docPath, segment)
+				return
+			}
+			target = next
+		}
+	}
+	w.walk(path, targetPath, target)
+}
+
+func (w *previewRefWalker) document(path string) any {
+	if doc, ok := w.docs[path]; ok {
+		return doc
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		w.t.Fatalf("preview endpoint guard cannot read %s: %v", path, err)
+	}
+	var decoded any
+	if err := yaml.Unmarshal(raw, &decoded); err != nil {
+		w.t.Fatalf("preview endpoint guard cannot parse %s: %v", path, err)
+	}
+	doc := normalizeYAMLKeys(decoded)
+	w.docs[path] = doc
+	return doc
+}
+
+// normalizeYAMLKeys rewrites maps with non-string keys (an unquoted 400
+// response key, say) into map[string]any so the walker can descend them.
+func normalizeYAMLKeys(node any) any {
+	switch value := node.(type) {
+	case map[string]any:
+		for key, child := range value {
+			value[key] = normalizeYAMLKeys(child)
+		}
+		return value
+	case map[any]any:
+		out := make(map[string]any, len(value))
+		for key, child := range value {
+			out[fmt.Sprint(key)] = normalizeYAMLKeys(child)
+		}
+		return out
+	case []any:
+		for i, child := range value {
+			value[i] = normalizeYAMLKeys(child)
+		}
+		return value
+	default:
+		return node
+	}
+}
+
+// The probe for the external-ref gap: a preview reference that sits inside an
+// externally referenced body, reached through a second external file, must
+// still fail the guard. A walker that only follows local refs reports no
+// violation here.
+func TestContentItemPreviewWalkerFollowsExternalRefs(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("nested.yaml", "type: object\nproperties:\n  preview:\n    $ref: \"./api.yml#/components/schemas/ContentItemPreview\"\n")
+	write("external.yaml", "type: object\nproperties:\n  nested:\n    $ref: \"./nested.yaml\"\n")
+	write("clean.yaml", "type: object\nproperties:\n  name:\n    type: string\n")
+
+	root := map[string]any{"components": map[string]any{"schemas": map[string]any{
+		"ContentItemPreview": map[string]any{"type": "object"},
+	}}, "paths": map[string]any{
+		"/probe": map[string]any{"get": map[string]any{
+			"responses": map[string]any{"200": map[string]any{
+				"content": map[string]any{"application/json": map[string]any{
+					"schema": map[string]any{"$ref": "./external.yaml"},
+				}},
+			}},
+		}},
+	}}
+	violations := previewEndpointViolations(t, filepath.Join(dir, "api.yml"), root, []string{"ContentItemPreview"})
+	if len(violations) != 1 || !strings.Contains(violations[0], "/probe") ||
+		!strings.Contains(violations[0], "ContentItemPreview") {
+		t.Errorf("external preview ref not caught: %v", violations)
+	}
+
+	clean := map[string]any{"paths": map[string]any{
+		"/clean": map[string]any{"get": map[string]any{
+			"responses": map[string]any{"200": map[string]any{
+				"content": map[string]any{"application/json": map[string]any{
+					"schema": map[string]any{"$ref": "./clean.yaml"},
+				}},
+			}},
+		}},
+	}}
+	if violations := previewEndpointViolations(t, filepath.Join(dir, "api.yml"), clean, []string{"ContentItemPreview"}); len(violations) != 0 {
+		t.Errorf("clean external ref flagged: %v", violations)
 	}
 }
 
