@@ -196,6 +196,14 @@ func (m *ModelDefinition) ReplaceSVGData(baseDir string) error {
 			return err
 		}
 	}
+	if metadata.SvgComplete != nil && *metadata.SvgComplete != "" {
+		svgData, err := utils.ReadSVGData(baseDir, *metadata.SvgComplete)
+		if err == nil {
+			metadata.SvgComplete = &svgData
+		} else {
+			return err
+		}
+	}
 	m.Metadata = metadata
 	return nil
 }
