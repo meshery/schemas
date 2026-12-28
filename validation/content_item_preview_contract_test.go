@@ -1,6 +1,7 @@
 package validation
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -15,6 +16,7 @@ const contentItemPreviewSpec = "schemas/constructs/v1beta3/content_item/api.yml"
 
 func TestContentItemPreviewComponentsDeclared(t *testing.T) {
 	doc := loadSpec(t, contentItemPreviewSpec)
+	previewRefs := map[string]bool{}
 	for _, name := range []string{
 		"ContentItemPreview",
 		"ContentItemPreviewResponse",
@@ -30,14 +32,50 @@ func TestContentItemPreviewComponentsDeclared(t *testing.T) {
 		"ContentItemResolvedCard",
 	} {
 		schemaOf(t, doc, name)
+		previewRefs["#/components/schemas/"+name] = true
 	}
-	for _, path := range doc.Paths.Map() {
-		for _, op := range path.Operations() {
-			if op.OperationID == "previewContentItem" || op.OperationID == "unfurlContentItemLink" {
-				t.Errorf("preview shapes are local API shapes and add no Cloud endpoint, found %s", op.OperationID)
+
+	raw, err := doc.MarshalJSON()
+	if err != nil {
+		t.Fatalf("marshal spec: %v", err)
+	}
+	root := decodeExample(t, string(raw))
+	followed := map[string]bool{}
+	var walk func(path string, node any)
+	walk = func(path string, node any) {
+		switch value := node.(type) {
+		case []any:
+			for _, child := range value {
+				walk(path, child)
+			}
+		case map[string]any:
+			if ref, ok := value["$ref"].(string); ok && !followed[ref] {
+				followed[ref] = true
+				if previewRefs[ref] {
+					t.Errorf("preview shapes add no Cloud endpoint, but %s reaches %s", path, ref)
+				}
+				if pointer, local := strings.CutPrefix(ref, "#/"); local {
+					target := any(root)
+					for _, key := range strings.Split(pointer, "/") {
+						object, _ := target.(map[string]any)
+						target = object[key]
+					}
+					walk(path, target)
+				}
+			}
+			for _, child := range value {
+				walk(path, child)
 			}
 		}
 	}
+	paths, _ := root["paths"].(map[string]any)
+	if len(paths) == 0 {
+		t.Fatal("spec declares no paths to check")
+	}
+	for path, item := range paths {
+		walk(path, item)
+	}
+
 	for _, name := range []string{
 		"ContentItemPreview",
 		"ContentItemPreviewResponse",
