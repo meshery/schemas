@@ -16,6 +16,7 @@
  *   those folders.
  * - A non-UTF-8 file without NUL bytes that contains an old name is reported
  *   and left untouched.
+ * - TypeScript identifiers written with Unicode escapes are out of scope.
  * - Exits non-zero if the diff is contradictory, or a file or folder cannot be
  *   read or updated.
  */
@@ -71,8 +72,7 @@ function buildRenames(updates) {
 }
 
 /**
- * List the regular files under `target`. Symlinks are not followed, so nothing
- * outside the chosen directory is edited.
+ * List regular files under `target`, skipping symlinks found inside it.
  * @param {(entry: string, err: Error) => void} onError - Called for a folder that cannot be read
  */
 function listFiles(target, onError) {
