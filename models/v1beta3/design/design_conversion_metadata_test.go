@@ -3,6 +3,7 @@ package design
 import (
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/meshery/schemas/models/v1alpha2"
@@ -224,5 +225,81 @@ func TestConvertPreservesExplicitEmptyMetadata(t *testing.T) {
 				t.Errorf("restored metadata = %#v, want %#v", got, want)
 			}
 		})
+	}
+}
+
+func TestConvertFromIsNamespacedMetadata(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		value string
+		want  bool
+	}{
+		{name: "null", value: "null"},
+		{name: "boolean", value: "true", want: true},
+		{name: "string", value: `"TRUE"`, want: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var legacy v1alpha2.PatternFile
+			data := `{"services":{"nginx":{"traits":{"meshmap":{"meshmodel-metadata":{"isNamespaced":` + tc.value + `}}}}}}`
+			if err := json.Unmarshal([]byte(data), &legacy); err != nil {
+				t.Fatal(err)
+			}
+
+			var converted PatternFile
+			err := converted.ConvertFrom(&legacy)
+			if tc.value == "null" {
+				if err == nil || !strings.Contains(err.Error(), "isNamespaced must not be null") {
+					t.Fatalf("ConvertFrom error = %v, want isNamespaced null error", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := converted.Components[0].Metadata.IsNamespaced; got != tc.want {
+				t.Errorf("IsNamespaced = %t, want %t", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestConvertRoundTripsTypedNilMetadata(t *testing.T) {
+	legacy := &v1alpha2.PatternFile{Services: map[string]*v1alpha2.Service{"nginx": {}}}
+	var source PatternFile
+	if err := source.ConvertFrom(legacy); err != nil {
+		t.Fatal(err)
+	}
+	source.Components[0].Configuration["metadata"] = map[string]interface{}(nil)
+
+	exported := &v1alpha2.PatternFile{Services: map[string]*v1alpha2.Service{}}
+	if err := source.ConvertTo(exported); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(exported)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded v1alpha2.PatternFile
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	var restored PatternFile
+	if err := restored.ConvertFrom(&decoded); err != nil {
+		t.Fatalf("ConvertFrom after JSON export: %v", err)
+	}
+	if got, ok := restored.Components[0].Configuration["metadata"].(map[string]interface{}); !ok || got == nil || len(got) != 0 {
+		t.Errorf("restored metadata = %#v, want empty object", restored.Components[0].Configuration["metadata"])
+	}
+	if got := source.Components[0].Configuration["metadata"].(map[string]interface{}); got != nil {
+		t.Errorf("source metadata = %#v, want typed nil map", got)
+	}
+
+	// A literal null from a legacy file must still fail validation.
+	for _, service := range decoded.Services {
+		service.Settings["metadata"] = nil
+	}
+	var rejected PatternFile
+	if err := rejected.ConvertFrom(&decoded); err == nil || !strings.Contains(err.Error(), "metadata must not be null") {
+		t.Fatalf("ConvertFrom error = %v, want explicit metadata null error", err)
 	}
 }

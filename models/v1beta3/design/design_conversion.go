@@ -169,6 +169,9 @@ func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, serv
 
 		namespaced, ok := metadata["isNamespaced"]
 		if ok {
+			if namespaced == nil {
+				return errors.New("meshmodel-metadata.isNamespaced must not be null")
+			}
 			reflectType := reflect.TypeOf(namespaced)
 			if reflectType.Kind() == reflect.String {
 				val, _ := namespaced.(string)
