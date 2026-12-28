@@ -1644,7 +1644,7 @@ const EventSchema: Record<string, unknown> = {
                         "properties": {
                           "visibility": {
                             "type": "string",
-                            "description": "Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.",
+                            "description": "Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.",
                             "enum": [
                               "private",
                               "public"
@@ -4143,7 +4143,7 @@ const EventSchema: Record<string, unknown> = {
                         "properties": {
                           "visibility": {
                             "type": "string",
-                            "description": "Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.",
+                            "description": "Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.",
                             "enum": [
                               "private",
                               "public"
@@ -7382,7 +7382,7 @@ const EventSchema: Record<string, unknown> = {
         "properties": {
           "visibility": {
             "type": "string",
-            "description": "Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.",
+            "description": "Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.",
             "enum": [
               "private",
               "public"
@@ -8041,7 +8041,7 @@ const EventSchema: Record<string, unknown> = {
               "properties": {
                 "visibility": {
                   "type": "string",
-                  "description": "Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.",
+                  "description": "Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.",
                   "enum": [
                     "private",
                     "public"
@@ -8463,7 +8463,7 @@ const EventSchema: Record<string, unknown> = {
       },
       "EventVisibility": {
         "type": "string",
-        "description": "Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.",
+        "description": "Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.",
         "enum": [
           "private",
           "public"

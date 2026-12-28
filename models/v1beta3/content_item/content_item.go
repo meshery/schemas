@@ -73,9 +73,10 @@ const (
 // ApprovalPolicy Whether an item needs a person's approval before it runs. `required`
 // and `not_required` are explicit and win over every higher-level
 // setting. `inherit`, and an absent value, inherit from higher-level
-// settings (platform, workspace, profile). When no level
+// settings (platform, workspace, profile), hierarchy defined in
+// https://github.com/layer5io/meshery-cloud/issues/6365. When no level
 // sets a value, approval is required (fail closed); this fallback is
-// still open for confirmation. The effective result is
+// still open for confirmation in that issue. The effective result is
 // resolved at insert, again at each content edit, and again when the
 // stored value changes. AI apps can never set
 // `approved`; this value only says whether approval is needed.
@@ -157,9 +158,10 @@ type ContentItem struct {
 	// ApprovalPolicy Whether an item needs a person's approval before it runs. `required`
 	// and `not_required` are explicit and win over every higher-level
 	// setting. `inherit`, and an absent value, inherit from higher-level
-	// settings (platform, workspace, profile). When no level
+	// settings (platform, workspace, profile), hierarchy defined in
+	// https://github.com/layer5io/meshery-cloud/issues/6365. When no level
 	// sets a value, approval is required (fail closed); this fallback is
-	// still open for confirmation. The effective result is
+	// still open for confirmation in that issue. The effective result is
 	// resolved at insert, again at each content edit, and again when the
 	// stored value changes. AI apps can never set
 	// `approved`; this value only says whether approval is needed.
@@ -173,10 +175,10 @@ type ContentItem struct {
 	// interim.
 	ApprovalPolicy *ApprovalPolicy `db:"approval_policy" json:"approvalPolicy,omitempty" yaml:"approvalPolicy,omitempty"`
 
-	// ApprovalRequired Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings. Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
+	// ApprovalRequired Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
 	ApprovalRequired *bool `db:"approval_required" json:"approvalRequired,omitempty" yaml:"approvalRequired,omitempty"`
 
-	// ApprovalPolicySource Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+	// ApprovalPolicySource Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
 	ApprovalPolicySource *ContentItemApprovalPolicySource `db:"approval_policy_source" json:"approvalPolicySource,omitempty" yaml:"approvalPolicySource,omitempty"`
 
 	// RetractedAt When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
@@ -192,7 +194,7 @@ type ContentItem struct {
 	RetractionReason *string `db:"retraction_reason" json:"retractionReason,omitempty" yaml:"retractionReason,omitempty"`
 }
 
-// ContentItemApprovalPolicySource Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+// ContentItemApprovalPolicySource Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
 type ContentItemApprovalPolicySource string
 
 // ContentItemData The content values of one item: the keys the posting client reads to
@@ -356,9 +358,10 @@ type ContentItemFieldsPayload struct {
 	// ApprovalPolicy Whether an item needs a person's approval before it runs. `required`
 	// and `not_required` are explicit and win over every higher-level
 	// setting. `inherit`, and an absent value, inherit from higher-level
-	// settings (platform, workspace, profile). When no level
+	// settings (platform, workspace, profile), hierarchy defined in
+	// https://github.com/layer5io/meshery-cloud/issues/6365. When no level
 	// sets a value, approval is required (fail closed); this fallback is
-	// still open for confirmation. The effective result is
+	// still open for confirmation in that issue. The effective result is
 	// resolved at insert, again at each content edit, and again when the
 	// stored value changes. AI apps can never set
 	// `approved`; this value only says whether approval is needed.
@@ -463,9 +466,10 @@ type ContentItemPayload struct {
 	// ApprovalPolicy Whether an item needs a person's approval before it runs. `required`
 	// and `not_required` are explicit and win over every higher-level
 	// setting. `inherit`, and an absent value, inherit from higher-level
-	// settings (platform, workspace, profile). When no level
+	// settings (platform, workspace, profile), hierarchy defined in
+	// https://github.com/layer5io/meshery-cloud/issues/6365. When no level
 	// sets a value, approval is required (fail closed); this fallback is
-	// still open for confirmation. The effective result is
+	// still open for confirmation in that issue. The effective result is
 	// resolved at insert, again at each content edit, and again when the
 	// stored value changes. AI apps can never set
 	// `approved`; this value only says whether approval is needed.
