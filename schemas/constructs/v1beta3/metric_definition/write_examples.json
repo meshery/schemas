@@ -1,0 +1,290 @@
+[
+  {
+    "name": "githubRepository",
+    "description": "A GitHub repository's day: its counts, its traffic and its two top lists on the daily write, a release's downloads and a posted comment's reactions on the readings write.",
+    "subjectId": "5b0f2a52-6f0e-4c57-9b1c-2f7c3a8f4d10",
+    "subject": {
+      "platform": "github",
+      "kind": "page",
+      "externalRef": "github:repo:157554479",
+      "displayName": "meshery/meshery"
+    },
+    "metricDaily": [
+      {
+        "subjectId": "5b0f2a52-6f0e-4c57-9b1c-2f7c3a8f4d10",
+        "day": "2026-12-21",
+        "values": {
+          "stars": 12664,
+          "starsGained": 9,
+          "visits": 4360,
+          "uniqueVisitors": 942,
+          "clones": 41393,
+          "uniqueCloners": 1011,
+          "releaseDownloads": 308,
+          "forks": 4635,
+          "forksGained": 3,
+          "watchers": 71,
+          "openIssues": 1284,
+          "openPullRequests": 2121,
+          "issuesOpened": 14,
+          "issuesClosed": 11,
+          "pullRequestsOpened": 37,
+          "pullRequestsMerged": 29,
+          "commits": 46,
+          "contributors": 2893,
+          "communityHealth": 1
+        },
+        "topLists": {
+          "referrers": {
+            "windowStart": "2026-12-09",
+            "windowEnd": "2026-12-22",
+            "entries": [
+              {"name": "github.com", "count": 9054, "uniqueCount": 2283},
+              {"name": "Google", "count": 909, "uniqueCount": 531},
+              {"name": "chatgpt.com", "count": 157, "uniqueCount": 112}
+            ]
+          },
+          "popularPaths": {
+            "windowStart": "2026-12-09",
+            "windowEnd": "2026-12-22",
+            "entries": [
+              {"name": "/meshery/meshery/issues", "count": 6296, "uniqueCount": 811},
+              {"name": "/meshery/meshery/pulls", "count": 4157, "uniqueCount": 440},
+              {"name": "/meshery/meshery", "count": 3790, "uniqueCount": 1567}
+            ]
+          }
+        },
+        "source": "api",
+        "collector": "service",
+        "readAt": "2026-12-22T06:15:00Z",
+        "runId": "analytics-github-20261222T061500Z"
+      }
+    ],
+    "activities": [
+      {
+        "activityId": "0c9d3b7e-41a6-4e0b-8f55-6a2d9c1e7b31",
+        "activity": {
+          "subjectId": "5b0f2a52-6f0e-4c57-9b1c-2f7c3a8f4d10",
+          "platformRef": "github:release:157554479:478010128",
+          "kind": "release",
+          "publishedAt": "2026-12-15T00:09:50Z",
+          "title": "v1.0.88",
+          "link": "https://github.com/meshery/meshery/releases/tag/v1.0.88"
+        },
+        "readings": [
+          {
+            "activityId": "0c9d3b7e-41a6-4e0b-8f55-6a2d9c1e7b31",
+            "readingDate": "2026-12-22",
+            "values": {"downloads": 308},
+            "source": "api",
+            "collector": "service",
+            "readAt": "2026-12-22T06:15:00Z"
+          }
+        ]
+      },
+      {
+        "activityId": "7e2a51c4-9d38-4b6f-a0e7-3c5f8b2d6a94",
+        "activity": {
+          "subjectId": "5b0f2a52-6f0e-4c57-9b1c-2f7c3a8f4d10",
+          "platformRef": "github:comment:157554479:2561830417",
+          "kind": "comment",
+          "publishedAt": "2026-12-18T16:42:07Z",
+          "link": "https://github.com/meshery/meshery/issues/13218#issuecomment-2561830417"
+        },
+        "readings": [
+          {
+            "activityId": "7e2a51c4-9d38-4b6f-a0e7-3c5f8b2d6a94",
+            "readingDate": "2026-12-22",
+            "values": {"reactions": 4},
+            "source": "api",
+            "collector": "service",
+            "readAt": "2026-12-22T06:15:00Z"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "githubProfile",
+    "description": "A GitHub profile's day: its repositories, the contribution graph's total with four of its parts, and its sponsors, plus the reactions on a comment the profile posted.",
+    "subjectId": "a4c81e3d-2b97-4f60-8d15-9e6b7c0a3f52",
+    "subject": {
+      "platform": "github",
+      "kind": "profile",
+      "externalRef": "octocat",
+      "displayName": "octocat"
+    },
+    "metricDaily": [
+      {
+        "subjectId": "a4c81e3d-2b97-4f60-8d15-9e6b7c0a3f52",
+        "day": "2026-12-21",
+        "values": {
+          "publicRepos": 8,
+          "contributions": 12,
+          "commitContributions": 7,
+          "pullRequestContributions": 2,
+          "reviewContributions": 2,
+          "issueContributions": 1,
+          "sponsors": 3
+        },
+        "source": "api",
+        "collector": "desktop",
+        "readAt": "2026-12-22T06:20:00Z"
+      }
+    ],
+    "activities": [
+      {
+        "activityId": "d1f6a9b2-5c43-4e87-b9a0-8f2e4d7c6b15",
+        "activity": {
+          "subjectId": "a4c81e3d-2b97-4f60-8d15-9e6b7c0a3f52",
+          "platformRef": "github:comment:157554479:2561902233",
+          "kind": "comment",
+          "publishedAt": "2026-12-19T09:05:31Z"
+        },
+        "readings": [
+          {
+            "activityId": "d1f6a9b2-5c43-4e87-b9a0-8f2e4d7c6b15",
+            "readingDate": "2026-12-22",
+            "values": {"reactions": 2},
+            "source": "api",
+            "collector": "desktop",
+            "readAt": "2026-12-22T06:20:00Z"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "hackerNewsUser",
+    "description": "A Hacker News user's karma for the day.",
+    "subjectId": "3e7b5d90-8a14-4c2f-9f6e-1b0d4a7c8e63",
+    "subject": {
+      "platform": "hn",
+      "kind": "profile",
+      "externalRef": "mesheryio",
+      "displayName": "mesheryio"
+    },
+    "metricDaily": [
+      {
+        "subjectId": "3e7b5d90-8a14-4c2f-9f6e-1b0d4a7c8e63",
+        "day": "2026-12-21",
+        "values": {"karma": 1482},
+        "source": "api",
+        "collector": "service",
+        "readAt": "2026-12-22T06:25:00Z"
+      }
+    ],
+    "activities": []
+  },
+  {
+    "name": "slackChannel",
+    "description": "A Slack channel's member count for the day.",
+    "subjectId": "9f1c6e24-7d05-4b8a-a3e9-5c2b8f0d1a76",
+    "subject": {
+      "platform": "slack",
+      "kind": "page",
+      "externalRef": "slack:channel:T024BE7LD:C024BE91L",
+      "displayName": "#general"
+    },
+    "metricDaily": [
+      {
+        "subjectId": "9f1c6e24-7d05-4b8a-a3e9-5c2b8f0d1a76",
+        "day": "2026-12-21",
+        "values": {"members": 10412},
+        "source": "api",
+        "collector": "desktop",
+        "readAt": "2026-12-22T06:30:00Z"
+      }
+    ],
+    "activities": []
+  },
+  {
+    "name": "instagramAccount",
+    "description": "An Instagram account's day and the running figures of one of its media.",
+    "subjectId": "6d2e8f17-3b5a-4c90-8e41-7a9c0b6d2f38",
+    "subject": {
+      "platform": "instagram",
+      "kind": "page",
+      "externalRef": "17841405822304914",
+      "displayName": "mesheryio"
+    },
+    "metricDaily": [
+      {
+        "subjectId": "6d2e8f17-3b5a-4c90-8e41-7a9c0b6d2f38",
+        "day": "2026-12-21",
+        "values": {
+          "followers": 2317,
+          "views": 1840,
+          "totalInteractions": 96,
+          "reach": 1122,
+          "accountsEngaged": 74
+        },
+        "source": "api",
+        "collector": "service",
+        "readAt": "2026-12-22T06:35:00Z"
+      }
+    ],
+    "activities": [
+      {
+        "activityId": "b8a3d5c1-6e72-4f09-9c4d-0e1f7a2b5c89",
+        "activity": {
+          "subjectId": "6d2e8f17-3b5a-4c90-8e41-7a9c0b6d2f38",
+          "platformRef": "instagram:media:17918920912340654",
+          "kind": "post",
+          "publishedAt": "2026-12-17T15:00:12Z"
+        },
+        "readings": [
+          {
+            "activityId": "b8a3d5c1-6e72-4f09-9c4d-0e1f7a2b5c89",
+            "readingDate": "2026-12-22",
+            "values": {
+              "reach": 903,
+              "views": 1377,
+              "likes": 58,
+              "comments": 6,
+              "shares": 9,
+              "bookmarks": 12,
+              "totalInteractions": 85
+            },
+            "source": "api",
+            "collector": "service",
+            "readAt": "2026-12-22T06:35:00Z"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "blueskyPost",
+    "description": "The approximate views of a Bluesky post, read beside its other running figures.",
+    "subjectId": "2c5f9a08-1e6d-4b73-8a2c-4d7e0f3b9a51",
+    "subject": {
+      "platform": "bluesky",
+      "kind": "profile",
+      "externalRef": "did:plc:ewvi7nxzyoun6zhxrhs64oiz",
+      "displayName": "meshery.io"
+    },
+    "metricDaily": [],
+    "activities": [
+      {
+        "activityId": "e4b7c2d9-0a51-4f86-b3e8-6c9d1a5f7e20",
+        "activity": {
+          "subjectId": "2c5f9a08-1e6d-4b73-8a2c-4d7e0f3b9a51",
+          "platformRef": "at://did:plc:ewvi7nxzyoun6zhxrhs64oiz/app.bsky.feed.post/3ldkq5wv2ys2a",
+          "kind": "post",
+          "publishedAt": "2026-12-20T13:30:44Z"
+        },
+        "readings": [
+          {
+            "activityId": "e4b7c2d9-0a51-4f86-b3e8-6c9d1a5f7e20",
+            "readingDate": "2026-12-22",
+            "values": {"views": 612, "likes": 21, "reposts": 5},
+            "source": "api",
+            "collector": "service",
+            "readAt": "2026-12-22T06:40:00Z"
+          }
+        ]
+      }
+    ]
+  }
+]

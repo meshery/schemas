@@ -6,6 +6,7 @@ import httpx
 from ... import errors
 from ...client import AuthenticatedClient, Client
 from ...models.get_keys_response_200 import GetKeysResponse200
+from ...models.get_keys_response_401 import GetKeysResponse401
 from ...types import UNSET, Response, Unset
 
 
@@ -43,7 +44,7 @@ def _get_kwargs(
 
 def _parse_response(
     *, client: AuthenticatedClient | Client, response: httpx.Response
-) -> GetKeysResponse200 | str | None:
+) -> GetKeysResponse200 | GetKeysResponse401 | str | None:
     if response.status_code == 200:
         response_200 = GetKeysResponse200.from_dict(response.json())
 
@@ -54,7 +55,8 @@ def _parse_response(
         return response_400
 
     if response.status_code == 401:
-        response_401 = response.text
+        response_401 = GetKeysResponse401.from_dict(response.json())
+
         return response_401
 
     if response.status_code == 500:
@@ -69,7 +71,7 @@ def _parse_response(
 
 def _build_response(
     *, client: AuthenticatedClient | Client, response: httpx.Response
-) -> Response[GetKeysResponse200 | str]:
+) -> Response[GetKeysResponse200 | GetKeysResponse401 | str]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -86,7 +88,7 @@ def sync_detailed(
     pagesize: int | Unset = UNSET,
     search: str | Unset = UNSET,
     order: str | Unset = UNSET,
-) -> Response[GetKeysResponse200 | str]:
+) -> Response[GetKeysResponse200 | GetKeysResponse401 | str]:
     """List key
 
     Args:
@@ -101,7 +103,7 @@ def sync_detailed(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[GetKeysResponse200 | str]
+        Response[GetKeysResponse200 | GetKeysResponse401 | str]
     """
 
     kwargs = _get_kwargs(
@@ -127,7 +129,7 @@ def sync(
     pagesize: int | Unset = UNSET,
     search: str | Unset = UNSET,
     order: str | Unset = UNSET,
-) -> GetKeysResponse200 | str | None:
+) -> GetKeysResponse200 | GetKeysResponse401 | str | None:
     """List key
 
     Args:
@@ -142,7 +144,7 @@ def sync(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        GetKeysResponse200 | str
+        GetKeysResponse200 | GetKeysResponse401 | str
     """
 
     return sync_detailed(
@@ -163,7 +165,7 @@ async def asyncio_detailed(
     pagesize: int | Unset = UNSET,
     search: str | Unset = UNSET,
     order: str | Unset = UNSET,
-) -> Response[GetKeysResponse200 | str]:
+) -> Response[GetKeysResponse200 | GetKeysResponse401 | str]:
     """List key
 
     Args:
@@ -178,7 +180,7 @@ async def asyncio_detailed(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[GetKeysResponse200 | str]
+        Response[GetKeysResponse200 | GetKeysResponse401 | str]
     """
 
     kwargs = _get_kwargs(
@@ -202,7 +204,7 @@ async def asyncio(
     pagesize: int | Unset = UNSET,
     search: str | Unset = UNSET,
     order: str | Unset = UNSET,
-) -> GetKeysResponse200 | str | None:
+) -> GetKeysResponse200 | GetKeysResponse401 | str | None:
     """List key
 
     Args:
@@ -217,7 +219,7 @@ async def asyncio(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        GetKeysResponse200 | str
+        GetKeysResponse200 | GetKeysResponse401 | str
     """
 
     return (

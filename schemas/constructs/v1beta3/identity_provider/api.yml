@@ -1,0 +1,397 @@
+openapi: 3.0.0
+info:
+  title: IdentityProvider
+  description: >-
+    OpenAPI schema for bring-your-own single sign-on. An organization registers
+    its own GitHub, Google or OpenID Connect application so that its members
+    sign in through it. The connections are kept on a per-organization
+    identity-providers environment.
+  version: v1beta3
+  contact:
+    name: Meshery Maintainers
+    email: maintainers@meshery.io
+    url: https://meshery.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+security:
+  - jwt: []
+
+tags:
+  - name: IdentityProviders
+    description: Operations on an organization's own identity providers.
+
+paths:
+  /api/orgs/{orgId}/environments/identity-providers:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - IdentityProviders
+      operationId: getIdentityProvidersEnvironment
+      summary: Get the identity-providers environment
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+      responses:
+        "200":
+          description: The organization's identity-providers environment.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProvidersEnvironment"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "500":
+          $ref: "#/components/responses/500"
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - IdentityProviders
+      operationId: createIdentityProvidersEnvironment
+      summary: Create the identity-providers environment
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+      responses:
+        "200":
+          description: The existing environment, when one has already been created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProvidersEnvironment"
+        "201":
+          description: The created environment.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProvidersEnvironment"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "500":
+          $ref: "#/components/responses/500"
+    delete:
+      x-internal: ["cloud"]
+      tags:
+        - IdentityProviders
+      operationId: deleteIdentityProvidersEnvironment
+      summary: Delete the identity-providers environment
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+      responses:
+        "204":
+          description: The environment was deleted.
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "500":
+          $ref: "#/components/responses/500"
+  /api/orgs/{orgId}/environments/identity-providers/connections:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - IdentityProviders
+      operationId: listIdentityProviderConnections
+      summary: List identity provider connections
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+      responses:
+        "200":
+          description: The organization's identity provider connections.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProviderConnectionList"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "500":
+          $ref: "#/components/responses/500"
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - IdentityProviders
+      operationId: createIdentityProviderConnection
+      summary: Create an identity provider connection
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+      requestBody:
+        $ref: "#/components/requestBodies/identityProviderConnectionPayload"
+      responses:
+        "201":
+          description: The created connection.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProviderConnection"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          description: A connection already exists for this provider. Use PUT to rotate it.
+        "500":
+          $ref: "#/components/responses/500"
+  /api/orgs/{orgId}/environments/identity-providers/connections/{providerId}:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - IdentityProviders
+      operationId: getIdentityProviderConnection
+      summary: Get an identity provider connection
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/providerId"
+      responses:
+        "200":
+          description: The connection.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProviderConnection"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "500":
+          $ref: "#/components/responses/500"
+    put:
+      x-internal: ["cloud"]
+      tags:
+        - IdentityProviders
+      operationId: updateIdentityProviderConnection
+      summary: Update an identity provider connection
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/providerId"
+      requestBody:
+        $ref: "#/components/requestBodies/identityProviderConnectionPayload"
+      responses:
+        "200":
+          description: The updated connection.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProviderConnection"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "500":
+          $ref: "#/components/responses/500"
+    delete:
+      x-internal: ["cloud"]
+      tags:
+        - IdentityProviders
+      operationId: deleteIdentityProviderConnection
+      summary: Delete an identity provider connection
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/providerId"
+      responses:
+        "204":
+          description: The connection was deleted.
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "500":
+          $ref: "#/components/responses/500"
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    "400":
+      $ref: "../../v1beta2/core/api.yml#/components/responses/400"
+    "403":
+      $ref: "../../v1beta2/core/api.yml#/components/responses/403"
+    "404":
+      $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    "500":
+      $ref: "../../v1beta2/core/api.yml#/components/responses/500"
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
+
+  parameters:
+    orgId:
+      name: orgId
+      in: path
+      description: Organization ID
+      required: true
+      schema:
+        $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    providerId:
+      name: providerId
+      in: path
+      description: The identity provider the connection signs in with. An organization addresses a connection by its provider, not by `connectionId`.
+      required: true
+      schema:
+        $ref: "#/components/schemas/IdentityProviderType"
+
+  requestBodies:
+    identityProviderConnectionPayload:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/IdentityProviderConnectionPayload"
+
+  schemas:
+    IdentityProviderConnection:
+      $ref: "./identity_provider.yaml"
+
+    IdentityProvidersEnvironment:
+      type: object
+      additionalProperties: false
+      description: The organization's identity-providers environment as returned by the BYOC SSO routes.
+      required:
+        - id
+        - name
+        - orgId
+      properties:
+        id:
+          description: ID of the identity-providers environment.
+          $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+          x-go-name: ID
+          x-order: 1
+        name:
+          description: Name of the environment.
+          type: string
+          maxLength: 100
+          x-order: 2
+        description:
+          description: Description of the environment.
+          type: string
+          maxLength: 1000
+          x-order: 3
+        orgId:
+          description: ID of the organization that owns the environment.
+          $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+          x-go-name: OrgID
+          x-order: 4
+        createdByUserId:
+          description: ID of the user who created the environment.
+          $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+          x-go-name: CreatedByUserID
+          x-order: 5
+        createdAt:
+          description: Time the environment was created.
+          type: string
+          format: date-time
+          x-order: 6
+        updatedAt:
+          description: Time the environment was last updated.
+          type: string
+          format: date-time
+          x-order: 7
+
+    IdentityProviderType:
+      type: string
+      description: Kind of identity provider.
+      enum:
+        - github
+        - google
+        - oidc
+
+    IdentityProviderConnectionPayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        The client-settable fields of a connection, sent to create one and to
+        replace one.
+      required:
+        - provider
+        - clientId
+        - clientSecret
+      properties:
+        provider:
+          $ref: "#/components/schemas/IdentityProviderType"
+          x-order: 1
+        clientId:
+          type: string
+          description: OAuth client ID issued by the identity provider.
+          minLength: 1
+          maxLength: 512
+          x-id-format: external
+          x-go-name: ClientID
+          x-order: 2
+        clientSecret:
+          type: string
+          description: >-
+            OAuth client secret. Write-only: responses carry `***` instead.
+          minLength: 1
+          maxLength: 2048
+          not:
+            enum: ["***"]
+          x-order: 3
+        scopes:
+          type: array
+          description: OAuth scopes to request at sign-in.
+          maxItems: 100
+          items:
+            type: string
+            description: One OAuth scope.
+            minLength: 1
+            maxLength: 255
+          x-order: 4
+        issuer:
+          type: string
+          format: uri
+          description: >-
+            OpenID Connect issuer URL. Required when `provider` is `oidc`; the schema does not enforce this.
+          maxLength: 2048
+          x-order: 5
+
+    IdentityProviderConnectionList:
+      type: object
+      additionalProperties: false
+      description: The identity provider connections of one organization.
+      required:
+        - connections
+      properties:
+        connections:
+          type: array
+          description: The connections.
+          items:
+            $ref: "#/components/schemas/IdentityProviderConnection"

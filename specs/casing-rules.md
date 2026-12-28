@@ -104,11 +104,11 @@ The Go generation pipeline has 8 stages:
 
 3. **addSchemaExtraTags()** reads `x-oapi-codegen-extra-tags` from the schema and merges `db`, `gorm`, `fk_id`, `belongs_to`, etc. into the struct tag string.
 
-4. **rewriteExternalRefAliases()** normalizes import aliases from opaque names to readable ones (e.g., `externalRef1` → `corev1alpha1`).
+4. **restoreSharedParameterAliases()** names the alias of each parameter that `$ref`s a shared package after the construct's own parameter (`ExternalRef0Page` becomes `Page`) and fails if a shared parameter has no alias. It runs before external imports are renamed.
 
-5. **validateReadableImportAliases()** verifies no opaque aliases remain.
+5. **rewriteExternalRefAliases()** normalizes import aliases from opaque names to readable ones (e.g., `externalRef1` → `corev1alpha1`).
 
-6. **addCompatibilityParameterAliases()** adds backward-compatible parameter type aliases.
+6. **validateReadableImportAliases()** verifies no opaque aliases remain.
 
 7. **validateGeneratedDbTags()** verifies that every `db:` tag declared in the schema is present in the generated Go code.
 

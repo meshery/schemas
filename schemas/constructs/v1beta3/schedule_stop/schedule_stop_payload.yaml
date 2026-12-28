@@ -1,11 +1,14 @@
 $schema: http://json-schema.org/draft-07/schema#
 title: Schedule Stop Payload Schema
 description: |
-  Client-settable organization stop: the member a client sends under
-  `scheduleStop` in an organization preferences patch. Carries only
-  `stopped`, `reason` and `raisedPause`; `stoppedAt` and `stoppedBy` are
-  recorded by the server and refused here. `stopped` is required whenever
-  `scheduleStop` is sent, so a write can never lift the stop by omission.
+  The organization stop as a client recorded it under `scheduleStop` in an
+  organization preferences patch, with `raisedPause` set by the client.
+  No server accepts `scheduleStop` in a preferences patch: the stop is set
+  and lifted through updateOrgScheduleStop, whose body is
+  ScheduleStopUpdatePayload and which records `raisedPause` itself. Kept
+  for clients that still build this shape. `stoppedAt` and `stoppedBy` are
+  recorded by the server and refused here. `stopped` is required, so a
+  write can never lift the stop by omission.
 type: object
 additionalProperties: false
 required:

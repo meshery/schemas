@@ -15,7 +15,12 @@ func (test *Quiz) Scan(value interface{}) error {
 	if err != nil {
 		return err
 	}
-	return core.MapToStruct(mapVal, test)
+	var decoded Quiz
+	if err := core.MapToStruct(mapVal, &decoded); err != nil {
+		return err
+	}
+	*test = decoded
+	return nil
 }
 
 
@@ -46,7 +51,12 @@ func (test *QuizSubmission) Scan(value interface{}) error {
 	if err != nil {
 		return err
 	}
-	return core.MapToStruct(mapVal, test)
+	var decoded QuizSubmission
+	if err := core.MapToStruct(mapVal, &decoded); err != nil {
+		return err
+	}
+	*test = decoded
+	return nil
 }
 
 func (test QuizSubmission) Value() (driver.Value, error) {
@@ -64,7 +74,12 @@ func (test *QuizEvaluationResult) Scan(value interface{}) error {
 	if err != nil {
 		return err
 	}
-	return core.MapToStruct(mapVal, test)
+	var decoded QuizEvaluationResult
+	if err := core.MapToStruct(mapVal, &decoded); err != nil {
+		return err
+	}
+	*test = decoded
+	return nil
 }
 
 func (test QuizEvaluationResult) Value() (driver.Value, error) {

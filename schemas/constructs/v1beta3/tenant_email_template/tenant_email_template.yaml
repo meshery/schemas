@@ -1,0 +1,170 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Tenant Email Template Schema
+description: |
+  Server-returned tenant email template: one named message an organization
+  registered so that its own systems can send it, through the organization's
+  mail relay, with only the variable values changing from send to send. The
+  organization owns the whole message (subject, HTML, optional text part);
+  the platform only renders and delivers it. An organization addresses a
+  template by its `slug`, which is unique among the organization's live
+  templates.
+  Templates are written with `upsertTenantEmailTemplate` and are never
+  sent as written: a send names a template and supplies `variables`
+  (`TenantEmailSendRequest`), and the server renders the stored template
+  with them.
+  Rendering uses a deliberately small Mustache subset. A tag is
+  `{{name}}`, `{{#name}}` or `{{/name}}`, with optional spaces inside the
+  braces and `name` matching `^[A-Za-z][A-Za-z0-9_]{0,63}$`. Every other
+  Mustache construct (`{{{x}}}`, `{{&x}}`, `{{>x}}`, `{{^x}}`, `{{!x}}`,
+  `{{=x}}`, dotted names, an unclosed `{{`, a stray `}}`, a mismatched or
+  unclosed section, sections nested deeper than 4) is refused at write time
+  with the construct, line and column named. `{{name}}` is replaced by the
+  variable's value, HTML-escaped in `htmlBody`, inserted as-is in `textBody`
+  and in `subject`. A section `{{#name}}...{{/name}}` renders its inner part
+  only when the variable's value is non-empty; an absent optional variable
+  is empty. A section open or close tag that stands alone on its line (only
+  spaces or tabs around it) is a standalone tag: the whole line, including
+  its line ending, is removed from the output. A `{{name}}` variable tag
+  never makes a line standalone. Every placeholder in `subject`, `htmlBody`
+  and `textBody` must be declared in `variables`.
+  The `subject` is itself a template (it may be exactly `{{subject}}`) and
+  is rendered as plain text, without HTML escaping. A rendered subject that
+  contains a carriage return, a line feed or any other control character is
+  refused, and a rendered subject is at most 998 bytes.
+  `htmlBody` is checked at write time and again after rendering: it is
+  refused, never silently altered, when it contains an active or form
+  element, an event-handler attribute, a script URL or a placeholder in a
+  position where a value could change the markup. Realistic email HTML is
+  accepted: a full document with a doctype, head, meta, title and style,
+  table layout, inline `style` attributes, HTML comments including Microsoft
+  Office conditional comments (`<!--[if mso]>...<![endif]-->`), `img`, and
+  `<a href="{{someUrl}}">` with a placeholder inside a quoted attribute value.
+  In a URL attribute a placeholder is either a URL variable occupying the
+  whole attribute value, or a value that follows a static `https://host/`
+  prefix and is not a URL variable (no `://`, no leading `//`, no whitespace
+  or control character; see `docs/tenant-email-contract.md`).
+  The full rule set is in `docs/tenant-email-contract.md`.
+  A `confirmation` template must declare a required `confirmUrl` variable
+  and carry a `{{confirmUrl}}` variable tag in `htmlBody` (and in `textBody`
+  when one is present). A `{{#confirmUrl}}` section tag alone does not count. A
+  `transactional` template has no such rule, and no rule restricts it to
+  previously verified recipients.
+type: object
+additionalProperties: false
+required:
+  - id
+  - organizationId
+  - slug
+  - category
+  - subject
+  - htmlBody
+  - variables
+  - listUnsubscribePost
+  - createdAt
+  - updatedAt
+properties:
+  id:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: Server-generated template ID.
+    x-oapi-codegen-extra-tags:
+      db: id
+    x-order: 1
+  organizationId:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: Owning organization ID. Taken from the `orgId` of the request path, never from the body.
+    x-go-name: OrganizationID
+    x-oapi-codegen-extra-tags:
+      db: organization_id
+    x-order: 2
+  slug:
+    type: string
+    description: >
+      The template's name within the organization, taken from the
+      `templateSlug` of the request path. Lowercase letters, digits and
+      hyphens, starting and ending with a letter or digit. Unique among the
+      organization's live templates, and fixed for the life of the template.
+    minLength: 1
+    maxLength: 64
+    pattern: '^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$'
+    x-oapi-codegen-extra-tags:
+      db: slug
+    x-order: 3
+  category:
+    $ref: ./api.yml#/components/schemas/TenantEmailTemplateCategory
+    x-go-name: Category
+    x-oapi-codegen-extra-tags:
+      db: category
+    x-order: 4
+  subject:
+    type: string
+    description: >
+      Subject line, as a plain-text template. May be exactly `{{subject}}`.
+      Rendered without HTML escaping; a rendered subject containing a control
+      character (CR and LF included) is refused at send time.
+    minLength: 1
+    maxLength: 255
+    x-oapi-codegen-extra-tags:
+      db: subject
+    x-order: 5
+  htmlBody:
+    type: string
+    description: HTML part, as a template. Checked as the description of this schema states, at write time and again after rendering.
+    minLength: 1
+    maxLength: 102400
+    x-oapi-codegen-extra-tags:
+      db: html_body
+    x-order: 6
+  textBody:
+    type: string
+    description: Optional plain-text part, as a template. Sent as the alternative to `htmlBody` when present.
+    maxLength: 102400
+    x-oapi-codegen-extra-tags:
+      db: text_body
+      json: "textBody,omitempty"
+    x-order: 7
+  variables:
+    $ref: ./api.yml#/components/schemas/TenantEmailTemplateVariables
+    description: >
+      The variables the template may use. Each placeholder in `subject`,
+      `htmlBody` and `textBody` names one of them, and a send may supply only
+      these. Names are unique within the list.
+    x-oapi-codegen-extra-tags:
+      db: variables
+    x-order: 8
+  listUnsubscribePost:
+    type: boolean
+    default: false
+    description: >
+      Opt-in to the one-click unsubscribe signal. When a send supplies an
+      `unsubscribeUrl`, the message always carries `List-Unsubscribe: <url>`.
+      Only when this is true does it also carry `List-Unsubscribe-Post:
+      List-Unsubscribe=One-Click`, which promises that a POST to that URL
+      unsubscribes the recipient. Default false.
+    x-oapi-codegen-extra-tags:
+      db: list_unsubscribe_post
+    x-order: 9
+  createdAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: Server-generated creation time.
+    x-oapi-codegen-extra-tags:
+      db: created_at
+    x-order: 10
+  updatedAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: Server-generated time of the last write.
+    x-oapi-codegen-extra-tags:
+      db: updated_at
+    x-order: 11
+  deletedAt:
+    type: string
+    format: date-time
+    description: Set when the template is deleted. A deleted template is never returned and its slug may be registered again.
+    nullable: true
+    x-go-type: core.NullTime
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    x-oapi-codegen-extra-tags:
+      db: deleted_at
+      json: "deletedAt,omitempty"
+    x-order: 12

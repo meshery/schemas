@@ -100,6 +100,9 @@ type AcademyCurricula struct {
 // AcademyCurriculaAccessExpiresAt defines model for AcademyCurriculaAccessExpiresAt.
 type AcademyCurriculaAccessExpiresAt = core.Time
 
+// AcademyCurriculaBadgeId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+type AcademyCurriculaBadgeId = core.Uuid
+
 // AcademyCurriculaCreatedAt defines model for AcademyCurriculaCreatedAt.
 type AcademyCurriculaCreatedAt = core.Time
 

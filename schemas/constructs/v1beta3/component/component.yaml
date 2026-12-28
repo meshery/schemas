@@ -9,14 +9,12 @@ properties:
     $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
     x-order: 1
     x-oapi-codegen-extra-tags:
-      yaml: id
       json: id
   schemaVersion:
     $ref: ../../v1beta2/core/api.yml#/components/schemas/VersionString
     x-order: 2
     description: Specifies the version of the schema to which the component definition conforms.
     x-oapi-codegen-extra-tags:
-      yaml: schemaVersion
       json: schemaVersion
     default: components.meshery.io/v1beta3
   version:
@@ -26,14 +24,12 @@ properties:
     minLength: 1
     maxLength: 50
     x-oapi-codegen-extra-tags:
-      yaml: version
       json: version
   displayName:
     $ref: ../../v1beta2/core/api.yml#/components/schemas/InputString
     x-order: 4
     description: Name of the component in human-readable format.
     x-oapi-codegen-extra-tags:
-      yaml: displayName
       json: displayName
   description:
     x-order: 5
@@ -55,17 +51,16 @@ properties:
       yaml: format
       json: format
   model:
-    $ref: ../../v1beta1/model/api.yml#/components/schemas/ModelDefinition
-    x-go-type: '*modelv1beta1.ModelDefinition'
+    $ref: ../../v1beta2/model/api.yml#/components/schemas/ModelDefinition
+    x-go-type: '*modelv1beta2.ModelDefinition'
     x-go-type-import:
-      path: github.com/meshery/schemas/models/v1beta1/model
-      name: modelv1beta1
+      path: github.com/meshery/schemas/models/v1beta2/model
+      name: modelv1beta2
     x-order: 7
     description: Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models
     x-oapi-codegen-extra-tags:
       gorm: foreignKey:ModelID;references:ID
       json: model
-      yaml: model
   modelReference:
     $ref: ../../v1beta1/model/api.yml#/components/schemas/ModelReference
     x-go-type: modelv1beta1.ModelReference
@@ -305,7 +300,6 @@ properties:
     x-oapi-codegen-extra-tags:
       db: deleted_at
       json: "deletedAt,omitempty"
-      yaml: "deletedAt,omitempty"
     x-order: 16
 required:
   - id

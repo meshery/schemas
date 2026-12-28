@@ -26,12 +26,12 @@ components:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/200"
     400:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/400"
-    401:
-      $ref: "../../v1alpha1/core/api.yml#/components/responses/401"
     404:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/404"
     500:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/500"
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
 
   parameters:
     environmentId:
@@ -124,7 +124,7 @@ components:
         `id`, `owner`, `createdAt`, `updatedAt` and `deletedAt` because the
         server assigns them. `purpose` is present but limited to the
         non-privileged values, because permission to create an environment
-        must not confer the ability to designate it administrative. Limiting
+        must not confer the ability to give it a privileged purpose. Limiting
         it here is a codegen guarantee rather than access control: the registrant connection inlines the full environment
         entity, so `purpose` still reaches the `registerRegistryComponent` and
         `registerRegistryRelationship` request types, and every consumer must
@@ -225,10 +225,12 @@ components:
             json: totalCount
         connections:
           type: array
+          # Connection already imports Environment. Preserve the Go representation
+          # to avoid a package cycle while generating typed TypeScript items.
+          x-go-type: "[]map[string]interface{}"
           items:
-            type: object
-            additionalProperties: true
-          description: The connections of the environmentconnectionspage.
+            $ref: ../connection/connection.yaml
+          description: Connections associated with the environment, using the canonical Connection response schema.
 
     EnvironmentConnectionMappingPage:
       type: object
@@ -297,7 +299,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "500":
           $ref: "#/components/responses/500"
     get:
@@ -306,7 +308,10 @@ paths:
         - environments
       operationId: getEnvironments
       summary: Get all environments
-      description: Gets all environments
+      description: >-
+        Gets the environments of the organization named by orgId. orgId is
+        required: a request that omits it, or names a value that is not a
+        UUID, is answered 400 and lists nothing.
       parameters:
         - $ref: "#/components/parameters/search"
         - $ref: "#/components/parameters/order"
@@ -317,7 +322,7 @@ paths:
         - name: purpose
           in: query
           required: false
-          description: Return only environments with this purpose; absent returns every purpose the caller may see. The filter only narrows the environments the caller can already list and grants no visibility - a caller who cannot see administrative environments receives an empty page for purpose=administrative.
+          description: Return only environments with this purpose; absent returns every purpose the caller may see. The filter only narrows the environments the caller can already list and grants no visibility - a caller who cannot see environments with a privileged purpose receives an empty page for purpose=administrative or purpose=model-provider.
           schema:
             $ref: "./environment.yaml#/properties/purpose"
       responses:
@@ -327,8 +332,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EnvironmentPage"
+        "400":
+          $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "500":
           $ref: "#/components/responses/500"
 
@@ -352,7 +359,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -377,7 +384,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -396,7 +403,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -433,7 +440,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":

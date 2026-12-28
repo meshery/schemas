@@ -47,9 +47,11 @@ type ClientUpgradeRequiredError struct {
 // native client gate on the provider's contract and on its organization
 // membership after authenticating; `compatibility` tells a client that
 // named itself whether its version is still accepted, and `session`
-// describes the authenticated caller's roles, plan and entitlements. New
-// fields arrive only with a new `contractVersion` (1.1 added
-// `compatibility` and `session`).
+// describes the authenticated caller's roles, plan, entitlements and
+// permission keys. New fields arrive only with a new `contractVersion`
+// (1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to
+// `session`; 1.3 adds `usageEndpoint`). `diagnosticsEndpoint` and
+// `supportEndpoint` are served under 1.2.
 type ProviderCapability struct {
 	// Capabilities Features the provider serves and their endpoints. Clients read paths from here instead of hard-coding them. A provider serving desktop connections lists `register-connection`, `connection-heartbeat` and `deregister-desktop-connection`; an endpoint may hold `{connectionId}` or `{installationId}` placeholders.
 	Capabilities *[]ProviderFeature `json:"capabilities,omitempty" yaml:"capabilities,omitempty"`
@@ -62,6 +64,9 @@ type ProviderCapability struct {
 	// one it was built against. A provider that predates this field omits
 	// it, which a client treats as not serving the contract.
 	ContractVersion *string `json:"contractVersion,omitempty" yaml:"contractVersion,omitempty"`
+
+	// DiagnosticsEndpoint Path that accepts anonymous failure diagnostics, for example `/api/diagnostics/failures` (`v1beta1/diagnostics`). Absent when the provider does not serve it.
+	DiagnosticsEndpoint *string `json:"diagnosticsEndpoint,omitempty" yaml:"diagnosticsEndpoint,omitempty"`
 
 	// Extensions Extension points; shape owned by the provider.
 	Extensions core.Map `json:"extensions,omitempty" yaml:"extensions,omitempty"`
@@ -95,8 +100,14 @@ type ProviderCapability struct {
 	// RestrictedAccess Access restrictions applied to this client; shape owned by the provider.
 	RestrictedAccess core.Map `json:"restrictedAccess,omitempty" yaml:"restrictedAccess,omitempty"`
 
-	// Session The authenticated caller's session as the provider sees it: who the caller is, the caller's roles, and, for the organization named by `X-Current-Orgid` when the caller is a live member of it, that organization's roles, plan, entitlements and device usage. Present only on an authenticated request.
+	// Session The authenticated caller's session as the provider sees it: who the caller is, the caller's roles, and, for the organization named by `X-Current-Orgid` when the caller is a live member of it, that organization's roles, plan, entitlements, permission keys and device usage. Present only on an authenticated request.
 	Session *ProviderSession `json:"session,omitempty" yaml:"session,omitempty"`
+
+	// SupportEndpoint Path that accepts anonymous support requests, for example `/api/support/anonymous` (`v1beta1/support`). Absent when the provider does not serve it.
+	SupportEndpoint *string `json:"supportEndpoint,omitempty" yaml:"supportEndpoint,omitempty"`
+
+	// UsageEndpoint Path that accepts anonymous link click counts, for example `/api/usage/link-clicks` (`v1beta1/usage`). Authenticated by the `X-Client-Key` pre-shared key alone. Absent when the provider does not serve it, and a client then sends no counts and keeps no queue for it. Added in contract 1.3. A path relative to the provider's base URL, never an absolute or protocol-relative URL: a client sends the `X-Client-Key` to it, so a client resolves it against the base URL it fetched the document from and sends the key nowhere else.
+	UsageEndpoint *string `json:"usageEndpoint,omitempty" yaml:"usageEndpoint,omitempty"`
 }
 
 // ProviderDeviceUsage Registered devices (live `desktop` connections) in the organization against the organization's device limit. Registrations over the limit are accepted; `overLimit` flags the organization instead.
@@ -131,7 +142,7 @@ type ProviderMembership struct {
 	OrganizationId core.Uuid `json:"organizationId" yaml:"organizationId"`
 }
 
-// ProviderSession The authenticated caller's session as the provider sees it: who the caller is, the caller's roles, and, for the organization named by `X-Current-Orgid` when the caller is a live member of it, that organization's roles, plan, entitlements and device usage. Present only on an authenticated request.
+// ProviderSession The authenticated caller's session as the provider sees it: who the caller is, the caller's roles, and, for the organization named by `X-Current-Orgid` when the caller is a live member of it, that organization's roles, plan, entitlements, permission keys and device usage. Present only on an authenticated request.
 type ProviderSession struct {
 	// DeviceUsage Registered devices (live `desktop` connections) in the organization against the organization's device limit. Registrations over the limit are accepted; `overLimit` flags the organization instead.
 	DeviceUsage *ProviderDeviceUsage `json:"deviceUsage,omitempty" yaml:"deviceUsage,omitempty"`
@@ -141,6 +152,9 @@ type ProviderSession struct {
 
 	// OrganizationRoles The caller's role names in the organization.
 	OrganizationRoles *[]string `json:"organizationRoles,omitempty" yaml:"organizationRoles,omitempty"`
+
+	// PermissionKeys The IDs of the permission keys the caller holds in the organization named by `X-Current-Orgid`. Present only when the caller is a live member of that organization. For a keychain-scoped token, this is the effective intersection of keys, so actions the token cannot perform are not displayed. An empty array indicates the caller holds no keys; an absent property indicates not reported (e.g., an older provider or when no organization is named). Clients must not read absent as empty.
+	PermissionKeys *[]core.Uuid `json:"permissionKeys,omitempty" yaml:"permissionKeys,omitempty"`
 
 	// Plan Plan entity schema.
 	Plan *planv1beta3.Plan `json:"plan,omitempty" yaml:"plan,omitempty"`
@@ -164,5 +178,5 @@ type Version = string
 // ClientUpgradeRequired Body of a 426 answer: a MeshKit error sentence plus the client's compatibility, so the client can show the minimum and where to update.
 type ClientUpgradeRequired = ClientUpgradeRequiredError
 
-// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError429 = core.MeshkitError

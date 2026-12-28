@@ -1,0 +1,29 @@
+# Configuration for the DCO app (https://github.com/apps/dco), which reports the
+# "DCO" check on every pull request and fails it for any commit whose message
+# lacks a `Signed-off-by` trailer.
+#
+# Read from the DEFAULT BRANCH ONLY: editing it on a pull-request head has no
+# effect on that pull request's own check.
+#
+# Why remediation commits are enabled: without them the only remedy for an
+# unsigned commit that is already pushed is `git rebase --signoff` plus a force
+# push, which rewrites shared history. Pipeline fix commits (for example the
+# no-mistakes review and document fixes) are created with --no-verify, so the
+# sign-off hook does not run on them, and the branch they land on is often
+# shared. Remediation lets the trailer be added by APPENDING a commit.
+#
+# Append a normal, non-empty commit whose message carries one line per unsigned
+# commit (`<sha>` is the full 40-character sha) and its own trailer:
+#
+#   Same author as the unsigned commit (individual remediation):
+#     I, A U Thor <author@example.com>, hereby add my Signed-off-by to this commit: <sha>
+#
+#   Someone else signing on the author's behalf (third-party remediation):
+#     On behalf of A U Thor <author@example.com>, I, S I Gner <signer@example.com>, hereby add my Signed-off-by to this commit: <sha>
+#
+#     Signed-off-by: S I Gner <signer@example.com>
+#
+# `thirdParty` requires `individual`.
+allowRemediationCommits:
+  individual: true
+  thirdParty: true

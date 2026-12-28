@@ -1,0 +1,122 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Blowhorn Desktop Shell Schema
+description: |
+  Everything the Blowhorn desktop shell shows for the session organization,
+  in one read (getBlowhornDesktopShell): the organization's preferences
+  (with its schedule pause), its schedule stop, the profiles the caller can
+  see with the accounts each acts through and their connection status, the
+  organization's members, the counts the desktop shows and the revision
+  token of the organization's desktop data. Nothing is stored: every call
+  assembles the answer from the rows the existing routes serve, so this
+  construct declares no `id`, `createdAt`, `updatedAt` or `deletedAt`.
+  Each embedded object is the existing construct its own route answers, with
+  the same field values: `preferences` is getOrgPreferences'
+  `preferences`, `scheduleStop` is getOrgScheduleStop's answer, each
+  `profiles[].profile` is a getProfiles item and each member is the
+  SearchableUser projection of a getUsersForOrg item. An account is a
+  secret-free projection of the Connection the connection routes answer
+  (BlowhornDesktopAccount). No part carries a secret, a token, a credential
+  or key material. A part the caller may not read is named in `withheld`
+  and left out; a part that failed to read fails the whole call (500), so a
+  served answer never drops a part silently. See
+  docs/blowhorn-desktop-contract.md.
+type: object
+additionalProperties: false
+required:
+  - organizationId
+  - revision
+  - preferences
+  - profiles
+  - members
+  - counts
+  - withheld
+properties:
+  organizationId:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: The organization the answer describes, the session organization the call resolved to.
+    x-go-name: OrganizationID
+    x-order: 1
+  revision:
+    $ref: ./api.yml#/components/schemas/BlowhornDesktopRevisionToken
+    description: >-
+      The revision token of the organization's desktop data, read in the same
+      database snapshot as every other part, so it describes exactly the
+      data answered. getBlowhornDesktopRevision answers the same token while
+      that data is unchanged.
+    x-order: 2
+  preferences:
+    $ref: ../../v1beta2/organization/api.yml#/components/schemas/Preferences
+    x-go-type: organizationv1beta2.Preferences
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/v1beta2/organization
+      name: organizationv1beta2
+    x-go-type-skip-optional-pointer: true
+    description: >-
+      The organization's preferences, byte for byte the `preferences` member
+      getOrgPreferences answers a live member of the organization: the
+      branding members, `riskDefaults` and the organization-wide
+      `schedulePause`. Like that route it never carries the schedule stop,
+      which is `scheduleStop` here.
+    x-order: 3
+  scheduleStop:
+    $ref: ../schedule_stop/api.yml#/components/schemas/ScheduleStop
+    x-go-type: "*schedule_stopv1beta3.ScheduleStop"
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/v1beta3/schedule_stop
+      name: schedule_stopv1beta3
+    x-oapi-codegen-extra-tags:
+      json: "scheduleStop,omitempty"
+    description: >-
+      The organization-wide schedule stop, as getOrgScheduleStop answers it
+      (unset reads as `stopped` false). Present when the caller holds View
+      Schedules (Workflow Management / Schedules) in the organization, the
+      key getOrgScheduleStop requires; otherwise left out and `stop` is in
+      `withheld`.
+    x-order: 4
+  profiles:
+    type: array
+    description: >-
+      The live profiles the caller can see in the organization under
+      getProfiles' rules, each with the accounts it acts through, newest
+      `updatedAt` first, then by `id`. At most 1000; when `counts.profiles`
+      is larger, the list holds the first 1000 in that order and a client
+      reads the rest from getProfiles.
+    maxItems: 1000
+    items:
+      $ref: ./api.yml#/components/schemas/BlowhornDesktopProfile
+    x-go-type-skip-optional-pointer: true
+    x-order: 5
+  members:
+    type: array
+    description: >-
+      The live members of the organization, as getUsersForOrg lists them to a
+      live member, each in the SearchableUser projection (id, name, username,
+      email, avatar), most recent `lastLoginTime` first, then by `id`. A
+      member's roles, preferences and login metadata are not part of it.
+      At most 1000; when `counts.members` is larger, the list holds the first
+      1000 in that order and a client reads the rest from getUsersForOrg.
+    maxItems: 1000
+    items:
+      $ref: ../user/api.yml#/components/schemas/SearchableUser
+      x-go-type: userv1beta3.SearchableUser
+      x-go-type-import:
+        path: github.com/meshery/schemas/models/v1beta3/user
+        name: userv1beta3
+    x-go-type-skip-optional-pointer: true
+    x-order: 6
+  counts:
+    $ref: ./api.yml#/components/schemas/BlowhornDesktopCounts
+    description: The counts the desktop shows; a count the caller may not read is left out and named in `withheld`.
+    x-order: 7
+  withheld:
+    type: array
+    description: >-
+      The parts left out because the caller may not read them from the route
+      that serves them today, by name. Empty when nothing was left out. A
+      part named here is absent, never null and never an empty stand-in.
+    maxItems: 3
+    uniqueItems: true
+    items:
+      $ref: ./api.yml#/components/schemas/BlowhornDesktopShellPart
+    x-go-type-skip-optional-pointer: true
+    x-order: 8

@@ -433,11 +433,115 @@ const UserSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -678,7 +782,459 @@ const UserSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/identity/users/preferences": {
+      "put": {
+        "x-internal": [
+          "cloud"
+        ],
+        "x-supersedes": "v1beta2",
+        "tags": [
+          "users"
+        ],
+        "operationId": "updateUserPreferences",
+        "summary": "Update the current user's preferences",
+        "description": "Merges the payload onto the signed-in user's stored preferences. A key the payload names replaces the stored value; a key it leaves out keeps the stored value. Setting selectedOrganizationId switches the organization the user's session has selected, as Meshery Cloud's and Meshery's organization switchers do. Badges are server-owned and are never changed through this operation. Only the signed-in session can set agentsActWithoutApproval: a token-authenticated request that names it, with any value including null, or that changes a remoteProviderPreferences.<provider>.agentsActWithoutApproval entry, is answered 403 and no part of the payload is applied.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "The v1beta3 request body of updateUserPreferences (PUT /api/identity/users/preferences), and the client-settable fields of Preference. Every field is optional: the server merges the ones present onto the stored preferences and keeps the rest. Setting selectedOrganizationId switches the organization the user's session has selected. Badges are server-owned and are never changed through this body. updatedAt is server-recorded and is not settable. See docs/agent-approval-preference.md for who may write agentsActWithoutApproval.",
+                "additionalProperties": false,
+                "properties": {
+                  "meshAdapters": {
+                    "type": "array",
+                    "items": {
+                      "x-go-type": "Adapter",
+                      "type": "object",
+                      "description": "Placeholder for Adapter struct definition."
+                    },
+                    "description": "The mesh adapters of the preference."
+                  },
+                  "grafana": {
+                    "x-go-type": "Grafana",
+                    "type": "object",
+                    "properties": {
+                      "grafanaUrl": {
+                        "type": "string",
+                        "description": "Grafana URL for the user configuration.",
+                        "maxLength": 500
+                      },
+                      "grafanaApiKey": {
+                        "type": "string",
+                        "description": "Grafana API key for the user configuration.",
+                        "maxLength": 500
+                      },
+                      "selectedBoardsConfigs": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "board": {
+                              "type": "object",
+                              "description": "Placeholder for GrafanaBoard definition (define fields as needed)"
+                            },
+                            "panels": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "description": "Grafana panel structure imported from github.com/grafana-tools/sdk"
+                              },
+                              "description": "Panels selected for the Grafana board configuration."
+                            },
+                            "templateVars": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Template variables applied to the selected Grafana board configuration."
+                            }
+                          }
+                        },
+                        "description": "Selected Grafana board configurations for the user."
+                      }
+                    }
+                  },
+                  "prometheus": {
+                    "x-go-type": "Prometheus",
+                    "type": "object",
+                    "properties": {
+                      "prometheusUrl": {
+                        "type": "string",
+                        "description": "The prometheus URL of the prometheus.",
+                        "maxLength": 500
+                      },
+                      "selectedPrometheusBoardsConfigs": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "board": {
+                              "type": "object",
+                              "description": "Placeholder for GrafanaBoard definition (define fields as needed)"
+                            },
+                            "panels": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "description": "Grafana panel structure imported from github.com/grafana-tools/sdk"
+                              },
+                              "description": "Panels selected for the Grafana board configuration."
+                            },
+                            "templateVars": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Template variables applied to the selected Grafana board configuration."
+                            }
+                          }
+                        },
+                        "description": "The selected prometheus boards configs of the prometheus."
+                      }
+                    }
+                  },
+                  "loadTestPrefs": {
+                    "x-go-type": "LoadTestPreferences",
+                    "type": "object",
+                    "properties": {
+                      "c": {
+                        "type": "integer",
+                        "description": "Concurrent requests",
+                        "minimum": 0
+                      },
+                      "qps": {
+                        "type": "integer",
+                        "description": "Queries per second",
+                        "minimum": 0
+                      },
+                      "t": {
+                        "type": "string",
+                        "description": "Duration",
+                        "maxLength": 500
+                      },
+                      "gen": {
+                        "type": "string",
+                        "description": "Load generator",
+                        "maxLength": 500
+                      }
+                    }
+                  },
+                  "anonymousUsageStats": {
+                    "type": "boolean",
+                    "description": "The anonymous usage stats of the preference."
+                  },
+                  "shareActivityPublicly": {
+                    "type": "boolean",
+                    "description": "Account-wide switch for whether events the user marked public appear on GET /api/events/feed. If absent, the preference is on. Cloud reads it at feed time; turning it off hides all of the user's past public events from the next response, and events are never rewritten."
+                  },
+                  "anonymousPerfResults": {
+                    "type": "boolean",
+                    "description": "The anonymous perf results of the preference."
+                  },
+                  "dashboardPreferences": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "The dashboard preferences of the preference."
+                  },
+                  "selectedOrganizationId": {
+                    "type": "string",
+                    "description": "ID of the organization to make the session's selected organization.",
+                    "maxLength": 500,
+                    "format": "uuid"
+                  },
+                  "selectedWorkspaceForOrganizations": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "The selected workspace for organizations of the preference."
+                  },
+                  "usersExtensionPreferences": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "The users extension preferences of the preference."
+                  },
+                  "remoteProviderPreferences": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "The remote provider preferences of the preference. Writers set the typed agentsActWithoutApproval field, not a provider's free-form agentsActWithoutApproval entry. A token-authenticated request that would change the stored state of a provider's agentsActWithoutApproval entry (a different value, adding it where absent, or removing it where present) is answered 403, and no part of the payload is applied. Writing back the stored entry unchanged is accepted. Once the typed field has been written, the entry is never read again (see Preference.agentsActWithoutApproval)."
+                  },
+                  "agentsActWithoutApproval": {
+                    "type": "boolean",
+                    "nullable": true,
+                    "description": "Interim rule (temporary): until the upstream platform, workspace and profile policies exist, inherit (including absent) resolves by the organization's plan (to required when the plan has publish approval and the writer lacks Decide Content Item Approvals, narrowed by the token's scopes; to not_required otherwise), and this field is stored but not consulted by approval resolution (see Preference.agentsActWithoutApproval; the hierarchy proposal is https://github.com/layer5io/meshery-cloud/issues/6365). Target model, once the hierarchy places the profile level: one profile-level source for agent writes, consulted only for an AI-app activity whose approvalPolicy is inherit or absent, and only when no higher-level setting (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365) has decided (see Preference.agentsActWithoutApproval): true means not_required, false means required, and absent sets nothing. Three states on write: true or false stores that value; null clears the stored value back to absent (inherit); omitted keeps the stored value. No schema default is declared. An API token, of any kind, cannot set this field: a token-authenticated request whose payload names this field, with any value including null and whatever the stored state is, is answered 403 and no part of the payload is applied. Only a request authenticated by the signed-in session can set it. A token client doing read-modify-write must omit this field: echoing the value it read, or null, answers 403 for the whole payload. See docs/agent-approval-preference.md.",
+                    "x-go-type": "nullable.Nullable[bool]",
+                    "x-go-type-import": {
+                      "path": "github.com/oapi-codegen/nullable"
+                    },
+                    "x-go-type-skip-optional-pointer": true,
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "agentsActWithoutApproval,omitempty"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Preferences updated"
+          },
+          "400": {
+            "description": "Invalid request body or request param",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Expired or missing session, or insufficient privilege",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "text/plain": {
                 "schema": {
@@ -730,6 +1286,16 @@ const UserSchema: Record<string, unknown> = {
           }
         }
       },
+      "403": {
+        "description": "Forbidden",
+        "content": {
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "404": {
         "description": "Result not found",
         "content": {
@@ -746,6 +1312,120 @@ const UserSchema: Record<string, unknown> = {
           "text/plain": {
             "schema": {
               "type": "string"
+            }
+          }
+        }
+      },
+      "MeshkitError401": {
+        "description": "Expired or missing session, or insufficient privilege",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+              "required": [
+                "error"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The sentence the caller is shown."
+                },
+                "code": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                },
+                "severity": {
+                  "type": "string",
+                  "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                  "enum": [
+                    "emergency",
+                    "alert",
+                    "critical",
+                    "fatal"
+                  ]
+                },
+                "probableCause": {
+                  "type": "array",
+                  "description": "MeshKit's probable causes of the error.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "suggestedRemediation": {
+                  "type": "array",
+                  "description": "MeshKit's suggested remediations for the error.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "planRequirement": {
+                  "type": "object",
+                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                  "required": [
+                    "organizationId",
+                    "currentPlans",
+                    "eligiblePlans",
+                    "upgradeRoles"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "OrganizationID",
+                      "description": "The organization whose plan was checked, the acting organization of the call."
+                    },
+                    "feature": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                    },
+                    "featureTitle": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                    },
+                    "currentPlans": {
+                      "type": "array",
+                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "eligiblePlans": {
+                      "type": "array",
+                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "upgradeUrl": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                    },
+                    "upgradeRoles": {
+                      "type": "array",
+                      "minItems": 1,
+                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              }
             }
           }
         }
@@ -1079,6 +1759,10 @@ const UserSchema: Record<string, unknown> = {
                 "type": "boolean",
                 "description": "The anonymous usage stats of the preference."
               },
+              "shareActivityPublicly": {
+                "type": "boolean",
+                "description": "Account-wide switch for whether events the user marked public appear on GET /api/events/feed. If absent, the preference is on. Cloud reads it at feed time; turning it off hides all of the user's past public events from the next response, and events are never rewritten."
+              },
               "anonymousPerfResults": {
                 "type": "boolean",
                 "description": "The anonymous perf results of the preference."
@@ -1114,7 +1798,11 @@ const UserSchema: Record<string, unknown> = {
               "remoteProviderPreferences": {
                 "type": "object",
                 "additionalProperties": true,
-                "description": "The remote provider preferences of the preference."
+                "description": "The remote provider preferences of the preference. Free-form, keyed by provider. A provider's `agentsActWithoutApproval` entry is deprecated in favor of the typed `agentsActWithoutApproval` field, and it is never read once the typed field has been written (see Preference.agentsActWithoutApproval). A token-authenticated request that would change the stored state of that entry (a different value, adding it where absent, or removing it where present) is answered 403, as for the typed field. Writing back the stored entry unchanged is accepted. See docs/agent-approval-preference.md (Migration from the free-form value)."
+              },
+              "agentsActWithoutApproval": {
+                "type": "boolean",
+                "description": "Interim rule (temporary): until the upstream platform, workspace and profile policies exist, inherit (including absent) resolves by the organization's plan: to required when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to not_required otherwise. During the interim this field is stored and writable but is not consulted by approval resolution; it becomes the profile-level source once the hierarchy places that level (the hierarchy proposal is https://github.com/layer5io/meshery-cloud/issues/6365, and the interim does not wait on it). Target model, once the hierarchy places the profile level: one profile-level source in the approval hierarchy (platform, workspace, profile; hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Each activity carries an approvalPolicy (required, not_required or inherit; no schema default, and absent behaves like inherit). An explicit required or not_required on the activity always wins and never consults this field. This field is consulted only for an activity whose approvalPolicy is inherit or absent, only when it was written by an AI app, and only if no level that the hierarchy places ahead of the profile has already decided. For such an activity: true means not_required, false means required, and absent sets nothing. If nothing sets a value, approval is required (fail closed; this fallback is open for confirmation in https://github.com/layer5io/meshery-cloud/issues/6365). AI apps never set approved; approvalPolicy only says whether approval is needed. No schema default is declared, so absence stays distinguishable from false. Typed replacement for the free-form remoteProviderPreferences.<provider>.agentsActWithoutApproval. The server keeps a write-once marker per preference, which is not part of this schema: the first accepted write that names this field (true, false, or null) sets the marker, and nothing clears it. Only a write from the signed-in session can set the marker; a token-authenticated write that names this field never sets it. Once the marker is set, the free-form value is never read again, and null means inherit, not the free-form value. While the marker is unset, the free-form value is not shown as the preference and never changes approval resolution: during the interim inherit resolves by the organization's plan whatever it says, as the migration section of docs/agent-approval-preference.md describes. On read, absent means not set (inherit); the stored value is never null. An API token, of any kind, cannot change this field: a token-authenticated request that names it, with any value including null, is answered 403. Only a request authenticated by the signed-in session can set it. See PreferencePayload.agentsActWithoutApproval and docs/agent-approval-preference.md."
               }
             }
           },
@@ -1180,12 +1868,11 @@ const UserSchema: Record<string, unknown> = {
                 "site": {
                   "type": "string",
                   "maxLength": 50,
-                  "description": "The site of the social."
+                  "description": "The site of the social. The supported values are the members of `SocialSite`. The field stays an open string so that a link stored under any other value remains readable; a profile update refuses a new or changed link whose site is not a `SocialSite` member.\n"
                 },
                 "link": {
                   "type": "string",
-                  "format": "uri",
-                  "description": "The link of the social."
+                  "description": "The link of the social. Responses carry the canonical profile URL. On a profile update, a platform site (every `SocialSite` member except `company` and `personal`) also accepts a bare handle, with or without a leading `@`, which the server turns into that platform's canonical profile URL; a URL whose host does not belong to the chosen site is refused with 400. `whatsapp` takes a phone number in international format. `company` and `personal` take any http or https URL, with https:// supplied when the scheme is missing. A link submitted unchanged from the stored profile is kept as stored.\n"
                 }
               },
               "required": [
@@ -2439,6 +3126,10 @@ const UserSchema: Record<string, unknown> = {
             "type": "boolean",
             "description": "The anonymous usage stats of the preference."
           },
+          "shareActivityPublicly": {
+            "type": "boolean",
+            "description": "Account-wide switch for whether events the user marked public appear on GET /api/events/feed. If absent, the preference is on. Cloud reads it at feed time; turning it off hides all of the user's past public events from the next response, and events are never rewritten."
+          },
           "anonymousPerfResults": {
             "type": "boolean",
             "description": "The anonymous perf results of the preference."
@@ -2474,7 +3165,189 @@ const UserSchema: Record<string, unknown> = {
           "remoteProviderPreferences": {
             "type": "object",
             "additionalProperties": true,
-            "description": "The remote provider preferences of the preference."
+            "description": "The remote provider preferences of the preference. Free-form, keyed by provider. A provider's `agentsActWithoutApproval` entry is deprecated in favor of the typed `agentsActWithoutApproval` field, and it is never read once the typed field has been written (see Preference.agentsActWithoutApproval). A token-authenticated request that would change the stored state of that entry (a different value, adding it where absent, or removing it where present) is answered 403, as for the typed field. Writing back the stored entry unchanged is accepted. See docs/agent-approval-preference.md (Migration from the free-form value)."
+          },
+          "agentsActWithoutApproval": {
+            "type": "boolean",
+            "description": "Interim rule (temporary): until the upstream platform, workspace and profile policies exist, inherit (including absent) resolves by the organization's plan: to required when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to not_required otherwise. During the interim this field is stored and writable but is not consulted by approval resolution; it becomes the profile-level source once the hierarchy places that level (the hierarchy proposal is https://github.com/layer5io/meshery-cloud/issues/6365, and the interim does not wait on it). Target model, once the hierarchy places the profile level: one profile-level source in the approval hierarchy (platform, workspace, profile; hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Each activity carries an approvalPolicy (required, not_required or inherit; no schema default, and absent behaves like inherit). An explicit required or not_required on the activity always wins and never consults this field. This field is consulted only for an activity whose approvalPolicy is inherit or absent, only when it was written by an AI app, and only if no level that the hierarchy places ahead of the profile has already decided. For such an activity: true means not_required, false means required, and absent sets nothing. If nothing sets a value, approval is required (fail closed; this fallback is open for confirmation in https://github.com/layer5io/meshery-cloud/issues/6365). AI apps never set approved; approvalPolicy only says whether approval is needed. No schema default is declared, so absence stays distinguishable from false. Typed replacement for the free-form remoteProviderPreferences.<provider>.agentsActWithoutApproval. The server keeps a write-once marker per preference, which is not part of this schema: the first accepted write that names this field (true, false, or null) sets the marker, and nothing clears it. Only a write from the signed-in session can set the marker; a token-authenticated write that names this field never sets it. Once the marker is set, the free-form value is never read again, and null means inherit, not the free-form value. While the marker is unset, the free-form value is not shown as the preference and never changes approval resolution: during the interim inherit resolves by the organization's plan whatever it says, as the migration section of docs/agent-approval-preference.md describes. On read, absent means not set (inherit); the stored value is never null. An API token, of any kind, cannot change this field: a token-authenticated request that names it, with any value including null, is answered 403. Only a request authenticated by the signed-in session can set it. See PreferencePayload.agentsActWithoutApproval and docs/agent-approval-preference.md."
+          }
+        }
+      },
+      "PreferencePayload": {
+        "type": "object",
+        "description": "The v1beta3 request body of updateUserPreferences (PUT /api/identity/users/preferences), and the client-settable fields of Preference. Every field is optional: the server merges the ones present onto the stored preferences and keeps the rest. Setting selectedOrganizationId switches the organization the user's session has selected. Badges are server-owned and are never changed through this body. updatedAt is server-recorded and is not settable. See docs/agent-approval-preference.md for who may write agentsActWithoutApproval.",
+        "additionalProperties": false,
+        "properties": {
+          "meshAdapters": {
+            "type": "array",
+            "items": {
+              "x-go-type": "Adapter",
+              "type": "object",
+              "description": "Placeholder for Adapter struct definition."
+            },
+            "description": "The mesh adapters of the preference."
+          },
+          "grafana": {
+            "x-go-type": "Grafana",
+            "type": "object",
+            "properties": {
+              "grafanaUrl": {
+                "type": "string",
+                "description": "Grafana URL for the user configuration.",
+                "maxLength": 500
+              },
+              "grafanaApiKey": {
+                "type": "string",
+                "description": "Grafana API key for the user configuration.",
+                "maxLength": 500
+              },
+              "selectedBoardsConfigs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "board": {
+                      "type": "object",
+                      "description": "Placeholder for GrafanaBoard definition (define fields as needed)"
+                    },
+                    "panels": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "Grafana panel structure imported from github.com/grafana-tools/sdk"
+                      },
+                      "description": "Panels selected for the Grafana board configuration."
+                    },
+                    "templateVars": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Template variables applied to the selected Grafana board configuration."
+                    }
+                  }
+                },
+                "description": "Selected Grafana board configurations for the user."
+              }
+            }
+          },
+          "prometheus": {
+            "x-go-type": "Prometheus",
+            "type": "object",
+            "properties": {
+              "prometheusUrl": {
+                "type": "string",
+                "description": "The prometheus URL of the prometheus.",
+                "maxLength": 500
+              },
+              "selectedPrometheusBoardsConfigs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "board": {
+                      "type": "object",
+                      "description": "Placeholder for GrafanaBoard definition (define fields as needed)"
+                    },
+                    "panels": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "Grafana panel structure imported from github.com/grafana-tools/sdk"
+                      },
+                      "description": "Panels selected for the Grafana board configuration."
+                    },
+                    "templateVars": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Template variables applied to the selected Grafana board configuration."
+                    }
+                  }
+                },
+                "description": "The selected prometheus boards configs of the prometheus."
+              }
+            }
+          },
+          "loadTestPrefs": {
+            "x-go-type": "LoadTestPreferences",
+            "type": "object",
+            "properties": {
+              "c": {
+                "type": "integer",
+                "description": "Concurrent requests",
+                "minimum": 0
+              },
+              "qps": {
+                "type": "integer",
+                "description": "Queries per second",
+                "minimum": 0
+              },
+              "t": {
+                "type": "string",
+                "description": "Duration",
+                "maxLength": 500
+              },
+              "gen": {
+                "type": "string",
+                "description": "Load generator",
+                "maxLength": 500
+              }
+            }
+          },
+          "anonymousUsageStats": {
+            "type": "boolean",
+            "description": "The anonymous usage stats of the preference."
+          },
+          "shareActivityPublicly": {
+            "type": "boolean",
+            "description": "Account-wide switch for whether events the user marked public appear on GET /api/events/feed. If absent, the preference is on. Cloud reads it at feed time; turning it off hides all of the user's past public events from the next response, and events are never rewritten."
+          },
+          "anonymousPerfResults": {
+            "type": "boolean",
+            "description": "The anonymous perf results of the preference."
+          },
+          "dashboardPreferences": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The dashboard preferences of the preference."
+          },
+          "selectedOrganizationId": {
+            "type": "string",
+            "description": "ID of the organization to make the session's selected organization.",
+            "maxLength": 500,
+            "format": "uuid"
+          },
+          "selectedWorkspaceForOrganizations": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The selected workspace for organizations of the preference."
+          },
+          "usersExtensionPreferences": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The users extension preferences of the preference."
+          },
+          "remoteProviderPreferences": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The remote provider preferences of the preference. Writers set the typed agentsActWithoutApproval field, not a provider's free-form agentsActWithoutApproval entry. A token-authenticated request that would change the stored state of a provider's agentsActWithoutApproval entry (a different value, adding it where absent, or removing it where present) is answered 403, and no part of the payload is applied. Writing back the stored entry unchanged is accepted. Once the typed field has been written, the entry is never read again (see Preference.agentsActWithoutApproval)."
+          },
+          "agentsActWithoutApproval": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Interim rule (temporary): until the upstream platform, workspace and profile policies exist, inherit (including absent) resolves by the organization's plan (to required when the plan has publish approval and the writer lacks Decide Content Item Approvals, narrowed by the token's scopes; to not_required otherwise), and this field is stored but not consulted by approval resolution (see Preference.agentsActWithoutApproval; the hierarchy proposal is https://github.com/layer5io/meshery-cloud/issues/6365). Target model, once the hierarchy places the profile level: one profile-level source for agent writes, consulted only for an AI-app activity whose approvalPolicy is inherit or absent, and only when no higher-level setting (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365) has decided (see Preference.agentsActWithoutApproval): true means not_required, false means required, and absent sets nothing. Three states on write: true or false stores that value; null clears the stored value back to absent (inherit); omitted keeps the stored value. No schema default is declared. An API token, of any kind, cannot set this field: a token-authenticated request whose payload names this field, with any value including null and whatever the stored state is, is answered 403 and no part of the payload is applied. Only a request authenticated by the signed-in session can set it. A token client doing read-modify-write must omit this field: echoing the value it read, or null, answers 403 for the whole payload. See docs/agent-approval-preference.md.",
+            "x-go-type": "nullable.Nullable[bool]",
+            "x-go-type-import": {
+              "path": "github.com/oapi-codegen/nullable"
+            },
+            "x-go-type-skip-optional-pointer": true,
+            "x-oapi-codegen-extra-tags": {
+              "json": "agentsActWithoutApproval,omitempty"
+            }
           }
         }
       },
@@ -2627,17 +3500,49 @@ const UserSchema: Record<string, unknown> = {
           "site": {
             "type": "string",
             "maxLength": 50,
-            "description": "The site of the social."
+            "description": "The site of the social. The supported values are the members of `SocialSite`. The field stays an open string so that a link stored under any other value remains readable; a profile update refuses a new or changed link whose site is not a `SocialSite` member.\n"
           },
           "link": {
             "type": "string",
-            "format": "uri",
-            "description": "The link of the social."
+            "description": "The link of the social. Responses carry the canonical profile URL. On a profile update, a platform site (every `SocialSite` member except `company` and `personal`) also accepts a bare handle, with or without a leading `@`, which the server turns into that platform's canonical profile URL; a URL whose host does not belong to the chosen site is refused with 400. `whatsapp` takes a phone number in international format. `company` and `personal` take any http or https URL, with https:// supplied when the scheme is missing. A link submitted unchanged from the stored profile is kept as stored.\n"
           }
         },
         "required": [
           "site",
           "link"
+        ]
+      },
+      "SocialSite": {
+        "type": "string",
+        "description": "A supported kind of user social link. Each platform value names the canonical profile URL a handle maps to: `github` (https://github.com/<handle>), `x` (https://x.com/<handle>), `linkedin` (https://www.linkedin.com/in/<handle>), `reddit` (https://www.reddit.com/user/<handle>), `bluesky` (https://bsky.app/profile/<handle>, where a handle without a dot gets `.bsky.social` appended), `youtube` (https://www.youtube.com/@<handle>), `instagram` (https://www.instagram.com/<handle>), `facebook` (https://www.facebook.com/<handle>), `tiktok` (https://www.tiktok.com/@<handle>) and `whatsapp` (https://wa.me/<digits>). `company` and `personal` are websites with no handle form. `Social.site` deliberately does not reference this enum, so links stored under other values stay readable.\n",
+        "enum": [
+          "github",
+          "x",
+          "linkedin",
+          "reddit",
+          "bluesky",
+          "youtube",
+          "instagram",
+          "facebook",
+          "tiktok",
+          "whatsapp",
+          "company",
+          "personal"
+        ],
+        "x-ts-const": "SocialSites",
+        "x-enum-varnames": [
+          "SocialSiteGithub",
+          "SocialSiteX",
+          "SocialSiteLinkedin",
+          "SocialSiteReddit",
+          "SocialSiteBluesky",
+          "SocialSiteYoutube",
+          "SocialSiteInstagram",
+          "SocialSiteFacebook",
+          "SocialSiteTiktok",
+          "SocialSiteWhatsapp",
+          "SocialSiteCompany",
+          "SocialSitePersonal"
         ]
       }
     }

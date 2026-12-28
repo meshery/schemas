@@ -31,12 +31,12 @@ components:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/200"
     400:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/400"
-    401:
-      $ref: "../../v1alpha1/core/api.yml#/components/responses/401"
     404:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/404"
     500:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/500"
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
 
   parameters:
     viewId:
@@ -83,6 +83,47 @@ components:
       bearerFormat: JWT
 
   schemas:
+    ViewFilters:
+      type: object
+      additionalProperties: true
+      description: Resource filters that define which Meshery resources this view displays.
+      properties:
+        k8sclusterIds:
+          type: array
+          description: Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling.
+          items:
+            type: string
+            format: uuid
+        kinds:
+          type: array
+          description: Resource kinds included in the view.
+          items:
+            type: string
+        models:
+          type: array
+          description: Meshery models included in the view.
+          items:
+            type: string
+        namespaces:
+          type: array
+          description: Kubernetes namespaces included in the view.
+          items:
+            type: string
+        labels:
+          type: array
+          description: Label selectors in key=value form.
+          items:
+            type: string
+        search:
+          type: string
+          description: Optional text used to filter resources in the view.
+          maxLength: 255
+      x-go-type: core.Map
+      x-go-type-import:
+        path: github.com/meshery/schemas/models/core
+        name: core
+      x-go-type-skip-optional-pointer: true
+
     MesheryView:
       $ref: "./view.yaml"
 
@@ -104,26 +145,21 @@ components:
             db: name
             json: "name,omitempty"
         visibility:
-          type: string
-          description: Visibility level of the view.
-          maxLength: 255
-          x-go-type-skip-optional-pointer: true
+          $ref: ../../v1beta2/core/api.yml#/components/schemas/Visibility
+          description: Who may view the view. public is view-only.
           x-oapi-codegen-extra-tags:
             db: visibility
             json: "visibility,omitempty"
         filters:
-          type: object
+          $ref: "#/components/schemas/ViewFilters"
           description: Filter configuration for this view.
-          x-go-type: core.Map
-          x-go-type-import:
-            path: github.com/meshery/schemas/models/core
-            name: core
           x-go-type-skip-optional-pointer: true
           x-oapi-codegen-extra-tags:
             db: filters
             json: "filters,omitempty"
         metadata:
           type: object
+          additionalProperties: true
           description: Metadata associated with the view.
           x-go-type: core.Map
           x-go-type-import:
@@ -173,6 +209,17 @@ components:
           x-oapi-codegen-extra-tags:
             db: organization_name
             json: "organizationName,omitempty"
+        canEdit:
+          type: boolean
+          readOnly: true
+          description: >-
+            Server-computed: whether the caller may change this view - true for its
+            owner, a provider administrator, and a person or team member named by a
+            live access record, whatever the visibility. Never accepted from clients.
+            Absent when the server does not report it.
+          x-oapi-codegen-extra-tags:
+            db: "-"
+            json: "canEdit,omitempty"
         createdAt:
           type: string
           format: date-time
@@ -206,7 +253,7 @@ components:
 
     ViewPayload:
       type: object
-      description: Payload for creating or updating a view.
+      description: Payload for creating a view.
       required:
         - name
       properties:
@@ -218,23 +265,19 @@ components:
           x-oapi-codegen-extra-tags:
             json: "name,omitempty"
         filters:
-          type: object
+          $ref: "#/components/schemas/ViewFilters"
           description: Filter configuration for this view.
-          x-go-type: core.Map
-          x-go-type-import:
-            path: github.com/meshery/schemas/models/core
-            name: core
           x-go-type-skip-optional-pointer: true
           x-oapi-codegen-extra-tags:
             json: "filters,omitempty"
         visibility:
-          type: string
-          description: Visibility level of the view.
-          maxLength: 255
+          $ref: ../../v1beta2/core/api.yml#/components/schemas/Visibility
+          description: Who may view the view. public is view-only.
           x-oapi-codegen-extra-tags:
             json: "visibility,omitempty"
         metadata:
           type: object
+          additionalProperties: true
           description: Metadata associated with the view.
           x-go-type: core.Map
           x-go-type-import:
@@ -243,6 +286,45 @@ components:
           x-go-type-skip-optional-pointer: true
           x-oapi-codegen-extra-tags:
             json: "metadata,omitempty"
+
+    ViewUpdatePayload:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: >-
+        Partial update of a view. Send at least one property. An omitted
+        property keeps its stored value, so changing only the visibility sends
+        only visibility, and an empty filters or metadata object clears it.
+      properties:
+        name:
+          type: string
+          description: New display name of the view.
+          maxLength: 255
+          minLength: 1
+          x-oapi-codegen-extra-tags:
+            json: "name,omitempty"
+        filters:
+          $ref: "#/components/schemas/ViewFilters"
+          description: New filter configuration for this view.
+          x-go-type-skip-optional-pointer: true
+          x-oapi-codegen-extra-tags:
+            json: "filters,omitzero"
+        visibility:
+          $ref: ../../v1beta2/core/api.yml#/components/schemas/Visibility
+          description: New visibility. public is view-only.
+          x-oapi-codegen-extra-tags:
+            json: "visibility,omitempty"
+        metadata:
+          type: object
+          additionalProperties: true
+          description: New metadata of the view.
+          x-go-type: core.Map
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          x-go-type-skip-optional-pointer: true
+          x-oapi-codegen-extra-tags:
+            json: "metadata,omitzero"
 
     ContentSharePayload:
       type: object
@@ -280,8 +362,8 @@ components:
         share:
           type: boolean
           description: |
-            When true, flip the view's visibility to public and send invitation
-            emails to the recipients. When false, revert visibility to private.
+            When true, flip the view's visibility to public (view-only) and send
+            invitation emails to the recipients. When false, revert visibility to private.
 
     MesheryViewPage:
       type: object
@@ -316,12 +398,19 @@ components:
 
   requestBodies:
     viewPayload:
-      description: Body for creating or updating a view
+      description: Body for creating a view
       required: true
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/ViewPayload"
+    viewUpdatePayload:
+      description: The properties of a view to change
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ViewUpdatePayload"
     contentSharePayload:
       description: Body for sharing a view with recipients by email.
       required: true
@@ -351,7 +440,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "500":
           $ref: "#/components/responses/500"
     get:
@@ -395,7 +484,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/MesheryViewPage"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "500":
           $ref: "#/components/responses/500"
 
@@ -408,10 +497,11 @@ paths:
       summary: Share a view by email
       description: |
         Shares a view with a list of email addresses. When `share` is true, the
-        view's visibility is flipped to public and an invitation email is sent
-        to each recipient. When `share` is false, visibility is reverted to
-        private. Only the owner of the view (or a provider admin) may change
-        its sharing mode.
+        view's visibility is flipped to public, which lets anyone with the link
+        view it and nobody else edit it, and an invitation email is sent to
+        each recipient. When `share` is false, visibility is reverted to
+        private. Changing the sharing mode takes edit access to the view and
+        the share permission.
       requestBody:
         $ref: "#/components/requestBodies/contentSharePayload"
       responses:
@@ -420,9 +510,9 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
-          description: Caller is not the owner of the view.
+          description: Caller may not change how this view is shared.
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -448,7 +538,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -459,11 +549,13 @@ paths:
         - views
       operationId: updateView
       summary: Update a view
-      description: Updates an existing view with new filters, metadata, or visibility.
+      description: >-
+        Changes the sent properties of a view and keeps the others. Takes edit
+        access to the view; changing its visibility is sharing it.
       parameters:
         - $ref: "#/components/parameters/viewId"
       requestBody:
-        $ref: "#/components/requestBodies/viewPayload"
+        $ref: "#/components/requestBodies/viewUpdatePayload"
       responses:
         "200":
           description: Updated view
@@ -474,7 +566,9 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -494,7 +588,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":

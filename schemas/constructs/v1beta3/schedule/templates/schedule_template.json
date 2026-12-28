@@ -19,5 +19,7 @@
   "pauseReason": "",
   "createdAt": "0001-01-01T00:00:00Z",
   "updatedAt": "0001-01-01T00:00:00Z",
-  "deletedAt": null
+  "deletedAt": null,
+  "visibility": "public",
+  "dryRun": false
 }

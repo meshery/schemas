@@ -133,6 +133,8 @@ export interface components {
              * @description Timestamp when the view was soft deleted. Null while the view remains active.
              */
             deleted_at?: string | null;
+            /** @description Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+            readonly canEdit?: boolean;
         };
         /** @description A view enriched with the workspace and organization it belongs to. */
         MesheryViewWithLocation: {
@@ -165,6 +167,8 @@ export interface components {
             organization_id: string;
             /** @description Name of the organization this view belongs to. */
             organization_name?: string;
+            /** @description Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+            readonly canEdit?: boolean;
             /**
              * Format: date-time
              * @description Timestamp when the resource was created.
@@ -254,6 +258,8 @@ export interface components {
                 organization_id: string;
                 /** @description Name of the organization this view belongs to. */
                 organization_name?: string;
+                /** @description Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+                readonly canEdit?: boolean;
                 /**
                  * Format: date-time
                  * @description Timestamp when the resource was created.
@@ -449,6 +455,8 @@ export interface operations {
                             organization_id: string;
                             /** @description Name of the organization this view belongs to. */
                             organization_name?: string;
+                            /** @description Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+                            readonly canEdit?: boolean;
                             /**
                              * Format: date-time
                              * @description Timestamp when the resource was created.
@@ -551,6 +559,8 @@ export interface operations {
                          * @description Timestamp when the view was soft deleted. Null while the view remains active.
                          */
                         deleted_at?: string | null;
+                        /** @description Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+                        readonly canEdit?: boolean;
                     };
                 };
             };
@@ -720,6 +730,8 @@ export interface operations {
                          * @description Timestamp when the view was soft deleted. Null while the view remains active.
                          */
                         deleted_at?: string | null;
+                        /** @description Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+                        readonly canEdit?: boolean;
                     };
                 };
             };
@@ -827,6 +839,8 @@ export interface operations {
                          * @description Timestamp when the view was soft deleted. Null while the view remains active.
                          */
                         deleted_at?: string | null;
+                        /** @description Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+                        readonly canEdit?: boolean;
                     };
                 };
             };

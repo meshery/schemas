@@ -1,0 +1,137 @@
+openapi: 3.0.0
+info:
+  title: Analytics Take-out
+  description: |
+    Everything the organization's analytics history keeps, raw, one table at a
+    time. Never windowed by plan and on every plan. The read acts only in the
+    organization of the session (X-Current-Orgid, then the selected
+    organization). See docs/analytics-history-contract.md.
+  version: v1beta3
+  contact:
+    name: Meshery Maintainers
+    email: maintainers@meshery.io
+    url: https://meshery.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+security:
+  - jwt: []
+tags:
+  - name: analytics
+    description: The organization's analytics history.
+
+paths:
+  /api/analytics/take-out:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: Take out the analytics history
+      operationId: listAnalyticsTakeOut
+      description: |
+        Returns every row the organization keeps in one history table, raw and
+        whole, for taking the data away. It is never windowed: the plan's
+        `BlowhornAnalyticsHistoryDays` does not apply and the answer carries no
+        `historyWindow`, so a Free organization takes out the two years kept as
+        a Solo one does. `table` picks the table; the answer carries that
+        table's array and the others are absent. Rows come in the order of the
+        table's key, and `nextCursor` pages by that key (docs/http-api-design.md,
+        cursor paging). `since` and `until` bound the table's dated column, both
+        inclusive: `day` of `metricDaily`, `publishedAt` of `activities` (as UTC
+        days), `readingDate` of `activityReadings` and `periodStart` of
+        `metricRollups`, which answers every revision. `metricSubjects` is not
+        dated, and a range on it answers 400. The figure catalog is not
+        organization data and is read with `listMetricDefinitions`. It is not an
+        MCP tool. Authorization: View Ledger Entries (Workflow Management /
+        Ledgers) in the session organization.
+      parameters:
+        - $ref: "#/components/parameters/table"
+        - $ref: "#/components/parameters/since"
+        - $ref: "#/components/parameters/until"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: A page of one table's rows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsTakeOut"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/400"
+    MeshkitError401:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError401"
+    403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/403"
+    404:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
+    MeshkitError429:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
+    500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/500"
+
+  parameters:
+    table:
+      name: table
+      in: query
+      required: true
+      description: >-
+        The history table to take out.
+      schema:
+        type: string
+        enum: [metricSubjects, metricDaily, activities, activityReadings, metricRollups]
+    since:
+      name: since
+      in: query
+      required: false
+      description: >-
+        Only rows on or after this day (inclusive), by the table's dated column.
+      schema:
+        type: string
+        format: date
+    until:
+      name: until
+      in: query
+      required: false
+      description: >-
+        Only rows on or before this day (inclusive), by the table's dated column.
+      schema:
+        type: string
+        format: date
+    cursor:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/cursor"
+    limit:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/limit"
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
+
+  schemas:
+    AnalyticsTakeOut:
+      $ref: "./analytics_takeout.yaml"

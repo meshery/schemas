@@ -5,15 +5,7 @@ package mention_alias
 
 import (
 	core "github.com/meshery/schemas/models/core"
-)
-
-// Defines values for MentionAliasPlatform.
-const (
-	MentionAliasPlatformBluesky  MentionAliasPlatform = "bluesky"
-	MentionAliasPlatformLinkedin MentionAliasPlatform = "linkedin"
-	MentionAliasPlatformReddit   MentionAliasPlatform = "reddit"
-	MentionAliasPlatformSlack    MentionAliasPlatform = "slack"
-	MentionAliasPlatformX        MentionAliasPlatform = "x"
+	platformv1beta3 "github.com/meshery/schemas/models/v1beta3/platform"
 )
 
 // MentionAlias Server-returned mention alias: how one tagged entity (a person, company,
@@ -35,8 +27,18 @@ type MentionAlias struct {
 	// Entity The tag as written after `@`, without the `@` (`kate`). Compared ignoring case: `Kate` and `kate` are the same entity, and the alias keeps the casing of the write that last stored it. The pattern is the tag grammar a message is read with: letters, digits, `_`, `.` and `-`, starting and ending with a letter, digit or `_`.
 	Entity string `db:"entity" json:"entity" yaml:"entity"`
 
-	// Platform A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.
-	Platform MentionAliasPlatform `db:"platform" json:"platform" yaml:"platform"`
+	// Platform The canonical name of a platform that content is published to, read
+	// from or scheduled on, lower case, spelled one way. The
+	// destination connection kind, the entitlement platforms and the mention alias
+	// platform are this value itself. Every
+	// other platform list names a subset of these values plus only the extras
+	// its own description names: `twitter` on a content item is read as `x`,
+	// `hacker-news` on an event is `hn`, a schedule's `all`
+	// means every platform, and a social link's `company` and `personal` are
+	// websites, not platforms. validation/platform_contract_test.go fails when
+	// any of those lists gains a value that is neither a Platform value nor a
+	// listed extra, so a new platform is added here first.
+	Platform platformv1beta3.Platform `db:"platform" json:"platform" yaml:"platform"`
 
 	// Handle The entity's form on `platform`, stored as confirmed: `@kate_ops` on X, `@kate.example.org` on Bluesky, `u/kate` or `r/kate` on Reddit, a member ID such as `U012AB3CD` on Slack, or a plain-text name on LinkedIn. An empty string is a confirmed answer, not a missing one: it means the entity is sent as its name in plain text on that platform. The server checks length and surrounding whitespace only; whether a value is a valid handle on its platform is the client's check.
 	Handle string `db:"handle" json:"handle" yaml:"handle"`
@@ -70,18 +72,28 @@ type MentionAliasPayload struct {
 	// Handle The entity's form on `platform`. Required, because the write replaces the stored handle: an empty string is the confirmed answer "send the name as plain text", never "keep what is stored".
 	Handle string `json:"handle" yaml:"handle"`
 
-	// Platform A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.
-	Platform MentionAliasPlatform `json:"platform" yaml:"platform"`
+	// Platform The canonical name of a platform that content is published to, read
+	// from or scheduled on, lower case, spelled one way. The
+	// destination connection kind, the entitlement platforms and the mention alias
+	// platform are this value itself. Every
+	// other platform list names a subset of these values plus only the extras
+	// its own description names: `twitter` on a content item is read as `x`,
+	// `hacker-news` on an event is `hn`, a schedule's `all`
+	// means every platform, and a social link's `company` and `personal` are
+	// websites, not platforms. validation/platform_contract_test.go fails when
+	// any of those lists gains a value that is neither a Platform value nor a
+	// listed extra, so a new platform is added here first.
+	Platform platformv1beta3.Platform `json:"platform" yaml:"platform"`
 }
-
-// MentionAliasPlatform A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.
-type MentionAliasPlatform string
 
 // MentionAliasesPayload The confirmed aliases to write in one all-or-nothing request.
 type MentionAliasesPayload struct {
 	// MentionAliases Aliases to write, at most one per (`entity`, `platform`) key with `entity` compared ignoring case. A key named twice refuses the whole request with 400.
 	MentionAliases []MentionAliasPayload `json:"mentionAliases" yaml:"mentionAliases"`
 }
+
+// CurrentOrgId defines model for currentOrgId.
+type CurrentOrgId = string
 
 // Entity defines model for entity.
 type Entity = []string
@@ -99,10 +111,16 @@ type Page = int
 type PageSize = int
 
 // Platform defines model for platform.
-type Platform = []MentionAliasPlatform
+type Platform = []platformv1beta3.Platform
 
 // Search defines model for search.
 type Search = string
 
-// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
+
+// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError429 = core.MeshkitError
+
+// CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
+type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError

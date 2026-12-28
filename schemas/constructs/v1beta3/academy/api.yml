@@ -56,7 +56,7 @@ paths:
         '400':
           description: Invalid request parameters
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '500':
           description: Server error
   /api/academy/curricula:
@@ -84,7 +84,7 @@ paths:
         '400':
           description: Invalid request parameters
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '500':
           description: Server error
     get:
@@ -274,7 +274,7 @@ paths:
         '400':
           description: Invalid request parameters
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '500':
           description: Server error
   /api/academy/curricula/registrations/{id}/withdraw:
@@ -297,7 +297,7 @@ paths:
         '400':
           description: Invalid request parameters
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '404':
           $ref: '#/components/responses/404'
         '500':
@@ -329,7 +329,7 @@ paths:
         '400':
           description: Invalid request parameters
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '404':
           description: Curricula not found
         '500':
@@ -350,7 +350,7 @@ paths:
         '400':
           description: Invalid request parameters
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '404':
           description: Curricula not found
         '500':
@@ -411,7 +411,7 @@ paths:
         '400':
           description: Invalid request parameters
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '404':
           description: Content not found
         '500':
@@ -451,7 +451,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '404':
           $ref: '#/components/responses/404'
         '500':
@@ -486,7 +486,7 @@ paths:
         '400':
           description: Invalid request parameters
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '404':
           description: Quiz not found
         '500':
@@ -516,7 +516,7 @@ paths:
         '400':
           description: Invalid request parameters
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '404':
           description: Quiz not found
         '500':
@@ -557,7 +557,7 @@ paths:
         '400':
           description: Invalid request parameters
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '404':
           description: Registration not found
         '500':
@@ -590,7 +590,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '500':
           description: Server error
           content:
@@ -618,7 +618,7 @@ paths:
         '400':
           description: Invalid request parameters
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '500':
           description: Server error
   /api/academy/admin/registrations:
@@ -681,7 +681,7 @@ paths:
         '400':
           description: Invalid request parameters
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '500':
           description: Server error
   /api/academy/certificates/{certificateId}:
@@ -725,6 +725,8 @@ components:
       $ref: ../../v1beta2/core/api.yml#/components/responses/404
     500:
       $ref: ../../v1beta2/core/api.yml#/components/responses/500
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
   securitySchemes:
     jwt:
       type: http

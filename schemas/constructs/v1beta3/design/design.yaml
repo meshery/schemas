@@ -29,6 +29,19 @@ properties:
     x-order: 5
     additionalProperties: true
     properties:
+      editorsCanShare:
+        description: >-
+          Whether people who can edit this design, besides its owner, may also
+          share it and change its visibility. Absent means true. Only the
+          owner or a provider administrator changes it, through
+          handleResourceShare; a server keeps the stored value on every other
+          write to an existing design, a refresh from its source included, and
+          a clone starts without it.
+        type: boolean
+        x-go-name: EditorsCanShare
+        x-oapi-codegen-extra-tags:
+          json: "editorsCanShare,omitempty"
+          yaml: "editorsCanShare,omitempty"
       resolvedAliases:
         description: Map of resolved aliases present in the design
         type: object

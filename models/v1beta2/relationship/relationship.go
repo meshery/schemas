@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	core "github.com/meshery/schemas/models/core"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	capabilityv1beta1 "github.com/meshery/schemas/models/v1beta1/capability"
 	modelv1beta1 "github.com/meshery/schemas/models/v1beta1/model"
 )
@@ -372,7 +373,7 @@ type RelationshipMetadata struct {
 
 	// Styles Visualization styles for a relationship
 	Styles               *RelationshipDefinitionMetadataStyles `json:"styles" yaml:"styles,omitempty"`
-	AdditionalProperties map[string]interface{}                `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{}                `json:"-" yaml:",inline"`
 }
 
 // Selector Describes the component(s) which are involved in the relationship along with a set of actions to perform upon selection match.
@@ -513,4 +514,10 @@ func (a RelationshipMetadata) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(object)
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a RelationshipMetadata) MarshalYAML() (interface{}, error) {
+	type yamlFields RelationshipMetadata
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

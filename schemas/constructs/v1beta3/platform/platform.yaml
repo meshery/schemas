@@ -1,0 +1,48 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Platform Schema
+description: |
+  The canonical name of a platform that content is published to, read
+  from or scheduled on, lower case, spelled one way. The
+  destination connection kind, the entitlement platforms and the mention alias
+  platform are this value itself. Every
+  other platform list names a subset of these values plus only the extras
+  its own description names: `twitter` on a content item is read as `x`,
+  `hacker-news` on an event is `hn`, a schedule's `all`
+  means every platform, and a social link's `company` and `personal` are
+  websites, not platforms. validation/platform_contract_test.go fails when
+  any of those lists gains a value that is neither a Platform value nor a
+  listed extra, so a new platform is added here first.
+type: string
+enum:
+  - linkedin
+  - x
+  - reddit
+  - hn
+  - slack
+  - bluesky
+  - github
+  - blog
+  - youtube
+  - tiktok
+  - instagram
+  - facebook
+  - whatsapp
+  - layer5
+  - meshery
+x-ts-const: Platforms
+x-enum-varnames:
+  - PlatformLinkedin
+  - PlatformX
+  - PlatformReddit
+  - PlatformHn
+  - PlatformSlack
+  - PlatformBluesky
+  - PlatformGithub
+  - PlatformBlog
+  - PlatformYoutube
+  - PlatformTiktok
+  - PlatformInstagram
+  - PlatformFacebook
+  - PlatformWhatsapp
+  - PlatformLayer5
+  - PlatformMeshery

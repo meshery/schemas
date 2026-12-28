@@ -19,7 +19,7 @@ rules in the contract, so it is its own construct.
 | `id`, `createdAt`, `updatedAt` | server | `createdAt` is the first confirmation; `updatedAt` the last. |
 | `organizationId` | server | From the session. Never in a path or body. |
 | `entity` | client | The tag after `@`, without it. 1-100 characters, the tag grammar `^[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?$`. Compared ignoring case; stored in the casing of the last write. |
-| `platform` | client | `MentionAliasPlatform`: `linkedin`, `x`, `bluesky`, `reddit`, `slack`. Closed; a platform joins by adding a value. |
+| `platform` | client | `Platform` (`v1beta3/platform`): any of its values. Closed; a platform joins by being added there. |
 | `handle` | client | 0-200 characters, no surrounding whitespace. Empty is a confirmed answer: send the name as plain text. The server does not check the value against the platform's handle rules. |
 | `confirmedBy` | server | The user whose session last wrote the alias. Omitted once that user is purged. |
 
@@ -79,7 +79,15 @@ aliases only describe how content items tag people:
 A caller without the key gets `403` before any row is read. An id that is not
 an alias of the session organization, and a caller who is not a live member,
 get the same `404`. Every operation declares `429` (`MeshkitError429`), like
-the other Blowhorn route families. All operations are `x-internal: ["cloud"]`.
+the other posting-client route families. All operations are `x-internal: ["cloud"]`.
+
+`getMentionAliases` is a hosted MCP read tool under `content:read` (keychain
+Content View, which carries View Content Items): before writing a post that
+tags people, a model reads the confirmed handle of every tagged entity in one
+call and asks the person for any it does not find. It accepts the optional
+`X-Current-Orgid` and declares the shared `409` `OrganizationSelectionRequired`.
+The writes are not tools yet. Cloud serves no mention alias route yet, so the
+tool reaches a model only once Cloud serves the route.
 
 Dedicated mention alias keys would have to start in the Features &
 Permissions sheet, which `build/permissions.csv` is refreshed from daily. Rows
@@ -91,7 +99,7 @@ reuses the existing keys.
 | Repo | What it must do |
 | --- | --- |
 | `layer5io/meshery-cloud` | Add a `mention_aliases` table (`id`, `organization_id`, `entity`, `platform`, `handle`, `confirmed_by` with `ON DELETE SET NULL`, `created_at`, `updated_at`) with a unique index on (`organization_id`, `lower(entity)`, `platform`). Serve the three routes under the `/api` group with the keys above, scoping every statement to the session organization and a live membership. |
-| Blowhorn | Read the aliases for a message's tags with one `getMentionAliases` call per order and write the confirmed answers with `upsertMentionAliases`. |
+| The posting client | Read the aliases for a message's tags with one `getMentionAliases` call per order and write the confirmed answers with `upsertMentionAliases`. |
 
 `validation/mention_alias_contract_test.go` pins the payload, entity shape,
 routes and platform enum.

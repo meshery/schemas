@@ -1,17 +1,20 @@
 $schema: http://json-schema.org/draft-07/schema#
 title: Follower Demographics Schema
 description: |
-  Server-returned follower-breakdown snapshot row for one page, as
-  recorded in the `metadata` of an event on the events service (category
-  `blowhorn`, action `follower_demographics`); the event construct carries
-  the envelope and this construct names the metadata's own shape, which
-  Event leaves open. One row is one category of one breakdown of one page
+  Server-returned follower-breakdown snapshot row for one page, as stored
+  as an entry of the organization's `follower-demographics` ledger; the
+  ledger entry carries the envelope and this construct names the value's
+  shape. One row is one category of one breakdown of one page
   on one day, keyed by (organizationId, platform, subject, readingDate,
   dimension, category): the page's follower total on that snapshot day
   falls into exactly one category of each dimension, so a dimension's
   categories sum to the page's total. `followers` is a cumulative count
   on the day, not a daily change, and is nullable: a blank figure in the
   source export is not a zero.
+  The ledger keeps one entry per key, so a later import of the same day
+  replaces that day's row. The entry's `value` carries these fields in the
+  store's snake_case column names (`reading_date`); the typed read answers
+  them in the camelCase below.
 type: object
 additionalProperties: false
 required:

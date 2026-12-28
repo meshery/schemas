@@ -319,6 +319,16 @@ const ViewSchema: Record<string, unknown> = {
             "type": "string",
             "format": "date-time",
             "x-go-type-skip-optional-pointer": true
+          },
+          "canEdit": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "-",
+              "json": "canEdit,omitempty"
+            },
+            "x-order": 10
           }
         }
       },
@@ -455,6 +465,15 @@ const ViewSchema: Record<string, unknown> = {
             "x-oapi-codegen-extra-tags": {
               "db": "organization_name",
               "json": "organization_name,omitempty"
+            }
+          },
+          "canEdit": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "-",
+              "json": "canEdit,omitempty"
             }
           },
           "created_at": {
@@ -739,6 +758,15 @@ const ViewSchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "organization_name",
                     "json": "organization_name,omitempty"
+                  }
+                },
+                "canEdit": {
+                  "type": "boolean",
+                  "readOnly": true,
+                  "description": "Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "-",
+                    "json": "canEdit,omitempty"
                   }
                 },
                 "created_at": {
@@ -1120,6 +1148,16 @@ const ViewSchema: Record<string, unknown> = {
                       "type": "string",
                       "format": "date-time",
                       "x-go-type-skip-optional-pointer": true
+                    },
+                    "canEdit": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canEdit,omitempty"
+                      },
+                      "x-order": 10
                     }
                   }
                 }
@@ -1405,6 +1443,15 @@ const ViewSchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "organization_name",
                               "json": "organization_name,omitempty"
+                            }
+                          },
+                          "canEdit": {
+                            "type": "boolean",
+                            "readOnly": true,
+                            "description": "Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "-",
+                              "json": "canEdit,omitempty"
                             }
                           },
                           "created_at": {
@@ -1770,6 +1817,16 @@ const ViewSchema: Record<string, unknown> = {
                       "type": "string",
                       "format": "date-time",
                       "x-go-type-skip-optional-pointer": true
+                    },
+                    "canEdit": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canEdit,omitempty"
+                      },
+                      "x-order": 10
                     }
                   }
                 }
@@ -2064,6 +2121,16 @@ const ViewSchema: Record<string, unknown> = {
                       "type": "string",
                       "format": "date-time",
                       "x-go-type-skip-optional-pointer": true
+                    },
+                    "canEdit": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canEdit,omitempty"
+                      },
+                      "x-order": 10
                     }
                   }
                 }

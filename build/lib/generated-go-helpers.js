@@ -311,7 +311,15 @@ function renderMapStructMethods(typeName) {
 \t\treturn err
 \t}
 
-\treturn core.MapToStruct(mapVal, value)
+\t// Decode into a fresh value so fields absent from this row don't keep
+\t// what a previous Scan left in the receiver.
+\tvar decoded ${typeName}
+\tif err := core.MapToStruct(mapVal, &decoded); err != nil {
+\t\treturn err
+\t}
+
+\t*value = decoded
+\treturn nil
 }
 
 func (value ${typeName}) Value() (driver.Value, error) {

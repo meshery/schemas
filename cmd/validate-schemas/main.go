@@ -6,8 +6,10 @@
 //
 //	go run ./cmd/validate-schemas                                    # blocking violations only
 //	go run ./cmd/validate-schemas --warn                             # include advisory warnings
+//	go run ./cmd/validate-schemas --warn-fail                        # fail on unbaselined advisories
 //	go run ./cmd/validate-schemas --warn --no-baseline               # full advisory backlog
 //	go run ./cmd/validate-schemas --warn --no-baseline --style-debt  # include legacy style debt
+//	go run ./cmd/validate-schemas --warn --no-baseline --rule 37,38  # report only these rules
 //	go run ./cmd/validate-schemas --strict-consistency --style-debt --contract-debt  # fail on all debt
 package main
 
@@ -16,12 +18,16 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/meshery/schemas/validation"
 )
 
 func main() {
 	warn := flag.Bool("warn", false, "Include advisory warnings in output (exit 0)")
+	warnFail := flag.Bool("warn-fail", false, "Include advisory warnings and exit non-zero on unbaselined advisories (takes precedence over --warn)")
 	noBaseline := flag.Bool("no-baseline", false, "Ignore advisory baseline file")
 	styleDebt := flag.Bool("style-debt", false, "Include legacy style debt")
 	contractDebt := flag.Bool("contract-debt", false, "Include legacy contract debt")
@@ -31,6 +37,13 @@ func main() {
 	flag.BoolVar(styleDebt, "legacy-style", false, "Alias for --style-debt")
 	flag.BoolVar(contractDebt, "compat-debt", false, "Alias for --contract-debt")
 	flag.BoolVar(strict, "strict-debt", false, "Alias for --strict-consistency")
+
+	var rules []int
+	flag.Func("rule", "Report only these rule numbers, comma-separated (exit status reflects only them)", func(value string) error {
+		parsed, err := parseRules(value)
+		rules = append(rules, parsed...)
+		return err
+	})
 
 	flag.Parse()
 
@@ -43,16 +56,19 @@ func main() {
 		os.Exit(1)
 	}
 
+	warnEnabled := *warn || *warnFail
+
 	opts := validation.AuditOptions{
 		RootDir:      rootDir,
 		Strict:       *strict,
-		Warn:         *warn,
+		Warn:         warnEnabled,
 		NoBaseline:   *noBaseline,
 		StyleDebt:    *styleDebt,
 		ContractDebt: *contractDebt,
 	}
 
-	result := validation.Audit(opts)
+	result := filterRules(validation.Audit(opts), rules)
+	scope := ruleScope(rules)
 
 	// Report blocking violations.
 	if result.HasBlocking() {
@@ -64,7 +80,7 @@ func main() {
 	}
 
 	// Report advisory violations.
-	if *warn && len(result.Advisory) > 0 {
+	if warnEnabled && len(result.Advisory) > 0 {
 		fmt.Fprintf(os.Stderr, "\nvalidate-schemas: %d advisory issue(s) found:\n\n",
 			len(result.Advisory))
 		for _, v := range result.Advisory {
@@ -74,25 +90,85 @@ func main() {
 
 	// Success messages.
 	if !result.HasBlocking() {
-		if *warn && len(result.Advisory) == 0 {
+		if warnEnabled && len(result.Advisory) == 0 {
 			if *noBaseline {
-				fmt.Println("✓ validate-schemas: no advisory issues found.")
+				fmt.Println("✓ validate-schemas: no advisory issues found" + scope + ".")
 			} else {
-				fmt.Println("✓ validate-schemas: no unbaselined advisory issues found.")
+				fmt.Println("✓ validate-schemas: no unbaselined advisory issues found" + scope + ".")
 			}
-		} else if !*warn {
-			fmt.Println("✓ validate-schemas: no blocking violations found.")
+		} else if !warnEnabled {
+			fmt.Println("✓ validate-schemas: no blocking violations found" + scope + ".")
 		}
 	}
 
 	// Exit code.
-	if *warn {
-		os.Exit(0)
+	os.Exit(exitCode(*warn, *warnFail, result))
+}
+
+// parseRules reads a comma-separated list of rule numbers.
+func parseRules(value string) ([]int, error) {
+	var rules []int
+	for _, part := range strings.Split(value, ",") {
+		n, err := strconv.Atoi(strings.TrimSpace(part))
+		if err != nil || n < 1 {
+			return nil, fmt.Errorf("%q is not a positive rule number", part)
+		}
+		rules = append(rules, n)
+	}
+	return rules, nil
+}
+
+// filterRules keeps only the violations of the given rules. No rules means no
+// filtering.
+func filterRules(result validation.AuditResult, rules []int) validation.AuditResult {
+	if len(rules) == 0 {
+		return result
+	}
+	keep := func(violations []validation.Violation) []validation.Violation {
+		var out []validation.Violation
+		for _, v := range violations {
+			if slices.Contains(rules, v.RuleNumber) {
+				out = append(out, v)
+			}
+		}
+		return out
+	}
+	return validation.AuditResult{Blocking: keep(result.Blocking), Advisory: keep(result.Advisory)}
+}
+
+// ruleScope names the selected rules in a success message, so that a filtered
+// run does not read as a clean full run.
+func ruleScope(rules []int) string {
+	if len(rules) == 0 {
+		return ""
+	}
+	names := make([]string, len(rules))
+	for i, n := range rules {
+		names[i] = strconv.Itoa(n)
+	}
+	return " for rule(s) " + strings.Join(names, ", ")
+}
+
+// exitCode returns the process exit status for the selected mode. It is a pure
+// function (no side effects, no os.Exit calls). The actual os.Exit() call is
+// exclusively in main() via: os.Exit(exitCode(*warn, *warnFail, result)).
+// --warn keeps its historical contract and always exits 0. --warn-fail fails on
+// any blocking violation or any advisory that is not covered by the baseline. The
+// default mode fails on blocking violations only.
+func exitCode(warn, warnFail bool, result validation.AuditResult) int {
+	if warnFail {
+		if result.HasBlocking() || len(result.Advisory) > 0 {
+			return 1
+		}
+		return 0
+	}
+	if warn {
+		return 0
 	}
 	if result.HasBlocking() {
-		os.Exit(1)
+		return 1
 	}
-	os.Exit(0)
+	return 0
 }
 
 // findRepoRoot walks up from the current working directory looking for go.mod.

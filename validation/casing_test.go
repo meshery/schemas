@@ -147,7 +147,8 @@ func TestGetCamelCaseIssues(t *testing.T) {
 
 		// Formerly flagged via `knownLowercaseSuffixViolations`; Phase 4.D
 		// retired that allowlist because every historical offender lives
-		// in a deprecated directory that the audit walker skips. The
+		// in a deprecated directory, which the audit walker visits with
+		// blocking rules only - casing rules are not in that set. The
 		// identifier is all-lowercase letters so it passes `IsCamelCase`;
 		// a regression would instead surface through `screamingIDRE`
 		// (e.g., `userID`) or Rule 4's path-param `IsBadPathParam`.

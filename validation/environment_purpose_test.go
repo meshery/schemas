@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/meshery/schemas/models/v1beta3/environment"
 )
 
 const (
@@ -70,6 +72,34 @@ func TestEnvironmentPayloadPurposeIsNonPrivileged(t *testing.T) {
 	}
 }
 
+// TestEveryEnvironmentPurposeIsClientSettableOrPrivileged ties the schema to the
+// Go helpers. The payload enum and EnvironmentPurpose.IsPrivileged must split
+// the entity enum exactly: a purpose in neither would be stored with no guard
+// against a generic write, and one in both would let a client set a value that
+// servers trust.
+func TestEveryEnvironmentPurposeIsClientSettableOrPrivileged(t *testing.T) {
+	root := repoRootDir(t)
+	entity := loadOpenAPIDocument(t, filepath.Join(root, environmentEntitySpec))
+	api := loadOpenAPIDocument(t, filepath.Join(root, environmentAPISpec))
+
+	settable := map[string]bool{}
+	for _, value := range stringSliceOf(mustLookup(t, api, "components", "schemas", "EnvironmentPayloadPurpose", "enum")) {
+		settable[value] = true
+	}
+
+	purposes := stringSliceOf(mustLookup(t, entity, "properties", "purpose", "enum"))
+	if len(purposes) == 0 {
+		t.Fatal("the purpose enum is empty, so nothing was checked")
+	}
+	for _, value := range purposes {
+		privileged := environment.EnvironmentPurpose(value).IsPrivileged()
+		if privileged == settable[value] {
+			t.Errorf("purpose %q: privileged = %v, client-settable = %v; exactly one must hold",
+				value, privileged, settable[value])
+		}
+	}
+}
+
 // TestEnvironmentEntityPurposeShape pins the property's declaration. It checks
 // what must be absent as carefully as what must be present, because both
 // absences here are deliberate and both read as oversights.
@@ -108,7 +138,7 @@ func TestEnvironmentEntityPurposeShape(t *testing.T) {
 	}
 
 	gotEnum := stringSliceOf(mustLookup(t, purpose, "enum"))
-	wantEnum := []string{"user", "administrative"}
+	wantEnum := []string{"user", "administrative", "model-provider"}
 	if strings.Join(gotEnum, ",") != strings.Join(wantEnum, ",") {
 		t.Errorf("purpose enum = %v, want %v in that order - x-enum-varnames is "+
 			"positional, so reordering silently renames the generated constants",

@@ -30,8 +30,8 @@ type ContentSharePayload struct {
 	// Emails Email addresses of the recipients to share this view with.
 	Emails []openapi_types.Email `json:"emails" yaml:"emails"`
 
-	// Share When true, flip the view's visibility to public and send invitation
-	// emails to the recipients. When false, revert visibility to private.
+	// Share When true, flip the view's visibility to public (view-only) and send
+	// invitation emails to the recipients. When false, revert visibility to private.
 	Share bool `json:"share" yaml:"share"`
 }
 
@@ -47,11 +47,15 @@ type MesheryView struct {
 	// Name Display name of the view.
 	Name string `db:"name" json:"name" yaml:"name"`
 
-	// Visibility Visibility level of the view.
-	Visibility string `db:"visibility" json:"visibility" yaml:"visibility"`
+	// Visibility Visibility level of a resource. Controls who can see and access it.
+	// - `private`: Only the owner and explicitly shared users can access.
+	// - `public`: Anyone in the organization (or anonymous, depending on resource) can discover and access.
+	//   On designs, views and filters it means anyone with the link can view, and it never lets anyone edit.
+	// - `published`: Promoted to the catalog for broad discovery beyond the owning organization.
+	Visibility core.Visibility `db:"visibility" json:"visibility" yaml:"visibility"`
 
-	// Filters Filter configuration that defines which resources this view displays.
-	Filters core.Map `db:"filters" json:"filters" yaml:"filters"`
+	// Filters Resource filters that define which Meshery resources this view displays.
+	Filters ViewFilters `db:"filters" json:"filters" yaml:"filters,omitempty"`
 
 	// Metadata Additional metadata associated with the view.
 	Metadata core.Map `db:"metadata" json:"metadata" yaml:"metadata"`
@@ -67,6 +71,9 @@ type MesheryView struct {
 
 	// DeletedAt Timestamp when the view was soft deleted. Null while the view remains active.
 	DeletedAt *core.NullTime `db:"deleted_at" json:"deletedAt,omitempty" yaml:"deletedAt,omitempty"`
+
+	// CanEdit Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+	CanEdit *bool `db:"-" json:"canEdit,omitempty" yaml:"canEdit,omitempty"`
 }
 
 // MesheryViewPage Paginated list of views with location enrichment.
@@ -86,14 +93,17 @@ type MesheryViewPage struct {
 
 // MesheryViewWithLocation A view enriched with the workspace and organization it belongs to.
 type MesheryViewWithLocation struct {
+	// CanEdit Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+	CanEdit *bool `db:"-" json:"canEdit,omitempty" yaml:"canEdit,omitempty"`
+
 	// CreatedAt Timestamp when the view was created.
 	CreatedAt time.Time `db:"created_at" json:"createdAt" yaml:"createdAt"`
 
 	// DeletedAt Timestamp when the view was soft deleted. Null while the view remains active.
 	DeletedAt *core.NullTime `db:"deleted_at" json:"deletedAt,omitempty" yaml:"deletedAt,omitempty"`
 
-	// Filters Filter configuration for this view.
-	Filters core.Map       `db:"filters" json:"filters,omitempty" yaml:"filters,omitempty"`
+	// Filters Resource filters that define which Meshery resources this view displays.
+	Filters ViewFilters    `db:"filters" json:"filters,omitempty" yaml:"filters,omitempty"`
 	ID      core.GeneralId `db:"id" json:"id" yaml:"id"`
 
 	// Metadata Metadata associated with the view.
@@ -114,8 +124,12 @@ type MesheryViewWithLocation struct {
 	// UserId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	UserID *core.Uuid `db:"owner" json:"userId,omitempty" yaml:"userId,omitempty"`
 
-	// Visibility Visibility level of the view.
-	Visibility string `db:"visibility" json:"visibility,omitempty" yaml:"visibility,omitempty"`
+	// Visibility Visibility level of a resource. Controls who can see and access it.
+	// - `private`: Only the owner and explicitly shared users can access.
+	// - `public`: Anyone in the organization (or anonymous, depending on resource) can discover and access.
+	//   On designs, views and filters it means anyone with the link can view, and it never lets anyone edit.
+	// - `published`: Promoted to the catalog for broad discovery beyond the owning organization.
+	Visibility core.Visibility `db:"visibility" json:"visibility,omitempty" yaml:"visibility,omitempty"`
 
 	// WorkspaceId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	WorkspaceID core.Uuid `db:"workspace_id" json:"workspaceId" yaml:"workspaceId"`
@@ -124,10 +138,13 @@ type MesheryViewWithLocation struct {
 	WorkspaceName string `db:"workspace_name" json:"workspaceName,omitempty" yaml:"workspaceName,omitempty"`
 }
 
-// ViewPayload Payload for creating or updating a view.
+// ViewFilters Resource filters that define which Meshery resources this view displays.
+type ViewFilters = core.Map
+
+// ViewPayload Payload for creating a view.
 type ViewPayload struct {
-	// Filters Filter configuration for this view.
-	Filters core.Map `json:"filters,omitempty" yaml:"filters,omitempty"`
+	// Filters Resource filters that define which Meshery resources this view displays.
+	Filters ViewFilters `json:"filters,omitempty" yaml:"filters,omitempty"`
 
 	// Metadata Metadata associated with the view.
 	Metadata core.Map `json:"metadata,omitempty" yaml:"metadata,omitempty"`
@@ -135,8 +152,31 @@ type ViewPayload struct {
 	// Name Display name of the view.
 	Name string `json:"name,omitempty" yaml:"name,omitempty"`
 
-	// Visibility Visibility level of the view.
-	Visibility *string `json:"visibility,omitempty" yaml:"visibility,omitempty"`
+	// Visibility Visibility level of a resource. Controls who can see and access it.
+	// - `private`: Only the owner and explicitly shared users can access.
+	// - `public`: Anyone in the organization (or anonymous, depending on resource) can discover and access.
+	//   On designs, views and filters it means anyone with the link can view, and it never lets anyone edit.
+	// - `published`: Promoted to the catalog for broad discovery beyond the owning organization.
+	Visibility core.Visibility `json:"visibility,omitempty" yaml:"visibility,omitempty"`
+}
+
+// ViewUpdatePayload Partial update of a view. Send at least one property. An omitted property keeps its stored value, so changing only the visibility sends only visibility, and an empty filters or metadata object clears it.
+type ViewUpdatePayload struct {
+	// Filters Resource filters that define which Meshery resources this view displays.
+	Filters ViewFilters `json:"filters,omitzero" yaml:"filters,omitempty"`
+
+	// Metadata New metadata of the view.
+	Metadata core.Map `json:"metadata,omitzero" yaml:"metadata,omitempty"`
+
+	// Name New display name of the view.
+	Name *string `json:"name,omitempty" yaml:"name,omitempty"`
+
+	// Visibility Visibility level of a resource. Controls who can see and access it.
+	// - `private`: Only the owner and explicitly shared users can access.
+	// - `public`: Anyone in the organization (or anonymous, depending on resource) can discover and access.
+	//   On designs, views and filters it means anyone with the link can view, and it never lets anyone edit.
+	// - `published`: Promoted to the catalog for broad discovery beyond the owning organization.
+	Visibility core.Visibility `json:"visibility,omitempty" yaml:"visibility,omitempty"`
 }
 
 // Order defines model for order.
@@ -162,3 +202,6 @@ type UserIdQuery = string
 
 // ViewId defines model for viewId.
 type ViewId = core.ViewId
+
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError

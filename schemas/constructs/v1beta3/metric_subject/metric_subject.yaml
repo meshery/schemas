@@ -1,0 +1,101 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Metric Subject Schema
+description: |
+  Server-returned metric subject: a page or profile on one platform whose figures an organization
+  keeps. Stored in `metric_subjects`, keyed by (`organizationId`, `id`) and unique on
+  (`organizationId`, `platform`, `kind`, `externalRef`). Every daily figure, activity and rollup belongs
+  to one subject.
+type: object
+additionalProperties: false
+required:
+  - id
+  - organizationId
+  - platform
+  - kind
+  - externalRef
+  - displayName
+  - createdAt
+  - updatedAt
+properties:
+  id:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >-
+      Server-generated subject ID.
+    x-go-name: ID
+    x-oapi-codegen-extra-tags:
+      db: id
+    x-order: 1
+  organizationId:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >-
+      Owning organization, the first column of every key. Derived from the
+      session, never client-settable.
+    x-go-name: OrganizationID
+    x-oapi-codegen-extra-tags:
+      db: organization_id
+    x-order: 2
+  platform:
+    $ref: ../platform/api.yml#/components/schemas/Platform
+    x-go-type: "platformv1beta3.Platform"
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/v1beta3/platform
+      name: platformv1beta3
+    description: >-
+      The platform the subject is on.
+    x-oapi-codegen-extra-tags:
+      db: platform
+    x-order: 3
+  kind:
+    $ref: ../metric_definition/api.yml#/components/schemas/MetricSubjectKind
+    x-go-type: "metric_definitionv1beta3.MetricSubjectKind"
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/v1beta3/metric_definition
+      name: metric_definitionv1beta3
+    description: >-
+      Whether the subject is a page or a person's profile.
+    x-oapi-codegen-extra-tags:
+      db: kind
+    x-order: 4
+  externalRef:
+    type: string
+    minLength: 1
+    maxLength: 512
+    description: >-
+      The platform's stable identifier of the subject (a page URN, a channel ID, a
+      DID, a handle). Where only a name is known, as for readings taken from an
+      export, that name.
+    x-oapi-codegen-extra-tags:
+      db: external_ref
+    x-order: 5
+  profileId:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >-
+      The organization's posting profile this subject is measured for
+      (`profiles.id`); omitted when none.
+    x-go-name: ProfileID
+    x-oapi-codegen-extra-tags:
+      db: profile_id
+      json: "profileId,omitempty"
+    x-order: 6
+  displayName:
+    type: string
+    maxLength: 255
+    description: >-
+      Name shown for the subject.
+    x-oapi-codegen-extra-tags:
+      db: display_name
+    x-order: 7
+  createdAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: >-
+      Timestamp of row creation.
+    x-oapi-codegen-extra-tags:
+      db: created_at
+    x-order: 8
+  updatedAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: >-
+      Timestamp of the last write to the row.
+    x-oapi-codegen-extra-tags:
+      db: updated_at
+    x-order: 9

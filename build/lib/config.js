@@ -25,6 +25,9 @@ const paths = {
   modelsDir: "models",
   typescriptDir: "typescript/generated",
   pythonDir: "python/generated",
+  rustDir: "rust",
+  rustGenDir: "build/rust-gen",
+  rustToolchainFile: "rust-toolchain.toml",
 
   // Build config files
   openapiConfig: "build/openapi.config.yml",
@@ -78,12 +81,42 @@ const python = {
 };
 
 /**
+ * Rust client generation settings (pilot, mirrors the Python pilot above).
+ *
+ * The models and client come from progenitor (Oxide), run as a library by
+ * the thin glue crate in build/rust-gen/ because the cargo-progenitor
+ * binary formats with nightly-only rustfmt options. The generator pin lives
+ * in build/rust-gen/Cargo.toml (`=` requirement) and its Cargo.lock; this
+ * object restates it so build/generate-rust.js and
+ * tests/generate-rust.test.js can refuse any other version. The Rust
+ * toolchain (which also provides the rustfmt that shapes the output) is
+ * pinned in rust-toolchain.toml at the repository root.
+ */
+const rust = {
+  generatorCrate: "progenitor",
+  generatorVersion: "0.17.0",
+  // progenitor GenerationSettings, as cargo-progenitor names them.
+  interface: "positional",
+  tags: "merged",
+  // Pilot scope, as "version/dirName" keys: the same constructs the Python
+  // pilot covers (config.python.pilotPackages). Widen both together.
+  pilotPackages: ["v1beta2/key"],
+  // Crate identity for rust/Cargo.toml (crates.io name and Rust lib name).
+  crateName: "meshery-schemas",
+  libName: "meshery_schemas",
+};
+
+/**
  * Package name overrides
  * Maps directory name to a different package name for Go code generation
  * Key: "version/dirname", Value: package name
  */
 const packageNameOverrides = {
   "v1beta1/design": "pattern",
+  // A Go package named `error` would shadow the predeclared `error` type in
+  // every file that imports it, so the error construct's Go models live in
+  // models/v1beta3/errorcode.
+  "v1beta3/error": "errorcode",
 };
 
 /**
@@ -340,6 +373,7 @@ module.exports = {
   paths,
   mergedConstructFilename,
   python,
+  rust,
   packageNameOverrides,
   excludePackages,
   excludeFromMerge,

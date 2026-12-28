@@ -8,7 +8,8 @@ import (
 	"fmt"
 
 	"github.com/gofrs/uuid"
-	meshcore "github.com/meshery/schemas/models/core"
+	core "github.com/meshery/schemas/models/core"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	catalogv1alpha2 "github.com/meshery/schemas/models/v1alpha2/catalog"
 	component "github.com/meshery/schemas/models/v1beta2/component"
 	corev1beta2 "github.com/meshery/schemas/models/v1beta2/core"
@@ -46,6 +47,13 @@ const (
 	Filter  ContentSharePayloadContentType = "filter"
 	Pattern ContentSharePayloadContentType = "pattern"
 	View    ContentSharePayloadContentType = "view"
+)
+
+// Defines values for DesignSavePayloadVisibility.
+const (
+	DesignSavePayloadVisibilityPrivate   DesignSavePayloadVisibility = "private"
+	DesignSavePayloadVisibilityPublic    DesignSavePayloadVisibility = "public"
+	DesignSavePayloadVisibilityPublished DesignSavePayloadVisibility = "published"
 )
 
 // Defines values for GithubImportPathType.
@@ -92,15 +100,30 @@ const (
 
 // Defines values for MesheryPatternPayloadVisibility.
 const (
-	MesheryPatternPayloadVisibilityPrivate   MesheryPatternPayloadVisibility = "private"
-	MesheryPatternPayloadVisibilityPublic    MesheryPatternPayloadVisibility = "public"
-	MesheryPatternPayloadVisibilityPublished MesheryPatternPayloadVisibility = "published"
+	Private   MesheryPatternPayloadVisibility = "private"
+	Public    MesheryPatternPayloadVisibility = "public"
+	Published MesheryPatternPayloadVisibility = "published"
+)
+
+// Defines values for ResourceAccessActorType.
+const (
+	ResourceAccessActorTypeTeam ResourceAccessActorType = "team"
+	ResourceAccessActorTypeUser ResourceAccessActorType = "user"
 )
 
 // DesignPreferences Design-level preferences
 type DesignPreferences struct {
 	// Layers Map of available layers, where keys are layer names.
 	Layers map[string]interface{} `json:"layers" yaml:"layers"`
+}
+
+// Actor One grant or revoke target in a ResourceAccessMappingPayload.
+type Actor struct {
+	// ActorId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ActorId core.Uuid `json:"actorId" yaml:"actorId"`
+
+	// ActorType Kind of actor a resource is shared with - a single user, or a team, whose members share the access.
+	ActorType ResourceAccessActorType `json:"actorType" yaml:"actorType"`
 }
 
 // CatalogContentClass defines model for CatalogContentClass.
@@ -110,7 +133,7 @@ type CatalogContentClass struct {
 
 	// Description Description of the catalogcontentclass.
 	Description          *string                `json:"description,omitempty" yaml:"description,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // CatalogContentItem defines model for CatalogContentItem.
@@ -157,7 +180,7 @@ type CatalogRequest struct {
 	ContentClass *CatalogRequestContentClass `db:"content_class" json:"contentClass" yaml:"contentClass"`
 
 	// ContentId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-	ContentID meshcore.Uuid `db:"content_id" json:"contentId" yaml:"contentId"`
+	ContentID core.Uuid `db:"content_id" json:"contentId" yaml:"contentId"`
 
 	// ContentName Human-readable name of the content at request time.
 	ContentName string `db:"content_name" json:"contentName" yaml:"contentName"`
@@ -166,7 +189,7 @@ type CatalogRequest struct {
 	// `content_type` column of the meshery-cloud `catalog_requests`
 	// table.
 	ContentType CatalogContentType `db:"content_type" json:"contentType" yaml:"contentType"`
-	CreatedAt   meshcore.Time      `db:"created_at" json:"createdAt" yaml:"createdAt"`
+	CreatedAt   core.Time          `db:"created_at" json:"createdAt" yaml:"createdAt"`
 
 	// Email Requesting user's email address at request time.
 	Email openapi_types.Email `json:"email" yaml:"email"`
@@ -175,7 +198,7 @@ type CatalogRequest struct {
 	FirstName string `db:"first_name" json:"firstName" yaml:"firstName"`
 
 	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-	ID meshcore.Uuid `json:"id" yaml:"id"`
+	ID core.Uuid `json:"id" yaml:"id"`
 
 	// LastName Requesting user's last name at request time.
 	LastName string `db:"last_name" json:"lastName" yaml:"lastName"`
@@ -185,7 +208,7 @@ type CatalogRequest struct {
 	// a request that is no longer pending cannot be re-approved or
 	// re-denied.
 	Status    CatalogRequestStatus `json:"status" yaml:"status"`
-	UpdatedAt meshcore.Time        `db:"updated_at" json:"updatedAt" yaml:"updatedAt"`
+	UpdatedAt core.Time            `db:"updated_at" json:"updatedAt" yaml:"updatedAt"`
 
 	// User Represents a user
 	User *userV1beta.User `db:"-" json:"user,omitempty" yaml:"user,omitempty"`
@@ -223,7 +246,7 @@ type CatalogRequestsPage struct {
 // server dispatches on `contentType` to decide which entity to mutate.
 type ContentSharePayload struct {
 	// ContentId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-	ContentId meshcore.Uuid `json:"contentId" yaml:"contentId"`
+	ContentId core.Uuid `json:"contentId" yaml:"contentId"`
 
 	// ContentType The kind of content being shared. Must match the entity the handler
 	// expects — `pattern` and `filter` are valid on the design share
@@ -233,8 +256,8 @@ type ContentSharePayload struct {
 	// Emails Email addresses of the recipients to share this content with.
 	Emails []openapi_types.Email `json:"emails" yaml:"emails"`
 
-	// Share When true, flip visibility to public and send invitation emails to
-	// the recipients. When false, revert visibility to private.
+	// Share When true, flip visibility to public (view-only) and send
+	// invitation emails to the recipients. When false, revert visibility to private.
 	Share bool `json:"share" yaml:"share"`
 }
 
@@ -245,14 +268,35 @@ type ContentSharePayloadContentType string
 
 // DeletePatternModel Reference to a design for bulk deletion by ID.
 type DeletePatternModel struct {
-	ID   meshcore.Id   `json:"id,omitempty" yaml:"id,omitempty"`
-	Name meshcore.Text `json:"name,omitempty" yaml:"name,omitempty"`
+	ID   core.Id   `json:"id,omitempty" yaml:"id,omitempty"`
+	Name core.Text `json:"name,omitempty" yaml:"name,omitempty"`
 }
+
+// DesignSavePayload Body for POST /api/pattern. Holds the fields a client may set on a design, and the optional `expectedUpdatedAt` precondition.
+type DesignSavePayload struct {
+	CatalogData *catalogv1alpha2.CatalogData `json:"catalogData,omitempty" yaml:"catalogData,omitempty"`
+
+	// DesignFile Designs are your primary tool for collaborative authorship of your infrastructure, workflow, and processes.
+	DesignFile *PatternFile `json:"designFile,omitempty" yaml:"designFile,omitempty"`
+
+	// ExpectedUpdatedAt Optional precondition. When present, the update applies only if the stored design's updatedAt equals this instant exactly. Clients echo the updatedAt they last read. Omit the property to skip this check.
+	ExpectedUpdatedAt *core.NullTime `json:"expectedUpdatedAt,omitempty" yaml:"expectedUpdatedAt,omitempty"`
+	ID                core.Id        `json:"id,omitempty" yaml:"id,omitempty"`
+
+	// Name Human-readable design name.
+	Name *string `json:"name,omitempty" yaml:"name,omitempty"`
+
+	// Visibility Who may view the design - private, public (anyone with the link, view-only) or published (listed in the catalog).
+	Visibility *DesignSavePayloadVisibility `json:"visibility,omitempty" yaml:"visibility,omitempty"`
+}
+
+// DesignSavePayloadVisibility Who may view the design - private, public (anyone with the link, view-only) or published (listed in the catalog).
+type DesignSavePayloadVisibility string
 
 // DesignSourceBindingPayload The GitHub file a design is bound to - what `refreshPatternFromSource` re-reads.
 type DesignSourceBindingPayload struct {
 	// ConnectionId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-	ConnectionId meshcore.Uuid `json:"connectionId" yaml:"connectionId"`
+	ConnectionId core.Uuid `json:"connectionId" yaml:"connectionId"`
 
 	// Host Repository as `github.com/<owner>/<repo>` - the same form `location.host` stores.
 	Host string `json:"host" yaml:"host"`
@@ -280,7 +324,7 @@ type DesignSourceLocation struct {
 
 	// Type Source kind; `github` for a design bound to a GitHub file.
 	Type                 *string                `json:"type,omitempty" yaml:"type,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // GithubBranch One branch of a GitHub repository.
@@ -316,7 +360,7 @@ type GithubImportPath struct {
 
 	// Type Tree item kind; a directory is imported recursively.
 	Type                 GithubImportPathType   `json:"type" yaml:"type"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // GithubImportPathType Tree item kind; a directory is imported recursively.
@@ -355,16 +399,21 @@ type GithubImportResponse struct {
 	SkippedPaths *[]string `json:"skippedPaths,omitempty" yaml:"skippedPaths,omitempty"`
 
 	// UpdatedIds IDs (all also present in `patterns`) of designs updated in place rather than created.
-	UpdatedIds *[]meshcore.Uuid `json:"updatedIds,omitempty" yaml:"updatedIds,omitempty"`
+	UpdatedIds *[]core.Uuid `json:"updatedIds,omitempty" yaml:"updatedIds,omitempty"`
 }
 
 // MesheryPattern Server-returned design (pattern) resource as persisted in `meshery_patterns`. `organizationId` is required and read-only: the server assigns it from the session organization and clients never send it.
 type MesheryPattern struct {
+	// CanEdit Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+	CanEdit *bool `db:"-" json:"canEdit,omitempty" yaml:"canEdit,omitempty"`
+
+	// CanShare Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+	CanShare    *bool                        `db:"-" json:"canShare,omitempty" yaml:"canShare,omitempty"`
 	CatalogData *catalogv1alpha2.CatalogData `json:"catalogData,omitempty" yaml:"catalogData,omitempty"`
 
 	// CloneCount Server-aggregated count of times this design has been cloned from the catalog. Server-managed and ignored on writes.
-	CloneCount *int          `db:"clone_count" json:"cloneCount,omitempty" yaml:"cloneCount,omitempty"`
-	CreatedAt  meshcore.Time `db:"created_at" json:"createdAt,omitempty" yaml:"createdAt,omitempty"`
+	CloneCount *int      `db:"clone_count" json:"cloneCount,omitempty" yaml:"cloneCount,omitempty"`
+	CreatedAt  core.Time `db:"created_at" json:"createdAt,omitempty" yaml:"createdAt,omitempty"`
 
 	// DeploymentCount Server-aggregated count of deployments originated from this design. Server-managed and ignored on writes.
 	DeploymentCount *int `db:"deployment_count" json:"deploymentCount,omitempty" yaml:"deploymentCount,omitempty"`
@@ -373,13 +422,13 @@ type MesheryPattern struct {
 	DesignType *MesheryPatternDesignType `db:"source_type" json:"designType" yaml:"designType"`
 
 	// DownloadCount Server-aggregated count of downloads of this design from the catalog. Server-managed and ignored on writes.
-	DownloadCount *int               `db:"download_count" json:"downloadCount,omitempty" yaml:"downloadCount,omitempty"`
-	ID            meshcore.Id        `json:"id,omitempty" yaml:"id,omitempty"`
-	Location      meshcore.MapObject `json:"location,omitempty" yaml:"location,omitempty"`
-	Name          meshcore.Text      `json:"name,omitempty" yaml:"name,omitempty"`
+	DownloadCount *int           `db:"download_count" json:"downloadCount,omitempty" yaml:"downloadCount,omitempty"`
+	ID            core.Id        `json:"id,omitempty" yaml:"id,omitempty"`
+	Location      core.MapObject `json:"location,omitempty" yaml:"location,omitempty"`
+	Name          core.Text      `json:"name,omitempty" yaml:"name,omitempty"`
 
 	// OrganizationId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-	OrganizationID meshcore.Uuid `db:"organization_id" json:"organizationId" yaml:"organizationId"`
+	OrganizationID core.Uuid `db:"organization_id" json:"organizationId" yaml:"organizationId"`
 
 	// PatternFile Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
 	PatternFile *string `db:"pattern_file" json:"patternFile,omitempty" yaml:"patternFile,omitempty"`
@@ -388,24 +437,24 @@ type MesheryPattern struct {
 	ShareCount *int `db:"share_count" json:"shareCount,omitempty" yaml:"shareCount,omitempty"`
 
 	// SourceContent Raw bytes of the imported source artifact (Helm chart tarball, Kubernetes manifest, Docker Compose file, etc.) preserved in the meshery_patterns table's `source_content` column for non-Meshery-Design imports. Empty / null for native Meshery designs. Server-managed: populated by the import and upload handlers and scrubbed to null on most read responses, so clients should treat this as opaque base64-encoded bytes when it does appear on the wire.
-	SourceContent *[]byte       `db:"source_content" json:"sourceContent,omitempty" yaml:"sourceContent,omitempty"`
-	UpdatedAt     meshcore.Time `db:"updated_at" json:"updatedAt,omitempty" yaml:"updatedAt,omitempty"`
+	SourceContent *[]byte   `db:"source_content" json:"sourceContent,omitempty" yaml:"sourceContent,omitempty"`
+	UpdatedAt     core.Time `db:"updated_at" json:"updatedAt,omitempty" yaml:"updatedAt,omitempty"`
 
 	// User Represents a user
 	User   *userV1beta.User `db:"-" json:"user,omitempty" yaml:"user,omitempty"`
-	UserId meshcore.Id      `db:"owner" json:"userId,omitempty" yaml:"userId,omitempty"`
+	UserId core.Id          `db:"owner" json:"userId,omitempty" yaml:"userId,omitempty"`
 
 	// ViewCount Server-aggregated count of views on this design in the catalog. Present on list/catalog responses; server-managed and ignored on writes.
 	ViewCount *int `db:"view_count" json:"viewCount,omitempty" yaml:"viewCount,omitempty"`
 
-	// Visibility Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+	// Visibility Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
 	Visibility *MesheryPatternVisibility `db:"visibility" json:"visibility,omitempty" yaml:"visibility,omitempty"`
 }
 
 // MesheryPatternDesignType Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
 type MesheryPatternDesignType string
 
-// MesheryPatternVisibility Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+// MesheryPatternVisibility Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
 type MesheryPatternVisibility string
 
 // MesheryPatternClonePayload Payload for cloning a design. The optional name is applied to the cloned design; the server derives ownership and visibility from the request context.
@@ -488,53 +537,53 @@ type MesheryPatternPayload struct {
 
 	// DesignType Discriminator identifying the source format of the design body, stored in the `source_type` column. Optional on create (the server defaults missing values to `Design`).
 	DesignType *MesheryPatternPayloadDesignType `json:"designType" yaml:"designType"`
-	ID         meshcore.Id                      `json:"id,omitempty" yaml:"id,omitempty"`
-	Location   meshcore.MapObject               `json:"location,omitempty" yaml:"location,omitempty"`
+	ID         core.Id                          `json:"id,omitempty" yaml:"id,omitempty"`
+	Location   core.MapObject                   `json:"location,omitempty" yaml:"location,omitempty"`
 
 	// Name Human-readable design name.
 	Name *string `json:"name,omitempty" yaml:"name,omitempty"`
 
 	// PatternFile Raw design body to persist into the `pattern_file` column. See MesheryPattern.patternFile for the transcode boundary note that applies on both writes and reads.
-	PatternFile *string     `json:"patternFile,omitempty" yaml:"patternFile,omitempty"`
-	UserId      meshcore.Id `json:"userId,omitempty" yaml:"userId,omitempty"`
+	PatternFile *string `json:"patternFile,omitempty" yaml:"patternFile,omitempty"`
+	UserId      core.Id `json:"userId,omitempty" yaml:"userId,omitempty"`
 
-	// Visibility Visibility scope of the design.
+	// Visibility Who may view the design - private, public (anyone with the link, view-only) or published (listed in the catalog).
 	Visibility *MesheryPatternPayloadVisibility `json:"visibility,omitempty" yaml:"visibility,omitempty"`
 }
 
 // MesheryPatternPayloadDesignType Discriminator identifying the source format of the design body, stored in the `source_type` column. Optional on create (the server defaults missing values to `Design`).
 type MesheryPatternPayloadDesignType string
 
-// MesheryPatternPayloadVisibility Visibility scope of the design.
+// MesheryPatternPayloadVisibility Who may view the design - private, public (anyone with the link, view-only) or published (listed in the catalog).
 type MesheryPatternPayloadVisibility string
 
 // MesheryPatternRequestBody Payload for upserting a design via POST /api/content/patterns.
 type MesheryPatternRequestBody struct {
 	// Name Human-readable design name.
-	Name *string       `json:"name,omitempty" yaml:"name,omitempty"`
-	Path meshcore.Text `json:"path,omitempty" yaml:"path,omitempty"`
+	Name *string   `json:"name,omitempty" yaml:"name,omitempty"`
+	Path core.Text `json:"path,omitempty" yaml:"path,omitempty"`
 
 	// PatternData Client-settable subset of the design (pattern) entity used as the body of the inner `patternData` envelope on POST /api/content/patterns. Server-generated fields (`organizationId`, createdAt, updatedAt, viewCount, downloadCount, cloneCount, deploymentCount, shareCount, the joined `user` object, and the imported-source `sourceContent` blob) are deliberately excluded. The server assigns `organizationId` from the session organization, ignores any client value, and re-projects server-owned fields on the response.
 	PatternData *MesheryPatternPayload `json:"patternData,omitempty" yaml:"patternData,omitempty"`
 
 	// Save When true, persist the design in addition to parsing it.
-	Save *bool             `json:"save,omitempty" yaml:"save,omitempty"`
-	Url  meshcore.Endpoint `json:"url,omitempty" yaml:"url,omitempty"`
+	Save *bool         `json:"save,omitempty" yaml:"save,omitempty"`
+	Url  core.Endpoint `json:"url,omitempty" yaml:"url,omitempty"`
 }
 
 // PatternFile Designs are your primary tool for collaborative authorship of your infrastructure, workflow, and processes.
 type PatternFile struct {
 	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-	ID meshcore.Uuid `json:"id" yaml:"id"`
+	ID core.Uuid `json:"id" yaml:"id"`
 
 	// Name Name of the design; a descriptive, but concise title for the design document.
 	Name string `json:"name" yaml:"name"`
 
 	// SchemaVersion API version of the object, optionally prefixed with an API group (e.g. "group.example.io/v1beta1" or bare "v1beta1").
-	SchemaVersion meshcore.VersionString `json:"schemaVersion" yaml:"schemaVersion"`
+	SchemaVersion core.VersionString `json:"schemaVersion" yaml:"schemaVersion"`
 
 	// Version A valid semantic version string between 5 and 100 characters. The pattern allows for a major.minor.patch version followed by an optional pre-release tag like '-alpha' or '-beta.2' and an optional build metadata tag like '+build.1'.
-	Version meshcore.SemverString `json:"version" yaml:"version"`
+	Version core.SemverString `json:"version" yaml:"version"`
 
 	// Metadata Additional metadata associated with this resource.
 	Metadata *PatternFile_Metadata `json:"metadata,omitempty" yaml:"metadata,omitempty"`
@@ -551,10 +600,16 @@ type PatternFile struct {
 
 // PatternFile_Metadata Additional metadata associated with this resource.
 type PatternFile_Metadata struct {
+	// EditorsCanShare Whether people who can edit this design, besides its owner, may also share it and change its visibility. Absent means true. Only the owner or a provider administrator changes it, through handleResourceShare; a server keeps the stored value on every other write to an existing design, a refresh from its source included, and a clone starts without it.
+	EditorsCanShare *bool `json:"editorsCanShare,omitempty" yaml:"editorsCanShare,omitempty"`
+
 	// ResolvedAliases Map of resolved aliases present in the design
 	ResolvedAliases      *map[string]corev1beta2.ResolvedAlias `json:"resolvedAliases,omitempty" yaml:"resolvedAliases,omitempty"`
-	AdditionalProperties map[string]interface{}                `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{}                `json:"-" yaml:",inline"`
 }
+
+// ResourceAccessActorType Kind of actor a resource is shared with - a single user, or a team, whose members share the access.
+type ResourceAccessActorType string
 
 // ResourceAccessActorsResponse defines model for ResourceAccessActorsResponse.
 type ResourceAccessActorsResponse struct {
@@ -562,14 +617,52 @@ type ResourceAccessActorsResponse struct {
 	Users *[]map[string]interface{} `json:"users,omitempty" yaml:"users,omitempty"`
 }
 
-// ResourceAccessMapping defines model for ResourceAccessMapping.
-type ResourceAccessMapping map[string]interface{}
+// ResourceAccessMapping One access record - the grant of a resource to a user or team. A revoked record is kept, with deletedAt set.
+type ResourceAccessMapping struct {
+	// ActorId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ActorId core.Uuid `db:"actor_id" json:"actorId" yaml:"actorId"`
+
+	// ActorType Kind of actor a resource is shared with - a single user, or a team, whose members share the access.
+	ActorType ResourceAccessActorType `db:"actor_type" json:"actorType" yaml:"actorType"`
+	CreatedAt core.Time               `db:"created_at" json:"createdAt" yaml:"createdAt"`
+
+	// DeletedAt When access was revoked. Null or absent while the grant is live.
+	DeletedAt *core.NullTime `db:"deleted_at" json:"deletedAt,omitempty" yaml:"deletedAt,omitempty"`
+
+	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ID core.Uuid `json:"id" yaml:"id"`
+
+	// Owner A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	Owner core.Uuid `db:"owner" json:"owner" yaml:"owner"`
+
+	// ResourceId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ResourceId core.Uuid `db:"resource_id" json:"resourceId" yaml:"resourceId"`
+
+	// ResourceType Kind of the shared resource - pattern (a design), filter or view.
+	ResourceType string    `db:"resource_type" json:"resourceType" yaml:"resourceType"`
+	UpdatedAt    core.Time `db:"updated_at" json:"updatedAt" yaml:"updatedAt"`
+}
+
+// ResourceAccessMappingPayload Request body for POST /api/resource/{resourceType}/share/{resourceId}. Send both lists, empty when there is nothing to grant or revoke, and notifyUsers. The server drops a key it does not know without an error, so a misspelled key reports success and changes nothing.
+type ResourceAccessMappingPayload struct {
+	// EditorsCanShare Sets the design's editorsCanShare setting; omit to leave it as stored. Designs only, and only the owner or a provider administrator may send it. A server refuses the whole request with 400 when the resource is not a design, and with 403 when the caller is anyone else. The answer lists access records only, so read the design to confirm the stored value.
+	EditorsCanShare *bool `json:"editorsCanShare,omitempty" yaml:"editorsCanShare,omitempty"`
+
+	// GrantAccess Actors to grant access to. May be empty.
+	GrantAccess []Actor `json:"grantAccess" yaml:"grantAccess"`
+
+	// NotifyUsers Whether to notify the affected actors of the change.
+	NotifyUsers bool `json:"notifyUsers" yaml:"notifyUsers"`
+
+	// RevokeAccess Actors to revoke access from. May be empty.
+	RevokeAccess []Actor `json:"revokeAccess" yaml:"revokeAccess"`
+}
 
 // ConnectionId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-type ConnectionId = meshcore.Uuid
+type ConnectionId = core.Uuid
 
 // DesignId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-type DesignId = meshcore.Uuid
+type DesignId = core.Uuid
 
 // Order defines model for order.
 type Order = string
@@ -586,17 +679,29 @@ type PageSize = int
 // Search defines model for search.
 type Search = string
 
-// MeshcoreMeshkitError403 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
-type MeshcoreMeshkitError403 = meshcore.MeshkitError
+// N412 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type N412 = core.MeshkitError
 
-// MeshcoreMeshkitError502 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
-type MeshcoreMeshkitError502 = meshcore.MeshkitError
+// CoreMeshkitError400 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError400 = core.MeshkitError
+
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
+
+// CoreMeshkitError403 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError403 = core.MeshkitError
+
+// CoreMeshkitError500 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError500 = core.MeshkitError
+
+// CoreMeshkitError502 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError502 = core.MeshkitError
 
 // CatalogContentPayload defines model for catalogContentPayload.
 type CatalogContentPayload map[string]interface{}
 
-// ResourceSharePayload defines model for resourceSharePayload.
-type ResourceSharePayload map[string]interface{}
+// ResourceSharePayload Request body for POST /api/resource/{resourceType}/share/{resourceId}. Send both lists, empty when there is nothing to grant or revoke, and notifyUsers. The server drops a key it does not know without an error, so a misspelled key reports success and changes nothing.
+type ResourceSharePayload = ResourceAccessMappingPayload
 
 // Getter for additional properties for CatalogContentClass. Returns the specified
 // element and whether it was found
@@ -913,6 +1018,14 @@ func (a *PatternFile_Metadata) UnmarshalJSON(b []byte) error {
 		return err
 	}
 
+	if raw, found := object["editorsCanShare"]; found {
+		err = json.Unmarshal(raw, &a.EditorsCanShare)
+		if err != nil {
+			return fmt.Errorf("error reading 'editorsCanShare': %w", err)
+		}
+		delete(object, "editorsCanShare")
+	}
+
 	if raw, found := object["resolvedAliases"]; found {
 		err = json.Unmarshal(raw, &a.ResolvedAliases)
 		if err != nil {
@@ -939,6 +1052,13 @@ func (a *PatternFile_Metadata) UnmarshalJSON(b []byte) error {
 func (a PatternFile_Metadata) MarshalJSON() ([]byte, error) {
 	var err error
 	object := make(map[string]json.RawMessage)
+
+	if a.EditorsCanShare != nil {
+		object["editorsCanShare"], err = json.Marshal(a.EditorsCanShare)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'editorsCanShare': %w", err)
+		}
+	}
 
 	if a.ResolvedAliases != nil {
 		object["resolvedAliases"], err = json.Marshal(a.ResolvedAliases)
@@ -1016,4 +1136,28 @@ func (t MesheryPatternImportRequestBody) MarshalJSON() ([]byte, error) {
 func (t *MesheryPatternImportRequestBody) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a CatalogContentClass) MarshalYAML() (interface{}, error) {
+	type yamlFields CatalogContentClass
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a DesignSourceLocation) MarshalYAML() (interface{}, error) {
+	type yamlFields DesignSourceLocation
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a GithubImportPath) MarshalYAML() (interface{}, error) {
+	type yamlFields GithubImportPath
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a PatternFile_Metadata) MarshalYAML() (interface{}, error) {
+	type yamlFields PatternFile_Metadata
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

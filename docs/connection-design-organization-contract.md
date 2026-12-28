@@ -92,8 +92,9 @@ required.
 
 ## Embeds that are not the v1beta3 resource
 
-`v1beta2` model responses embed a v1beta1 `Connection` as `registrant`. That
-connection schema is `additionalProperties: false`, so it now declares an
+`v1beta1` model responses embed a v1beta1 `Connection` as `registrant`
+(`v1beta2` models embed the v1beta3 `Connection`, which requires the field). The
+v1beta1 connection schema is `additionalProperties: false`, so it declares an
 optional `organizationId`. It is not `readOnly`, for the evaluate-request
 reason above. v1beta1 `ConnectionPayload` does not accept it.
 

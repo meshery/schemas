@@ -282,11 +282,13 @@ type UsersPageForNonAdmin struct {
 type Filter = string
 
 // Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-// Id defines model for id.
-type Id = uuid.UUID
+type Id = core.Uuid
 
 // Order defines model for order.
 type Order = string
+
+// OrgId defines model for orgId.
+type OrgId = core.OrganizationId
 
 // Page defines model for page.
 type Page = string

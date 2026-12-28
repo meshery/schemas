@@ -66,9 +66,9 @@ func TestClaimContract(t *testing.T) {
 	}
 }
 
-// A schedule is a job. It is claimed only through the generic claim at
-// /api/claims: the schedule contract defines no claim route of its own and
-// carries its live claim as a read-only view.
+// A schedule is a job. It is claimed through the generic claim at
+// /api/claims; the schedule contract's only claim route is the create-and-claim
+// one, and it carries its live claim as a read-only view.
 func TestScheduleClaimContract(t *testing.T) {
 	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), scheduleV1beta3Spec))
 	ops := []struct{ path, method, operationID string }{
@@ -92,8 +92,9 @@ func TestScheduleClaimContract(t *testing.T) {
 	}
 	paths := mustValue(doc, "paths").(map[string]any)
 	for path := range paths {
-		// One claim path: schedules are claimed at /api/claims.
-		if strings.Contains(path, "/claim") {
+		// Schedules are claimed at /api/claims; the one other route creates
+		// and claims in a single transaction (TestCreateScheduleClaimContract).
+		if strings.Contains(path, "/claim") && path != "/api/schedules/claims" {
 			t.Errorf("schedule contract must not define its own claim route: %s", path)
 		}
 		// Status never goes in a path: pause and resume are fields, not routes.
@@ -206,5 +207,234 @@ func TestScheduleRecurrenceGrammar(t *testing.T) {
 		if re.MatchString(bad) {
 			t.Errorf("recurrence %q must be refused", bad)
 		}
+	}
+}
+
+// Schedule visibility is client-settable with default public, persisted via db: visibility.
+func TestScheduleVisibility(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), scheduleV1beta3Spec))
+	wantEnum := []string{"public", "org", "private"}
+	if got := sequenceStrings(mustLookup(t, doc, "components", "schemas", "ScheduleVisibility", "enum")); !reflect.DeepEqual(got, wantEnum) {
+		t.Errorf("ScheduleVisibility enum = %v, want %v", got, wantEnum)
+	}
+
+	entity := loadYAMLMap(t, scheduleV1beta3Ent)
+	props := entity["properties"].(map[string]any)
+	vis := props["visibility"].(map[string]any)
+	if got := vis["$ref"]; got != "./api.yml#/components/schemas/ScheduleVisibility" {
+		t.Errorf("Schedule.visibility $ref = %v, want ScheduleVisibility ref", got)
+	}
+	if got := vis["default"]; got != "public" {
+		t.Errorf("Schedule.visibility default = %v, want public", got)
+	}
+	if got := vis["x-oapi-codegen-extra-tags"].(map[string]any)["db"]; got != "visibility" {
+		t.Errorf("Schedule.visibility db tag = %v, want visibility", got)
+	}
+	req := sequenceStrings(entity["required"])
+	foundReq := false
+	for _, r := range req {
+		if r == "visibility" {
+			foundReq = true
+			break
+		}
+	}
+	if !foundReq {
+		t.Errorf("Schedule.visibility must be in required list")
+	}
+
+	payload := mustLookup(t, doc, "components", "schemas", "SchedulePayload").(map[string]any)
+	payloadProps := payload["properties"].(map[string]any)
+	payloadVis, ok := payloadProps["visibility"].(map[string]any)
+	if !ok {
+		t.Fatalf("SchedulePayload must carry visibility")
+	}
+	if got := payloadVis["$ref"]; got != "#/components/schemas/ScheduleVisibility" {
+		t.Errorf("SchedulePayload.visibility $ref = %v, want #/components/schemas/ScheduleVisibility", got)
+	}
+	for _, reqName := range sequenceStrings(payload["required"]) {
+		if reqName == "visibility" {
+			t.Errorf("SchedulePayload must not require visibility (clients must be able to omit it on create/update)")
+		}
+	}
+}
+
+// Public activity-feed endpoint and response schema contract.
+func TestPublicActivityFeed(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), scheduleV1beta3Spec))
+	op := mustLookup(t, doc, "paths", "/api/public/activity-feed", "get")
+	if got := mustValue(op, "operationId"); got != "getPublicActivityFeed" {
+		t.Errorf("getPublicActivityFeed operationId = %v, want getPublicActivityFeed", got)
+	}
+	if got := sequenceStrings(mustValue(op, "x-internal")); !reflect.DeepEqual(got, []string{"cloud"}) {
+		t.Errorf("getPublicActivityFeed x-internal = %v, want [cloud]", got)
+	}
+	// Route is unauthenticated: security requirement is empty list
+	sec, ok := op.(map[string]any)["security"]
+	secList, isList := sec.([]any)
+	if !ok || !isList || len(secList) != 0 {
+		t.Errorf("getPublicActivityFeed must have empty security requirement (unauthenticated)")
+	}
+
+	// Parameter contract: page (min 1, default 1) and pageSize (min 1, max 50, default 20)
+	params, ok := op.(map[string]any)["parameters"].([]any)
+	if !ok || len(params) < 2 {
+		t.Fatalf("getPublicActivityFeed must declare query parameters")
+	}
+	var foundPage, foundPageSize bool
+	for _, pAny := range params {
+		p, isMap := pAny.(map[string]any)
+		if !isMap {
+			continue
+		}
+		name, _ := p["name"].(string)
+		schema, _ := p["schema"].(map[string]any)
+		switch name {
+		case "page":
+			foundPage = true
+			if schema["minimum"] != 1 {
+				t.Errorf("page parameter minimum = %v, want 1", schema["minimum"])
+			}
+			if schema["default"] != 1 {
+				t.Errorf("page parameter default = %v, want 1", schema["default"])
+			}
+		case "pageSize":
+			foundPageSize = true
+			if schema["minimum"] != 1 {
+				t.Errorf("pageSize parameter minimum = %v, want 1", schema["minimum"])
+			}
+			if schema["maximum"] != 50 {
+				t.Errorf("pageSize parameter maximum = %v, want 50", schema["maximum"])
+			}
+			if schema["default"] != 20 {
+				t.Errorf("pageSize parameter default = %v, want 20", schema["default"])
+			}
+		}
+	}
+	if !foundPage {
+		t.Errorf("getPublicActivityFeed missing page parameter")
+	}
+	if !foundPageSize {
+		t.Errorf("getPublicActivityFeed missing pageSize parameter")
+	}
+
+	resp200 := mustLookup(t, op, "responses", "200")
+	schemaRef := mustLookup(t, resp200, "content", "application/json", "schema", "$ref")
+	if schemaRef != "#/components/schemas/PublicActivityFeedPage" && schemaRef != "#/components/schemas/PublicActivityFeed" {
+		t.Errorf("200 schema ref = %v, want PublicActivityFeedPage", schemaRef)
+	}
+
+	if _, ok := mappingValue(mustLookup(t, resp200, "headers"), "Cache-Control"); !ok {
+		t.Errorf("getPublicActivityFeed must include Cache-Control header")
+	}
+
+	item := mustLookup(t, doc, "components", "schemas", "PublicActivityFeedItem").(map[string]any)
+	if got := item["additionalProperties"]; got != false {
+		t.Errorf("PublicActivityFeedItem additionalProperties = %v, want false", got)
+	}
+	itemProps := item["properties"].(map[string]any)
+	required := make(map[string]bool)
+	for _, name := range sequenceStrings(item["required"]) {
+		required[name] = true
+	}
+	for _, req := range []string{"userId", "platform", "roleResult", "completedAt", "visibility"} {
+		if _, ok := itemProps[req]; !ok {
+			t.Errorf("PublicActivityFeedItem must contain %s", req)
+		}
+		if !required[req] {
+			t.Errorf("PublicActivityFeedItem must require %s", req)
+		}
+	}
+
+	visProp, ok := itemProps["visibility"].(map[string]any)
+	if !ok {
+		t.Fatalf("PublicActivityFeedItem must declare visibility property")
+	}
+	visEnum := sequenceStrings(visProp["enum"])
+	if !reflect.DeepEqual(visEnum, []string{"public"}) {
+		t.Errorf("PublicActivityFeedItem.visibility enum = %v, want [public]", visEnum)
+	}
+
+	pageSchema := mustLookup(t, doc, "components", "schemas", "PublicActivityFeedPage").(map[string]any)
+	pageProps := pageSchema["properties"].(map[string]any)
+	pageNumProp := pageProps["page"].(map[string]any)
+	if pageNumProp["minimum"] != 1 {
+		t.Errorf("PublicActivityFeedPage.page minimum = %v, want 1", pageNumProp["minimum"])
+	}
+
+	for _, opt := range []string{"displayName", "avatarUrl", "organizationName", "publicProfileUrl"} {
+		if _, ok := itemProps[opt]; !ok {
+			t.Errorf("PublicActivityFeedItem must contain %s", opt)
+		}
+	}
+	for _, banned := range []string{"email", "emails", "mail", "firstName", "lastName", "password", "token"} {
+		if _, has := itemProps[banned]; has {
+			t.Errorf("PublicActivityFeedItem must NEVER expose %s", banned)
+		}
+	}
+}
+
+// createScheduleClaim records and holds a schedule in one call: its body is the
+// createSchedule body plus the createClaim holder, and its answer is the
+// schedule and the claim.
+func TestCreateScheduleClaimContract(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), scheduleV1beta3Spec))
+	op := mustLookup(t, doc, "paths", "/api/schedules/claims", "post")
+	if got := mustValue(op, "operationId"); got != "createScheduleClaim" {
+		t.Fatalf("operationId = %v, want createScheduleClaim", got)
+	}
+	if got := sequenceStrings(mustValue(op, "x-internal")); !reflect.DeepEqual(got, []string{"cloud"}) {
+		t.Errorf("x-internal = %v, want [cloud]", got)
+	}
+	responses := mustLookup(t, doc, "paths", "/api/schedules/claims", "post", "responses")
+	for _, code := range []string{"201", "400", "401", "403", "404", "409", "422", "429", "500"} {
+		if _, ok := mappingValue(responses, code); !ok {
+			t.Errorf("createScheduleClaim must answer %s", code)
+		}
+	}
+	for _, never := range []string{"200", "412"} {
+		if _, ok := mappingValue(responses, never); ok {
+			t.Errorf("createScheduleClaim never answers %s: the schedule is new, so no replay and no precondition", never)
+		}
+	}
+	if got := mustLookup(t, doc, "paths", "/api/schedules/claims", "post", "requestBody", "content", "application/json", "schema", "$ref"); got != "#/components/schemas/ScheduleClaimPayload" {
+		t.Errorf("request body = %v, want ScheduleClaimPayload", got)
+	}
+	if got := mustLookup(t, doc, "paths", "/api/schedules/claims", "post", "responses", "201", "content", "application/json", "schema", "$ref"); got != "#/components/schemas/ScheduleClaim" {
+		t.Errorf("201 body = %v, want ScheduleClaim", got)
+	}
+	params := mustLookup(t, doc, "paths", "/api/schedules/claims", "post", "parameters").([]any)
+	refs := []string{}
+	for _, p := range params {
+		refs = append(refs, p.(map[string]any)["$ref"].(string))
+	}
+	if !reflect.DeepEqual(refs, []string{"#/components/parameters/idempotencyKey", "#/components/parameters/currentOrgId"}) {
+		t.Errorf("parameters = %v, want the createSchedule Idempotency-Key and X-Current-Orgid", refs)
+	}
+
+	payload := mustLookup(t, doc, "components", "schemas", "ScheduleClaimPayload").(map[string]any)
+	if got := sequenceStrings(payload["required"]); !reflect.DeepEqual(got, []string{"schedule", "connectionId"}) {
+		t.Errorf("ScheduleClaimPayload required = %v", got)
+	}
+	if got := payload["additionalProperties"]; got != false {
+		t.Errorf("ScheduleClaimPayload additionalProperties = %v, want false", got)
+	}
+	props := payload["properties"].(map[string]any)
+	if got := props["schedule"].(map[string]any)["$ref"]; got != "#/components/schemas/SchedulePayload" {
+		t.Errorf("ScheduleClaimPayload.schedule = %v, want the createSchedule body", got)
+	}
+	for _, name := range []string{"organizationId", "claimantUserId", "status", "resourceType", "resourceId"} {
+		if _, has := props[name]; has {
+			t.Errorf("ScheduleClaimPayload must not carry server-managed or implied %q", name)
+		}
+	}
+	answer := mustLookup(t, doc, "components", "schemas", "ScheduleClaim").(map[string]any)
+	if got := sequenceStrings(answer["required"]); !reflect.DeepEqual(got, []string{"schedule", "claim"}) {
+		t.Errorf("ScheduleClaim required = %v", got)
+	}
+	if got := answer["additionalProperties"]; got != false {
+		t.Errorf("ScheduleClaim additionalProperties = %v, want false", got)
+	}
+	if got := answer["properties"].(map[string]any)["claim"].(map[string]any)["$ref"]; got != "../claim/api.yml#/components/schemas/Claim" {
+		t.Errorf("ScheduleClaim.claim = %v, want the claim construct's Claim", got)
 	}
 }

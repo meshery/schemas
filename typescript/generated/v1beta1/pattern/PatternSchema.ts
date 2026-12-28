@@ -273,6 +273,15 @@ const PatternSchema: Record<string, unknown> = {
                               "path": "github.com/gofrs/uuid"
                             }
                           },
+                          "canEdit": {
+                            "type": "boolean",
+                            "readOnly": true,
+                            "description": "Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it.\n",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "-",
+                              "json": "canEdit,omitempty"
+                            }
+                          },
                           "location": {
                             "type": "object",
                             "additionalProperties": {
@@ -1358,65 +1367,7 @@ const PatternSchema: Record<string, unknown> = {
                                                         "description": "Metadata contains additional information associated with the capability. Extension point.",
                                                         "additionalProperties": true
                                                       }
-                                                    },
-                                                    "default": [
-                                                      {
-                                                        "description": "Configure the visual styles for the component",
-                                                        "displayName": "Styling",
-                                                        "entityState": [
-                                                          "declaration"
-                                                        ],
-                                                        "key": "",
-                                                        "kind": "mutate",
-                                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                                        "status": "enabled",
-                                                        "subType": "",
-                                                        "type": "style",
-                                                        "version": "0.7.0"
-                                                      },
-                                                      {
-                                                        "description": "Change the shape of the component",
-                                                        "displayName": "Change Shape",
-                                                        "entityState": [
-                                                          "declaration"
-                                                        ],
-                                                        "key": "",
-                                                        "kind": "mutate",
-                                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                                        "status": "enabled",
-                                                        "subType": "shape",
-                                                        "type": "style",
-                                                        "version": "0.7.0"
-                                                      },
-                                                      {
-                                                        "description": "Drag and Drop a component into a parent component in graph view",
-                                                        "displayName": "Compound Drag And Drop",
-                                                        "entityState": [
-                                                          "declaration"
-                                                        ],
-                                                        "key": "",
-                                                        "kind": "interaction",
-                                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                                        "status": "enabled",
-                                                        "subType": "compoundDnd",
-                                                        "type": "graph",
-                                                        "version": "0.7.0"
-                                                      },
-                                                      {
-                                                        "description": "Add text to nodes body",
-                                                        "displayName": "Body Text",
-                                                        "entityState": [
-                                                          "declaration"
-                                                        ],
-                                                        "key": "",
-                                                        "kind": "mutate",
-                                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                                        "status": "enabled",
-                                                        "subType": "body-text",
-                                                        "type": "style",
-                                                        "version": "0.7.0"
-                                                      }
-                                                    ]
+                                                    }
                                                   },
                                                   "x-order": 1
                                                 },
@@ -1553,6 +1504,7 @@ const PatternSchema: Record<string, unknown> = {
                                             },
                                             "relationships": {
                                               "type": "array",
+                                              "items": {},
                                               "x-go-type": "interface{}",
                                               "x-oapi-codegen-extra-tags": {
                                                 "gorm": "-",
@@ -1563,6 +1515,7 @@ const PatternSchema: Record<string, unknown> = {
                                             },
                                             "components": {
                                               "type": "array",
+                                              "items": {},
                                               "x-go-type": "interface{}",
                                               "x-oapi-codegen-extra-tags": {
                                                 "gorm": "-",
@@ -2264,65 +2217,7 @@ const PatternSchema: Record<string, unknown> = {
                                                 "description": "Metadata contains additional information associated with the capability. Extension point.",
                                                 "additionalProperties": true
                                               }
-                                            },
-                                            "default": [
-                                              {
-                                                "description": "Configure the visual styles for the component",
-                                                "displayName": "Styling",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Change the shape of the component",
-                                                "displayName": "Change Shape",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "shape",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Drag and Drop a component into a parent component in graph view",
-                                                "displayName": "Compound Drag And Drop",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "interaction",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "compoundDnd",
-                                                "type": "graph",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Add text to nodes body",
-                                                "displayName": "Body Text",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "body-text",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              }
-                                            ]
+                                            }
                                           },
                                           "x-oapi-codegen-extra-tags": {
                                             "gorm": "type:bytes;serializer:json",
@@ -2872,65 +2767,7 @@ const PatternSchema: Record<string, unknown> = {
                                                 "description": "Metadata contains additional information associated with the capability. Extension point.",
                                                 "additionalProperties": true
                                               }
-                                            },
-                                            "default": [
-                                              {
-                                                "description": "Configure the visual styles for the component",
-                                                "displayName": "Styling",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Change the shape of the component",
-                                                "displayName": "Change Shape",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "shape",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Drag and Drop a component into a parent component in graph view",
-                                                "displayName": "Compound Drag And Drop",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "interaction",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "compoundDnd",
-                                                "type": "graph",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Add text to nodes body",
-                                                "displayName": "Body Text",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "body-text",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              }
-                                            ]
+                                            }
                                           },
                                           "x-oapi-codegen-extra-tags": {
                                             "yaml": "capabilities",
@@ -5124,6 +4961,15 @@ const PatternSchema: Record<string, unknown> = {
                           "path": "github.com/gofrs/uuid"
                         }
                       },
+                      "canEdit": {
+                        "type": "boolean",
+                        "readOnly": true,
+                        "description": "Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it.\n",
+                        "x-oapi-codegen-extra-tags": {
+                          "db": "-",
+                          "json": "canEdit,omitempty"
+                        }
+                      },
                       "location": {
                         "type": "object",
                         "additionalProperties": {
@@ -6209,65 +6055,7 @@ const PatternSchema: Record<string, unknown> = {
                                                     "description": "Metadata contains additional information associated with the capability. Extension point.",
                                                     "additionalProperties": true
                                                   }
-                                                },
-                                                "default": [
-                                                  {
-                                                    "description": "Configure the visual styles for the component",
-                                                    "displayName": "Styling",
-                                                    "entityState": [
-                                                      "declaration"
-                                                    ],
-                                                    "key": "",
-                                                    "kind": "mutate",
-                                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                                    "status": "enabled",
-                                                    "subType": "",
-                                                    "type": "style",
-                                                    "version": "0.7.0"
-                                                  },
-                                                  {
-                                                    "description": "Change the shape of the component",
-                                                    "displayName": "Change Shape",
-                                                    "entityState": [
-                                                      "declaration"
-                                                    ],
-                                                    "key": "",
-                                                    "kind": "mutate",
-                                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                                    "status": "enabled",
-                                                    "subType": "shape",
-                                                    "type": "style",
-                                                    "version": "0.7.0"
-                                                  },
-                                                  {
-                                                    "description": "Drag and Drop a component into a parent component in graph view",
-                                                    "displayName": "Compound Drag And Drop",
-                                                    "entityState": [
-                                                      "declaration"
-                                                    ],
-                                                    "key": "",
-                                                    "kind": "interaction",
-                                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                                    "status": "enabled",
-                                                    "subType": "compoundDnd",
-                                                    "type": "graph",
-                                                    "version": "0.7.0"
-                                                  },
-                                                  {
-                                                    "description": "Add text to nodes body",
-                                                    "displayName": "Body Text",
-                                                    "entityState": [
-                                                      "declaration"
-                                                    ],
-                                                    "key": "",
-                                                    "kind": "mutate",
-                                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                                    "status": "enabled",
-                                                    "subType": "body-text",
-                                                    "type": "style",
-                                                    "version": "0.7.0"
-                                                  }
-                                                ]
+                                                }
                                               },
                                               "x-order": 1
                                             },
@@ -6404,6 +6192,7 @@ const PatternSchema: Record<string, unknown> = {
                                         },
                                         "relationships": {
                                           "type": "array",
+                                          "items": {},
                                           "x-go-type": "interface{}",
                                           "x-oapi-codegen-extra-tags": {
                                             "gorm": "-",
@@ -6414,6 +6203,7 @@ const PatternSchema: Record<string, unknown> = {
                                         },
                                         "components": {
                                           "type": "array",
+                                          "items": {},
                                           "x-go-type": "interface{}",
                                           "x-oapi-codegen-extra-tags": {
                                             "gorm": "-",
@@ -7115,65 +6905,7 @@ const PatternSchema: Record<string, unknown> = {
                                             "description": "Metadata contains additional information associated with the capability. Extension point.",
                                             "additionalProperties": true
                                           }
-                                        },
-                                        "default": [
-                                          {
-                                            "description": "Configure the visual styles for the component",
-                                            "displayName": "Styling",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Change the shape of the component",
-                                            "displayName": "Change Shape",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "shape",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Drag and Drop a component into a parent component in graph view",
-                                            "displayName": "Compound Drag And Drop",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "interaction",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "compoundDnd",
-                                            "type": "graph",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Add text to nodes body",
-                                            "displayName": "Body Text",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "body-text",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          }
-                                        ]
+                                        }
                                       },
                                       "x-oapi-codegen-extra-tags": {
                                         "gorm": "type:bytes;serializer:json",
@@ -7723,65 +7455,7 @@ const PatternSchema: Record<string, unknown> = {
                                             "description": "Metadata contains additional information associated with the capability. Extension point.",
                                             "additionalProperties": true
                                           }
-                                        },
-                                        "default": [
-                                          {
-                                            "description": "Configure the visual styles for the component",
-                                            "displayName": "Styling",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Change the shape of the component",
-                                            "displayName": "Change Shape",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "shape",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Drag and Drop a component into a parent component in graph view",
-                                            "displayName": "Compound Drag And Drop",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "interaction",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "compoundDnd",
-                                            "type": "graph",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Add text to nodes body",
-                                            "displayName": "Body Text",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "body-text",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          }
-                                        ]
+                                        }
                                       },
                                       "x-oapi-codegen-extra-tags": {
                                         "yaml": "capabilities",
@@ -9942,6 +9616,15 @@ const PatternSchema: Record<string, unknown> = {
                         "path": "github.com/gofrs/uuid"
                       }
                     },
+                    "canEdit": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it.\n",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canEdit,omitempty"
+                      }
+                    },
                     "location": {
                       "type": "object",
                       "additionalProperties": {
@@ -11027,65 +10710,7 @@ const PatternSchema: Record<string, unknown> = {
                                                   "description": "Metadata contains additional information associated with the capability. Extension point.",
                                                   "additionalProperties": true
                                                 }
-                                              },
-                                              "default": [
-                                                {
-                                                  "description": "Configure the visual styles for the component",
-                                                  "displayName": "Styling",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "mutate",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "",
-                                                  "type": "style",
-                                                  "version": "0.7.0"
-                                                },
-                                                {
-                                                  "description": "Change the shape of the component",
-                                                  "displayName": "Change Shape",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "mutate",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "shape",
-                                                  "type": "style",
-                                                  "version": "0.7.0"
-                                                },
-                                                {
-                                                  "description": "Drag and Drop a component into a parent component in graph view",
-                                                  "displayName": "Compound Drag And Drop",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "interaction",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "compoundDnd",
-                                                  "type": "graph",
-                                                  "version": "0.7.0"
-                                                },
-                                                {
-                                                  "description": "Add text to nodes body",
-                                                  "displayName": "Body Text",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "mutate",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "body-text",
-                                                  "type": "style",
-                                                  "version": "0.7.0"
-                                                }
-                                              ]
+                                              }
                                             },
                                             "x-order": 1
                                           },
@@ -11222,6 +10847,7 @@ const PatternSchema: Record<string, unknown> = {
                                       },
                                       "relationships": {
                                         "type": "array",
+                                        "items": {},
                                         "x-go-type": "interface{}",
                                         "x-oapi-codegen-extra-tags": {
                                           "gorm": "-",
@@ -11232,6 +10858,7 @@ const PatternSchema: Record<string, unknown> = {
                                       },
                                       "components": {
                                         "type": "array",
+                                        "items": {},
                                         "x-go-type": "interface{}",
                                         "x-oapi-codegen-extra-tags": {
                                           "gorm": "-",
@@ -11933,65 +11560,7 @@ const PatternSchema: Record<string, unknown> = {
                                           "description": "Metadata contains additional information associated with the capability. Extension point.",
                                           "additionalProperties": true
                                         }
-                                      },
-                                      "default": [
-                                        {
-                                          "description": "Configure the visual styles for the component",
-                                          "displayName": "Styling",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Change the shape of the component",
-                                          "displayName": "Change Shape",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "shape",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Drag and Drop a component into a parent component in graph view",
-                                          "displayName": "Compound Drag And Drop",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "interaction",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "compoundDnd",
-                                          "type": "graph",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Add text to nodes body",
-                                          "displayName": "Body Text",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "body-text",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        }
-                                      ]
+                                      }
                                     },
                                     "x-oapi-codegen-extra-tags": {
                                       "gorm": "type:bytes;serializer:json",
@@ -12541,65 +12110,7 @@ const PatternSchema: Record<string, unknown> = {
                                           "description": "Metadata contains additional information associated with the capability. Extension point.",
                                           "additionalProperties": true
                                         }
-                                      },
-                                      "default": [
-                                        {
-                                          "description": "Configure the visual styles for the component",
-                                          "displayName": "Styling",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Change the shape of the component",
-                                          "displayName": "Change Shape",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "shape",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Drag and Drop a component into a parent component in graph view",
-                                          "displayName": "Compound Drag And Drop",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "interaction",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "compoundDnd",
-                                          "type": "graph",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Add text to nodes body",
-                                          "displayName": "Body Text",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "body-text",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        }
-                                      ]
+                                      }
                                     },
                                     "x-oapi-codegen-extra-tags": {
                                       "yaml": "capabilities",
@@ -15131,6 +14642,15 @@ const PatternSchema: Record<string, unknown> = {
                         "path": "github.com/gofrs/uuid"
                       }
                     },
+                    "canEdit": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it.\n",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canEdit,omitempty"
+                      }
+                    },
                     "location": {
                       "type": "object",
                       "additionalProperties": {
@@ -16216,65 +15736,7 @@ const PatternSchema: Record<string, unknown> = {
                                                   "description": "Metadata contains additional information associated with the capability. Extension point.",
                                                   "additionalProperties": true
                                                 }
-                                              },
-                                              "default": [
-                                                {
-                                                  "description": "Configure the visual styles for the component",
-                                                  "displayName": "Styling",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "mutate",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "",
-                                                  "type": "style",
-                                                  "version": "0.7.0"
-                                                },
-                                                {
-                                                  "description": "Change the shape of the component",
-                                                  "displayName": "Change Shape",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "mutate",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "shape",
-                                                  "type": "style",
-                                                  "version": "0.7.0"
-                                                },
-                                                {
-                                                  "description": "Drag and Drop a component into a parent component in graph view",
-                                                  "displayName": "Compound Drag And Drop",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "interaction",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "compoundDnd",
-                                                  "type": "graph",
-                                                  "version": "0.7.0"
-                                                },
-                                                {
-                                                  "description": "Add text to nodes body",
-                                                  "displayName": "Body Text",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "mutate",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "body-text",
-                                                  "type": "style",
-                                                  "version": "0.7.0"
-                                                }
-                                              ]
+                                              }
                                             },
                                             "x-order": 1
                                           },
@@ -16411,6 +15873,7 @@ const PatternSchema: Record<string, unknown> = {
                                       },
                                       "relationships": {
                                         "type": "array",
+                                        "items": {},
                                         "x-go-type": "interface{}",
                                         "x-oapi-codegen-extra-tags": {
                                           "gorm": "-",
@@ -16421,6 +15884,7 @@ const PatternSchema: Record<string, unknown> = {
                                       },
                                       "components": {
                                         "type": "array",
+                                        "items": {},
                                         "x-go-type": "interface{}",
                                         "x-oapi-codegen-extra-tags": {
                                           "gorm": "-",
@@ -17122,65 +16586,7 @@ const PatternSchema: Record<string, unknown> = {
                                           "description": "Metadata contains additional information associated with the capability. Extension point.",
                                           "additionalProperties": true
                                         }
-                                      },
-                                      "default": [
-                                        {
-                                          "description": "Configure the visual styles for the component",
-                                          "displayName": "Styling",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Change the shape of the component",
-                                          "displayName": "Change Shape",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "shape",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Drag and Drop a component into a parent component in graph view",
-                                          "displayName": "Compound Drag And Drop",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "interaction",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "compoundDnd",
-                                          "type": "graph",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Add text to nodes body",
-                                          "displayName": "Body Text",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "body-text",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        }
-                                      ]
+                                      }
                                     },
                                     "x-oapi-codegen-extra-tags": {
                                       "gorm": "type:bytes;serializer:json",
@@ -17730,65 +17136,7 @@ const PatternSchema: Record<string, unknown> = {
                                           "description": "Metadata contains additional information associated with the capability. Extension point.",
                                           "additionalProperties": true
                                         }
-                                      },
-                                      "default": [
-                                        {
-                                          "description": "Configure the visual styles for the component",
-                                          "displayName": "Styling",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Change the shape of the component",
-                                          "displayName": "Change Shape",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "shape",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Drag and Drop a component into a parent component in graph view",
-                                          "displayName": "Compound Drag And Drop",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "interaction",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "compoundDnd",
-                                          "type": "graph",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Add text to nodes body",
-                                          "displayName": "Body Text",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "body-text",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        }
-                                      ]
+                                      }
                                     },
                                     "x-oapi-codegen-extra-tags": {
                                       "yaml": "capabilities",
@@ -20057,6 +19405,15 @@ const PatternSchema: Record<string, unknown> = {
                         "path": "github.com/gofrs/uuid"
                       }
                     },
+                    "canEdit": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it.\n",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "canEdit,omitempty"
+                      }
+                    },
                     "location": {
                       "type": "object",
                       "additionalProperties": {
@@ -21142,65 +20499,7 @@ const PatternSchema: Record<string, unknown> = {
                                                   "description": "Metadata contains additional information associated with the capability. Extension point.",
                                                   "additionalProperties": true
                                                 }
-                                              },
-                                              "default": [
-                                                {
-                                                  "description": "Configure the visual styles for the component",
-                                                  "displayName": "Styling",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "mutate",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "",
-                                                  "type": "style",
-                                                  "version": "0.7.0"
-                                                },
-                                                {
-                                                  "description": "Change the shape of the component",
-                                                  "displayName": "Change Shape",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "mutate",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "shape",
-                                                  "type": "style",
-                                                  "version": "0.7.0"
-                                                },
-                                                {
-                                                  "description": "Drag and Drop a component into a parent component in graph view",
-                                                  "displayName": "Compound Drag And Drop",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "interaction",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "compoundDnd",
-                                                  "type": "graph",
-                                                  "version": "0.7.0"
-                                                },
-                                                {
-                                                  "description": "Add text to nodes body",
-                                                  "displayName": "Body Text",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "mutate",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "body-text",
-                                                  "type": "style",
-                                                  "version": "0.7.0"
-                                                }
-                                              ]
+                                              }
                                             },
                                             "x-order": 1
                                           },
@@ -21337,6 +20636,7 @@ const PatternSchema: Record<string, unknown> = {
                                       },
                                       "relationships": {
                                         "type": "array",
+                                        "items": {},
                                         "x-go-type": "interface{}",
                                         "x-oapi-codegen-extra-tags": {
                                           "gorm": "-",
@@ -21347,6 +20647,7 @@ const PatternSchema: Record<string, unknown> = {
                                       },
                                       "components": {
                                         "type": "array",
+                                        "items": {},
                                         "x-go-type": "interface{}",
                                         "x-oapi-codegen-extra-tags": {
                                           "gorm": "-",
@@ -22048,65 +21349,7 @@ const PatternSchema: Record<string, unknown> = {
                                           "description": "Metadata contains additional information associated with the capability. Extension point.",
                                           "additionalProperties": true
                                         }
-                                      },
-                                      "default": [
-                                        {
-                                          "description": "Configure the visual styles for the component",
-                                          "displayName": "Styling",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Change the shape of the component",
-                                          "displayName": "Change Shape",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "shape",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Drag and Drop a component into a parent component in graph view",
-                                          "displayName": "Compound Drag And Drop",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "interaction",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "compoundDnd",
-                                          "type": "graph",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Add text to nodes body",
-                                          "displayName": "Body Text",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "body-text",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        }
-                                      ]
+                                      }
                                     },
                                     "x-oapi-codegen-extra-tags": {
                                       "gorm": "type:bytes;serializer:json",
@@ -22656,65 +21899,7 @@ const PatternSchema: Record<string, unknown> = {
                                           "description": "Metadata contains additional information associated with the capability. Extension point.",
                                           "additionalProperties": true
                                         }
-                                      },
-                                      "default": [
-                                        {
-                                          "description": "Configure the visual styles for the component",
-                                          "displayName": "Styling",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Change the shape of the component",
-                                          "displayName": "Change Shape",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "shape",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Drag and Drop a component into a parent component in graph view",
-                                          "displayName": "Compound Drag And Drop",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "interaction",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "compoundDnd",
-                                          "type": "graph",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Add text to nodes body",
-                                          "displayName": "Body Text",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "body-text",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        }
-                                      ]
+                                      }
                                     },
                                     "x-oapi-codegen-extra-tags": {
                                       "yaml": "capabilities",
@@ -25134,6 +24319,15 @@ const PatternSchema: Record<string, unknown> = {
                           "path": "github.com/gofrs/uuid"
                         }
                       },
+                      "canEdit": {
+                        "type": "boolean",
+                        "readOnly": true,
+                        "description": "Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it.\n",
+                        "x-oapi-codegen-extra-tags": {
+                          "db": "-",
+                          "json": "canEdit,omitempty"
+                        }
+                      },
                       "location": {
                         "type": "object",
                         "additionalProperties": {
@@ -26219,65 +25413,7 @@ const PatternSchema: Record<string, unknown> = {
                                                     "description": "Metadata contains additional information associated with the capability. Extension point.",
                                                     "additionalProperties": true
                                                   }
-                                                },
-                                                "default": [
-                                                  {
-                                                    "description": "Configure the visual styles for the component",
-                                                    "displayName": "Styling",
-                                                    "entityState": [
-                                                      "declaration"
-                                                    ],
-                                                    "key": "",
-                                                    "kind": "mutate",
-                                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                                    "status": "enabled",
-                                                    "subType": "",
-                                                    "type": "style",
-                                                    "version": "0.7.0"
-                                                  },
-                                                  {
-                                                    "description": "Change the shape of the component",
-                                                    "displayName": "Change Shape",
-                                                    "entityState": [
-                                                      "declaration"
-                                                    ],
-                                                    "key": "",
-                                                    "kind": "mutate",
-                                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                                    "status": "enabled",
-                                                    "subType": "shape",
-                                                    "type": "style",
-                                                    "version": "0.7.0"
-                                                  },
-                                                  {
-                                                    "description": "Drag and Drop a component into a parent component in graph view",
-                                                    "displayName": "Compound Drag And Drop",
-                                                    "entityState": [
-                                                      "declaration"
-                                                    ],
-                                                    "key": "",
-                                                    "kind": "interaction",
-                                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                                    "status": "enabled",
-                                                    "subType": "compoundDnd",
-                                                    "type": "graph",
-                                                    "version": "0.7.0"
-                                                  },
-                                                  {
-                                                    "description": "Add text to nodes body",
-                                                    "displayName": "Body Text",
-                                                    "entityState": [
-                                                      "declaration"
-                                                    ],
-                                                    "key": "",
-                                                    "kind": "mutate",
-                                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                                    "status": "enabled",
-                                                    "subType": "body-text",
-                                                    "type": "style",
-                                                    "version": "0.7.0"
-                                                  }
-                                                ]
+                                                }
                                               },
                                               "x-order": 1
                                             },
@@ -26414,6 +25550,7 @@ const PatternSchema: Record<string, unknown> = {
                                         },
                                         "relationships": {
                                           "type": "array",
+                                          "items": {},
                                           "x-go-type": "interface{}",
                                           "x-oapi-codegen-extra-tags": {
                                             "gorm": "-",
@@ -26424,6 +25561,7 @@ const PatternSchema: Record<string, unknown> = {
                                         },
                                         "components": {
                                           "type": "array",
+                                          "items": {},
                                           "x-go-type": "interface{}",
                                           "x-oapi-codegen-extra-tags": {
                                             "gorm": "-",
@@ -27125,65 +26263,7 @@ const PatternSchema: Record<string, unknown> = {
                                             "description": "Metadata contains additional information associated with the capability. Extension point.",
                                             "additionalProperties": true
                                           }
-                                        },
-                                        "default": [
-                                          {
-                                            "description": "Configure the visual styles for the component",
-                                            "displayName": "Styling",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Change the shape of the component",
-                                            "displayName": "Change Shape",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "shape",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Drag and Drop a component into a parent component in graph view",
-                                            "displayName": "Compound Drag And Drop",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "interaction",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "compoundDnd",
-                                            "type": "graph",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Add text to nodes body",
-                                            "displayName": "Body Text",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "body-text",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          }
-                                        ]
+                                        }
                                       },
                                       "x-oapi-codegen-extra-tags": {
                                         "gorm": "type:bytes;serializer:json",
@@ -27733,65 +26813,7 @@ const PatternSchema: Record<string, unknown> = {
                                             "description": "Metadata contains additional information associated with the capability. Extension point.",
                                             "additionalProperties": true
                                           }
-                                        },
-                                        "default": [
-                                          {
-                                            "description": "Configure the visual styles for the component",
-                                            "displayName": "Styling",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Change the shape of the component",
-                                            "displayName": "Change Shape",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "shape",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Drag and Drop a component into a parent component in graph view",
-                                            "displayName": "Compound Drag And Drop",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "interaction",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "compoundDnd",
-                                            "type": "graph",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Add text to nodes body",
-                                            "displayName": "Body Text",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "body-text",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          }
-                                        ]
+                                        }
                                       },
                                       "x-oapi-codegen-extra-tags": {
                                         "yaml": "capabilities",
@@ -30096,6 +29118,15 @@ const PatternSchema: Record<string, unknown> = {
                               "path": "github.com/gofrs/uuid"
                             }
                           },
+                          "canEdit": {
+                            "type": "boolean",
+                            "readOnly": true,
+                            "description": "Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it.\n",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "-",
+                              "json": "canEdit,omitempty"
+                            }
+                          },
                           "location": {
                             "type": "object",
                             "additionalProperties": {
@@ -31181,65 +30212,7 @@ const PatternSchema: Record<string, unknown> = {
                                                         "description": "Metadata contains additional information associated with the capability. Extension point.",
                                                         "additionalProperties": true
                                                       }
-                                                    },
-                                                    "default": [
-                                                      {
-                                                        "description": "Configure the visual styles for the component",
-                                                        "displayName": "Styling",
-                                                        "entityState": [
-                                                          "declaration"
-                                                        ],
-                                                        "key": "",
-                                                        "kind": "mutate",
-                                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                                        "status": "enabled",
-                                                        "subType": "",
-                                                        "type": "style",
-                                                        "version": "0.7.0"
-                                                      },
-                                                      {
-                                                        "description": "Change the shape of the component",
-                                                        "displayName": "Change Shape",
-                                                        "entityState": [
-                                                          "declaration"
-                                                        ],
-                                                        "key": "",
-                                                        "kind": "mutate",
-                                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                                        "status": "enabled",
-                                                        "subType": "shape",
-                                                        "type": "style",
-                                                        "version": "0.7.0"
-                                                      },
-                                                      {
-                                                        "description": "Drag and Drop a component into a parent component in graph view",
-                                                        "displayName": "Compound Drag And Drop",
-                                                        "entityState": [
-                                                          "declaration"
-                                                        ],
-                                                        "key": "",
-                                                        "kind": "interaction",
-                                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                                        "status": "enabled",
-                                                        "subType": "compoundDnd",
-                                                        "type": "graph",
-                                                        "version": "0.7.0"
-                                                      },
-                                                      {
-                                                        "description": "Add text to nodes body",
-                                                        "displayName": "Body Text",
-                                                        "entityState": [
-                                                          "declaration"
-                                                        ],
-                                                        "key": "",
-                                                        "kind": "mutate",
-                                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                                        "status": "enabled",
-                                                        "subType": "body-text",
-                                                        "type": "style",
-                                                        "version": "0.7.0"
-                                                      }
-                                                    ]
+                                                    }
                                                   },
                                                   "x-order": 1
                                                 },
@@ -31376,6 +30349,7 @@ const PatternSchema: Record<string, unknown> = {
                                             },
                                             "relationships": {
                                               "type": "array",
+                                              "items": {},
                                               "x-go-type": "interface{}",
                                               "x-oapi-codegen-extra-tags": {
                                                 "gorm": "-",
@@ -31386,6 +30360,7 @@ const PatternSchema: Record<string, unknown> = {
                                             },
                                             "components": {
                                               "type": "array",
+                                              "items": {},
                                               "x-go-type": "interface{}",
                                               "x-oapi-codegen-extra-tags": {
                                                 "gorm": "-",
@@ -32087,65 +31062,7 @@ const PatternSchema: Record<string, unknown> = {
                                                 "description": "Metadata contains additional information associated with the capability. Extension point.",
                                                 "additionalProperties": true
                                               }
-                                            },
-                                            "default": [
-                                              {
-                                                "description": "Configure the visual styles for the component",
-                                                "displayName": "Styling",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Change the shape of the component",
-                                                "displayName": "Change Shape",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "shape",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Drag and Drop a component into a parent component in graph view",
-                                                "displayName": "Compound Drag And Drop",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "interaction",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "compoundDnd",
-                                                "type": "graph",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Add text to nodes body",
-                                                "displayName": "Body Text",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "body-text",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              }
-                                            ]
+                                            }
                                           },
                                           "x-oapi-codegen-extra-tags": {
                                             "gorm": "type:bytes;serializer:json",
@@ -32695,65 +31612,7 @@ const PatternSchema: Record<string, unknown> = {
                                                 "description": "Metadata contains additional information associated with the capability. Extension point.",
                                                 "additionalProperties": true
                                               }
-                                            },
-                                            "default": [
-                                              {
-                                                "description": "Configure the visual styles for the component",
-                                                "displayName": "Styling",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Change the shape of the component",
-                                                "displayName": "Change Shape",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "shape",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Drag and Drop a component into a parent component in graph view",
-                                                "displayName": "Compound Drag And Drop",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "interaction",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "compoundDnd",
-                                                "type": "graph",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Add text to nodes body",
-                                                "displayName": "Body Text",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "body-text",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              }
-                                            ]
+                                            }
                                           },
                                           "x-oapi-codegen-extra-tags": {
                                             "yaml": "capabilities",
@@ -35394,6 +34253,7 @@ const PatternSchema: Record<string, unknown> = {
         ],
         "summary": "Share a resource",
         "operationId": "handleResourceShare",
+        "description": "Grants access to the actors listed in grantAccess, revokes access from the actors listed in revokeAccess, and optionally notifies the affected actors. Both lists are carried on a single request so a caller can grant and revoke in the same call.\n\nThis one operation spans multiple resource types (design, filter, view), chosen at call time by resourceType, so the generated RTK Query client cannot auto-invalidate the affected resource's list cache the way a single-resource-type operation would: RTK Query cache tags are static per operation, derived from this operation's own OpenAPI tag, not from a runtime path parameter. A caller of the generated mutation must invalidate or refetch the relevant resource list itself after a successful share.",
         "parameters": [
           {
             "name": "resourceType",
@@ -35418,7 +34278,105 @@ const PatternSchema: Record<string, unknown> = {
             "application/json": {
               "schema": {
                 "type": "object",
-                "additionalProperties": true
+                "additionalProperties": false,
+                "description": "Request body for POST /api/resource/{resourceType}/share/{resourceId}. Send all three fields. This version is superseded; v1beta3 design declares this request.",
+                "required": [
+                  "grantAccess",
+                  "revokeAccess",
+                  "notifyUsers"
+                ],
+                "properties": {
+                  "grantAccess": {
+                    "type": "array",
+                    "description": "Actors to grant access to. May be empty.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "description": "One grant or revoke target in a ResourceAccessMappingPayload.",
+                      "required": [
+                        "actorId",
+                        "actorType"
+                      ],
+                      "properties": {
+                        "actorId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "ActorId",
+                          "x-oapi-codegen-extra-tags": {
+                            "json": "actorId"
+                          }
+                        },
+                        "actorType": {
+                          "type": "string",
+                          "description": "Kind of actor, user or team. This version is superseded; v1beta3 design types the value.",
+                          "example": "user",
+                          "x-go-name": "ActorType",
+                          "x-oapi-codegen-extra-tags": {
+                            "json": "actorType"
+                          }
+                        }
+                      }
+                    },
+                    "x-go-name": "GrantAccess",
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "grantAccess"
+                    }
+                  },
+                  "revokeAccess": {
+                    "type": "array",
+                    "description": "Actors to revoke access from. May be empty.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "description": "One grant or revoke target in a ResourceAccessMappingPayload.",
+                      "required": [
+                        "actorId",
+                        "actorType"
+                      ],
+                      "properties": {
+                        "actorId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "ActorId",
+                          "x-oapi-codegen-extra-tags": {
+                            "json": "actorId"
+                          }
+                        },
+                        "actorType": {
+                          "type": "string",
+                          "description": "Kind of actor, user or team. This version is superseded; v1beta3 design types the value.",
+                          "example": "user",
+                          "x-go-name": "ActorType",
+                          "x-oapi-codegen-extra-tags": {
+                            "json": "actorType"
+                          }
+                        }
+                      }
+                    },
+                    "x-go-name": "RevokeAccess",
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "revokeAccess"
+                    }
+                  },
+                  "notifyUsers": {
+                    "type": "boolean",
+                    "description": "Whether to notify the affected actors of the change.",
+                    "x-go-name": "NotifyUsers",
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "notifyUsers"
+                    }
+                  }
+                }
               }
             }
           }
@@ -35430,7 +34388,8 @@ const PatternSchema: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true
+                  "additionalProperties": true,
+                  "description": "Response body for POST /api/resource/{resourceType}/share/{resourceId}. This version is superseded and leaves the body untyped; v1beta3 design declares the access records the server answers with."
                 }
               }
             }
@@ -36863,65 +35822,7 @@ const PatternSchema: Record<string, unknown> = {
                                     "description": "Metadata contains additional information associated with the capability. Extension point.",
                                     "additionalProperties": true
                                   }
-                                },
-                                "default": [
-                                  {
-                                    "description": "Configure the visual styles for the component",
-                                    "displayName": "Styling",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "mutate",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "",
-                                    "type": "style",
-                                    "version": "0.7.0"
-                                  },
-                                  {
-                                    "description": "Change the shape of the component",
-                                    "displayName": "Change Shape",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "mutate",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "shape",
-                                    "type": "style",
-                                    "version": "0.7.0"
-                                  },
-                                  {
-                                    "description": "Drag and Drop a component into a parent component in graph view",
-                                    "displayName": "Compound Drag And Drop",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "interaction",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "compoundDnd",
-                                    "type": "graph",
-                                    "version": "0.7.0"
-                                  },
-                                  {
-                                    "description": "Add text to nodes body",
-                                    "displayName": "Body Text",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "mutate",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "body-text",
-                                    "type": "style",
-                                    "version": "0.7.0"
-                                  }
-                                ]
+                                }
                               },
                               "x-order": 1
                             },
@@ -37058,6 +35959,7 @@ const PatternSchema: Record<string, unknown> = {
                         },
                         "relationships": {
                           "type": "array",
+                          "items": {},
                           "x-go-type": "interface{}",
                           "x-oapi-codegen-extra-tags": {
                             "gorm": "-",
@@ -37068,6 +35970,7 @@ const PatternSchema: Record<string, unknown> = {
                         },
                         "components": {
                           "type": "array",
+                          "items": {},
                           "x-go-type": "interface{}",
                           "x-oapi-codegen-extra-tags": {
                             "gorm": "-",
@@ -37769,65 +36672,7 @@ const PatternSchema: Record<string, unknown> = {
                             "description": "Metadata contains additional information associated with the capability. Extension point.",
                             "additionalProperties": true
                           }
-                        },
-                        "default": [
-                          {
-                            "description": "Configure the visual styles for the component",
-                            "displayName": "Styling",
-                            "entityState": [
-                              "declaration"
-                            ],
-                            "key": "",
-                            "kind": "mutate",
-                            "schemaVersion": "capability.meshery.io/v1beta1",
-                            "status": "enabled",
-                            "subType": "",
-                            "type": "style",
-                            "version": "0.7.0"
-                          },
-                          {
-                            "description": "Change the shape of the component",
-                            "displayName": "Change Shape",
-                            "entityState": [
-                              "declaration"
-                            ],
-                            "key": "",
-                            "kind": "mutate",
-                            "schemaVersion": "capability.meshery.io/v1beta1",
-                            "status": "enabled",
-                            "subType": "shape",
-                            "type": "style",
-                            "version": "0.7.0"
-                          },
-                          {
-                            "description": "Drag and Drop a component into a parent component in graph view",
-                            "displayName": "Compound Drag And Drop",
-                            "entityState": [
-                              "declaration"
-                            ],
-                            "key": "",
-                            "kind": "interaction",
-                            "schemaVersion": "capability.meshery.io/v1beta1",
-                            "status": "enabled",
-                            "subType": "compoundDnd",
-                            "type": "graph",
-                            "version": "0.7.0"
-                          },
-                          {
-                            "description": "Add text to nodes body",
-                            "displayName": "Body Text",
-                            "entityState": [
-                              "declaration"
-                            ],
-                            "key": "",
-                            "kind": "mutate",
-                            "schemaVersion": "capability.meshery.io/v1beta1",
-                            "status": "enabled",
-                            "subType": "body-text",
-                            "type": "style",
-                            "version": "0.7.0"
-                          }
-                        ]
+                        }
                       },
                       "x-oapi-codegen-extra-tags": {
                         "gorm": "type:bytes;serializer:json",
@@ -38377,65 +37222,7 @@ const PatternSchema: Record<string, unknown> = {
                             "description": "Metadata contains additional information associated with the capability. Extension point.",
                             "additionalProperties": true
                           }
-                        },
-                        "default": [
-                          {
-                            "description": "Configure the visual styles for the component",
-                            "displayName": "Styling",
-                            "entityState": [
-                              "declaration"
-                            ],
-                            "key": "",
-                            "kind": "mutate",
-                            "schemaVersion": "capability.meshery.io/v1beta1",
-                            "status": "enabled",
-                            "subType": "",
-                            "type": "style",
-                            "version": "0.7.0"
-                          },
-                          {
-                            "description": "Change the shape of the component",
-                            "displayName": "Change Shape",
-                            "entityState": [
-                              "declaration"
-                            ],
-                            "key": "",
-                            "kind": "mutate",
-                            "schemaVersion": "capability.meshery.io/v1beta1",
-                            "status": "enabled",
-                            "subType": "shape",
-                            "type": "style",
-                            "version": "0.7.0"
-                          },
-                          {
-                            "description": "Drag and Drop a component into a parent component in graph view",
-                            "displayName": "Compound Drag And Drop",
-                            "entityState": [
-                              "declaration"
-                            ],
-                            "key": "",
-                            "kind": "interaction",
-                            "schemaVersion": "capability.meshery.io/v1beta1",
-                            "status": "enabled",
-                            "subType": "compoundDnd",
-                            "type": "graph",
-                            "version": "0.7.0"
-                          },
-                          {
-                            "description": "Add text to nodes body",
-                            "displayName": "Body Text",
-                            "entityState": [
-                              "declaration"
-                            ],
-                            "key": "",
-                            "kind": "mutate",
-                            "schemaVersion": "capability.meshery.io/v1beta1",
-                            "status": "enabled",
-                            "subType": "body-text",
-                            "type": "style",
-                            "version": "0.7.0"
-                          }
-                        ]
+                        }
                       },
                       "x-oapi-codegen-extra-tags": {
                         "yaml": "capabilities",
@@ -40553,6 +39340,15 @@ const PatternSchema: Record<string, unknown> = {
               "path": "github.com/gofrs/uuid"
             }
           },
+          "canEdit": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it.\n",
+            "x-oapi-codegen-extra-tags": {
+              "db": "-",
+              "json": "canEdit,omitempty"
+            }
+          },
           "location": {
             "type": "object",
             "additionalProperties": {
@@ -41638,65 +40434,7 @@ const PatternSchema: Record<string, unknown> = {
                                         "description": "Metadata contains additional information associated with the capability. Extension point.",
                                         "additionalProperties": true
                                       }
-                                    },
-                                    "default": [
-                                      {
-                                        "description": "Configure the visual styles for the component",
-                                        "displayName": "Styling",
-                                        "entityState": [
-                                          "declaration"
-                                        ],
-                                        "key": "",
-                                        "kind": "mutate",
-                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                        "status": "enabled",
-                                        "subType": "",
-                                        "type": "style",
-                                        "version": "0.7.0"
-                                      },
-                                      {
-                                        "description": "Change the shape of the component",
-                                        "displayName": "Change Shape",
-                                        "entityState": [
-                                          "declaration"
-                                        ],
-                                        "key": "",
-                                        "kind": "mutate",
-                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                        "status": "enabled",
-                                        "subType": "shape",
-                                        "type": "style",
-                                        "version": "0.7.0"
-                                      },
-                                      {
-                                        "description": "Drag and Drop a component into a parent component in graph view",
-                                        "displayName": "Compound Drag And Drop",
-                                        "entityState": [
-                                          "declaration"
-                                        ],
-                                        "key": "",
-                                        "kind": "interaction",
-                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                        "status": "enabled",
-                                        "subType": "compoundDnd",
-                                        "type": "graph",
-                                        "version": "0.7.0"
-                                      },
-                                      {
-                                        "description": "Add text to nodes body",
-                                        "displayName": "Body Text",
-                                        "entityState": [
-                                          "declaration"
-                                        ],
-                                        "key": "",
-                                        "kind": "mutate",
-                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                        "status": "enabled",
-                                        "subType": "body-text",
-                                        "type": "style",
-                                        "version": "0.7.0"
-                                      }
-                                    ]
+                                    }
                                   },
                                   "x-order": 1
                                 },
@@ -41833,6 +40571,7 @@ const PatternSchema: Record<string, unknown> = {
                             },
                             "relationships": {
                               "type": "array",
+                              "items": {},
                               "x-go-type": "interface{}",
                               "x-oapi-codegen-extra-tags": {
                                 "gorm": "-",
@@ -41843,6 +40582,7 @@ const PatternSchema: Record<string, unknown> = {
                             },
                             "components": {
                               "type": "array",
+                              "items": {},
                               "x-go-type": "interface{}",
                               "x-oapi-codegen-extra-tags": {
                                 "gorm": "-",
@@ -42544,65 +41284,7 @@ const PatternSchema: Record<string, unknown> = {
                                 "description": "Metadata contains additional information associated with the capability. Extension point.",
                                 "additionalProperties": true
                               }
-                            },
-                            "default": [
-                              {
-                                "description": "Configure the visual styles for the component",
-                                "displayName": "Styling",
-                                "entityState": [
-                                  "declaration"
-                                ],
-                                "key": "",
-                                "kind": "mutate",
-                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                "status": "enabled",
-                                "subType": "",
-                                "type": "style",
-                                "version": "0.7.0"
-                              },
-                              {
-                                "description": "Change the shape of the component",
-                                "displayName": "Change Shape",
-                                "entityState": [
-                                  "declaration"
-                                ],
-                                "key": "",
-                                "kind": "mutate",
-                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                "status": "enabled",
-                                "subType": "shape",
-                                "type": "style",
-                                "version": "0.7.0"
-                              },
-                              {
-                                "description": "Drag and Drop a component into a parent component in graph view",
-                                "displayName": "Compound Drag And Drop",
-                                "entityState": [
-                                  "declaration"
-                                ],
-                                "key": "",
-                                "kind": "interaction",
-                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                "status": "enabled",
-                                "subType": "compoundDnd",
-                                "type": "graph",
-                                "version": "0.7.0"
-                              },
-                              {
-                                "description": "Add text to nodes body",
-                                "displayName": "Body Text",
-                                "entityState": [
-                                  "declaration"
-                                ],
-                                "key": "",
-                                "kind": "mutate",
-                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                "status": "enabled",
-                                "subType": "body-text",
-                                "type": "style",
-                                "version": "0.7.0"
-                              }
-                            ]
+                            }
                           },
                           "x-oapi-codegen-extra-tags": {
                             "gorm": "type:bytes;serializer:json",
@@ -43152,65 +41834,7 @@ const PatternSchema: Record<string, unknown> = {
                                 "description": "Metadata contains additional information associated with the capability. Extension point.",
                                 "additionalProperties": true
                               }
-                            },
-                            "default": [
-                              {
-                                "description": "Configure the visual styles for the component",
-                                "displayName": "Styling",
-                                "entityState": [
-                                  "declaration"
-                                ],
-                                "key": "",
-                                "kind": "mutate",
-                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                "status": "enabled",
-                                "subType": "",
-                                "type": "style",
-                                "version": "0.7.0"
-                              },
-                              {
-                                "description": "Change the shape of the component",
-                                "displayName": "Change Shape",
-                                "entityState": [
-                                  "declaration"
-                                ],
-                                "key": "",
-                                "kind": "mutate",
-                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                "status": "enabled",
-                                "subType": "shape",
-                                "type": "style",
-                                "version": "0.7.0"
-                              },
-                              {
-                                "description": "Drag and Drop a component into a parent component in graph view",
-                                "displayName": "Compound Drag And Drop",
-                                "entityState": [
-                                  "declaration"
-                                ],
-                                "key": "",
-                                "kind": "interaction",
-                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                "status": "enabled",
-                                "subType": "compoundDnd",
-                                "type": "graph",
-                                "version": "0.7.0"
-                              },
-                              {
-                                "description": "Add text to nodes body",
-                                "displayName": "Body Text",
-                                "entityState": [
-                                  "declaration"
-                                ],
-                                "key": "",
-                                "kind": "mutate",
-                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                "status": "enabled",
-                                "subType": "body-text",
-                                "type": "style",
-                                "version": "0.7.0"
-                              }
-                            ]
+                            }
                           },
                           "x-oapi-codegen-extra-tags": {
                             "yaml": "capabilities",
@@ -45360,6 +43984,15 @@ const PatternSchema: Record<string, unknown> = {
                     "path": "github.com/gofrs/uuid"
                   }
                 },
+                "canEdit": {
+                  "type": "boolean",
+                  "readOnly": true,
+                  "description": "Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it.\n",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "-",
+                    "json": "canEdit,omitempty"
+                  }
+                },
                 "location": {
                   "type": "object",
                   "additionalProperties": {
@@ -46445,65 +45078,7 @@ const PatternSchema: Record<string, unknown> = {
                                               "description": "Metadata contains additional information associated with the capability. Extension point.",
                                               "additionalProperties": true
                                             }
-                                          },
-                                          "default": [
-                                            {
-                                              "description": "Configure the visual styles for the component",
-                                              "displayName": "Styling",
-                                              "entityState": [
-                                                "declaration"
-                                              ],
-                                              "key": "",
-                                              "kind": "mutate",
-                                              "schemaVersion": "capability.meshery.io/v1beta1",
-                                              "status": "enabled",
-                                              "subType": "",
-                                              "type": "style",
-                                              "version": "0.7.0"
-                                            },
-                                            {
-                                              "description": "Change the shape of the component",
-                                              "displayName": "Change Shape",
-                                              "entityState": [
-                                                "declaration"
-                                              ],
-                                              "key": "",
-                                              "kind": "mutate",
-                                              "schemaVersion": "capability.meshery.io/v1beta1",
-                                              "status": "enabled",
-                                              "subType": "shape",
-                                              "type": "style",
-                                              "version": "0.7.0"
-                                            },
-                                            {
-                                              "description": "Drag and Drop a component into a parent component in graph view",
-                                              "displayName": "Compound Drag And Drop",
-                                              "entityState": [
-                                                "declaration"
-                                              ],
-                                              "key": "",
-                                              "kind": "interaction",
-                                              "schemaVersion": "capability.meshery.io/v1beta1",
-                                              "status": "enabled",
-                                              "subType": "compoundDnd",
-                                              "type": "graph",
-                                              "version": "0.7.0"
-                                            },
-                                            {
-                                              "description": "Add text to nodes body",
-                                              "displayName": "Body Text",
-                                              "entityState": [
-                                                "declaration"
-                                              ],
-                                              "key": "",
-                                              "kind": "mutate",
-                                              "schemaVersion": "capability.meshery.io/v1beta1",
-                                              "status": "enabled",
-                                              "subType": "body-text",
-                                              "type": "style",
-                                              "version": "0.7.0"
-                                            }
-                                          ]
+                                          }
                                         },
                                         "x-order": 1
                                       },
@@ -46640,6 +45215,7 @@ const PatternSchema: Record<string, unknown> = {
                                   },
                                   "relationships": {
                                     "type": "array",
+                                    "items": {},
                                     "x-go-type": "interface{}",
                                     "x-oapi-codegen-extra-tags": {
                                       "gorm": "-",
@@ -46650,6 +45226,7 @@ const PatternSchema: Record<string, unknown> = {
                                   },
                                   "components": {
                                     "type": "array",
+                                    "items": {},
                                     "x-go-type": "interface{}",
                                     "x-oapi-codegen-extra-tags": {
                                       "gorm": "-",
@@ -47351,65 +45928,7 @@ const PatternSchema: Record<string, unknown> = {
                                       "description": "Metadata contains additional information associated with the capability. Extension point.",
                                       "additionalProperties": true
                                     }
-                                  },
-                                  "default": [
-                                    {
-                                      "description": "Configure the visual styles for the component",
-                                      "displayName": "Styling",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Change the shape of the component",
-                                      "displayName": "Change Shape",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "shape",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Drag and Drop a component into a parent component in graph view",
-                                      "displayName": "Compound Drag And Drop",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "interaction",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "compoundDnd",
-                                      "type": "graph",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Add text to nodes body",
-                                      "displayName": "Body Text",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "body-text",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    }
-                                  ]
+                                  }
                                 },
                                 "x-oapi-codegen-extra-tags": {
                                   "gorm": "type:bytes;serializer:json",
@@ -47959,65 +46478,7 @@ const PatternSchema: Record<string, unknown> = {
                                       "description": "Metadata contains additional information associated with the capability. Extension point.",
                                       "additionalProperties": true
                                     }
-                                  },
-                                  "default": [
-                                    {
-                                      "description": "Configure the visual styles for the component",
-                                      "displayName": "Styling",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Change the shape of the component",
-                                      "displayName": "Change Shape",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "shape",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Drag and Drop a component into a parent component in graph view",
-                                      "displayName": "Compound Drag And Drop",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "interaction",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "compoundDnd",
-                                      "type": "graph",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Add text to nodes body",
-                                      "displayName": "Body Text",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "body-text",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    }
-                                  ]
+                                  }
                                 },
                                 "x-oapi-codegen-extra-tags": {
                                   "yaml": "capabilities",
@@ -50199,6 +48660,15 @@ const PatternSchema: Record<string, unknown> = {
                   "path": "github.com/gofrs/uuid"
                 }
               },
+              "canEdit": {
+                "type": "boolean",
+                "readOnly": true,
+                "description": "Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it.\n",
+                "x-oapi-codegen-extra-tags": {
+                  "db": "-",
+                  "json": "canEdit,omitempty"
+                }
+              },
               "location": {
                 "type": "object",
                 "additionalProperties": {
@@ -51284,65 +49754,7 @@ const PatternSchema: Record<string, unknown> = {
                                             "description": "Metadata contains additional information associated with the capability. Extension point.",
                                             "additionalProperties": true
                                           }
-                                        },
-                                        "default": [
-                                          {
-                                            "description": "Configure the visual styles for the component",
-                                            "displayName": "Styling",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Change the shape of the component",
-                                            "displayName": "Change Shape",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "shape",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Drag and Drop a component into a parent component in graph view",
-                                            "displayName": "Compound Drag And Drop",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "interaction",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "compoundDnd",
-                                            "type": "graph",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Add text to nodes body",
-                                            "displayName": "Body Text",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "body-text",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          }
-                                        ]
+                                        }
                                       },
                                       "x-order": 1
                                     },
@@ -51479,6 +49891,7 @@ const PatternSchema: Record<string, unknown> = {
                                 },
                                 "relationships": {
                                   "type": "array",
+                                  "items": {},
                                   "x-go-type": "interface{}",
                                   "x-oapi-codegen-extra-tags": {
                                     "gorm": "-",
@@ -51489,6 +49902,7 @@ const PatternSchema: Record<string, unknown> = {
                                 },
                                 "components": {
                                   "type": "array",
+                                  "items": {},
                                   "x-go-type": "interface{}",
                                   "x-oapi-codegen-extra-tags": {
                                     "gorm": "-",
@@ -52190,65 +50604,7 @@ const PatternSchema: Record<string, unknown> = {
                                     "description": "Metadata contains additional information associated with the capability. Extension point.",
                                     "additionalProperties": true
                                   }
-                                },
-                                "default": [
-                                  {
-                                    "description": "Configure the visual styles for the component",
-                                    "displayName": "Styling",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "mutate",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "",
-                                    "type": "style",
-                                    "version": "0.7.0"
-                                  },
-                                  {
-                                    "description": "Change the shape of the component",
-                                    "displayName": "Change Shape",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "mutate",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "shape",
-                                    "type": "style",
-                                    "version": "0.7.0"
-                                  },
-                                  {
-                                    "description": "Drag and Drop a component into a parent component in graph view",
-                                    "displayName": "Compound Drag And Drop",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "interaction",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "compoundDnd",
-                                    "type": "graph",
-                                    "version": "0.7.0"
-                                  },
-                                  {
-                                    "description": "Add text to nodes body",
-                                    "displayName": "Body Text",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "mutate",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "body-text",
-                                    "type": "style",
-                                    "version": "0.7.0"
-                                  }
-                                ]
+                                }
                               },
                               "x-oapi-codegen-extra-tags": {
                                 "gorm": "type:bytes;serializer:json",
@@ -52798,65 +51154,7 @@ const PatternSchema: Record<string, unknown> = {
                                     "description": "Metadata contains additional information associated with the capability. Extension point.",
                                     "additionalProperties": true
                                   }
-                                },
-                                "default": [
-                                  {
-                                    "description": "Configure the visual styles for the component",
-                                    "displayName": "Styling",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "mutate",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "",
-                                    "type": "style",
-                                    "version": "0.7.0"
-                                  },
-                                  {
-                                    "description": "Change the shape of the component",
-                                    "displayName": "Change Shape",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "mutate",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "shape",
-                                    "type": "style",
-                                    "version": "0.7.0"
-                                  },
-                                  {
-                                    "description": "Drag and Drop a component into a parent component in graph view",
-                                    "displayName": "Compound Drag And Drop",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "interaction",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "compoundDnd",
-                                    "type": "graph",
-                                    "version": "0.7.0"
-                                  },
-                                  {
-                                    "description": "Add text to nodes body",
-                                    "displayName": "Body Text",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "mutate",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "body-text",
-                                    "type": "style",
-                                    "version": "0.7.0"
-                                  }
-                                ]
+                                }
                               },
                               "x-oapi-codegen-extra-tags": {
                                 "yaml": "capabilities",
@@ -55136,6 +53434,15 @@ const PatternSchema: Record<string, unknown> = {
                     "path": "github.com/gofrs/uuid"
                   }
                 },
+                "canEdit": {
+                  "type": "boolean",
+                  "readOnly": true,
+                  "description": "Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it.\n",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "-",
+                    "json": "canEdit,omitempty"
+                  }
+                },
                 "location": {
                   "type": "object",
                   "additionalProperties": {
@@ -56221,65 +54528,7 @@ const PatternSchema: Record<string, unknown> = {
                                               "description": "Metadata contains additional information associated with the capability. Extension point.",
                                               "additionalProperties": true
                                             }
-                                          },
-                                          "default": [
-                                            {
-                                              "description": "Configure the visual styles for the component",
-                                              "displayName": "Styling",
-                                              "entityState": [
-                                                "declaration"
-                                              ],
-                                              "key": "",
-                                              "kind": "mutate",
-                                              "schemaVersion": "capability.meshery.io/v1beta1",
-                                              "status": "enabled",
-                                              "subType": "",
-                                              "type": "style",
-                                              "version": "0.7.0"
-                                            },
-                                            {
-                                              "description": "Change the shape of the component",
-                                              "displayName": "Change Shape",
-                                              "entityState": [
-                                                "declaration"
-                                              ],
-                                              "key": "",
-                                              "kind": "mutate",
-                                              "schemaVersion": "capability.meshery.io/v1beta1",
-                                              "status": "enabled",
-                                              "subType": "shape",
-                                              "type": "style",
-                                              "version": "0.7.0"
-                                            },
-                                            {
-                                              "description": "Drag and Drop a component into a parent component in graph view",
-                                              "displayName": "Compound Drag And Drop",
-                                              "entityState": [
-                                                "declaration"
-                                              ],
-                                              "key": "",
-                                              "kind": "interaction",
-                                              "schemaVersion": "capability.meshery.io/v1beta1",
-                                              "status": "enabled",
-                                              "subType": "compoundDnd",
-                                              "type": "graph",
-                                              "version": "0.7.0"
-                                            },
-                                            {
-                                              "description": "Add text to nodes body",
-                                              "displayName": "Body Text",
-                                              "entityState": [
-                                                "declaration"
-                                              ],
-                                              "key": "",
-                                              "kind": "mutate",
-                                              "schemaVersion": "capability.meshery.io/v1beta1",
-                                              "status": "enabled",
-                                              "subType": "body-text",
-                                              "type": "style",
-                                              "version": "0.7.0"
-                                            }
-                                          ]
+                                          }
                                         },
                                         "x-order": 1
                                       },
@@ -56416,6 +54665,7 @@ const PatternSchema: Record<string, unknown> = {
                                   },
                                   "relationships": {
                                     "type": "array",
+                                    "items": {},
                                     "x-go-type": "interface{}",
                                     "x-oapi-codegen-extra-tags": {
                                       "gorm": "-",
@@ -56426,6 +54676,7 @@ const PatternSchema: Record<string, unknown> = {
                                   },
                                   "components": {
                                     "type": "array",
+                                    "items": {},
                                     "x-go-type": "interface{}",
                                     "x-oapi-codegen-extra-tags": {
                                       "gorm": "-",
@@ -57127,65 +55378,7 @@ const PatternSchema: Record<string, unknown> = {
                                       "description": "Metadata contains additional information associated with the capability. Extension point.",
                                       "additionalProperties": true
                                     }
-                                  },
-                                  "default": [
-                                    {
-                                      "description": "Configure the visual styles for the component",
-                                      "displayName": "Styling",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Change the shape of the component",
-                                      "displayName": "Change Shape",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "shape",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Drag and Drop a component into a parent component in graph view",
-                                      "displayName": "Compound Drag And Drop",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "interaction",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "compoundDnd",
-                                      "type": "graph",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Add text to nodes body",
-                                      "displayName": "Body Text",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "body-text",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    }
-                                  ]
+                                  }
                                 },
                                 "x-oapi-codegen-extra-tags": {
                                   "gorm": "type:bytes;serializer:json",
@@ -57735,65 +55928,7 @@ const PatternSchema: Record<string, unknown> = {
                                       "description": "Metadata contains additional information associated with the capability. Extension point.",
                                       "additionalProperties": true
                                     }
-                                  },
-                                  "default": [
-                                    {
-                                      "description": "Configure the visual styles for the component",
-                                      "displayName": "Styling",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Change the shape of the component",
-                                      "displayName": "Change Shape",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "shape",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Drag and Drop a component into a parent component in graph view",
-                                      "displayName": "Compound Drag And Drop",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "interaction",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "compoundDnd",
-                                      "type": "graph",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Add text to nodes body",
-                                      "displayName": "Body Text",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "body-text",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    }
-                                  ]
+                                  }
                                 },
                                 "x-oapi-codegen-extra-tags": {
                                   "yaml": "capabilities",
@@ -59876,9 +58011,145 @@ const PatternSchema: Record<string, unknown> = {
         "type": "object",
         "additionalProperties": true
       },
+      "Actor": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One grant or revoke target in a ResourceAccessMappingPayload.",
+        "required": [
+          "actorId",
+          "actorType"
+        ],
+        "properties": {
+          "actorId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+            "x-go-type": "uuid.UUID",
+            "x-go-type-import": {
+              "path": "github.com/gofrs/uuid"
+            },
+            "x-go-name": "ActorId",
+            "x-oapi-codegen-extra-tags": {
+              "json": "actorId"
+            }
+          },
+          "actorType": {
+            "type": "string",
+            "description": "Kind of actor, user or team. This version is superseded; v1beta3 design types the value.",
+            "example": "user",
+            "x-go-name": "ActorType",
+            "x-oapi-codegen-extra-tags": {
+              "json": "actorType"
+            }
+          }
+        }
+      },
+      "ResourceAccessMappingPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Request body for POST /api/resource/{resourceType}/share/{resourceId}. Send all three fields. This version is superseded; v1beta3 design declares this request.",
+        "required": [
+          "grantAccess",
+          "revokeAccess",
+          "notifyUsers"
+        ],
+        "properties": {
+          "grantAccess": {
+            "type": "array",
+            "description": "Actors to grant access to. May be empty.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "One grant or revoke target in a ResourceAccessMappingPayload.",
+              "required": [
+                "actorId",
+                "actorType"
+              ],
+              "properties": {
+                "actorId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                  "x-go-type": "uuid.UUID",
+                  "x-go-type-import": {
+                    "path": "github.com/gofrs/uuid"
+                  },
+                  "x-go-name": "ActorId",
+                  "x-oapi-codegen-extra-tags": {
+                    "json": "actorId"
+                  }
+                },
+                "actorType": {
+                  "type": "string",
+                  "description": "Kind of actor, user or team. This version is superseded; v1beta3 design types the value.",
+                  "example": "user",
+                  "x-go-name": "ActorType",
+                  "x-oapi-codegen-extra-tags": {
+                    "json": "actorType"
+                  }
+                }
+              }
+            },
+            "x-go-name": "GrantAccess",
+            "x-oapi-codegen-extra-tags": {
+              "json": "grantAccess"
+            }
+          },
+          "revokeAccess": {
+            "type": "array",
+            "description": "Actors to revoke access from. May be empty.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "One grant or revoke target in a ResourceAccessMappingPayload.",
+              "required": [
+                "actorId",
+                "actorType"
+              ],
+              "properties": {
+                "actorId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                  "x-go-type": "uuid.UUID",
+                  "x-go-type-import": {
+                    "path": "github.com/gofrs/uuid"
+                  },
+                  "x-go-name": "ActorId",
+                  "x-oapi-codegen-extra-tags": {
+                    "json": "actorId"
+                  }
+                },
+                "actorType": {
+                  "type": "string",
+                  "description": "Kind of actor, user or team. This version is superseded; v1beta3 design types the value.",
+                  "example": "user",
+                  "x-go-name": "ActorType",
+                  "x-oapi-codegen-extra-tags": {
+                    "json": "actorType"
+                  }
+                }
+              }
+            },
+            "x-go-name": "RevokeAccess",
+            "x-oapi-codegen-extra-tags": {
+              "json": "revokeAccess"
+            }
+          },
+          "notifyUsers": {
+            "type": "boolean",
+            "description": "Whether to notify the affected actors of the change.",
+            "x-go-name": "NotifyUsers",
+            "x-oapi-codegen-extra-tags": {
+              "json": "notifyUsers"
+            }
+          }
+        }
+      },
       "ResourceAccessMapping": {
         "type": "object",
-        "additionalProperties": true
+        "additionalProperties": true,
+        "description": "Response body for POST /api/resource/{resourceType}/share/{resourceId}. This version is superseded and leaves the body untyped; v1beta3 design declares the access records the server answers with."
       },
       "ResourceAccessActorsResponse": {
         "type": "object",
@@ -59911,7 +58182,105 @@ const PatternSchema: Record<string, unknown> = {
           "application/json": {
             "schema": {
               "type": "object",
-              "additionalProperties": true
+              "additionalProperties": false,
+              "description": "Request body for POST /api/resource/{resourceType}/share/{resourceId}. Send all three fields. This version is superseded; v1beta3 design declares this request.",
+              "required": [
+                "grantAccess",
+                "revokeAccess",
+                "notifyUsers"
+              ],
+              "properties": {
+                "grantAccess": {
+                  "type": "array",
+                  "description": "Actors to grant access to. May be empty.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "One grant or revoke target in a ResourceAccessMappingPayload.",
+                    "required": [
+                      "actorId",
+                      "actorType"
+                    ],
+                    "properties": {
+                      "actorId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                        "x-go-type": "uuid.UUID",
+                        "x-go-type-import": {
+                          "path": "github.com/gofrs/uuid"
+                        },
+                        "x-go-name": "ActorId",
+                        "x-oapi-codegen-extra-tags": {
+                          "json": "actorId"
+                        }
+                      },
+                      "actorType": {
+                        "type": "string",
+                        "description": "Kind of actor, user or team. This version is superseded; v1beta3 design types the value.",
+                        "example": "user",
+                        "x-go-name": "ActorType",
+                        "x-oapi-codegen-extra-tags": {
+                          "json": "actorType"
+                        }
+                      }
+                    }
+                  },
+                  "x-go-name": "GrantAccess",
+                  "x-oapi-codegen-extra-tags": {
+                    "json": "grantAccess"
+                  }
+                },
+                "revokeAccess": {
+                  "type": "array",
+                  "description": "Actors to revoke access from. May be empty.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "One grant or revoke target in a ResourceAccessMappingPayload.",
+                    "required": [
+                      "actorId",
+                      "actorType"
+                    ],
+                    "properties": {
+                      "actorId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                        "x-go-type": "uuid.UUID",
+                        "x-go-type-import": {
+                          "path": "github.com/gofrs/uuid"
+                        },
+                        "x-go-name": "ActorId",
+                        "x-oapi-codegen-extra-tags": {
+                          "json": "actorId"
+                        }
+                      },
+                      "actorType": {
+                        "type": "string",
+                        "description": "Kind of actor, user or team. This version is superseded; v1beta3 design types the value.",
+                        "example": "user",
+                        "x-go-name": "ActorType",
+                        "x-oapi-codegen-extra-tags": {
+                          "json": "actorType"
+                        }
+                      }
+                    }
+                  },
+                  "x-go-name": "RevokeAccess",
+                  "x-oapi-codegen-extra-tags": {
+                    "json": "revokeAccess"
+                  }
+                },
+                "notifyUsers": {
+                  "type": "boolean",
+                  "description": "Whether to notify the affected actors of the change.",
+                  "x-go-name": "NotifyUsers",
+                  "x-oapi-codegen-extra-tags": {
+                    "json": "notifyUsers"
+                  }
+                }
+              }
             }
           }
         }

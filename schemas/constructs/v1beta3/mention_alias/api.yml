@@ -49,6 +49,12 @@ paths:
         - mentionAliases
       summary: List mention aliases
       operationId: getMentionAliases
+      x-mcp:
+        expose: true
+        title: Look up how people are tagged on each platform
+        scope: content:read
+        description: >-
+          Read-only. Returns a page of the organization's mention aliases: for an entity a post tags as `@entity`, the `handle` a member confirmed for it on one `platform` (`linkedin`, `x`, `bluesky`, `reddit` or `slack`). Before writing a post that tags people or companies, pass every tagged entity as `entity` (repeatable, compared ignoring case) and use each returned handle on its platform; an entity with no alias on a platform returns nothing for it, so ask the person for that handle rather than guessing. `platform` (repeatable) narrows the page; `search` matches `entity` or `handle`. Ordered by `entity`, then `platform`, unless `order` names `entity`, `platform`, `createdAt` or `updatedAt`. When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. An `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Returns a paginated list of the mention aliases of the organization
         of the authenticated session. `entity` (repeatable) returns only the
@@ -61,6 +67,7 @@ paths:
         the default is `entity asc`, then `platform asc`. An organization
         with no matching alias returns an empty page.
       parameters:
+        - $ref: "#/components/parameters/currentOrgId"
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
         - $ref: "#/components/parameters/search"
@@ -77,11 +84,13 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -120,7 +129,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -152,7 +161,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -172,18 +181,22 @@ components:
   responses:
     400:
       $ref: "../../v1beta2/core/api.yml#/components/responses/400"
-    401:
-      $ref: "../../v1beta2/core/api.yml#/components/responses/401"
     403:
       $ref: "../../v1beta2/core/api.yml#/components/responses/403"
     404:
       $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
     MeshkitError429:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
     500:
       $ref: "../../v1beta2/core/api.yml#/components/responses/500"
 
   parameters:
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
     page:
       $ref: "../../v1beta2/core/api.yml#/components/parameters/page"
     pageSize:
@@ -212,7 +225,11 @@ components:
       schema:
         type: array
         items:
-          $ref: "#/components/schemas/MentionAliasPlatform"
+          $ref: "../platform/api.yml#/components/schemas/Platform"
+          x-go-type: "platformv1beta3.Platform"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/platform
+            name: platformv1beta3
     mentionAliasId:
       name: mentionAliasId
       in: path
@@ -224,28 +241,6 @@ components:
   schemas:
     MentionAlias:
       $ref: "./mention_alias.yaml"
-
-    MentionAliasPlatform:
-      type: string
-      description: >
-        A platform whose messages can tag an entity: `linkedin`, `x`,
-        `bluesky`, `reddit` or `slack`. A server refuses any other value with
-        400. A platform joins by adding a value here.
-      enum:
-        - linkedin
-        - x
-        - bluesky
-        - reddit
-        - slack
-      x-ts-const: MentionAliasPlatforms
-      # oapi-codegen would otherwise emit bare package constants such as
-      # `mention_alias.X`, which says nothing about what it is.
-      x-enum-varnames:
-        - MentionAliasPlatformLinkedin
-        - MentionAliasPlatformX
-        - MentionAliasPlatformBluesky
-        - MentionAliasPlatformReddit
-        - MentionAliasPlatformSlack
 
     MentionAliasPage:
       type: object
@@ -296,7 +291,11 @@ components:
           maxLength: 100
           pattern: '^[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?$'
         platform:
-          $ref: "#/components/schemas/MentionAliasPlatform"
+          $ref: "../platform/api.yml#/components/schemas/Platform"
+          x-go-type: "platformv1beta3.Platform"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/platform
+            name: platformv1beta3
           description: The platform this alias names the entity on.
         handle:
           type: string
