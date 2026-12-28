@@ -18,7 +18,7 @@ func classifyStyleIssue(opts AuditOptions) *Severity {
 }
 
 // classifyDesignIssue determines the severity for API design pattern issues
-// (Rules 2, 23–27, 30, 31, 33, 36–44, 47, 50, 51).
+// (Rules 2, 23–27, 30, 31, 33, 36–44, 47, 50–52).
 func classifyDesignIssue(opts AuditOptions) Severity {
 	if opts.Strict {
 		return SeverityBlocking
