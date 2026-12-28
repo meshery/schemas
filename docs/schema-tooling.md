@@ -27,7 +27,7 @@ make baseline-consumer-graph  MESHERY_REPO=../meshery CLOUD_REPO=../meshery-clou
 
 ## Advisory baseline
 
-Each finding names its rule after the file path, as in `[Rule 37]`. To work through one rule at a time, pass `--rule` with one number or a comma-separated list, for example `go run ./cmd/validate-schemas --warn --no-baseline --rule 37,38`. Only those rules are reported, and the exit status reflects only them.
+Each finding names its rule after the file path, as in `[Rule 37]`. To work through one rule at a time, pass `--rule` with one number or a comma-separated list, for example `go run ./cmd/validate-schemas --warn --no-baseline --rule 37,38`. Only those rules are reported, and the exit status reflects only them. Repeating the flag combines the selections.
 
 Rule numbers must be positive whole numbers. Unknown numbers are accepted and match no findings; a success message names the selected rules. Omit `--rule` to report all enabled rules.
 
@@ -53,7 +53,7 @@ fi
 
 Do not add new entries to the baseline by hand - every entry must correspond to a real audit finding that is deferred to a Phase 3 migration.
 
-The exception is a `2xx` that the server answers [with no body](http-api-design.md#http-response-codes). Rule 47 reports it for as long as the contract is right, so copy that one finding into the baseline exactly as the audit prints it, in sorted position.
+The exception is a `2xx` that the server answers [with no body](http-api-design.md#http-response-codes). Rule 47 reports it for as long as the contract is right, so copy that one finding into the baseline exactly as the audit prints it, in sorted position. Leave the `[Rule N]` label out of the path field: a baseline key holds only the path and the message.
 
 ## Environment connection response types
 
