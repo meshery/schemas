@@ -4,9 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"maps"
-	"reflect"
 	"strconv"
-	"strings"
 
 	"github.com/gofrs/uuid"
 	"github.com/meshery/meshkit/utils"
@@ -143,7 +141,6 @@ func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, serv
 		compNodeUUID, _ = uuid.NewV4()
 	}
 
-	isNamespaced := false
 	cmp.ID = compNodeUUID
 	_metadata := extensionsMetadata["meshmodel-metadata"]
 	metadata := map[string]interface{}{}
@@ -152,22 +149,10 @@ func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, serv
 		if err != nil {
 			return errors.Wrapf(err, "unable to extract metadata for the component \"%s\" of type \"%s\" from the design file", cmp.DisplayName, cmp.Component.Kind)
 		}
-
-		namespaced, ok := metadata["isNamespaced"]
-		if ok {
-			if namespaced == nil {
-				return errors.New("meshmodel-metadata.isNamespaced must not be null")
-			}
-			reflectType := reflect.TypeOf(namespaced)
-			if reflectType.Kind() == reflect.String {
-				val, _ := namespaced.(string)
-				if strings.ToLower(val) == "true" {
-					isNamespaced = true
-				}
-			} else if reflectType.Kind() == reflect.Bool {
-				isNamespaced, _ = namespaced.(bool)
-			}
-		}
+	}
+	isNamespaced, err := conversion.ServiceIsNamespaced(metadata)
+	if err != nil {
+		return err
 	}
 
 	// metadata is the source's own map; copy it before removing a key.

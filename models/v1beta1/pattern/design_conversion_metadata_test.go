@@ -379,6 +379,14 @@ func TestConvertRoundTripsTypedNilMetadata(t *testing.T) {
 	if err := json.Unmarshal(raw, &decoded); err != nil {
 		t.Fatal(err)
 	}
+	service := decoded.Services[source.Components[0].ID.String()]
+	if service == nil {
+		t.Fatal("exported JSON is missing the service")
+	}
+	value := service.Settings["metadata"]
+	if metadata, ok := value.(map[string]interface{}); !ok || metadata == nil || len(metadata) != 0 {
+		t.Fatalf("exported settings.metadata = %#v, want empty object", value)
+	}
 	var restored PatternFile
 	if err := restored.ConvertFrom(&decoded); err != nil {
 		t.Fatalf("ConvertFrom after JSON export: %v", err)
@@ -391,9 +399,7 @@ func TestConvertRoundTripsTypedNilMetadata(t *testing.T) {
 	}
 
 	// A literal null from a legacy file must still fail validation.
-	for _, service := range decoded.Services {
-		service.Settings["metadata"] = nil
-	}
+	service.Settings["metadata"] = nil
 	var rejected PatternFile
 	if err := rejected.ConvertFrom(&decoded); err == nil || !strings.Contains(err.Error(), "metadata must not be null") {
 		t.Fatalf("ConvertFrom error = %v, want explicit metadata null error", err)

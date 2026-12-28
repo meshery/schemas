@@ -3,10 +3,26 @@ package conversion
 import (
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/meshery/schemas/models/v1alpha2"
 	"github.com/pkg/errors"
 )
+
+func ServiceIsNamespaced(metadata map[string]interface{}) (bool, error) {
+	value, present := metadata["isNamespaced"]
+	if present && value == nil {
+		return false, errors.New("meshmodel-metadata.isNamespaced must not be null")
+	}
+	switch namespaced := value.(type) {
+	case bool:
+		return namespaced, nil
+	case string:
+		return strings.ToLower(namespaced) == "true", nil
+	default:
+		return false, nil
+	}
+}
 
 // ServiceTraitsToMetadata copies service.dependsOn and the whiteboardData and
 // fieldRefData entries from service.traits.meshmap into the component metadata's
