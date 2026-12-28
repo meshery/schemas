@@ -130,9 +130,13 @@ on every plan. Turning it off sends no further warning and recalls nothing sent.
 
 ## Authorization and what is not here
 
-Reads need View Ledger Entries (Workflow Management / Ledgers). Creating,
-updating or deleting a schedule and creating or revoking a share need a live
-member of the session organization who holds the same key; this change adds no
-permission key. The routes carry no `x-mcp`: a report goes through the app and
+Reads need View Ledger Entries (Workflow Management / Ledgers), the key the
+`analytics:read` scope grants. Sending figures outside the organization needs a
+key of its own, in the Organization Management keychain and so outside that
+scope: Manage report schedules (create, update and delete a schedule) and Share
+analytics snapshots (create and revoke a share), both under Workflow Management /
+Schedules. A role holds them as the permissions sheet seeds them: Team Admin,
+Workspace Admin, Org Admin and Provider Admin, not a plain User. Opening a
+shared snapshot and unsubscribing carry no session and no key. The routes carry no `x-mcp`: a report goes through the app and
 the CLI, and a tool that emails or shares figures would be one an AI app could
 trigger without the person.

@@ -1,10 +1,13 @@
 package validation
 
 import (
+	"bytes"
+	"encoding/csv"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -375,5 +378,49 @@ func TestReportScheduleListColumnsAreSQLTypedAndRevisionsAreNotAColumn(t *testin
 	tags, _ := ext["x-oapi-codegen-extra-tags"].(map[string]any)
 	if tags["db"] != "-" {
 		t.Errorf("AnalyticsSnapshot.revisions db = %v, want \"-\": it repeats report and is not a column", tags["db"])
+	}
+}
+
+// Sending figures outside the organization needs keys of their own, not the
+// read key the analytics:read scope grants (captain's choice on the share
+// authorization review).
+func TestReportWritesNeedTheirOwnKeys(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(repoRootDir(t), "build", "permissions.csv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := csv.NewReader(bytes.NewReader(raw)).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"Manage report schedules", "Share analytics snapshots"} {
+		var found bool
+		for _, row := range rows {
+			if len(row) > 28 && row[2] == key {
+				found = true
+				if row[27] == "Analytics View" {
+					t.Errorf("%s must not sit in the Analytics View keychain: analytics:read would grant it", key)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("the permissions sheet has no key %q", key)
+		}
+	}
+	for construct, key := range map[string]string{"report_schedule": "Manage report schedules", "snapshot_share": "Share analytics snapshots"} {
+		spec := reportsSpec(t, construct)
+		for path, item := range spec.Paths.Map() {
+			for method, op := range item.Operations() {
+				if method == "GET" {
+					continue
+				}
+				if op.Security != nil && len(*op.Security) == 0 {
+					continue
+				}
+				if !strings.Contains(strings.ReplaceAll(op.Description, "\n", " "), key) && !strings.Contains(op.Description, "Authorization as") {
+					t.Errorf("%s %s must name %q as its authorization", method, path, key)
+				}
+			}
+		}
 	}
 }

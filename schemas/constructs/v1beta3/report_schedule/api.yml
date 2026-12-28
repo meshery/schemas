@@ -81,8 +81,9 @@ paths:
         a `profileId` on a `workspace` scope answers 400 and creates nothing.
         Needs `BlowhornAnalyticsReports` of 2, else 403 with `planRequirement`; a
         `workspace` scope also needs `BlowhornAnalyticsRollup` above 0.
-        Authorization: a live member of the session organization who holds View
-        Ledger Entries (Workflow Management / Ledgers).
+        Authorization: Manage report schedules (Workflow Management / Schedules)
+        in the session organization, a key View Ledger Entries does not imply, so
+        a token scoped only to read analytics cannot send figures outside it.
       requestBody:
         required: true
         content:

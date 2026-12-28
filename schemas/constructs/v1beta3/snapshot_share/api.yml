@@ -82,9 +82,10 @@ paths:
         organization is 404. The server sets `expiresAt` to 30 days after the
         request; a client cannot choose it. Sharing the same snapshot with another address is a
         separate request. Needs `BlowhornAnalyticsReports` of 2, else 403 with
-        `planRequirement`. Authorization: a live member of the session
-        organization who holds View Ledger Entries (Workflow Management /
-        Ledgers).
+        `planRequirement`. Authorization: Share analytics snapshots (Workflow
+        Management / Schedules) in the session organization, a key View Ledger
+        Entries does not imply, so a token scoped only to read analytics cannot
+        send figures outside it.
       parameters:
         - $ref: "#/components/parameters/currentOrgId"
       requestBody:
