@@ -86,6 +86,8 @@ func (p *PatternFile) ConvertTo(pattern conversion.Hub) error {
 // ConvertFrom converts the v1alpha2 PatternFile wrapped by `pattern` into
 // the receiver (v1beta3). `pattern` is the source and the receiver is the
 // destination. It does not mutate the source.
+// A component takes its ID from traits.meshmap.id, then service.id, and is an
+// annotation if the service or its component metadata says so.
 func (p *PatternFile) ConvertFrom(pattern conversion.Hub) error {
 	patternFile, err := utils.Cast[*v1alpha2.PatternFile](pattern)
 	if err != nil {
@@ -144,8 +146,11 @@ func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, serv
 		return errors.Wrapf(err, "failed to extract meshmap traits for the design file")
 	}
 
-	// Handle node id: traits.meshmap.id
+	// Handle node id: traits.meshmap.id, else service.id, else a new one.
 	compNodeUUID, _ := uuid.NewV4()
+	if service.Id != nil && *service.Id != uuid.Nil {
+		compNodeUUID = *service.Id
+	}
 
 	compNodeID, ok := extensionsMetadata["id"].(string)
 	if ok {
@@ -190,6 +195,7 @@ func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, serv
 
 	cmp.Metadata = _compMetadata
 	cmp.Metadata.IsNamespaced = isNamespaced
+	cmp.Metadata.IsAnnotation = cmp.Metadata.IsAnnotation || service.IsAnnotation
 
 	pos, err := utils.MarshalAndUnmarshal[interface{}, *position](extensionsMetadata["position"])
 	if err == nil && pos != nil {

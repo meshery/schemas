@@ -133,8 +133,11 @@ func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, serv
 		return errors.Wrapf(err, "failed to extract meshmap traits for the design file")
 	}
 
-	// Handle node id: traits.meshmap.id
+	// Handle node id: traits.meshmap.id, else service.id, else a new one.
 	compNodeUUID, _ := uuid.NewV4()
+	if service.Id != nil && *service.Id != uuid.Nil {
+		compNodeUUID = *service.Id
+	}
 
 	compNodeID, ok := extensionsMetadata["id"].(string)
 	if ok {
@@ -179,6 +182,7 @@ func (p *PatternFile) convertFromTraits(cmp *component.ComponentDefinition, serv
 
 	cmp.Metadata = _compMetadata
 	cmp.Metadata.IsNamespaced = isNamespaced
+	cmp.Metadata.IsAnnotation = cmp.Metadata.IsAnnotation || service.IsAnnotation
 
 	pos, err := utils.MarshalAndUnmarshal[interface{}, *position](extensionsMetadata["position"])
 	if err == nil && pos != nil {
