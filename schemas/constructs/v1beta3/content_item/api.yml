@@ -1191,8 +1191,7 @@ components:
         and `not_required` are explicit and win over every higher-level
         setting. `inherit`, and an absent value, inherit from higher-level
         settings (platform, workspace, profile). When no level
-        sets a value, approval is required (fail closed); this fallback is
-        still open for confirmation. The effective result is
+        sets a value, approval is required (fail closed). The effective result is
         resolved at insert, again at each content edit, and again when the
         stored value changes. AI apps can never set
         `approved`; this value only says whether approval is needed.

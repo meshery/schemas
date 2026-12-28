@@ -984,7 +984,7 @@ components:
             places ahead of the profile has already decided. For such an
             activity: true means not_required, false means required, and absent
             sets nothing. If nothing sets a value, approval is required (fail
-            closed; this fallback is open for confirmation). AI apps
+            closed). AI apps
             never set approved; approvalPolicy only says whether approval is
             needed. No schema default is declared, so absence stays
             distinguishable from false. Typed replacement for the free-form
