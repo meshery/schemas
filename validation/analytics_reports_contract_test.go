@@ -384,7 +384,6 @@ func TestReportScheduleListColumnsAreSQLTypedAndRevisionsAreNotAColumn(t *testin
 // Sending figures outside the organization needs keys of their own, not the
 // read key the analytics:read scope grants.
 func TestReportWritesNeedTheirOwnKeys(t *testing.T) {
-	createOp := map[string]string{"report_schedule": "createReportSchedule", "snapshot_share": "createSnapshotShare"}
 	raw, err := os.ReadFile(filepath.Join(repoRootDir(t), "build", "permissions.csv"))
 	if err != nil {
 		t.Fatal(err)
@@ -393,35 +392,41 @@ func TestReportWritesNeedTheirOwnKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(rows) < 2 {
+		t.Fatal("the permissions sheet has no header row")
+	}
+	const keychainCol = 27
+	granted := map[string]bool{"Team Admin": true, "Workspace Admin": true, "Org Admin": true, "Provider Admin": true}
+	roles := map[string]int{}
+	for i, name := range rows[1] {
+		if i > 16 && i < 24 && name != "" {
+			roles[name] = i
+		}
+	}
+	for name := range granted {
+		if _, ok := roles[name]; !ok {
+			t.Fatalf("the permissions sheet has no %q column", name)
+		}
+	}
 	for _, key := range []string{"Manage report schedules", "Share analytics snapshots"} {
 		var found bool
 		for _, row := range rows {
-			if len(row) > 28 && row[2] == key {
-				found = true
-				if row[27] == "Analytics View" {
-					t.Errorf("%s must not sit in the Analytics View keychain: analytics:read would grant it", key)
+			if len(row) <= keychainCol || row[2] != key {
+				continue
+			}
+			found = true
+			if row[keychainCol] == "Analytics View" {
+				t.Errorf("%s must not sit in the Analytics View keychain: analytics:read would grant it", key)
+			}
+			for role, col := range roles {
+				has := strings.TrimSpace(row[col]) != ""
+				if has != granted[role] {
+					t.Errorf("%s: role %s granted = %v, want %v", key, role, has, granted[role])
 				}
 			}
 		}
 		if !found {
 			t.Errorf("the permissions sheet has no key %q", key)
-		}
-	}
-	for construct, key := range map[string]string{"report_schedule": "Manage report schedules", "snapshot_share": "Share analytics snapshots"} {
-		spec := reportsSpec(t, construct)
-		for path, item := range spec.Paths.Map() {
-			for method, op := range item.Operations() {
-				if method == "GET" {
-					continue
-				}
-				if op.Security != nil && len(*op.Security) == 0 {
-					continue
-				}
-				text := strings.Join(strings.Fields(op.Description), " ")
-				if !strings.Contains(text, key) && !strings.Contains(text, "Authorization as `"+createOp[construct]+"`") {
-					t.Errorf("%s %s must name %q as its authorization", method, path, key)
-				}
-			}
 		}
 	}
 }

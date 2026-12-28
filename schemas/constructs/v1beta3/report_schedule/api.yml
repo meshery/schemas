@@ -84,6 +84,8 @@ paths:
         Authorization: Manage report schedules (Workflow Management / Schedules)
         in the session organization, a key View Ledger Entries does not imply, so
         a token scoped only to read analytics cannot send figures outside it.
+      parameters:
+        - $ref: "#/components/parameters/currentOrgId"
       requestBody:
         required: true
         content:
@@ -386,6 +388,24 @@ components:
           maxLength: 500
           description: Why the send failed; present when `status` is `failed`.
 
+    ReportScheduleScopePayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        What a schedule covers, as a client sets it. It carries no profile name:
+        the server derives that.
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          enum: [profile, workspace]
+          description: Whether the schedule covers one profile or the whole workspace.
+        profileId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: The profile covered; present when `kind` is `profile`.
+          x-go-name: ProfileID
+
     ReportSchedulePayload:
       type: object
       description: >-
@@ -407,11 +427,7 @@ components:
         format:
           $ref: "#/components/schemas/ReportScheduleFormat"
         scope:
-          $ref: ../analytics_report/api.yml#/components/schemas/AnalyticsReportScope
-          x-go-type: "analytics_reportv1beta3.AnalyticsReportScope"
-          x-go-type-import:
-            path: github.com/meshery/schemas/models/v1beta3/analytics_report
-            name: analytics_reportv1beta3
+          $ref: "#/components/schemas/ReportScheduleScopePayload"
         recipients:
           $ref: "#/components/schemas/ReportScheduleRecipients"
         enabled:

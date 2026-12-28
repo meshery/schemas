@@ -3,8 +3,8 @@ info:
   title: Snapshot Share
   description: |
     Sharing an analytics snapshot with named email addresses. A member names a
-    recipient; the server mails that address a link that expires in at most 30
-    days and can be revoked. The person who holds the link opens the snapshot
+    recipient; the server mails that address a link that expires 30 days after
+    it is created and can be revoked. The person who holds the link opens the snapshot
     without an account, and sees only what `SharedSnapshot` carries. Every route
     but `openSharedSnapshot` is Cloud-only and acts only in the organization of
     the session (X-Current-Orgid, then the selected organization). See
