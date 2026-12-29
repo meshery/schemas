@@ -75,7 +75,8 @@ func TestSupportCaseOperation(t *testing.T) {
 	props, required := schemaProps(t, doc, "SupportCaseRequest")
 	assertKeysEqual(t, "SupportCaseRequest", props,
 		"caseId", "reason", "message", "contactPreference", "email", "name",
-		"packageSha256", "appVersion", "consentChecksum", "consentTime")
+		"packageSha256", "appVersion", "consentChecksum", "consentTime",
+		"kind", "driftFingerprint")
 	assertStringSliceEqual(t, "SupportCaseRequest.required", required,
 		"caseId", "reason", "message", "contactPreference")
 	assertAdditionalPropertiesFalse(t, "SupportCaseRequest", specMap(t, specMap(t, specMap(t, doc, "components"), "schemas"), "SupportCaseRequest"))
@@ -84,6 +85,11 @@ func TestSupportCaseOperation(t *testing.T) {
 	}
 	reasons := stringList(t, "reason enum", prop(t, props, "reason")["enum"])
 	assertStringSliceEqual(t, "reason enum", reasons, "issue", "feedback", "product", "pricing", "connect")
+	kinds := stringList(t, "kind enum", prop(t, props, "kind")["enum"])
+	assertStringSliceEqual(t, "kind enum", kinds, "user", "platform-drift")
+	if got := prop(t, props, "kind")["default"]; got != "user" {
+		t.Errorf("kind default = %v, want user", got)
+	}
 }
 
 func TestSupportCaseRequestBodies(t *testing.T) {
@@ -93,6 +99,8 @@ func TestSupportCaseRequestBodies(t *testing.T) {
 		"case with a package":                    `{"caseId":"` + caseUUID + `","reason":"issue","message":"Sync fails on launch.","contactPreference":"fix-update","email":"person@example.com","packageSha256":"` + caseSHA + `","consentChecksum":"abc","consentTime":"2026-12-18T09:30:00Z"}`,
 		"appVersion of exactly 64":               `{"caseId":"` + caseUUID + `","reason":"issue","message":"x","contactPreference":"anonymous","appVersion":"` + strings.Repeat("1", 64) + `"}`,
 		"anonymous case":                         `{"caseId":"` + caseUUID + `","reason":"pricing","message":"Is there a team plan?","contactPreference":"anonymous"}`,
+		"explicit user kind":                     `{"caseId":"` + caseUUID + `","reason":"issue","message":"x","contactPreference":"anonymous","kind":"user"}`,
+		"platform-drift case with fingerprint":   `{"caseId":"` + caseUUID + `","reason":"issue","message":"drift","contactPreference":"anonymous","kind":"platform-drift","driftFingerprint":"` + caseSHA + `","packageSha256":"` + caseSHA + `"}`,
 	}
 	for name, body := range accepted {
 		if err := caseBodyErr(t, doc, body); err != nil {
@@ -109,6 +117,9 @@ func TestSupportCaseRequestBodies(t *testing.T) {
 		"empty appVersion":       `{"caseId":"` + caseUUID + `","reason":"issue","message":"x","contactPreference":"anonymous","appVersion":""}`,
 		"appVersion over 64":     `{"caseId":"` + caseUUID + `","reason":"issue","message":"x","contactPreference":"anonymous","appVersion":"` + strings.Repeat("1", 65) + `"}`,
 		"unknown contact choice": `{"caseId":"` + caseUUID + `","reason":"issue","message":"x","contactPreference":"phone"}`,
+		"unknown kind":           `{"caseId":"` + caseUUID + `","reason":"issue","message":"x","contactPreference":"anonymous","kind":"auto"}`,
+		"uppercase fingerprint":  `{"caseId":"` + caseUUID + `","reason":"issue","message":"x","contactPreference":"anonymous","kind":"platform-drift","driftFingerprint":"` + strings.ToUpper(caseSHA) + `"}`,
+		"short fingerprint":      `{"caseId":"` + caseUUID + `","reason":"issue","message":"x","contactPreference":"anonymous","kind":"platform-drift","driftFingerprint":"deadbeef"}`,
 	}
 	for name, body := range refused {
 		if err := caseBodyErr(t, doc, body); err == nil {
