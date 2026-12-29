@@ -22,6 +22,6 @@
   "deletedAt": null,
   "visibility": "public",
   "dryRun": false,
-  "placement": "computer",
+  "placement": "account",
   "fallbackWaitMinutes": 5
 }

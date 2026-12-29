@@ -35,14 +35,14 @@ func runnerEnumStrings(s *openapi3.Schema) []string {
 	return out
 }
 
-// Placement has two values and defaults to the client computer; the wait
+// Placement has two values and defaults to the account; the wait
 // defaults to 5 minutes. A platform list on the schedule would split the
 // routes registry's authority, so none may be added.
 func TestSchedulePlacementDefaultsAndValues(t *testing.T) {
 	doc := loadRunnerContractSpec(t, scheduleSpec)
 	placement := doc.Components.Schemas["SchedulePlacement"].Value
-	if got := strings.Join(runnerEnumStrings(placement), ","); got != "computer,hosted" {
-		t.Errorf("SchedulePlacement enum = %s, want computer,hosted", got)
+	if got := strings.Join(runnerEnumStrings(placement), ","); got != "computer,account" {
+		t.Errorf("SchedulePlacement enum = %s, want computer,account", got)
 	}
 	wait := doc.Components.Schemas["ScheduleFallbackWaitMinutes"].Value
 	if wait.Default != 5 && wait.Default != float64(5) {
@@ -62,9 +62,17 @@ func TestSchedulePlacementDefaultsAndValues(t *testing.T) {
 			}
 		}
 	}
-	// The wait is one way: a hosted runner never takes a computer schedule.
-	if d := doc.Components.Schemas["SchedulePlacement"].Value.Description; !strings.Contains(d, "never taken by a hosted runner") {
-		t.Errorf("SchedulePlacement must say a computer schedule is never taken by a hosted runner: %q", d)
+	if got := placement.Default; got != "account" {
+		t.Errorf("SchedulePlacement default = %v, want account", got)
+	}
+	// The wait is one way: a hosted runner never takes a computer schedule,
+	// and a default resolves to computer where the registry does not allow the account.
+	d := strings.Join(strings.Fields(doc.Components.Schemas["SchedulePlacement"].Value.Description), " ")
+	if !strings.Contains(d, "never a `computer` one") {
+		t.Errorf("SchedulePlacement must say a hosted runner never takes a computer schedule: %q", d)
+	}
+	if !strings.Contains(d, "resolves a default to `computer`") {
+		t.Errorf("SchedulePlacement must say a default resolves to computer where the registry does not allow the account: %q", d)
 	}
 	// The off switches return a hosted schedule to computers at once, so the
 	// 409 wait must say it applies only while a hosted runner could take it.
@@ -75,11 +83,11 @@ func TestSchedulePlacementDefaultsAndValues(t *testing.T) {
 	if d := claim.Paths.Find("/api/claims").Post.Description; !strings.Contains(strings.Join(strings.Fields(d), " "), "`hostedRuns` switch off") {
 		t.Errorf("createClaim must state the hosted wait exception: %q", d)
 	}
-	// The stored schedule's schema defaults placement to computer.
+	// The stored schedule's schema defaults placement to account.
 	entity := loadRunnerContractYAML(t, "schemas/constructs/v1beta3/schedule/schedule.yaml")
 	props := entity["properties"].(map[string]any)
-	if got := props["placement"].(map[string]any)["default"]; got != "computer" {
-		t.Errorf("Schedule.placement default = %v, want computer", got)
+	if got := props["placement"].(map[string]any)["default"]; got != "account" {
+		t.Errorf("Schedule.placement default = %v, want account", got)
 	}
 }
 

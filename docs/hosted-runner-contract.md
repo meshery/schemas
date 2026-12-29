@@ -11,14 +11,18 @@ server and read by the runner and the client.
 
 | Value | Meaning |
 | --- | --- |
-| `computer` (default) | A client computer runs the schedule first. |
-| `hosted` | A hosted runner runs the schedule first. |
+| `account` (default) | A hosted runner runs the schedule first. |
+| `computer` | A client computer the person chose runs the schedule first. |
+
+A schedule created without `placement` reads `account`, which the account
+server resolves to `computer` when the Blowhorn routes registry does not allow
+the account for the action; an explicit `computer` is kept, and a schedule
+stored before the hosted runner shipped reads `computer`.
 
 `Schedule.fallbackWaitMinutes` (default `5`, 0 to 1440) is how long past its due
-time an unclaimed `hosted` schedule waits before a client computer may claim it.
-The wait is one way: a hosted runner takes only `hosted` schedules, so a routine
-nobody moves behaves as it did, and a stopped hosted runner never strands a
-moved one. The claim enforces it: a computer's claim on a `hosted` schedule
+time an unclaimed `account` schedule waits before a client computer may claim it.
+The wait is one way: a hosted runner takes only `account` schedules, so a stopped
+hosted runner never strands an account one. The claim enforces it: a computer's claim on an `account` schedule
 before the wait answers `409` (`createClaim`, `createScheduleClaim`), except
 that the wait applies only while a hosted runner could take the schedule: with
 the organization's `hostedRuns` switch off, no live runner connection of the
@@ -30,7 +34,7 @@ session; `createClaim` never takes one for a `runner` connection.
 The contract carries **no list of platforms** a hosted runner may take. The
 Blowhorn routes registry is the one source of which actions and platforms may
 run hosted, and the runner and the client enforce it. The server holds no copy
-of it: the client never sets `hosted` on an action the registry does not allow,
+of it: the client never sets `account` on an action the registry does not allow,
 and the runner drops a taken run its registry refuses without releasing it: the
 lease expires, a take skips the schedule until then, and a computer covers it
 once the lease has ended.
@@ -39,7 +43,8 @@ once the lease has ended.
 
 A hosted runner acts through a connection of the reserved kind `runner`
 (`CoreKind`, `RunnerConnection` in `v1beta3/runner`): one per member and
-organization. Only two operations touch it:
+organization. A client touches it only through two operations; the server also
+makes it itself (below):
 
 | Operation | Effect | Repeat |
 | --- | --- | --- |
@@ -48,6 +53,13 @@ organization. Only two operations touch it:
 
 `registerConnection`, `updateConnection` and `deleteConnection` refuse the kind
 with `409`, so generic registration never makes or removes one.
+
+The server also makes the connection, with no operation and no body, when the
+member connects a credential for an API method, and, for a credential already
+connected, when account runs start for the organization. That path applies the
+same plan and switch checks and is idempotent: a member who already has one
+keeps it, and a member whose plan or organization switch refuses it gets none
+while the credential connect still succeeds.
 Creating a connection needs the plan to grant `HostedSending` or
 `HostedReadings` (else `403` with `planRequirement`) and answers `409` when the
 organization turned hosted runs off; a repeat call answers `200` with the
@@ -58,10 +70,10 @@ existing connection whatever the plan or switch has become since.
 `takeRunnerRuns` (`POST /api/runner-runs/take`, `x-internal: ["cloud"]`) is
 called by the runner over an internal port the ingress does not route,
 authenticated by the deployment secret (`runnerSecret`), with no member session.
-It takes up to `limit` due `hosted` schedules and returns, for each, the schedule, the
+It takes up to `limit` due `account` schedules and returns, for each, the schedule, the
 claim, the lease end, a run token and the token's claims.
 
-A schedule is taken only when its placement is `hosted`, it is due and
+A schedule is taken only when its placement is `account`, it is due and
 unclaimed, its owner has a live runner connection and is still a live member
 holding the key to run the action (rechecked on every take), the organization has not
 turned hosted runs off, the plan grants the feature for the action, the caps
@@ -112,10 +124,10 @@ Four `FeatureName` values, read the way
 | `HostedReadings` | Capability | A hosted runner may collect analytics readings. Independent of `HostedSending`. |
 
 Where a plan grants each is plan data seeded in Layer5 Cloud, never schema.
-The seeded plan data grants `HostedSending` and `HostedReadings` to Team and
-Agency only, never Solo or Free (Enterprise controls are an add-on on Team and
-Agency), with `HostedSendsPerDay` and `HostedRunsAtOnce` carrying the
-`999999999999` sentinel until amounts are decided. Moving either capability to
+The seeded plan data grants `HostedSending` and `HostedReadings` on every plan,
+Free and Solo included, each plan with its own `HostedSendsPerDay` and
+`HostedRunsAtOnce` row carrying the `999999999999` sentinel until amounts are
+decided (the daily amount is unset). Moving either capability to
 another plan is a change to that data alone. An unlisted cap reads as `0`, as
 for every cap.
 

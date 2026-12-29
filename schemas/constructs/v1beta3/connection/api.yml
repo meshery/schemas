@@ -113,9 +113,10 @@ paths:
         only its GitHub authorization flow creates that connection, so a
         request naming it is refused with a `409` MeshKit error that names the
         reserved GitHub App connection identity. The kind `runner` is
-        reserved the same way: a hosted runner connection is created only by
-        `createRunnerConnection` and deleted only by `deleteRunnerConnection`
-        (the runner construct), so a body whose kind is `runner` is refused
+        reserved the same way: a client creates a hosted runner connection only
+        with `createRunnerConnection` and deletes it only with
+        `deleteRunnerConnection` (the runner construct; the server also makes
+        one itself, see there), so a body whose kind is `runner` is refused
         with a `409` MeshKit error that names the reserved kind, and so is a
         generic update or delete of such a connection.
 

@@ -251,7 +251,7 @@ paths:
       description: |
         Creates a schedule and takes its claim for the caller's connection in
         one transaction, and answers with both. A computer's claim on a
-        `hosted` schedule is refused with `409` and nothing is stored, as in
+        `account` schedule is refused with `409` and nothing is stored, as in
         `createClaim`, until `fallbackWaitMinutes` have passed since it was due,
         or unless no hosted runner could take it (the
         organization's `hostedRuns` switch is off, the owner has no live
@@ -907,32 +907,36 @@ components:
     SchedulePlacement:
       type: string
       description: |
-        Which kind of runner runs the schedule: `computer` (the default) is a
-        client computer, `hosted` is a hosted runner of the account. The wait
-        is one-way: a hosted runner takes only a `hosted` schedule, and a
-        client computer may also take a due, unclaimed `hosted` schedule once
-        it is `fallbackWaitMinutes` past due, so a stopped hosted runner never
-        strands it. A `computer` schedule is never taken by a hosted runner,
-        so a routine nobody moves behaves as it did. The claim enforces it
-        (a claim that placement refuses answers `409`). The wait applies only
-        while a hosted runner could take the schedule: with the organization's
-        `hostedRuns` switch off, no live runner connection of the owner, a
-        plan that does not grant the feature for the action, or a spent daily
-        or at-once cap, a computer claims a `hosted` schedule at its due time. Whether a
-        platform or action may run hosted is decided by the Blowhorn routes
-        registry, which the runner and the client enforce; this value carries
-        no list of platforms.
+        Where the schedule runs first: `account` (the default) is a hosted
+        runner of the account, `computer` is a client computer the person
+        chose. The account server resolves a default to `computer` when the
+        Blowhorn routes registry does not allow the account for the action, so
+        a stored `account` always names a schedule a hosted runner may take;
+        an explicit `computer` is kept as set. The wait is one-way: a hosted
+        runner takes only an `account` schedule and never a `computer` one, and
+        a client computer may also take a due, unclaimed `account` schedule
+        once it is `fallbackWaitMinutes` past due, so a stopped hosted runner
+        never strands it. The claim enforces it (a claim that placement refuses
+        answers `409`). The wait applies only while a hosted runner could take
+        the schedule: with the organization's `hostedRuns` switch off, no live
+        runner connection of the owner, a plan that does not grant the feature
+        for the action, or a spent daily or at-once cap, a computer claims an
+        `account` schedule at its due time. Whether a platform or action may
+        run in the account is decided by the Blowhorn routes registry, which
+        the server, the runner and the client read; this value carries no list
+        of platforms.
       enum:
         - computer
-        - hosted
+        - account
+      default: account
       x-enum-varnames:
         - SchedulePlacementComputer
-        - SchedulePlacementHosted
+        - SchedulePlacementAccount
 
     ScheduleFallbackWaitMinutes:
       type: integer
       description: |
-        Minutes past a `hosted` schedule's due time after which a client
+        Minutes past an `account` schedule's due time after which a client
         computer may claim it while it is still unclaimed. It has no effect on
         a `computer` schedule. Default 5.
       minimum: 0
@@ -1608,8 +1612,10 @@ components:
         placement:
           $ref: "#/components/schemas/SchedulePlacement"
           description: |
-            Which kind of runner runs the schedule first: `computer` or
-            `hosted`. Defaults to `computer` on creation. Omitted on update,
+            Where the schedule runs first: `account` or `computer`. Defaults
+            to `account` on creation, which the server resolves to `computer`
+            when the Blowhorn routes registry does not allow the account for
+            the action; an explicit `computer` is kept. Omitted on update,
             the stored value is kept.
           x-oapi-codegen-extra-tags:
             json: "placement,omitempty"
@@ -1617,7 +1623,7 @@ components:
           $ref: "#/components/schemas/ScheduleFallbackWaitMinutes"
           description: |
             Minutes past due after which a client computer may claim a
-            `hosted` schedule while it is unclaimed. Defaults to 5 on
+            `account` schedule while it is unclaimed. Defaults to 5 on
             creation.
             Omitted on update, the stored value is kept.
           x-oapi-codegen-extra-tags:

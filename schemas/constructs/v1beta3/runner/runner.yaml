@@ -5,12 +5,14 @@ description: |
   hosted runner acts through for one member in one organization. It is the
   holder of the claims the hosted runner takes on the member's schedules and
   the connection a run token names. A member has at most one per
-  organization. Only `createRunnerConnection` creates it and only
-  `deleteRunnerConnection` deletes it: generic connection registration,
-  update and delete refuse the kind `runner` (see docs/hosted-runner-contract.md).
-  Creating it is the member's consent to run their schedules on a hosted
-  runner; deleting it withdraws that consent, and their schedules run on a
-  client computer again. It carries no secret and no credential.
+  organization. A client creates it only with `createRunnerConnection` and
+  deletes it only with `deleteRunnerConnection`; the server also creates it
+  when the member connects a credential for an API method, or when account
+  runs start for the organization and the credential is already connected.
+  Generic connection registration, update and delete refuse the kind `runner`
+  (see docs/hosted-runner-contract.md). Having it lets the member's `account`
+  schedules run in the account; deleting it withdraws that, and their
+  schedules run on a client computer again. It carries no secret and no credential.
 type: object
 additionalProperties: false
 required:

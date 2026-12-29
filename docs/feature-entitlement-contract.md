@@ -129,7 +129,7 @@ carry them are in [analytics-history-contract.md](analytics-history-contract.md#
 `HostedRunsAtOnce` are caps. A hosted runner may run sending schedules only when
 the plan grants `HostedSending` and the organization is under
 `HostedSendsPerDay`; it may collect analytics readings when the plan grants
-`HostedReadings`, and readings never count against the daily sending amount. A
+`HostedReadings`, and readings never count against the daily sending amount. The seed grants both capabilities on every plan. A
 plan that has not decided an amount lists `HostedSendsPerDay` and
 `HostedRunsAtOnce` with the sentinel `999999999999`; unlisted reads as `0`,
 like every cap. See

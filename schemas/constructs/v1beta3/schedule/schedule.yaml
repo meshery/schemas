@@ -366,17 +366,19 @@ properties:
   placement:
     $ref: ./api.yml#/components/schemas/SchedulePlacement
     description: >
-      Which kind of runner runs the schedule: `computer` (the default) or
-      `hosted`. The claim enforces it: a hosted runner takes only `hosted`
-      schedules, and a client computer takes `computer` schedules at their
-      due time and `hosted` ones once they are `fallbackWaitMinutes` past due
-      and unclaimed. A computer's claim on a `hosted` schedule before then
-      answers `409`; with the organization's `hostedRuns` switch off, no
-      live runner connection of the owner, a plan that does not grant the
-      feature for the action, or a spent daily or at-once cap, no wait
-      applies and a computer claims it at its due time. The client never sets `hosted` on an action the Blowhorn
-      routes registry does not allow to run hosted.
-    default: computer
+      Where the schedule runs first: `account` (the default) or `computer`.
+      The account server resolves a default to `computer` when the Blowhorn
+      routes registry does not allow the account for the action, and keeps an
+      explicit `computer`. The claim enforces it: a hosted runner takes only
+      `account` schedules, and a client computer takes `computer` schedules at
+      their due time and `account` ones once they are `fallbackWaitMinutes`
+      past due and unclaimed. A computer's claim on an `account` schedule
+      before then answers `409`; with the organization's `hostedRuns` switch
+      off, no live runner connection of the owner, a plan that does not grant
+      the feature for the action, or a spent daily or at-once cap, no wait
+      applies and a computer claims it at its due time. Schedules stored
+      before the hosted runner shipped read `computer`.
+    default: account
     x-oapi-codegen-extra-tags:
       db: placement
       json: "placement,omitempty"
@@ -384,7 +386,7 @@ properties:
   fallbackWaitMinutes:
     $ref: ./api.yml#/components/schemas/ScheduleFallbackWaitMinutes
     description: >
-      Minutes past due after which a client computer may claim a `hosted`
+      Minutes past due after which a client computer may claim an `account`
       schedule while it is unclaimed. No effect on a `computer` schedule.
       Default 5.
     default: 5

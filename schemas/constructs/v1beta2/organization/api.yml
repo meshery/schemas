@@ -1003,7 +1003,7 @@ components:
         Organization-wide switch for hosted runners, stored in
         organization.metadata.preferences under `hostedRuns`. While `enabled`
         is false no hosted runner takes a schedule of the organization, and a
-        schedule whose `placement` is `hosted` runs on a client computer as
+        schedule whose `placement` is `account` runs on a client computer as
         if its fallback wait had passed. Unset reads as enabled. The plan
         still decides whether the organization may use hosted runs at all
         (the `HostedSending` and `HostedReadings` features); this switch only
