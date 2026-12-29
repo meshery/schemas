@@ -53,6 +53,7 @@ to a provider through a connection kind's own flow. Its `type` is a value of
 | Type | Credential | Connection | Cloud refuses it on save, update and delete |
 | --- | --- | --- | --- |
 | `gdrive-oauth` | The Google Drive tokens | `gdrive` | Yes |
+| `youtube-oauth` | `HeldSignInCredential` ([YouTube connection contract](youtube-connection-contract.md)) | `youtube`, sub-type `oauth` | Not yet (layer5io/meshery-cloud#6856) |
 | `linkedin-oauth` | `LinkedInCredential` ([LinkedIn connection contract](linkedin-connection-contract.md)) | `linkedin`, sub-type `oauth` | Not yet (layer5io/meshery-cloud#6856) |
 
 A connection kind whose sign-in flow stores a credential adds its type to that
@@ -80,6 +81,7 @@ the connection and the credential together.
 | --- | --- | --- |
 | `gdrive` holding a `gdrive-oauth` credential | Asks Google to revoke the grant when no other live connection holds that Google account, then deletes the connection and the credential. This is how a Drive connection is disconnected. When Google cannot be reached or refuses, `502` (MeshKit error body) and both stay. | Yes |
 | `linkedin` of sub-type `oauth`, `connected` | Does what `disconnectLinkedIn` does (asks LinkedIn to revoke, deletes the credential without waiting on LinkedIn), then deletes the connection: `204`. | Not yet: Cloud does not serve the LinkedIn sign-in operations (layer5io/meshery-cloud#6862) |
+| `youtube` of sub-type `oauth`, `connected` | Does what `revokeYouTubeSignIn` does (asks Google to revoke when no other live `youtube` `oauth` connection of any person holds the channel, deletes the `youtube-oauth` credential without waiting on Google), then deletes the connection: `204`. | Not yet: Cloud does not serve the YouTube sign-in operations |
 | Any other connection | Deleted as before. A credential that is not managed stays, as it may serve other connections. | Yes |
 
 A connection kind whose sign-in flow stores a credential states its own row in
@@ -89,8 +91,14 @@ One more rule is planned with the transfer: its `200` carries no `secret` for
 any credential, managed or not, so the right to transfer a credential never
 reads it.
 
-`getCredentialById` is unchanged: it returns the secret to a caller who may
-read the credential, managed or not.
+`getCredentialById` returns the secret to a caller who may read the credential,
+managed or not, with one planned exception: a credential of type
+`youtube-oauth` (the [YouTube connection](youtube-connection-contract.md))
+holds a refresh token no YouTube operation returns, so the call is to answer
+`404` for it. Cloud does not serve that `404` yet, nor the `youtube-oauth`
+refusals on save, update and delete, the list omission or the transfer refusal
+(layer5io/meshery-cloud#6856). `handleYouTubeCallback` must not be served
+before all of them are.
 
 A credential that is not managed is unchanged by all of this: it is saved,
 updated, listed with its secret and deleted as before, whether or not a
@@ -118,10 +126,12 @@ None of the consumers lives in this repository.
   any refusal from the provider other than a `404`, so a managed refusal
   through Meshery server reads as a `500` until it does.
 - **Cloud server** refuses a `gdrive-oauth` credential on save, update and
-  delete with a MeshKit `409`, and owes the same refusals for `linkedin-oauth`,
-  the list omission and the transfer rules above
-  (layer5io/meshery-cloud#6856). Its LinkedIn sign-in, not yet built, must
-  store the credential under type `linkedin-oauth`.
+  delete with a MeshKit `409`, and owes the same refusals for `linkedin-oauth`
+  and `youtube-oauth`, the `getCredentialById` `404` for `youtube-oauth`, the
+  list omission and the transfer rules above (layer5io/meshery-cloud#6856). It
+  must not serve `handleYouTubeCallback` before the `youtube-oauth` rules. Its
+  LinkedIn sign-in, not yet built, must store the credential under type
+  `linkedin-oauth`.
 - **Cloud server** ends the sign-in on `deleteConnection` as the table above
   says: it does so for Drive today and owes it for LinkedIn when it serves the
   LinkedIn sign-in operations (layer5io/meshery-cloud#6862).
