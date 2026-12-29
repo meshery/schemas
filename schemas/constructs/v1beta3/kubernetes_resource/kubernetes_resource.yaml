@@ -1,0 +1,168 @@
+$id: https://schemas.meshery.io/kubernetes_resource.yaml
+$schema: http://json-schema.org/draft-07/schema#
+description: >
+  Canonical schema for a discovered Kubernetes resource persisted by MeshSync
+  and Meshery Server (meshery/meshsync#584). Wire JSON uses camelCase
+  uniformly (`clusterId`, `patternResource`, `componentMetadata`); existing
+  database column names remain snake_case via explicit GORM column tags.
+additionalProperties: false
+type: object
+required:
+  - id
+  - apiVersion
+  - kind
+  - model
+properties:
+  id:
+    type: string
+    description: Discoverer-assigned resource identifier.
+    x-id-format: external
+    maxLength: 2048
+    x-order: 1
+    x-oapi-codegen-extra-tags:
+      gorm: primarykey
+  apiVersion:
+    type: string
+    x-go-name: APIVersion
+    description: Kubernetes API version of the resource (for example `v1` or `apps/v1`).
+    maxLength: 255
+    x-order: 2
+    x-oapi-codegen-extra-tags:
+      gorm: index
+  kind:
+    type: string
+    description: Kubernetes resource kind (for example `Pod` or `Deployment`).
+    maxLength: 255
+    x-order: 3
+    x-oapi-codegen-extra-tags:
+      gorm: index
+  model:
+    type: string
+    description: Meshery model name associated with the resource.
+    maxLength: 255
+    x-order: 4
+    x-oapi-codegen-extra-tags:
+      gorm: index
+  metadata:
+    $ref: ./api.yml#/components/schemas/KubernetesResourceObjectMeta
+    x-go-name: KubernetesResourceMeta
+    x-go-type: "*KubernetesResourceObjectMeta"
+    description: Object metadata extracted from the Kubernetes resource.
+    x-order: 5
+    x-oapi-codegen-extra-tags:
+      gorm: foreignkey:ID;references:id;constraint:OnUpdate:CASCADE,OnDelete:SET NULL;
+      json: metadata
+  spec:
+    $ref: ./api.yml#/components/schemas/KubernetesResourceSpec
+    x-go-type: "*KubernetesResourceSpec"
+    description: Serialized specification section of the Kubernetes resource.
+    x-order: 6
+    x-oapi-codegen-extra-tags:
+      gorm: foreignkey:ID;references:id;constraint:OnUpdate:CASCADE,OnDelete:SET NULL;
+      json: spec,omitempty
+  status:
+    $ref: ./api.yml#/components/schemas/KubernetesResourceStatus
+    x-go-type: "*KubernetesResourceStatus"
+    description: Serialized status section of the Kubernetes resource.
+    x-order: 7
+    x-oapi-codegen-extra-tags:
+      gorm: foreignkey:ID;references:id;constraint:OnUpdate:CASCADE,OnDelete:SET NULL;
+      json: status,omitempty
+  clusterId:
+    type: string
+    x-go-name: ClusterID
+    description: Identifier of the Kubernetes cluster where the resource was discovered.
+    x-id-format: external
+    maxLength: 255
+    x-order: 8
+    x-go-type-skip-optional-pointer: true
+    x-oapi-codegen-extra-tags:
+      gorm: column:cluster_id
+      json: clusterId
+  patternResource:
+    type: string
+    format: uuid
+    nullable: true
+    x-go-type: "*uuid.UUID"
+    x-go-type-import:
+      path: github.com/gofrs/uuid
+      name: uuid
+    description: Optional ID of the Meshery pattern resource linked to this object.
+    x-order: 9
+    x-oapi-codegen-extra-tags:
+      gorm: column:pattern_resource
+      json: patternResource
+  componentMetadata:
+    type: object
+    additionalProperties: true
+    x-go-type: core.Map
+    x-go-type-skip-optional-pointer: true
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    description: Free-form component metadata stored as JSON bytes in the database.
+    x-order: 10
+    x-oapi-codegen-extra-tags:
+      gorm: column:component_metadata;type:bytes;serializer:json
+      json: componentMetadata
+  immutable:
+    type: string
+    description: Serialized immutable flag for resources such as ConfigMap or Secret.
+    maxLength: 64
+    x-order: 11
+    x-go-type-skip-optional-pointer: true
+    x-oapi-codegen-extra-tags:
+      json: immutable,omitempty
+  data:
+    type: string
+    description: Serialized data map for resources such as ConfigMap or Secret.
+    maxLength: 1048576
+    x-order: 12
+    x-go-type-skip-optional-pointer: true
+    x-oapi-codegen-extra-tags:
+      json: data,omitempty
+  binaryData:
+    type: string
+    description: Serialized binaryData map for resources such as ConfigMap.
+    maxLength: 1048576
+    x-order: 13
+    x-go-type-skip-optional-pointer: true
+    x-oapi-codegen-extra-tags:
+      json: binaryData,omitempty
+  stringData:
+    type: string
+    description: Serialized stringData map for resources such as Secret.
+    maxLength: 1048576
+    x-order: 14
+    x-go-type-skip-optional-pointer: true
+    x-oapi-codegen-extra-tags:
+      json: stringData,omitempty
+  type:
+    type: string
+    description: Resource subtype field (for example Secret type).
+    maxLength: 255
+    x-order: 15
+    x-go-type-skip-optional-pointer: true
+    x-oapi-codegen-extra-tags:
+      json: type,omitempty
+  additionalFields:
+    type: string
+    description: Serialized additional top-level fields preserved from MeshSync discovery (meshsync#841).
+    maxLength: 1048576
+    x-order: 16
+    x-go-type-skip-optional-pointer: true
+    x-oapi-codegen-extra-tags:
+      json: additionalFields,omitempty
+  deletedAt:
+    type: string
+    format: date-time
+    nullable: true
+    x-go-type: gorm.DeletedAt
+    x-go-type-import:
+      path: gorm.io/gorm
+      name: gorm
+    description: GORM soft-delete marker, omitted from JSON wire payloads.
+    x-order: 17
+    x-oapi-codegen-extra-tags:
+      gorm: index
+      json: "-"
