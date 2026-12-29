@@ -592,7 +592,9 @@ paths:
         and applied when the asset is completed. While an unposted,
         unretracted content item names the asset, it does not expire:
         `retainUntil` is recorded and read back but moves nothing until the
-        asset is no longer named by one (see `expiresAt`). Refused with 400 when
+        asset is no longer named by one, then the asset expires at the later of
+        `retainUntil` and `defaultRetentionDays` after it stopped being named
+        (see `expiresAt`). Refused with 400 when
         `retainUntil` is not in the future or lies beyond
         `maxRetentionDays` from now, and with 409 when the asset is
         `rejected` or `expired`.

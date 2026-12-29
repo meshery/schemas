@@ -223,9 +223,9 @@ properties:
       Time the asset stops being usable, set by the server; null when it
       never expires. While `pending` it is the end of the upload window
       (`uploadWindowSeconds` of the quota after creation). Once `ready` and
-      no unposted, unretracted content item names it, it is `retainUntil`
-      when the client set one, otherwise the time it stopped being named (or
-      `completedAt` for one never named) plus the organization's
+      no unposted, unretracted content item names it, it is the later of
+      `retainUntil` (when the client set one) and the time it stopped being
+      named (or `completedAt` for one never named) plus the organization's
       `defaultRetentionDays`.
       While an unposted, unretracted content item names it, it is null: the
       asset does not expire before the post. Once that item is written back

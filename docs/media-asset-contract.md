@@ -269,11 +269,13 @@ construct.
 | --- | --- |
 | Named by an unposted, unretracted content item | `null`: it does not expire before the post, however long the draft takes (`retainUntil` is recorded but moves nothing) |
 | The item is written back as posted, setting `rightAfter` | The asset is deleted, unless another unposted, unretracted item still names it (then it keeps the state of that item) |
-| The item is written back as posted, setting `after30Days` | Posting time plus 30 days |
+| The item is written back as posted, setting `after30Days` | Posting time plus 30 days, unless another unposted, unretracted item still names it (then it keeps the state of that item) |
 | The item is written back as posted, setting `never` | `null` |
-| In `Blowhorn/drafts/`, or its item retracted, and no unposted item names it | `retainUntil`, or the time it stopped being named (or `completedAt`) plus `defaultRetentionDays` |
+| In `Blowhorn/drafts/`, or its item retracted, and no unposted item names it | The later of `retainUntil` (when set) and the time it stopped being named (or `completedAt`) plus `defaultRetentionDays`: a `retainUntil` that passed while an item named the asset never expires it at once on unfiling |
 | Dropped from an item's `mediaAssetIds` by a caller who holds Delete Content Item | Deleted at once: no versions, unless another unposted, unretracted item still names it |
 | Dropped by any other caller | Unfiled (`contentItemId` cleared, copy moved back to `Blowhorn/drafts/`), then `defaultRetentionDays` after it stopped being named |
+
+A soft-deleted content item still names its assets: they never expire and count against the organization's storage limit until the item is retracted or its `mediaAssetIds` drop them.
 
 An item is written back as posted when the posting client records
 `date_promoted` and `promotion_link` on it. A change to the setting applies to
@@ -381,7 +383,10 @@ Create Content Item key and so narrow nothing.
 
 A content item write (`insertContentItem`, `updateContentItem`, or any other
 writer) whose `mediaAssetIds` names an asset that is not a live `ready` asset
-of the session organization answers `400`. A `ready` asset's bytes never
+of the session organization answers `400`. The check covers only the ids a
+write adds, never ids the item already listed, so an item that still lists an
+asset that has since expired or been removed (a posted item after its 30 days,
+for example) stays editable by clients that send the whole item back. A `ready` asset's bytes never
 change, so an approver always reviews media whose bytes are final. See
 [content-item-contract.md](content-item-contract.md).
 

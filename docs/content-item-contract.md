@@ -227,8 +227,9 @@ posts, in posting order. An item refers to an asset by id, never by URL.
 
 - Each id must name a media asset of the session organization, else `400`.
   A missing, another organization's and a deleted asset get the same `400`.
-- Each id must also name a live `ready` asset, on insert and update and for
-  any other writer: a `pending`, `rejected` or `expired` asset answers `400`
+- Each id a write adds must also name a live `ready` asset, on insert and update and for
+  any other writer (ids the item already listed are not rechecked, so a posted
+  item whose asset has since expired stays editable): a `pending`, `rejected` or `expired` asset answers `400`
   too. This keeps approval honest: a `ready` asset's bytes never change, so an
   approver always reviews media whose bytes are final, and an AI app cannot
   get text approved over a file it uploads afterwards. Deleting an asset does
