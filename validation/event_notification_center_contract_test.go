@@ -9,9 +9,9 @@ import (
 
 // TestEventShowInNotificationCenterContract pins showInNotificationCenter on
 // EventPayload, Event, and EventResult (meshery/meshery#11982): optional
-// boolean everywhere, snake_case DB mapping on Event/EventResult, no OpenAPI
-// default on responses so legacy rows stay valid, and schema validation for
-// omitted, boolean, and malformed values.
+// boolean everywhere, no OpenAPI default so omitted payloads and legacy rows
+// stay valid, explicit omitempty JSON tags on all three, and snake_case DB
+// mapping on Event/EventResult.
 func TestEventShowInNotificationCenterContract(t *testing.T) {
 	shapes := eventShapes(t)
 	payloadProps := eventMetadataProperties(t, "EventPayload", shapes["EventPayload"])

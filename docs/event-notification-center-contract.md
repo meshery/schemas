@@ -8,12 +8,13 @@ appear in the Notification Center (tracking [meshery/meshery#11982](https://gith
 
 | Property | JSON tag | DB column | Go type | Required |
 | --- | --- | --- | --- | --- |
-| `showInNotificationCenter` | `showInNotificationCenter,omitempty` | `show_in_notification_center` | `*bool` | No |
+| `showInNotificationCenter` | `showInNotificationCenter,omitempty` | `show_in_notification_center` (`Event`, `EventResult`) | `*bool` | No |
 
 - **Omitted means `true`.** Existing producers and stored rows written without
   `showInNotificationCenter` remain eligible for Notification Center display. No
-  OpenAPI `default` is declared on response schemas so rows missing the field
-  stay valid and TypeScript response types keep the property optional.
+  OpenAPI `default` is declared on `EventPayload`, `Event`, or `EventResult`
+  so omitted payloads and rows missing the field stay valid and TypeScript types
+  keep the property optional.
 - **Orthogonal to `visibility`.** `Event.visibility` (`private` or `public`)
   controls unauthenticated public feed eligibility (`GET /api/events/feed`; see
   [event-feed-contract.md](event-feed-contract.md)), whereas
