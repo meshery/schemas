@@ -33,9 +33,11 @@ session; `createClaim` never takes one for a `runner` connection.
 
 The contract carries **no list of platforms** a hosted runner may take. The
 Blowhorn routes registry is the one source of which actions and platforms may
-run hosted, and the runner and the client enforce it. The server holds no copy
-of it: the client never sets `account` on an action the registry does not allow,
-and the runner drops a taken run its registry refuses without releasing it: the
+run hosted. The account server reads it only to resolve a default placement at
+creation and holds no list in the schema; the runner and the client enforce it.
+An explicit `account` is kept as set, the client never sets it on an action the
+registry does not allow, and the runner, as the guard for a registry that
+differs, drops a taken run its registry refuses without releasing it: the
 lease expires, a take skips the schedule until then, and a computer covers it
 once the lease has ended.
 
@@ -56,7 +58,10 @@ with `409`, so generic registration never makes or removes one.
 
 The server also makes the connection, with no operation and no body, when the
 member connects a credential for an API method, and, for a credential already
-connected, when account runs start for the organization. That path applies the
+connected, when account runs start for the organization (each time hosted runs
+become available to it: the switch turned back on, or the plan starting to
+grant a hosted feature). It never makes one for a member who deleted theirs;
+only `createRunnerConnection` brings it back. That path applies the
 same plan and switch checks and is idempotent: a member who already has one
 keeps it, and a member whose plan or organization switch refuses it gets none
 while the credential connect still succeeds.

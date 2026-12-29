@@ -250,8 +250,10 @@ paths:
       operationId: createScheduleClaim
       description: |
         Creates a schedule and takes its claim for the caller's connection in
-        one transaction, and answers with both. A computer's claim on a
-        `account` schedule is refused with `409` and nothing is stored, as in
+        one transaction, and answers with both. A schedule created here with
+        no `placement` is stored as `computer`, since a computer is claiming
+        it at creation; an explicit `account` here is a computer's claim on an
+        `account` schedule, refused with `409` and nothing is stored, as in
         `createClaim`, until `fallbackWaitMinutes` have passed since it was due,
         or unless no hosted runner could take it (the
         organization's `hostedRuns` switch is off, the owner has no live

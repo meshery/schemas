@@ -6,14 +6,18 @@ info:
     client computer) that takes due schedules and runs them. It is
     additive and generic: it names no platform and no product. Which actions
     and platforms may run hosted is decided by the Blowhorn routes registry,
-    which the runner and the client enforce; nothing here lists them.
+    which the account server reads to resolve a default placement and the
+    runner and the client enforce; nothing here lists them.
 
     A member's runner connection, one per member and organization, is made
     by `createRunnerConnection` (the member's consent), or by the server
     itself when the member connects a credential for an API method, or, for a
     credential already connected, when account runs start for the
-    organization. The member withdraws by deleting it
-    (`deleteRunnerConnection`). Create and delete are idempotent. Generic
+    organization, and never for a member who deleted theirs (only
+    `createRunnerConnection` brings it back). Account runs start for an
+    organization each time hosted runs become available to it: the switch
+    turned back on, or the plan starting to grant a hosted feature. The member
+    withdraws by deleting it (`deleteRunnerConnection`). Create and delete are idempotent. Generic
     connection registration never creates or deletes this kind. The hosted runner itself calls one internal operation,
     `takeRunnerRuns`, to take due schedules and receive a short-lived run
     token for each; the token's claims are `RunnerRunTokenClaims`. Taking is
@@ -64,7 +68,10 @@ paths:
         refuses the kind with `409`. The server also makes the connection
         itself, with no operation and no body, when the member connects a
         credential for an API method, or, for a credential already connected,
-        when account runs start for the organization. That path applies the
+        when account runs start for the organization (each time hosted runs become
+        available to it: the switch turned back on, or the plan starting to
+        grant a hosted feature). It never makes one for a member who deleted
+        theirs; only this operation brings it back. That path applies the
         same plan and switch checks as this operation and is idempotent the
         same way: a member who already has one keeps it, and one whose plan or
         organization switch refuses it gets none and is not told, since the
@@ -166,9 +173,11 @@ paths:
         `hostedRuns` switch is off, the owner has no live runner connection,
         the plan does not grant the feature for the action, or a daily or
         at-once cap is spent. The
-        server holds no copy of the Blowhorn routes registry: the client
-        never sets `account` on an action the registry does not allow, and the
-        runner drops a taken run its registry refuses without releasing it:
+        account server reads the Blowhorn routes registry only to resolve a
+        default placement at creation, and holds no list of platforms in the
+        schema; an explicit `account` is kept as set, the client never sets it
+        on an action the registry does not allow, and the runner, as the guard
+        for a registry that differs, drops a taken run its registry refuses without releasing it:
         the lease expires, a take skips the schedule until then, and a client
         computer covers it once the lease has ended. The claim is taken inside this operation with no
         member session, for the owner's runner connection; `createClaim`

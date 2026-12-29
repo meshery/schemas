@@ -91,6 +91,26 @@ func TestSchedulePlacementDefaultsAndValues(t *testing.T) {
 	}
 }
 
+// A start-now call has a computer claiming at creation, so a body with no
+// placement must not become an account schedule its own claim 409s on.
+func TestCreateScheduleClaimStoresNoPlacementAsComputer(t *testing.T) {
+	doc := loadRunnerContractSpec(t, scheduleSpec)
+	d := strings.Join(strings.Fields(doc.Paths.Find("/api/schedules/claims").Post.Description), " ")
+	if !strings.Contains(d, "with no `placement` is stored as `computer`") {
+		t.Errorf("createScheduleClaim must say a schedule with no placement is stored as computer: %q", d)
+	}
+}
+
+// A member who withdrew by deleting the runner connection stays withdrawn
+// until they consent again with createRunnerConnection.
+func TestServerNeverRemakesADeletedRunnerConnection(t *testing.T) {
+	doc := loadRunnerContractSpec(t, runnerSpec)
+	d := strings.Join(strings.Fields(doc.Paths.Find("/api/runner-connections").Post.Description), " ")
+	if !strings.Contains(d, "never makes one for a member who deleted theirs") {
+		t.Errorf("createRunnerConnection must say the server never remakes a deleted connection: %q", d)
+	}
+}
+
 func loadRunnerContractYAML(t *testing.T, rel string) map[string]any {
 	t.Helper()
 	m, err := loadAPISpecRaw(filepath.Join(repoRootDir(t), rel))

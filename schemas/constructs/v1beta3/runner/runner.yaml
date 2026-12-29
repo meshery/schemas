@@ -8,7 +8,8 @@ description: |
   organization. A client creates it only with `createRunnerConnection` and
   deletes it only with `deleteRunnerConnection`; the server also creates it
   when the member connects a credential for an API method, or when account
-  runs start for the organization and the credential is already connected.
+  runs start for the organization (hosted runs become available to it again) and
+  the credential is already connected, never for a member who deleted theirs.
   Generic connection registration, update and delete refuse the kind `runner`
   (see docs/hosted-runner-contract.md). Having it lets the member's `account`
   schedules run in the account; deleting it withdraws that, and their
