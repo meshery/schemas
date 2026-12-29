@@ -162,8 +162,9 @@ paths:
         Replaces the client-settable fields of the schedule and recomputes
         `nextSendAt`. `enabled` false pauses it. An address in `unsubscribed`
         stays there for the life of the schedule, even when a changed `recipients`
-        list drops it, so adding it back does not mail it again. The same limits and refusals as `createReportSchedule`
-        apply. An id that names no schedule of the session organization is 404.
+        list drops it, so adding it back does not mail it again. An address is matched
+        against `unsubscribed` ignoring case. The same limits and refusals as
+        `createReportSchedule` apply. An id that names no schedule of the session organization is 404.
         Authorization as `createReportSchedule`.
       parameters:
         - $ref: "#/components/parameters/reportScheduleId"

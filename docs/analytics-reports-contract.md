@@ -67,7 +67,7 @@ revision it froze, which is how a report sent in January reads the same in June.
 - A snapshot is not windowed by the plan's history days, and no operation writes
   one, so it has no payload schema.
 - Rows are unique on (`organizationId`, `scope.kind`, `scope.profileId`, `grain`, `periodStart`); a `workspace` scope has no `profileId`. The profile name inside `scope` can change and is never part of the key.
-- `listAnalyticsSnapshots` answers `AnalyticsSnapshotSummary` rows (no report document), so a page stays small; `getAnalyticsSnapshot` returns the whole snapshot.
+- `listAnalyticsSnapshots` answers `AnalyticsSnapshotSummary` rows (no report document), so a page stays small, newest `periodStart` first, then `quarter` before `month`, then by `id`; `getAnalyticsSnapshot` returns the whole snapshot.
 - Stored columns: `scope` and `report` (snapshot) and `scope` and `lastSend` (schedule) are JSON columns whose object types carry generated `Scan` and `Value`; `recipients` and `unsubscribed` are text arrays (`pq.StringArray`); the snapshot's `revisions` is derived from `report` and is not a column.
 
 ## Report schedules
@@ -83,7 +83,8 @@ the failure reason. Each report mail carries an unsubscribe link; an address tha
 followed it (`unsubscribeReportSchedule`, an unauthenticated operation that takes the link's secret in the `X-Report-Unsubscribe-Token` header; the mail's link opens a page of the app that calls it) is listed in `unsubscribed`, stays in `recipients` (so it still
 counts toward the limit) and receives nothing. It stays in `unsubscribed` for the
 life of the schedule, even when an update drops it from `recipients`, so adding it
-back does not mail it again; a new schedule starts with an empty list. A schedule is created with
+back does not mail it again. An address is matched against `unsubscribed` ignoring
+case, like the limit on `recipients`. A new schedule starts with an empty list. A schedule is created with
 `ReportSchedulePayload`, which carries none of the server-owned fields; its scope
 is `ReportScheduleScopePayload` (`kind` and `profileId` only), so the server derives
 `profileName`. An

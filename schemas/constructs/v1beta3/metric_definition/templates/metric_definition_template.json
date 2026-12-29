@@ -5,6 +5,7 @@
   "key": "",
   "kind": "flow",
   "unit": "count",
+  "lookbackDays": 0,
   "platformName": "",
   "description": ""
 }

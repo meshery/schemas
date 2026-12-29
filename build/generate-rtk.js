@@ -404,6 +404,10 @@ async function generateRtkClient(rtk) {
         }
       }
       guardOptionalQueryParams(outputPath);
+      const calls = groupInjectedEndpoints(outputPath);
+      if (calls > 1) {
+        logger.success(`Post-processed: grouped ${rtk.name} endpoints into ${calls} typed groups`);
+      }
     }
     if (rtk.outputFile && rtk.outputExportName) {
       addInjectedRtkApiExport(paths.fromRoot(rtk.outputFile), rtk.outputExportName);
@@ -413,6 +417,93 @@ async function generateRtkClient(rtk) {
       `Failed to generate ${rtk.name} API client: ${err.message}`,
     );
   }
+}
+
+/**
+ * Number of endpoints per group in a generated client.
+ *
+ * One `injectEndpoints` call holding every endpoint makes the declaration
+ * emitter serialize a single inferred type past the compiler's length limit
+ * (TS7056, reached at roughly 400 endpoints), which fails `npm run build`
+ * before `dist/cloudApi.d.ts` is written. Chaining several calls does not
+ * help: the last call's type still holds every endpoint. The generated client
+ * therefore declares each group as its own function and gives the exported
+ * client an explicit type built from the groups' named return types.
+ */
+const ENDPOINTS_PER_GROUP = 100;
+
+/**
+ * Rewrite the single `injectedRtkApi` declaration of a generated RTK file so
+ * its endpoints live in groups of at most `ENDPOINTS_PER_GROUP` and its type
+ * is explicit.
+ *
+ * @param {string} filePath - Absolute path to the generated TS file
+ * @returns {number} number of endpoint groups the file now holds
+ */
+function groupInjectedEndpoints(filePath) {
+  if (!paths.fileExists(filePath)) return 0;
+  const content = fs.readFileSync(filePath, "utf8");
+  // The codegen's prettier pass keeps the checked-out file's line endings.
+  const eol = content.includes("\r\n") ? "\r\n" : "\n";
+  const lines = (...l) => l.join(eol);
+  const head = lines(
+    "const injectedRtkApi = api",
+    "  .enhanceEndpoints({",
+    "    addTagTypes,",
+    "  })",
+    "  .injectEndpoints({",
+    "    endpoints: (build) => ({",
+    ""
+  );
+  const tail = lines("    }),", "    overrideExisting: false,", "  });");
+  const start = content.indexOf(head);
+  const end = content.indexOf(tail, start);
+  if (start === -1 || end === -1) {
+    throw new Error(`${filePath}: injectedRtkApi not in the expected generated shape`);
+  }
+  const body = content.slice(start + head.length, end);
+  // Endpoint entries start at the 6-space indent the codegen emits.
+  const entries = body
+    .split(/^(?=      [A-Za-z0-9_$]+: build\.(?:query|mutation)<)/m)
+    .filter((e) => e.trim() !== "");
+  if (entries.length <= ENDPOINTS_PER_GROUP) return 1;
+
+  const groups = [];
+  for (let i = 0; i < entries.length; i += ENDPOINTS_PER_GROUP) {
+    groups.push(entries.slice(i, i + ENDPOINTS_PER_GROUP).join(""));
+  }
+  const names = groups.map((_, i) => `endpointGroup${i + 1}`);
+  const declarations = groups.map((g, i) =>
+    lines(`const ${names[i]} = (build: EndpointBuilderOf) => ({`, g.replace(/\r?\n$/, "") + "", "});", "")
+  );
+  const returnTypes = names.map((n) => `ReturnType<typeof ${n}>`).join(" & ");
+  const rebuilt =
+    lines(
+      "const enhancedApi = api.enhanceEndpoints({",
+      "  addTagTypes,",
+      "});",
+      "type EnhancedApi = typeof enhancedApi;",
+      'type EndpointBuilderOf = Parameters<Parameters<EnhancedApi["injectEndpoints"]>[0]["endpoints"]>[0];',
+      ""
+    ) +
+    declarations.join("") +
+    lines(
+      "type InjectedApi =",
+      "  EnhancedApi extends Api<infer BaseQuery, infer Definitions, infer ReducerPath, infer TagTypes, infer Modules>",
+      `    ? Api<BaseQuery, Definitions & ${returnTypes}, ReducerPath, TagTypes, Modules>`,
+      "    : never;",
+      "const injectedRtkApi: InjectedApi = enhancedApi.injectEndpoints({",
+      "  endpoints: (build) => ({",
+      ...names.map((n) => `    ...${n}(build),`),
+      "  }),",
+      "  overrideExisting: false,",
+      "});"
+    );
+  let patched = content.slice(0, start) + rebuilt + content.slice(end + tail.length);
+  const importAt = patched.indexOf('import { ');
+  patched = patched.slice(0, importAt) + lines('import type { Api } from "@reduxjs/toolkit/query/react";', "") + patched.slice(importAt);
+  fs.writeFileSync(filePath, patched, "utf8");
+  return groups.length;
 }
 
 /**

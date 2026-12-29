@@ -34,7 +34,8 @@ paths:
       operationId: listAnalyticsSnapshots
       description: |
         Returns the organization's snapshots, newest period first by
-        `periodStart`, then by `grain` with `quarter` before `month`. Narrow them
+        `periodStart`, then by `grain` with `quarter` before `month`, then by `id`
+        so the order is total and a cursor never skips or repeats a row. Narrow them
         with `grain`, `scope`, `profileId`, `since` and `until` (on
         `periodStart`). Each row is an `AnalyticsSnapshotSummary` without the
         report document, so a page stays small; `getAnalyticsSnapshot` returns the
