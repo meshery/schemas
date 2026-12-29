@@ -357,7 +357,7 @@ export interface components {
         /** @description EventResult entity schema. */
         EventResult: {
             /**
-             * @description Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
+             * @description Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
              * @default private
              * @enum {string}
              */
@@ -584,7 +584,7 @@ export interface components {
             /** @description The events returned on the current page. */
             data?: {
                 /**
-                 * @description Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
+                 * @description Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
                  * @default private
                  * @enum {string}
                  */
@@ -700,7 +700,7 @@ export interface components {
             /** @description Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
             nextCursor?: string | null;
         };
-        /** @description JSON shape of the `filter` query parameter on getEvents, sent as a JSON-encoded string. Every field is optional; an omitted field does not filter on it. Unknown fields are ignored. `createdAfter` and `createdBefore` bound `createdAt` so a client can page one time window instead of the whole history; the server applies the bounds once meshkit and Cloud add the fields (meshery/schemas#1397), and until then they are accepted and ignored. The other fields mirror meshkit `models/events.EventsFilter` as it exists today. */
+        /** @description JSON shape of the `filter` query parameter on getEvents, sent as a JSON-encoded string. Every field is optional; an omitted field does not filter on it. Unknown fields are ignored. `createdAfter` and `createdBefore` bound `createdAt` so a client can page one time window instead of the whole history; the server applies the bounds once meshkit and Cloud add the fields, and until then they are accepted and ignored. The other fields mirror meshkit `models/events.EventsFilter` as it exists today. */
         EventsFilter: {
             /** @description Actions to include; an event matches when its action is one of these. */
             action?: string[];
@@ -730,12 +730,12 @@ export interface components {
             systemId?: string[];
             /**
              * Format: date-time
-             * @description Lower bound on `createdAt` (inclusive): only events recorded at or after this RFC 3339 timestamp are returned. Omit for no lower bound. Planned: the server applies this bound once meshkit and Cloud add the field (meshery/schemas#1397); until then it is accepted and ignored.
+             * @description Lower bound on `createdAt` (inclusive): only events recorded at or after this RFC 3339 timestamp are returned. Omit for no lower bound. Planned: the server applies this bound once meshkit and Cloud add the field; until then it is accepted and ignored.
              */
             createdAfter?: string;
             /**
              * Format: date-time
-             * @description Upper bound on `createdAt` (inclusive): only events recorded at or before this RFC 3339 timestamp are returned. Omit for no upper bound. Planned: the server applies this bound once meshkit and Cloud add the field (meshery/schemas#1397); until then it is accepted and ignored.
+             * @description Upper bound on `createdAt` (inclusive): only events recorded at or before this RFC 3339 timestamp are returned. Omit for no upper bound. Planned: the server applies this bound once meshkit and Cloud add the field; until then it is accepted and ignored.
              */
             createdBefore?: string;
         } & {
@@ -747,7 +747,7 @@ export interface components {
          */
         EventSpecVersion: "1.0";
         /**
-         * @description Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.
+         * @description Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.
          * @default private
          * @enum {string}
          */
@@ -1461,7 +1461,7 @@ export interface components {
         workspaceId: string;
         /** @description Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
         cursor: string;
-        /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+        /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
         limit: number;
         /** @description Get responses by page */
         page: number;
@@ -1488,7 +1488,7 @@ export interface components {
         cumulative: boolean;
         /** @description Get filtered reponses */
         filter: string;
-        /** @description JSON-encoded filter string for getEvents; see EventsFilter for the shape. `createdAfter` and `createdBefore` bound `createdAt`, so a client can page one time window instead of the whole history, once the server applies them (meshery/schemas#1397). Until then the bounds are accepted and ignored. Unknown fields are ignored. */
+        /** @description JSON-encoded filter string for getEvents; see EventsFilter for the shape. `createdAfter` and `createdBefore` bound `createdAt`, so a client can page one time window instead of the whole history, once the server applies them. Until then the bounds are accepted and ignored. Unknown fields are ignored. */
         getEventsFilter: string;
         /** @description Which events are returned. `user` (default): only the caller's own events (unchanged behavior). `organization`: every member's events in the caller's session organization. Requires organization administration permission in the session organization; callers without it get 403. */
         eventsScope: "user" | "organization";
@@ -2237,7 +2237,7 @@ export interface operations {
                         /** @description The events returned on the current page. */
                         data?: {
                             /**
-                             * @description Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
+                             * @description Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
                              * @default private
                              * @enum {string}
                              */
@@ -3159,13 +3159,13 @@ export interface operations {
                 pagesize?: number;
                 /** @description Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
                 cursor?: string;
-                /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+                /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
                 limit?: number;
                 /** @description Get responses that match search param value */
                 search?: string;
                 /** @description Get ordered responses */
                 order?: string;
-                /** @description JSON-encoded filter string for getEvents; see EventsFilter for the shape. `createdAfter` and `createdBefore` bound `createdAt`, so a client can page one time window instead of the whole history, once the server applies them (meshery/schemas#1397). Until then the bounds are accepted and ignored. Unknown fields are ignored. */
+                /** @description JSON-encoded filter string for getEvents; see EventsFilter for the shape. `createdAfter` and `createdBefore` bound `createdAt`, so a client can page one time window instead of the whole history, once the server applies them. Until then the bounds are accepted and ignored. Unknown fields are ignored. */
                 filter?: string;
                 /** @description Which events are returned. `user` (default): only the caller's own events (unchanged behavior). `organization`: every member's events in the caller's session organization. Requires organization administration permission in the session organization; callers without it get 403. */
                 scope?: "user" | "organization";
@@ -3195,7 +3195,7 @@ export interface operations {
                         /** @description The events returned on the current page. */
                         data?: {
                             /**
-                             * @description Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
+                             * @description Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
                              * @default private
                              * @enum {string}
                              */

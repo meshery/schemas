@@ -231,7 +231,7 @@ func TestGetEventsFilter(t *testing.T) {
 		t.Errorf("getEventsFilter schema type = %v, want string: the filter travels as a JSON-encoded string", got)
 	}
 	desc, _ := mustValue(param, "description").(string)
-	for _, phrase := range []string{"EventsFilter", "createdAfter", "createdBefore", "meshery/schemas#1397"} {
+	for _, phrase := range []string{"EventsFilter", "createdAfter", "createdBefore"} {
 		if !strings.Contains(desc, phrase) {
 			t.Errorf("getEventsFilter description = %q, want it to mention %q", desc, phrase)
 		}
@@ -257,10 +257,8 @@ func TestGetEventsFilter(t *testing.T) {
 			t.Errorf("EventsFilter.%s format = %v, want date-time", bound, got)
 		}
 		boundDesc, _ := mustValue(prop, "description").(string)
-		for _, phrase := range []string{"createdAt", "meshery/schemas#1397"} {
-			if !strings.Contains(boundDesc, phrase) {
-				t.Errorf("EventsFilter.%s description = %q, want it to mention %q", bound, boundDesc, phrase)
-			}
+		if !strings.Contains(boundDesc, "createdAt") {
+			t.Errorf("EventsFilter.%s description = %q, want it to mention %q", bound, boundDesc, "createdAt")
 		}
 	}
 }
