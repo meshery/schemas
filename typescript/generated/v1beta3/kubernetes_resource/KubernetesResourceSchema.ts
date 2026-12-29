@@ -308,11 +308,11 @@ const KubernetesResourceSchema: Record<string, unknown> = {
               },
               "ownerReferences": {
                 "type": "string",
-                "description": "Serialized owner references for the resource.",
+                "nullable": true,
+                "description": "Serialized owner references for the resource. Null means ownership is\nnot known yet, and an empty string means the resource has no owner.\n",
                 "maxLength": 65535,
-                "x-go-type-skip-optional-pointer": true,
                 "x-oapi-codegen-extra-tags": {
-                  "gorm": "-"
+                  "gorm": "column:owner_references"
                 }
               },
               "finalizers": {
@@ -826,11 +826,11 @@ const KubernetesResourceSchema: Record<string, unknown> = {
           },
           "ownerReferences": {
             "type": "string",
-            "description": "Serialized owner references for the resource.",
+            "nullable": true,
+            "description": "Serialized owner references for the resource. Null means ownership is\nnot known yet, and an empty string means the resource has no owner.\n",
             "maxLength": 65535,
-            "x-go-type-skip-optional-pointer": true,
             "x-oapi-codegen-extra-tags": {
-              "gorm": "-"
+              "gorm": "column:owner_references"
             }
           },
           "finalizers": {

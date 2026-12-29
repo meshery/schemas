@@ -126,8 +126,9 @@ type KubernetesResourceObjectMeta struct {
 	// Namespace Kubernetes namespace containing the resource.
 	Namespace string `json:"namespace,omitempty" yaml:"namespace,omitempty"`
 
-	// OwnerReferences Serialized owner references for the resource.
-	OwnerReferences string `gorm:"-" json:"ownerReferences,omitempty" yaml:"ownerReferences,omitempty"`
+	// OwnerReferences Serialized owner references for the resource. Null means ownership is
+	// not known yet, and an empty string means the resource has no owner.
+	OwnerReferences *string `gorm:"column:owner_references" json:"ownerReferences" yaml:"ownerReferences"`
 
 	// ResourceVersion Opaque Kubernetes resource version string.
 	ResourceVersion string `json:"resourceVersion,omitempty" yaml:"resourceVersion,omitempty"`

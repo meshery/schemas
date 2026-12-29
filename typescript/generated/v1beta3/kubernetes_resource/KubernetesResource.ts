@@ -73,8 +73,11 @@ export interface components {
                     /** @description Label or annotation value. */
                     value?: string;
                 }[];
-                /** @description Serialized owner references for the resource. */
-                ownerReferences?: string;
+                /**
+                 * @description Serialized owner references for the resource. Null means ownership is
+                 *     not known yet, and an empty string means the resource has no owner.
+                 */
+                ownerReferences?: string | null;
                 /** @description Serialized list of finalizers on the resource. */
                 finalizers?: string;
                 /** @description Legacy Kubernetes cluster name field. */
@@ -199,8 +202,11 @@ export interface components {
                 /** @description Label or annotation value. */
                 value?: string;
             }[];
-            /** @description Serialized owner references for the resource. */
-            ownerReferences?: string;
+            /**
+             * @description Serialized owner references for the resource. Null means ownership is
+             *     not known yet, and an empty string means the resource has no owner.
+             */
+            ownerReferences?: string | null;
             /** @description Serialized list of finalizers on the resource. */
             finalizers?: string;
             /** @description Legacy Kubernetes cluster name field. */
