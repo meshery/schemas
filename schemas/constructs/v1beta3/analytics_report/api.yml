@@ -342,6 +342,8 @@ components:
         value:
           type: number
           format: double
+          minimum: 0
+          maximum: 1000000000000000
           description: The post's latest value of `key`.
 
     AnalyticsReportCoverage:

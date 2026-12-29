@@ -41,16 +41,19 @@ properties:
     x-order: 2
   cadence:
     $ref: ./api.yml#/components/schemas/ReportScheduleCadence
+    description: How often the schedule sends, monthly or quarterly.
     x-oapi-codegen-extra-tags:
       db: cadence
     x-order: 3
   sendDay:
     $ref: ./api.yml#/components/schemas/ReportScheduleSendDay
+    description: The day of the month the mail goes out, 1 to 28.
     x-oapi-codegen-extra-tags:
       db: send_day
     x-order: 4
   format:
     $ref: ./api.yml#/components/schemas/ReportScheduleFormat
+    description: "What the mail attaches: the PDF report, the CSV report or both."
     x-oapi-codegen-extra-tags:
       db: format
     x-order: 5
@@ -68,6 +71,7 @@ properties:
     x-order: 6
   recipients:
     $ref: ./api.yml#/components/schemas/ReportScheduleRecipients
+    description: The addresses the report is mailed to, at most 10.
     x-go-type: pq.StringArray
     x-go-type-import:
       path: github.com/lib/pq
@@ -117,6 +121,7 @@ properties:
     x-order: 10
   lastSend:
     $ref: ./api.yml#/components/schemas/ReportScheduleSend
+    description: The latest send and whether it succeeded; absent before the first send.
     x-oapi-codegen-extra-tags:
       db: last_send
     x-order: 11

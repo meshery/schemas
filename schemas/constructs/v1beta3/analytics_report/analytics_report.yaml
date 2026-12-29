@@ -51,6 +51,7 @@ properties:
     x-order: 3
   scope:
     $ref: ./api.yml#/components/schemas/AnalyticsReportScope
+    description: "What the report covers: one profile, or the whole workspace."
     x-order: 4
   generatedAt:
     $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
@@ -69,6 +70,7 @@ properties:
     x-order: 6
   coverage:
     $ref: ./api.yml#/components/schemas/AnalyticsReportCoverage
+    description: How much of the requested range the stored periods cover.
     x-order: 7
   totals:
     type: array
