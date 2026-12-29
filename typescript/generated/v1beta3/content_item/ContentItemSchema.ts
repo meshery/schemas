@@ -9049,14 +9049,16 @@ const ContentItemSchema: Record<string, unknown> = {
         "properties": {
           "kind": {
             "type": "string",
-            "description": "Whether this file is an image or a video.",
+            "description": "Whether this file is an image or a video. `unknown` when media is\npresent but its type was not determined offline (for example an\nuploaded asset id or a Google Drive link with no type hint).\n",
             "enum": [
               "image",
-              "video"
+              "video",
+              "unknown"
             ],
             "x-enum-varnames": [
               "ContentItemPreviewMediaItemKindImage",
-              "ContentItemPreviewMediaItemKindVideo"
+              "ContentItemPreviewMediaItemKindVideo",
+              "ContentItemPreviewMediaItemKindUnknown"
             ],
             "x-order": 1
           },
@@ -9095,16 +9097,18 @@ const ContentItemSchema: Record<string, unknown> = {
         "properties": {
           "kind": {
             "type": "string",
-            "description": "Which media the destination attaches. `none` when it attaches none.",
+            "description": "Which media the destination attaches. `none` when it attaches none.\n`unknown` when media is present but its type was not determined\noffline (for example an uploaded asset id or a Google Drive link\nwith no type hint).\n",
             "enum": [
               "none",
               "image",
-              "video"
+              "video",
+              "unknown"
             ],
             "x-enum-varnames": [
               "ContentItemPreviewMediaKindNone",
               "ContentItemPreviewMediaKindImage",
-              "ContentItemPreviewMediaKindVideo"
+              "ContentItemPreviewMediaKindVideo",
+              "ContentItemPreviewMediaKindUnknown"
             ],
             "x-order": 1
           },
@@ -9129,14 +9133,16 @@ const ContentItemSchema: Record<string, unknown> = {
               "properties": {
                 "kind": {
                   "type": "string",
-                  "description": "Whether this file is an image or a video.",
+                  "description": "Whether this file is an image or a video. `unknown` when media is\npresent but its type was not determined offline (for example an\nuploaded asset id or a Google Drive link with no type hint).\n",
                   "enum": [
                     "image",
-                    "video"
+                    "video",
+                    "unknown"
                   ],
                   "x-enum-varnames": [
                     "ContentItemPreviewMediaItemKindImage",
-                    "ContentItemPreviewMediaItemKindVideo"
+                    "ContentItemPreviewMediaItemKindVideo",
+                    "ContentItemPreviewMediaItemKindUnknown"
                   ],
                   "x-order": 1
                 },
@@ -10245,16 +10251,18 @@ const ContentItemSchema: Record<string, unknown> = {
             "properties": {
               "kind": {
                 "type": "string",
-                "description": "Which media the destination attaches. `none` when it attaches none.",
+                "description": "Which media the destination attaches. `none` when it attaches none.\n`unknown` when media is present but its type was not determined\noffline (for example an uploaded asset id or a Google Drive link\nwith no type hint).\n",
                 "enum": [
                   "none",
                   "image",
-                  "video"
+                  "video",
+                  "unknown"
                 ],
                 "x-enum-varnames": [
                   "ContentItemPreviewMediaKindNone",
                   "ContentItemPreviewMediaKindImage",
-                  "ContentItemPreviewMediaKindVideo"
+                  "ContentItemPreviewMediaKindVideo",
+                  "ContentItemPreviewMediaKindUnknown"
                 ],
                 "x-order": 1
               },
@@ -10279,14 +10287,16 @@ const ContentItemSchema: Record<string, unknown> = {
                   "properties": {
                     "kind": {
                       "type": "string",
-                      "description": "Whether this file is an image or a video.",
+                      "description": "Whether this file is an image or a video. `unknown` when media is\npresent but its type was not determined offline (for example an\nuploaded asset id or a Google Drive link with no type hint).\n",
                       "enum": [
                         "image",
-                        "video"
+                        "video",
+                        "unknown"
                       ],
                       "x-enum-varnames": [
                         "ContentItemPreviewMediaItemKindImage",
-                        "ContentItemPreviewMediaItemKindVideo"
+                        "ContentItemPreviewMediaItemKindVideo",
+                        "ContentItemPreviewMediaItemKindUnknown"
                       ],
                       "x-order": 1
                     },
@@ -10699,16 +10709,18 @@ const ContentItemSchema: Record<string, unknown> = {
                   "properties": {
                     "kind": {
                       "type": "string",
-                      "description": "Which media the destination attaches. `none` when it attaches none.",
+                      "description": "Which media the destination attaches. `none` when it attaches none.\n`unknown` when media is present but its type was not determined\noffline (for example an uploaded asset id or a Google Drive link\nwith no type hint).\n",
                       "enum": [
                         "none",
                         "image",
-                        "video"
+                        "video",
+                        "unknown"
                       ],
                       "x-enum-varnames": [
                         "ContentItemPreviewMediaKindNone",
                         "ContentItemPreviewMediaKindImage",
-                        "ContentItemPreviewMediaKindVideo"
+                        "ContentItemPreviewMediaKindVideo",
+                        "ContentItemPreviewMediaKindUnknown"
                       ],
                       "x-order": 1
                     },
@@ -10733,14 +10745,16 @@ const ContentItemSchema: Record<string, unknown> = {
                         "properties": {
                           "kind": {
                             "type": "string",
-                            "description": "Whether this file is an image or a video.",
+                            "description": "Whether this file is an image or a video. `unknown` when media is\npresent but its type was not determined offline (for example an\nuploaded asset id or a Google Drive link with no type hint).\n",
                             "enum": [
                               "image",
-                              "video"
+                              "video",
+                              "unknown"
                             ],
                             "x-enum-varnames": [
                               "ContentItemPreviewMediaItemKindImage",
-                              "ContentItemPreviewMediaItemKindVideo"
+                              "ContentItemPreviewMediaItemKindVideo",
+                              "ContentItemPreviewMediaItemKindUnknown"
                             ],
                             "x-order": 1
                           },

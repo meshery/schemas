@@ -99,15 +99,17 @@ const (
 
 // Defines values for ContentItemPreviewMediaKind.
 const (
-	ContentItemPreviewMediaKindImage ContentItemPreviewMediaKind = "image"
-	ContentItemPreviewMediaKindNone  ContentItemPreviewMediaKind = "none"
-	ContentItemPreviewMediaKindVideo ContentItemPreviewMediaKind = "video"
+	ContentItemPreviewMediaKindImage   ContentItemPreviewMediaKind = "image"
+	ContentItemPreviewMediaKindNone    ContentItemPreviewMediaKind = "none"
+	ContentItemPreviewMediaKindUnknown ContentItemPreviewMediaKind = "unknown"
+	ContentItemPreviewMediaKindVideo   ContentItemPreviewMediaKind = "video"
 )
 
 // Defines values for ContentItemPreviewMediaItemKind.
 const (
-	ContentItemPreviewMediaItemKindImage ContentItemPreviewMediaItemKind = "image"
-	ContentItemPreviewMediaItemKindVideo ContentItemPreviewMediaItemKind = "video"
+	ContentItemPreviewMediaItemKindImage   ContentItemPreviewMediaItemKind = "image"
+	ContentItemPreviewMediaItemKindUnknown ContentItemPreviewMediaItemKind = "unknown"
+	ContentItemPreviewMediaItemKindVideo   ContentItemPreviewMediaItemKind = "video"
 )
 
 // Defines values for ContentItemPreviewSurface.
@@ -780,6 +782,9 @@ type ContentItemPreviewLinkCard struct {
 // the first one.
 type ContentItemPreviewMedia struct {
 	// Kind Which media the destination attaches. `none` when it attaches none.
+	// `unknown` when media is present but its type was not determined
+	// offline (for example an uploaded asset id or a Google Drive link
+	// with no type hint).
 	Kind ContentItemPreviewMediaKind `json:"kind" yaml:"kind"`
 
 	// Url The media link the posting module will attach. Absent or `null` when `kind` is `none` or the first file is a media asset.
@@ -790,13 +795,18 @@ type ContentItemPreviewMedia struct {
 }
 
 // ContentItemPreviewMediaKind Which media the destination attaches. `none` when it attaches none.
+// `unknown` when media is present but its type was not determined
+// offline (for example an uploaded asset id or a Google Drive link
+// with no type hint).
 type ContentItemPreviewMediaKind string
 
 // ContentItemPreviewMediaItem One file a Rendition attaches. A file from `mediaAssetIds` is named
 // by `assetId`; a file from `image_url`, `video_url` or `gdrive_link`
 // is given by `url`.
 type ContentItemPreviewMediaItem struct {
-	// Kind Whether this file is an image or a video.
+	// Kind Whether this file is an image or a video. `unknown` when media is
+	// present but its type was not determined offline (for example an
+	// uploaded asset id or a Google Drive link with no type hint).
 	Kind ContentItemPreviewMediaItemKind `json:"kind" yaml:"kind"`
 
 	// AssetId ID of the media asset, when the file comes from `mediaAssetIds`.
@@ -806,7 +816,9 @@ type ContentItemPreviewMediaItem struct {
 	Url *string `json:"url" yaml:"url"`
 }
 
-// ContentItemPreviewMediaItemKind Whether this file is an image or a video.
+// ContentItemPreviewMediaItemKind Whether this file is an image or a video. `unknown` when media is
+// present but its type was not determined offline (for example an
+// uploaded asset id or a Google Drive link with no type hint).
 type ContentItemPreviewMediaItemKind string
 
 // ContentItemPreviewResponse The response of the engine's preview command: one Rendition
