@@ -46,7 +46,7 @@ type constructSpec struct {
 // api.yml declares info.x-deprecated: true are skipped, and only the latest
 // valid version per construct is visited. The consumer-audit endpoint indexer
 // uses this function; the schema validator (Audit) uses walkAuditConstructSpecs,
-// which keeps a separate version selection for deprecated constructs (issue #730).
+// which visits every version (issues #730 and #1090).
 func walkValidatedConstructSpecs(rootDir string, fn func(constructSpec) error) error {
 	constructsDir := filepath.Join(rootDir, "schemas", "constructs")
 
