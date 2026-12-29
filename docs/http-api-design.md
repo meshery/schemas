@@ -455,6 +455,48 @@ travels in the free-form `metadata` of a `linkedin` connection of sub-type
 - A registration of this kind and sub-type with another status, or with a
   credential, is a `409`.
 
+## Account-held sign-in connections (YouTube)
+
+A YouTube connection signs in once through one Google application Blowhorn
+owns, and Meshery Cloud (the account service) holds the refresh token and the
+application's client secret. A client never receives either: it asks for a
+short-lived access token when it needs one. The shapes are named
+`HeldSignIn...` and the scope enum `YouTubeReadOnlyScope`, so the next platform
+that signs in this way adds its own paths and scope enum and reuses the rest.
+The contract is [`youtube-connection-contract.md`](youtube-connection-contract.md).
+
+- `startYouTubeAuthorization` (`GET /api/integrations/youtube/authorize`) and
+  `handleYouTubeCallback` (`GET /api/integrations/youtube/callback`) are browser
+  navigations answering `302`, with the Drive flow's state, sealed `returnTo`
+  and landing keys, except that the landing keys are `kind`, `connectionId`,
+  `signInConnected` and `signInError` (`HeldSignInCallbackLanding`).
+- `getYouTubeSignIn` (`GET /api/integrations/youtube/{connectionId}`) reads the
+  state, `issueYouTubeAccessToken` (`POST .../access-token`) mints the token
+  and `revokeYouTubeSignIn` (`POST .../revoke`) ends the sign-in, asking Google to revoke the grant only when no other live YouTube connection of any person holds the channel.
+- No response carries the refresh token or the client secret.
+
+### Connecting YouTube from a client with no browser session
+
+A desktop app or command line signed in with an API token has no Cloud browser
+session to run `startYouTubeAuthorization`. It uses the connect address, as for
+[LinkedIn](#connecting-linkedin-from-a-client-with-no-browser-session):
+
+- The client calls `registerConnection` with kind `youtube`, sub-type `oauth`
+  and status `registered`, with no credential. The `201` carries
+  `metadata.connectUrl`, a single-use Cloud address valid for about 60 seconds,
+  bound to the user and the organization. Cloud returns it only in that answer
+  and never stores it or returns it from a read.
+- The address opens Cloud's confirm page, which needs no session and names the
+  account and organization that will receive the YouTube channel, with a
+  Continue button. Nothing goes to Google before Continue.
+- Google's return needs no session for such an attempt. Cloud stores the
+  sign-in on the registered connection, or on the user's existing `oauth`
+  connection for that channel (removing the unfinished one), and shows its own
+  result page instead of redirecting to a return path.
+- A user has at most one unfinished connection of this kind in an organization;
+  a new call removes the earlier one. A registration of this kind and sub-type
+  with another status, or with a credential, is a `409`.
+
 ## Native client sign-in (loopback + PKCE)
 
 Local native clients (CLIs, desktop agents) sign in with the RFC 8252 loopback
