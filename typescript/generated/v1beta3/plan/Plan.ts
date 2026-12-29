@@ -219,7 +219,7 @@ export interface components {
             };
             /** @description The voices the plan includes and how many the organization uses. A voice is a v1beta3 profile. Profiles past the included count sit out, the ones added last first. */
             voices: {
-                /** @description The plan's `BlowhornVoices` quantity; null when there is no cap, 0 when none is granted. */
+                /** @description The plan's `BlowhornVoices` quantity; the unlimited sentinel quantity (999999999999) is served as null, never as the number, and 0 means none is granted. */
                 included: number | null;
                 /** @description How many voices the organization has, one per v1beta3 profile. */
                 counted: number;
@@ -229,7 +229,7 @@ export interface components {
         };
         /** @description The voices the plan includes and how many the organization uses. A voice is a v1beta3 profile. Profiles past the included count sit out, the ones added last first. */
         EntitlementVoices: {
-            /** @description The plan's `BlowhornVoices` quantity; null when there is no cap, 0 when none is granted. */
+            /** @description The plan's `BlowhornVoices` quantity; the unlimited sentinel quantity (999999999999) is served as null, never as the number, and 0 means none is granted. */
             included: number | null;
             /** @description How many voices the organization has, one per v1beta3 profile. */
             counted: number;
@@ -638,7 +638,7 @@ export interface operations {
                         };
                         /** @description The voices the plan includes and how many the organization uses. A voice is a v1beta3 profile. Profiles past the included count sit out, the ones added last first. */
                         voices: {
-                            /** @description The plan's `BlowhornVoices` quantity; null when there is no cap, 0 when none is granted. */
+                            /** @description The plan's `BlowhornVoices` quantity; the unlimited sentinel quantity (999999999999) is served as null, never as the number, and 0 means none is granted. */
                             included: number | null;
                             /** @description How many voices the organization has, one per v1beta3 profile. */
                             counted: number;

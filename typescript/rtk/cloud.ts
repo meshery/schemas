@@ -29042,7 +29042,7 @@ export type GetEntitlementSummaryApiResponse = /** status 200 The entitlement su
   };
   /** The voices the plan includes and how many the organization uses. A voice is a v1beta3 profile. Profiles past the included count sit out, the ones added last first. */
   voices: {
-    /** The plan's `BlowhornVoices` quantity; null when there is no cap, 0 when none is granted. */
+    /** The plan's `BlowhornVoices` quantity; the unlimited sentinel quantity (999999999999) is served as null, never as the number, and 0 means none is granted. */
     included: number | null;
     /** How many voices the organization has, one per v1beta3 profile. */
     counted: number;

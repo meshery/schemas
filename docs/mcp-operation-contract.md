@@ -352,7 +352,8 @@ its path, authenticates optionally, and keeps its own `X-Current-Orgid`
 hosted tool path must start with `/api/`. The organization's plan, caps and
 platforms reach a model through `getFeaturesByOrganization` and through
 `getEntitlementSummary`
-([analytics-contract.md](analytics-contract.md#entitlement-summary)). There is
+([analytics-contract.md](analytics-contract.md#entitlement-summary)), which a
+model can call once Cloud serves the route. There is
 no platform capabilities read yet. `getFeaturesByOrganization` is defined in the sidecar
 `v1beta1/feature/feature_operations.yml` and reached from `api.yml` through a
 path-level `$ref`; the bundler, the lint and the tests follow it, and a tool

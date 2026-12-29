@@ -183,7 +183,7 @@ as `data.platform`), `browserAutomation`, `scheduler`,
 of every create whoever made it, `resetsAt`) and `mediaPendingPerMember` (the
 plan's `PendingMediaUploadsPerMember` quantity and the caller's pending uploads
 whichever caller started them), and `voices`: `included` (the plan's
-`BlowhornVoices` quantity, null for no cap, 0 when none is granted, in which case
+`BlowhornVoices` quantity, null for no cap (the sentinel quantity is served as null), 0 when none is granted, in which case
 every profile the caller can see sits out), `counted`
 (the organization's `v1beta3` profiles) and `sittingOutProfileIds` (the ids of
 profiles past `included`, the ones added last first, limited to profiles the caller can

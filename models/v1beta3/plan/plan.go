@@ -123,7 +123,7 @@ type EntitlementVoices struct {
 	// Counted How many voices the organization has, one per v1beta3 profile.
 	Counted int `json:"counted" yaml:"counted"`
 
-	// Included The plan's `BlowhornVoices` quantity; null when there is no cap, 0 when none is granted.
+	// Included The plan's `BlowhornVoices` quantity; the unlimited sentinel quantity (999999999999) is served as null, never as the number, and 0 means none is granted.
 	Included *int `json:"included" yaml:"included"`
 
 	// SittingOutProfileIds The ids of the profiles that sit out because they are past `included`, limited to profiles the caller can see (the ones `getProfiles` returns to them), so a hidden profile's id is never listed. `counted` is still the organization's total. Empty when every voice fits.
