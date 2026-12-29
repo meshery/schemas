@@ -177,11 +177,13 @@ components:
             gorm: foreignkey:ID;references:id;constraint:OnUpdate:CASCADE,OnDelete:SET NULL;
         ownerReferences:
           type: string
-          description: Serialized owner references for the resource.
+          nullable: true
+          description: |
+            Serialized owner references for the resource. Null means ownership is
+            not known yet, and an empty string means the resource has no owner.
           maxLength: 65535
-          x-go-type-skip-optional-pointer: true
           x-oapi-codegen-extra-tags:
-            gorm: "-"
+            gorm: column:owner_references
         finalizers:
           type: string
           description: Serialized list of finalizers on the resource.
