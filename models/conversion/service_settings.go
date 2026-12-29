@@ -58,7 +58,8 @@ func ConfigurationFromService(service *v1alpha2.Service) (map[string]interface{}
 // ConfigurationToService copies component configuration into legacy settings.
 // It promotes nonempty labels, annotations, and namespace to top-level service
 // fields and removes those promoted values from settings.metadata.
-// A typed nil metadata map is exported as an empty object.
+// A typed nil configuration.metadata map becomes an empty settings.metadata
+// object on export so it can be imported again.
 // Explicit empty maps and an empty namespace stay in settings.metadata
 // because serialization omits their empty top-level fields. The top-level empty
 // maps are writable and independent of the retained maps. For a typed nil

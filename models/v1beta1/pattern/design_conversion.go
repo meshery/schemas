@@ -72,7 +72,8 @@ func (p *PatternFile) ConvertTo(pattern conversion.Hub) error {
 
 // ConvertFrom imports the legacy v1alpha2 PatternFile passed as pattern into
 // the receiver. See [conversion.ConfigurationFromService] for the settings and
-// Kubernetes metadata rules and [conversion.ServiceTraitsToMetadata] for traits.
+// Kubernetes metadata rules. See [conversion.ServiceIsNamespaced] and
+// [conversion.ServiceTraitsToMetadata] for legacy trait handling.
 // Component IDs are selected by [conversion.ServiceComponentIDs]. A component is
 // an annotation if the service or its component metadata says so.
 func (p *PatternFile) ConvertFrom(pattern conversion.Hub) error {

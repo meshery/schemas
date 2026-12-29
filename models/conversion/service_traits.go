@@ -9,6 +9,10 @@ import (
 	"github.com/pkg/errors"
 )
 
+// ServiceIsNamespaced reads isNamespaced from the legacy meshmodel-metadata
+// trait. Explicit YAML or JSON null returns a conversion error. Booleans pass
+// through, and strings are true only when they match "true" ignoring case.
+// An omitted key or any other value type yields false.
 func ServiceIsNamespaced(metadata map[string]interface{}) (bool, error) {
 	value, present := metadata["isNamespaced"]
 	if present && value == nil {
