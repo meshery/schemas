@@ -791,6 +791,16 @@ through them by keyset without breaking offset-paged callers:
   `pagesize`, or `order` answers `400`. An out-of-range `limit`, a cursor
   the server did not issue (or issued for another route), or a cursor sent
   with different filter parameters answers `400`.
+- **Generated Go**: each of the seven page schemas declares
+  `x-omitempty: true` on `nextCursor`, so the generated field is
+  `json:"nextCursor,omitempty"` and a server that encodes the page with a nil
+  `NextCursor` sends no member. oapi-codegen leaves `omitempty` off a
+  nullable property without that extension, which answers
+  `"nextCursor": null` in offset mode. A new page schema with an optional
+  `nextCursor` declares the extension too. A cursor-only page, which requires
+  `nextCursor`, never declares it: its last page sends `null`.
+  `TestNextCursorOmitemptyFollowsRequired` holds both rules across every
+  construct.
 
 ## Ledgers
 

@@ -7,7 +7,7 @@ const ContentItemSchema: Record<string, unknown> = {
   "openapi": "3.0.0",
   "info": {
     "title": "ContentItem",
-    "description": "OpenAPI schema for content items - fingerprinted content\nvalues keyed by organization and row number, with conditional\nupdates.\nAn item's `data` is typed (`ContentItemData`): the keys the posting\nclient reads, with their types and the platform spellings it posts to.\nKeys outside the typed set are kept as given. `date_promoted`,\n`promotion_link` and `extra[\"Approved by\"]` record what the posting\nclient and a person did; an AI app (an OAuth client) may send them only\nunchanged.\nThree writes change an item: `updateContentItem` replaces the fields it\nsends (a sent `data` replaces the whole blob), `updateContentItemFields`\nmerges the `data` keys it sends into the stored ones, and\n`retractContentItem` takes a queued item back out of the queue without\ndeleting it. All three are conditional on the item's fingerprint.\nPer-item rules of engagement and thread links are not part of this\ncontract: the posting client cannot run them yet, so a write that sends\n`rulesOfEngagement`, `threadId`, `replyToId` or `threadIndex` is refused\nwith a 400 like any other unknown field (docs/content-item-contract.md).\nAn item's approval is resolved at insert and again at each content edit\nfrom its `approvalPolicy` (explicit `required` or `not_required` wins;\n`inherit` or absent inherits from higher-level settings, hierarchy defined\nin https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until\nthe upstream policies exist, `inherit` or absent resolves by the\norganization's plan: to `required` when the plan has publish approval and\nthe writer lacks Decide Content Item Approvals (read in the session\norganization and narrowed by the token's scopes, like any key), and to\n`not_required` otherwise. The posting client posts an item only when its\n`data.approved` is true (marked ready) and its `approved` is true (no\nhold), so a hold is the second gate, never the only one (the two-gate\nrule in docs/content-item-contract.md).\nA content edit that resolves to required resets an approved item to\nunapproved. Any content edit supersedes the item's open request, if any,\nand an item it leaves unapproved gets a fresh pending request for the\ncontent as it now is, so after the edit an unapproved item has an open\nrequest (see updateContentItem and the invariant in\ndocs/content-item-contract.md). A change to `approvalPolicy` alone whose\nresolved result is required resets an approved item the same way. Only a person\nholding Decide Content Item Approvals may write an `approvalPolicy` value\nthat changes the stored one.\nOrganization scope: every operation acts only in the organization the\nsession resolved to (X-Current-Orgid, then the user's selected\norganization), and only when the caller is a live member of it.\nAuthorization: each operation requires one permission key in that\norganization (Catalog Management / Content Items: View Content\nItems for the reads, Create Content Item, Edit Content Item, Retract\nContent Item and Delete Content Item for the writes); a caller without\nit receives a\n403 before any row is read. Past that check, an id that does not name\na live content item of the organization, and a caller who is not a\nlive member of it, receive the same 404, so the existence of another\norganization's rows is never disclosed.\n",
+    "description": "OpenAPI schema for content items - fingerprinted content\nvalues keyed by organization and row number, with conditional\nupdates.\nAn item's `data` is typed (`ContentItemData`): the keys the posting\nclient reads, with their types and the platform spellings it posts to.\nKeys outside the typed set are kept as given. `date_promoted`,\n`promotion_link` and `extra[\"Approved by\"]` record what the posting\nclient and a person did; an AI app (an OAuth client) may send them only\nunchanged.\nThree writes change an item: `updateContentItem` replaces the fields it\nsends (a sent `data` replaces the whole blob), `updateContentItemFields`\nmerges the `data` keys it sends into the stored ones, and\n`retractContentItem` takes a queued item back out of the queue without\ndeleting it. All three are conditional on the item's fingerprint.\nPer-item rules of engagement and thread links are not part of this\ncontract: the posting client cannot run them yet, so a write that sends\n`rulesOfEngagement`, `threadId`, `replyToId` or `threadIndex` is refused\nwith a 400 like any other unknown field (docs/content-item-contract.md).\nAn item's approval is resolved at insert and again at each content edit\nfrom its `approvalPolicy` (explicit `required` or `not_required` wins;\n`inherit` or absent inherits from higher-level settings). Interim: until\nthe upstream policies exist, `inherit` or absent resolves by the\norganization's plan: to `required` when the plan has publish approval and\nthe writer lacks Decide Content Item Approvals (read in the session\norganization and narrowed by the token's scopes, like any key), and to\n`not_required` otherwise. The posting client posts an item only when its\n`data.approved` is true (marked ready) and its `approved` is true (no\nhold), so a hold is the second gate, never the only one (the two-gate\nrule in docs/content-item-contract.md).\nA content edit that resolves to required resets an approved item to\nunapproved. Any content edit supersedes the item's open request, if any,\nand an item it leaves unapproved gets a fresh pending request for the\ncontent as it now is, so after the edit an unapproved item has an open\nrequest (see updateContentItem and the invariant in\ndocs/content-item-contract.md). A change to `approvalPolicy` alone whose\nresolved result is required resets an approved item the same way. Only a person\nholding Decide Content Item Approvals may write an `approvalPolicy` value\nthat changes the stored one.\nOrganization scope: every operation acts only in the organization the\nsession resolved to (X-Current-Orgid, then the user's selected\norganization), and only when the caller is a live member of it.\nAuthorization: each operation requires one permission key in that\norganization (Catalog Management / Content Items: View Content\nItems for the reads, Create Content Item, Edit Content Item, Retract\nContent Item and Delete Content Item for the writes); a caller without\nit receives a\n403 before any row is read. Past that check, an id that does not name\na live content item of the organization, and a caller who is not a\nlive member of it, receive the same 404, so the existence of another\norganization's rows is never disclosed.\n",
     "version": "v1beta3",
     "contact": {
       "name": "Meshery Maintainers",
@@ -92,7 +92,7 @@ const ContentItemSchema: Record<string, unknown> = {
             "name": "limit",
             "in": "query",
             "required": false,
-            "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list.",
+            "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list.",
             "schema": {
               "type": "integer",
               "minimum": 1,
@@ -514,7 +514,7 @@ const ContentItemSchema: Record<string, unknown> = {
                             "x-order": 13
                           },
                           "approvalPolicy": {
-                            "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
+                            "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile). Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
                             "x-oapi-codegen-extra-tags": {
                               "db": "approval_policy",
                               "json": "approvalPolicy,omitempty"
@@ -535,7 +535,7 @@ const ContentItemSchema: Record<string, unknown> = {
                           "approvalRequired": {
                             "type": "boolean",
                             "readOnly": true,
-                            "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.\n",
+                            "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings. Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.\n",
                             "x-oapi-codegen-extra-tags": {
                               "db": "approval_required",
                               "json": "approvalRequired,omitempty"
@@ -545,7 +545,7 @@ const ContentItemSchema: Record<string, unknown> = {
                           "approvalPolicySource": {
                             "type": "string",
                             "readOnly": true,
-                            "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
+                            "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order. Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
                             "enum": [
                               "item",
                               "workspace",
@@ -626,6 +626,7 @@ const ContentItemSchema: Record<string, unknown> = {
                     "nextCursor": {
                       "type": "string",
                       "nullable": true,
+                      "x-omitempty": true,
                       "maxLength": 512,
                       "description": "Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode."
                     }
@@ -1635,7 +1636,7 @@ const ContentItemSchema: Record<string, unknown> = {
                       "x-order": 13
                     },
                     "approvalPolicy": {
-                      "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
+                      "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile). Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "approval_policy",
                         "json": "approvalPolicy,omitempty"
@@ -1656,7 +1657,7 @@ const ContentItemSchema: Record<string, unknown> = {
                     "approvalRequired": {
                       "type": "boolean",
                       "readOnly": true,
-                      "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.\n",
+                      "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings. Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "approval_required",
                         "json": "approvalRequired,omitempty"
@@ -1666,7 +1667,7 @@ const ContentItemSchema: Record<string, unknown> = {
                     "approvalPolicySource": {
                       "type": "string",
                       "readOnly": true,
-                      "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
+                      "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order. Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
                       "enum": [
                         "item",
                         "workspace",
@@ -2660,7 +2661,7 @@ const ContentItemSchema: Record<string, unknown> = {
                       "x-order": 13
                     },
                     "approvalPolicy": {
-                      "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
+                      "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile). Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "approval_policy",
                         "json": "approvalPolicy,omitempty"
@@ -2681,7 +2682,7 @@ const ContentItemSchema: Record<string, unknown> = {
                     "approvalRequired": {
                       "type": "boolean",
                       "readOnly": true,
-                      "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.\n",
+                      "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings. Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "approval_required",
                         "json": "approvalRequired,omitempty"
@@ -2691,7 +2692,7 @@ const ContentItemSchema: Record<string, unknown> = {
                     "approvalPolicySource": {
                       "type": "string",
                       "readOnly": true,
-                      "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
+                      "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order. Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
                       "enum": [
                         "item",
                         "workspace",
@@ -3775,7 +3776,7 @@ const ContentItemSchema: Record<string, unknown> = {
                       "x-order": 13
                     },
                     "approvalPolicy": {
-                      "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
+                      "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile). Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "approval_policy",
                         "json": "approvalPolicy,omitempty"
@@ -3796,7 +3797,7 @@ const ContentItemSchema: Record<string, unknown> = {
                     "approvalRequired": {
                       "type": "boolean",
                       "readOnly": true,
-                      "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.\n",
+                      "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings. Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "approval_required",
                         "json": "approvalRequired,omitempty"
@@ -3806,7 +3807,7 @@ const ContentItemSchema: Record<string, unknown> = {
                     "approvalPolicySource": {
                       "type": "string",
                       "readOnly": true,
-                      "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
+                      "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order. Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
                       "enum": [
                         "item",
                         "workspace",
@@ -5217,7 +5218,7 @@ const ContentItemSchema: Record<string, unknown> = {
                       "x-order": 13
                     },
                     "approvalPolicy": {
-                      "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
+                      "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile). Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "approval_policy",
                         "json": "approvalPolicy,omitempty"
@@ -5238,7 +5239,7 @@ const ContentItemSchema: Record<string, unknown> = {
                     "approvalRequired": {
                       "type": "boolean",
                       "readOnly": true,
-                      "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.\n",
+                      "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings. Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "approval_required",
                         "json": "approvalRequired,omitempty"
@@ -5248,7 +5249,7 @@ const ContentItemSchema: Record<string, unknown> = {
                     "approvalPolicySource": {
                       "type": "string",
                       "readOnly": true,
-                      "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
+                      "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order. Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
                       "enum": [
                         "item",
                         "workspace",
@@ -6106,7 +6107,7 @@ const ContentItemSchema: Record<string, unknown> = {
                       "x-order": 13
                     },
                     "approvalPolicy": {
-                      "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
+                      "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile). Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "approval_policy",
                         "json": "approvalPolicy,omitempty"
@@ -6127,7 +6128,7 @@ const ContentItemSchema: Record<string, unknown> = {
                     "approvalRequired": {
                       "type": "boolean",
                       "readOnly": true,
-                      "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.\n",
+                      "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings. Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "approval_required",
                         "json": "approvalRequired,omitempty"
@@ -6137,7 +6138,7 @@ const ContentItemSchema: Record<string, unknown> = {
                     "approvalPolicySource": {
                       "type": "string",
                       "readOnly": true,
-                      "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
+                      "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order. Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
                       "enum": [
                         "item",
                         "workspace",
@@ -7194,7 +7195,7 @@ const ContentItemSchema: Record<string, unknown> = {
         "name": "limit",
         "in": "query",
         "required": false,
-        "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list.",
+        "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list.",
         "schema": {
           "type": "integer",
           "minimum": 1,
@@ -7597,7 +7598,7 @@ const ContentItemSchema: Record<string, unknown> = {
             "x-order": 13
           },
           "approvalPolicy": {
-            "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
+            "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile). Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
             "x-oapi-codegen-extra-tags": {
               "db": "approval_policy",
               "json": "approvalPolicy,omitempty"
@@ -7618,7 +7619,7 @@ const ContentItemSchema: Record<string, unknown> = {
           "approvalRequired": {
             "type": "boolean",
             "readOnly": true,
-            "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.\n",
+            "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings. Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.\n",
             "x-oapi-codegen-extra-tags": {
               "db": "approval_required",
               "json": "approvalRequired,omitempty"
@@ -7628,7 +7629,7 @@ const ContentItemSchema: Record<string, unknown> = {
           "approvalPolicySource": {
             "type": "string",
             "readOnly": true,
-            "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
+            "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order. Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
             "enum": [
               "item",
               "workspace",
@@ -8477,7 +8478,7 @@ const ContentItemSchema: Record<string, unknown> = {
       },
       "ApprovalPolicy": {
         "type": "string",
-        "description": "Whether an item needs a person's approval before it runs. `required`\nand `not_required` are explicit and win over every higher-level\nsetting. `inherit`, and an absent value, inherit from higher-level\nsettings (platform, workspace, profile), hierarchy defined in\nhttps://github.com/layer5io/meshery-cloud/issues/6365. When no level\nsets a value, approval is required (fail closed); this fallback is\nstill open for confirmation in that issue. The effective result is\nresolved at insert, again at each content edit, and again when the\nstored value changes. AI apps can never set\n`approved`; this value only says whether approval is needed.\nInterim: until the upstream platform, workspace and profile policies\nexist, `inherit` and an absent value resolve with approval source\n`fallback`, by the organization's plan: to `required` when the plan has\npublish approval and the writer lacks Decide Content Item Approvals\n(read in the session organization, narrowed by the token's scopes),\nand to `not_required` otherwise, a person holding the key included. The\nuser preference `agentsActWithoutApproval` is not consulted during the\ninterim.\n",
+        "description": "Whether an item needs a person's approval before it runs. `required`\nand `not_required` are explicit and win over every higher-level\nsetting. `inherit`, and an absent value, inherit from higher-level\nsettings (platform, workspace, profile). When no level\nsets a value, approval is required (fail closed). The effective result is\nresolved at insert, again at each content edit, and again when the\nstored value changes. AI apps can never set\n`approved`; this value only says whether approval is needed.\nInterim: until the upstream platform, workspace and profile policies\nexist, `inherit` and an absent value resolve with approval source\n`fallback`, by the organization's plan: to `required` when the plan has\npublish approval and the writer lacks Decide Content Item Approvals\n(read in the session organization, narrowed by the token's scopes),\nand to `not_required` otherwise, a person holding the key included. The\nuser preference `agentsActWithoutApproval` is not consulted during the\ninterim.\n",
         "enum": [
           "required",
           "not_required",
@@ -8883,7 +8884,7 @@ const ContentItemSchema: Record<string, unknown> = {
                   "x-order": 13
                 },
                 "approvalPolicy": {
-                  "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
+                  "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile). Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
                   "x-oapi-codegen-extra-tags": {
                     "db": "approval_policy",
                     "json": "approvalPolicy,omitempty"
@@ -8904,7 +8905,7 @@ const ContentItemSchema: Record<string, unknown> = {
                 "approvalRequired": {
                   "type": "boolean",
                   "readOnly": true,
-                  "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.\n",
+                  "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings. Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.\n",
                   "x-oapi-codegen-extra-tags": {
                     "db": "approval_required",
                     "json": "approvalRequired,omitempty"
@@ -8914,7 +8915,7 @@ const ContentItemSchema: Record<string, unknown> = {
                 "approvalPolicySource": {
                   "type": "string",
                   "readOnly": true,
-                  "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
+                  "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order. Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
                   "enum": [
                     "item",
                     "workspace",
@@ -8995,8 +8996,2035 @@ const ContentItemSchema: Record<string, unknown> = {
           "nextCursor": {
             "type": "string",
             "nullable": true,
+            "x-omitempty": true,
             "maxLength": 512,
             "description": "Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode."
+          }
+        }
+      },
+      "ContentItemPreviewSurface": {
+        "type": "string",
+        "description": "The surface of one destination: `post` for a new post, `reply` for a\ncomment on a target (`comment_on`), or `engagement` for a promotional\naction on a target (`amplify`).\n",
+        "enum": [
+          "post",
+          "reply",
+          "engagement"
+        ],
+        "x-enum-varnames": [
+          "ContentItemPreviewSurfacePost",
+          "ContentItemPreviewSurfaceReply",
+          "ContentItemPreviewSurfaceEngagement"
+        ]
+      },
+      "ContentItemPreviewSegment": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One text segment of a Rendition, after the posting module's own\nsplit. A post that the platform splits into a thread has one segment\nper thread post, in posting order.\n",
+        "required": [
+          "index",
+          "text"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Zero-based position of this segment in posting order.",
+            "x-order": 1
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 40000,
+            "description": "The text Blowhorn will put in this segment, exactly as the posting module splits it.",
+            "x-order": 2
+          }
+        }
+      },
+      "ContentItemPreviewMediaItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One file a Rendition attaches. A file from `mediaAssetIds` is named\nby `assetId`; a file from `image_url`, `video_url` or `gdrive_link`\nis given by `url`.\n",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "Whether this file is an image or a video. `unknown` when media is\npresent but its type was not determined offline (for example an\nuploaded asset id or a Google Drive link with no type hint).\n",
+            "enum": [
+              "image",
+              "video",
+              "unknown"
+            ],
+            "x-enum-varnames": [
+              "ContentItemPreviewMediaItemKindImage",
+              "ContentItemPreviewMediaItemKindVideo",
+              "ContentItemPreviewMediaItemKindUnknown"
+            ],
+            "x-order": 1
+          },
+          "assetId": {
+            "nullable": true,
+            "allOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                "x-go-type": "uuid.UUID",
+                "x-go-type-import": {
+                  "path": "github.com/gofrs/uuid"
+                }
+              }
+            ],
+            "description": "ID of the media asset, when the file comes from `mediaAssetIds`.",
+            "x-order": 2
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2048,
+            "description": "The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`.",
+            "x-order": 3
+          }
+        }
+      },
+      "ContentItemPreviewMedia": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The media a Rendition carries for its destination, taken from the\nitem's `mediaAssetIds`, `image_url`, `video_url` or `gdrive_link`.\n`items` lists every file in posting order; `kind` and `url` describe\nthe first one.\n",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "Which media the destination attaches. `none` when it attaches none.\n`unknown` when media is present but its type was not determined\noffline (for example an uploaded asset id or a Google Drive link\nwith no type hint).\n",
+            "enum": [
+              "none",
+              "image",
+              "video",
+              "unknown"
+            ],
+            "x-enum-varnames": [
+              "ContentItemPreviewMediaKindNone",
+              "ContentItemPreviewMediaKindImage",
+              "ContentItemPreviewMediaKindVideo",
+              "ContentItemPreviewMediaKindUnknown"
+            ],
+            "x-order": 1
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2048,
+            "description": "The media link the posting module will attach. Absent or `null` when `kind` is `none` or the first file is a media asset.",
+            "x-order": 2
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "The files the destination attaches, in posting order. Absent or empty when `kind` is `none`.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "One file a Rendition attaches. A file from `mediaAssetIds` is named\nby `assetId`; a file from `image_url`, `video_url` or `gdrive_link`\nis given by `url`.\n",
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "description": "Whether this file is an image or a video. `unknown` when media is\npresent but its type was not determined offline (for example an\nuploaded asset id or a Google Drive link with no type hint).\n",
+                  "enum": [
+                    "image",
+                    "video",
+                    "unknown"
+                  ],
+                  "x-enum-varnames": [
+                    "ContentItemPreviewMediaItemKindImage",
+                    "ContentItemPreviewMediaItemKindVideo",
+                    "ContentItemPreviewMediaItemKindUnknown"
+                  ],
+                  "x-order": 1
+                },
+                "assetId": {
+                  "nullable": true,
+                  "allOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      }
+                    }
+                  ],
+                  "description": "ID of the media asset, when the file comes from `mediaAssetIds`.",
+                  "x-order": 2
+                },
+                "url": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 2048,
+                  "description": "The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`.",
+                  "x-order": 3
+                }
+              }
+            },
+            "x-order": 3
+          }
+        }
+      },
+      "ContentItemLinkCardType": {
+        "type": "string",
+        "description": "The layout of a link card: `summary` (small thumbnail),\n`summary_large_image` (large image above or beside the text),\n`thumbnail` (a link post's small thumbnail, as on Reddit),\n`unfurl` (an unfurled attachment, as in Slack), or `none` when no\ncard is drawn.\n",
+        "enum": [
+          "none",
+          "summary",
+          "summary_large_image",
+          "thumbnail",
+          "unfurl"
+        ],
+        "x-enum-varnames": [
+          "ContentItemLinkCardTypeNone",
+          "ContentItemLinkCardTypeSummary",
+          "ContentItemLinkCardTypeSummaryLargeImage",
+          "ContentItemLinkCardTypeThumbnail",
+          "ContentItemLinkCardTypeUnfurl"
+        ]
+      },
+      "ContentItemLinkImage": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The image of a link preview. Width, height, type and byte size are\nthe probed values of the image itself, not the sizes the page\ndeclares. An image is carried inline as a `data:` URL when the\nconsumer must not widen its content security policy.\n",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2097152,
+            "description": "The image location, an http or https URL or a `data:` URL.",
+            "x-order": 1
+          },
+          "width": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "description": "Probed width in pixels. `null` when the image could not be probed.",
+            "x-order": 2
+          },
+          "height": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "description": "Probed height in pixels. `null` when the image could not be probed.",
+            "x-order": 3
+          },
+          "contentType": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255,
+            "description": "Probed media type, for example `image/png`.",
+            "x-order": 4
+          },
+          "bytes": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "description": "Size of the image in bytes.",
+            "x-order": 5
+          },
+          "alt": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2048,
+            "description": "Alternative text the page gives for the image.",
+            "x-order": 6
+          }
+        }
+      },
+      "ContentItemPreviewIssue": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One problem found in a link preview, such as a missing image or a\ntitle the page does not give.\n",
+        "required": [
+          "code",
+          "severity"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "What is wrong with the link preview.",
+            "enum": [
+              "missing_image",
+              "http_image",
+              "image_too_small",
+              "wrong_ratio",
+              "missing_title",
+              "missing_description",
+              "fetch_failed"
+            ],
+            "x-enum-varnames": [
+              "ContentItemPreviewIssueCodeMissingImage",
+              "ContentItemPreviewIssueCodeHttpImage",
+              "ContentItemPreviewIssueCodeImageTooSmall",
+              "ContentItemPreviewIssueCodeWrongRatio",
+              "ContentItemPreviewIssueCodeMissingTitle",
+              "ContentItemPreviewIssueCodeMissingDescription",
+              "ContentItemPreviewIssueCodeFetchFailed"
+            ],
+            "x-order": 1
+          },
+          "severity": {
+            "type": "string",
+            "description": "How much the issue changes what the platform shows.",
+            "enum": [
+              "error",
+              "warning",
+              "info"
+            ],
+            "x-enum-varnames": [
+              "ContentItemPreviewIssueSeverityError",
+              "ContentItemPreviewIssueSeverityWarning",
+              "ContentItemPreviewIssueSeverityInfo"
+            ],
+            "x-order": 2
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "A short human-readable statement of the issue.",
+            "x-order": 3
+          },
+          "platforms": {
+            "type": "array",
+            "description": "The platforms the issue affects. Empty or absent means every platform.",
+            "items": {
+              "type": "string",
+              "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
+              "enum": [
+                "linkedin",
+                "x",
+                "twitter",
+                "reddit",
+                "hn",
+                "slack",
+                "bluesky",
+                "github",
+                "youtube",
+                "layer5",
+                "meshery"
+              ],
+              "x-enum-varnames": [
+                "ContentItemPlatformLinkedin",
+                "ContentItemPlatformX",
+                "ContentItemPlatformTwitter",
+                "ContentItemPlatformReddit",
+                "ContentItemPlatformHn",
+                "ContentItemPlatformSlack",
+                "ContentItemPlatformBluesky",
+                "ContentItemPlatformGithub",
+                "ContentItemPlatformYoutube",
+                "ContentItemPlatformLayer5",
+                "ContentItemPlatformMeshery"
+              ]
+            },
+            "x-order": 4
+          },
+          "fixSnippet": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 4096,
+            "description": "An optional markup snippet that fixes the issue, for example the missing meta tag.",
+            "x-order": 5
+          }
+        }
+      },
+      "ContentItemResolvedCard": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The link card as one platform resolves it from the fetched\nmetadata: the card type, and the title, description, image and\ndomain that platform will show after its own fallbacks and\ntruncation.\n",
+        "required": [
+          "platform",
+          "cardType"
+        ],
+        "properties": {
+          "platform": {
+            "type": "string",
+            "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
+            "enum": [
+              "linkedin",
+              "x",
+              "twitter",
+              "reddit",
+              "hn",
+              "slack",
+              "bluesky",
+              "github",
+              "youtube",
+              "layer5",
+              "meshery"
+            ],
+            "x-enum-varnames": [
+              "ContentItemPlatformLinkedin",
+              "ContentItemPlatformX",
+              "ContentItemPlatformTwitter",
+              "ContentItemPlatformReddit",
+              "ContentItemPlatformHn",
+              "ContentItemPlatformSlack",
+              "ContentItemPlatformBluesky",
+              "ContentItemPlatformGithub",
+              "ContentItemPlatformYoutube",
+              "ContentItemPlatformLayer5",
+              "ContentItemPlatformMeshery"
+            ],
+            "x-order": 1
+          },
+          "cardType": {
+            "x-order": 2,
+            "type": "string",
+            "description": "The layout of a link card: `summary` (small thumbnail),\n`summary_large_image` (large image above or beside the text),\n`thumbnail` (a link post's small thumbnail, as on Reddit),\n`unfurl` (an unfurled attachment, as in Slack), or `none` when no\ncard is drawn.\n",
+            "enum": [
+              "none",
+              "summary",
+              "summary_large_image",
+              "thumbnail",
+              "unfurl"
+            ],
+            "x-enum-varnames": [
+              "ContentItemLinkCardTypeNone",
+              "ContentItemLinkCardTypeSummary",
+              "ContentItemLinkCardTypeSummaryLargeImage",
+              "ContentItemLinkCardTypeThumbnail",
+              "ContentItemLinkCardTypeUnfurl"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 40000,
+            "description": "The title as this platform shows it, after truncation.",
+            "x-order": 3
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 40000,
+            "description": "The description as this platform shows it, after truncation.",
+            "x-order": 4
+          },
+          "image": {
+            "nullable": true,
+            "allOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "The image of a link preview. Width, height, type and byte size are\nthe probed values of the image itself, not the sizes the page\ndeclares. An image is carried inline as a `data:` URL when the\nconsumer must not widen its content security policy.\n",
+                "required": [
+                  "url"
+                ],
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "maxLength": 2097152,
+                    "description": "The image location, an http or https URL or a `data:` URL.",
+                    "x-order": 1
+                  },
+                  "width": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0,
+                    "description": "Probed width in pixels. `null` when the image could not be probed.",
+                    "x-order": 2
+                  },
+                  "height": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0,
+                    "description": "Probed height in pixels. `null` when the image could not be probed.",
+                    "x-order": 3
+                  },
+                  "contentType": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 255,
+                    "description": "Probed media type, for example `image/png`.",
+                    "x-order": 4
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0,
+                    "description": "Size of the image in bytes.",
+                    "x-order": 5
+                  },
+                  "alt": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 2048,
+                    "description": "Alternative text the page gives for the image.",
+                    "x-order": 6
+                  }
+                }
+              }
+            ],
+            "description": "The image this platform shows on the card. Absent or `null` when it shows none.",
+            "x-order": 5
+          },
+          "domain": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255,
+            "description": "The domain this platform shows on the card.",
+            "x-order": 6
+          },
+          "usedFallbacks": {
+            "type": "array",
+            "description": "The fallbacks applied to fill the card, for example `og:title from <title>`.",
+            "items": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "x-order": 7
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "Whether this platform cuts the title or the description.",
+            "x-order": 8
+          }
+        }
+      },
+      "ContentItemLinkPreview": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The fetched and parsed metadata of one link that appears in a\ncontent item: a link in `message_text`, the `comment_on` or\n`amplify` target, or the link a Hacker News submission points at\n(`destination`). This is the unfurl result for that URL. It is an\nAPI shape computed per dialog session and never stored, so it has no\ntable and no endpoint in this contract.\n",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "The link that was unfurled, as it appears in the item.",
+            "x-order": 1
+          },
+          "finalUrl": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2048,
+            "description": "The URL reached after redirects.",
+            "x-order": 2
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 40000,
+            "description": "The link title, from the page metadata.",
+            "x-order": 3
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 40000,
+            "description": "The link description, from the page metadata.",
+            "x-order": 4
+          },
+          "domain": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255,
+            "description": "The domain shown on the card.",
+            "x-order": 5
+          },
+          "siteName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255,
+            "description": "The site name the page gives (`og:site_name`).",
+            "x-order": 6
+          },
+          "cardType": {
+            "nullable": true,
+            "allOf": [
+              {
+                "type": "string",
+                "description": "The layout of a link card: `summary` (small thumbnail),\n`summary_large_image` (large image above or beside the text),\n`thumbnail` (a link post's small thumbnail, as on Reddit),\n`unfurl` (an unfurled attachment, as in Slack), or `none` when no\ncard is drawn.\n",
+                "enum": [
+                  "none",
+                  "summary",
+                  "summary_large_image",
+                  "thumbnail",
+                  "unfurl"
+                ],
+                "x-enum-varnames": [
+                  "ContentItemLinkCardTypeNone",
+                  "ContentItemLinkCardTypeSummary",
+                  "ContentItemLinkCardTypeSummaryLargeImage",
+                  "ContentItemLinkCardTypeThumbnail",
+                  "ContentItemLinkCardTypeUnfurl"
+                ]
+              }
+            ],
+            "description": "The layout of the link card. Absent or `null` when the page gives no card type.",
+            "x-order": 7
+          },
+          "image": {
+            "nullable": true,
+            "allOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "The image of a link preview. Width, height, type and byte size are\nthe probed values of the image itself, not the sizes the page\ndeclares. An image is carried inline as a `data:` URL when the\nconsumer must not widen its content security policy.\n",
+                "required": [
+                  "url"
+                ],
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "maxLength": 2097152,
+                    "description": "The image location, an http or https URL or a `data:` URL.",
+                    "x-order": 1
+                  },
+                  "width": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0,
+                    "description": "Probed width in pixels. `null` when the image could not be probed.",
+                    "x-order": 2
+                  },
+                  "height": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0,
+                    "description": "Probed height in pixels. `null` when the image could not be probed.",
+                    "x-order": 3
+                  },
+                  "contentType": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 255,
+                    "description": "Probed media type, for example `image/png`.",
+                    "x-order": 4
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0,
+                    "description": "Size of the image in bytes.",
+                    "x-order": 5
+                  },
+                  "alt": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 2048,
+                    "description": "Alternative text the page gives for the image.",
+                    "x-order": 6
+                  }
+                }
+              }
+            ],
+            "description": "The probed image of the link preview. Absent or `null` when the link has no image.",
+            "x-order": 8
+          },
+          "usedFallbacks": {
+            "type": "array",
+            "description": "The fallbacks applied while parsing, for example `og:title from <title>`.",
+            "items": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "x-order": 9
+          },
+          "issues": {
+            "type": "array",
+            "description": "Problems found in the link preview.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "One problem found in a link preview, such as a missing image or a\ntitle the page does not give.\n",
+              "required": [
+                "code",
+                "severity"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "description": "What is wrong with the link preview.",
+                  "enum": [
+                    "missing_image",
+                    "http_image",
+                    "image_too_small",
+                    "wrong_ratio",
+                    "missing_title",
+                    "missing_description",
+                    "fetch_failed"
+                  ],
+                  "x-enum-varnames": [
+                    "ContentItemPreviewIssueCodeMissingImage",
+                    "ContentItemPreviewIssueCodeHttpImage",
+                    "ContentItemPreviewIssueCodeImageTooSmall",
+                    "ContentItemPreviewIssueCodeWrongRatio",
+                    "ContentItemPreviewIssueCodeMissingTitle",
+                    "ContentItemPreviewIssueCodeMissingDescription",
+                    "ContentItemPreviewIssueCodeFetchFailed"
+                  ],
+                  "x-order": 1
+                },
+                "severity": {
+                  "type": "string",
+                  "description": "How much the issue changes what the platform shows.",
+                  "enum": [
+                    "error",
+                    "warning",
+                    "info"
+                  ],
+                  "x-enum-varnames": [
+                    "ContentItemPreviewIssueSeverityError",
+                    "ContentItemPreviewIssueSeverityWarning",
+                    "ContentItemPreviewIssueSeverityInfo"
+                  ],
+                  "x-order": 2
+                },
+                "message": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "description": "A short human-readable statement of the issue.",
+                  "x-order": 3
+                },
+                "platforms": {
+                  "type": "array",
+                  "description": "The platforms the issue affects. Empty or absent means every platform.",
+                  "items": {
+                    "type": "string",
+                    "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
+                    "enum": [
+                      "linkedin",
+                      "x",
+                      "twitter",
+                      "reddit",
+                      "hn",
+                      "slack",
+                      "bluesky",
+                      "github",
+                      "youtube",
+                      "layer5",
+                      "meshery"
+                    ],
+                    "x-enum-varnames": [
+                      "ContentItemPlatformLinkedin",
+                      "ContentItemPlatformX",
+                      "ContentItemPlatformTwitter",
+                      "ContentItemPlatformReddit",
+                      "ContentItemPlatformHn",
+                      "ContentItemPlatformSlack",
+                      "ContentItemPlatformBluesky",
+                      "ContentItemPlatformGithub",
+                      "ContentItemPlatformYoutube",
+                      "ContentItemPlatformLayer5",
+                      "ContentItemPlatformMeshery"
+                    ]
+                  },
+                  "x-order": 4
+                },
+                "fixSnippet": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 4096,
+                  "description": "An optional markup snippet that fixes the issue, for example the missing meta tag.",
+                  "x-order": 5
+                }
+              }
+            },
+            "x-order": 10
+          },
+          "cards": {
+            "type": "array",
+            "description": "The card as each platform resolves it, when the caller asks per platform.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "The link card as one platform resolves it from the fetched\nmetadata: the card type, and the title, description, image and\ndomain that platform will show after its own fallbacks and\ntruncation.\n",
+              "required": [
+                "platform",
+                "cardType"
+              ],
+              "properties": {
+                "platform": {
+                  "type": "string",
+                  "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
+                  "enum": [
+                    "linkedin",
+                    "x",
+                    "twitter",
+                    "reddit",
+                    "hn",
+                    "slack",
+                    "bluesky",
+                    "github",
+                    "youtube",
+                    "layer5",
+                    "meshery"
+                  ],
+                  "x-enum-varnames": [
+                    "ContentItemPlatformLinkedin",
+                    "ContentItemPlatformX",
+                    "ContentItemPlatformTwitter",
+                    "ContentItemPlatformReddit",
+                    "ContentItemPlatformHn",
+                    "ContentItemPlatformSlack",
+                    "ContentItemPlatformBluesky",
+                    "ContentItemPlatformGithub",
+                    "ContentItemPlatformYoutube",
+                    "ContentItemPlatformLayer5",
+                    "ContentItemPlatformMeshery"
+                  ],
+                  "x-order": 1
+                },
+                "cardType": {
+                  "x-order": 2,
+                  "type": "string",
+                  "description": "The layout of a link card: `summary` (small thumbnail),\n`summary_large_image` (large image above or beside the text),\n`thumbnail` (a link post's small thumbnail, as on Reddit),\n`unfurl` (an unfurled attachment, as in Slack), or `none` when no\ncard is drawn.\n",
+                  "enum": [
+                    "none",
+                    "summary",
+                    "summary_large_image",
+                    "thumbnail",
+                    "unfurl"
+                  ],
+                  "x-enum-varnames": [
+                    "ContentItemLinkCardTypeNone",
+                    "ContentItemLinkCardTypeSummary",
+                    "ContentItemLinkCardTypeSummaryLargeImage",
+                    "ContentItemLinkCardTypeThumbnail",
+                    "ContentItemLinkCardTypeUnfurl"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 40000,
+                  "description": "The title as this platform shows it, after truncation.",
+                  "x-order": 3
+                },
+                "description": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 40000,
+                  "description": "The description as this platform shows it, after truncation.",
+                  "x-order": 4
+                },
+                "image": {
+                  "nullable": true,
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "description": "The image of a link preview. Width, height, type and byte size are\nthe probed values of the image itself, not the sizes the page\ndeclares. An image is carried inline as a `data:` URL when the\nconsumer must not widen its content security policy.\n",
+                      "required": [
+                        "url"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "maxLength": 2097152,
+                          "description": "The image location, an http or https URL or a `data:` URL.",
+                          "x-order": 1
+                        },
+                        "width": {
+                          "type": "integer",
+                          "nullable": true,
+                          "minimum": 0,
+                          "description": "Probed width in pixels. `null` when the image could not be probed.",
+                          "x-order": 2
+                        },
+                        "height": {
+                          "type": "integer",
+                          "nullable": true,
+                          "minimum": 0,
+                          "description": "Probed height in pixels. `null` when the image could not be probed.",
+                          "x-order": 3
+                        },
+                        "contentType": {
+                          "type": "string",
+                          "nullable": true,
+                          "maxLength": 255,
+                          "description": "Probed media type, for example `image/png`.",
+                          "x-order": 4
+                        },
+                        "bytes": {
+                          "type": "integer",
+                          "nullable": true,
+                          "minimum": 0,
+                          "description": "Size of the image in bytes.",
+                          "x-order": 5
+                        },
+                        "alt": {
+                          "type": "string",
+                          "nullable": true,
+                          "maxLength": 2048,
+                          "description": "Alternative text the page gives for the image.",
+                          "x-order": 6
+                        }
+                      }
+                    }
+                  ],
+                  "description": "The image this platform shows on the card. Absent or `null` when it shows none.",
+                  "x-order": 5
+                },
+                "domain": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "The domain this platform shows on the card.",
+                  "x-order": 6
+                },
+                "usedFallbacks": {
+                  "type": "array",
+                  "description": "The fallbacks applied to fill the card, for example `og:title from <title>`.",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 512
+                  },
+                  "x-order": 7
+                },
+                "truncated": {
+                  "type": "boolean",
+                  "description": "Whether this platform cuts the title or the description.",
+                  "x-order": 8
+                }
+              }
+            },
+            "x-order": 11
+          }
+        }
+      },
+      "ContentItemPreviewLinkCard": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Whether a destination shows a link card, and the fields that card\ncarries. A Mockup may draw a card only when `appears` is true. For\nexample, Bluesky shows the link as plain text until the engine\nattaches a link card.\n",
+        "required": [
+          "appears"
+        ],
+        "properties": {
+          "appears": {
+            "type": "boolean",
+            "description": "Whether Blowhorn will attach or the platform will show a link card on this destination.",
+            "x-order": 1
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2048,
+            "description": "The link the card points at.",
+            "x-order": 2
+          },
+          "card": {
+            "nullable": true,
+            "allOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "The link card as one platform resolves it from the fetched\nmetadata: the card type, and the title, description, image and\ndomain that platform will show after its own fallbacks and\ntruncation.\n",
+                "required": [
+                  "platform",
+                  "cardType"
+                ],
+                "properties": {
+                  "platform": {
+                    "type": "string",
+                    "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
+                    "enum": [
+                      "linkedin",
+                      "x",
+                      "twitter",
+                      "reddit",
+                      "hn",
+                      "slack",
+                      "bluesky",
+                      "github",
+                      "youtube",
+                      "layer5",
+                      "meshery"
+                    ],
+                    "x-enum-varnames": [
+                      "ContentItemPlatformLinkedin",
+                      "ContentItemPlatformX",
+                      "ContentItemPlatformTwitter",
+                      "ContentItemPlatformReddit",
+                      "ContentItemPlatformHn",
+                      "ContentItemPlatformSlack",
+                      "ContentItemPlatformBluesky",
+                      "ContentItemPlatformGithub",
+                      "ContentItemPlatformYoutube",
+                      "ContentItemPlatformLayer5",
+                      "ContentItemPlatformMeshery"
+                    ],
+                    "x-order": 1
+                  },
+                  "cardType": {
+                    "x-order": 2,
+                    "type": "string",
+                    "description": "The layout of a link card: `summary` (small thumbnail),\n`summary_large_image` (large image above or beside the text),\n`thumbnail` (a link post's small thumbnail, as on Reddit),\n`unfurl` (an unfurled attachment, as in Slack), or `none` when no\ncard is drawn.\n",
+                    "enum": [
+                      "none",
+                      "summary",
+                      "summary_large_image",
+                      "thumbnail",
+                      "unfurl"
+                    ],
+                    "x-enum-varnames": [
+                      "ContentItemLinkCardTypeNone",
+                      "ContentItemLinkCardTypeSummary",
+                      "ContentItemLinkCardTypeSummaryLargeImage",
+                      "ContentItemLinkCardTypeThumbnail",
+                      "ContentItemLinkCardTypeUnfurl"
+                    ]
+                  },
+                  "title": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 40000,
+                    "description": "The title as this platform shows it, after truncation.",
+                    "x-order": 3
+                  },
+                  "description": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 40000,
+                    "description": "The description as this platform shows it, after truncation.",
+                    "x-order": 4
+                  },
+                  "image": {
+                    "nullable": true,
+                    "allOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "The image of a link preview. Width, height, type and byte size are\nthe probed values of the image itself, not the sizes the page\ndeclares. An image is carried inline as a `data:` URL when the\nconsumer must not widen its content security policy.\n",
+                        "required": [
+                          "url"
+                        ],
+                        "properties": {
+                          "url": {
+                            "type": "string",
+                            "maxLength": 2097152,
+                            "description": "The image location, an http or https URL or a `data:` URL.",
+                            "x-order": 1
+                          },
+                          "width": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 0,
+                            "description": "Probed width in pixels. `null` when the image could not be probed.",
+                            "x-order": 2
+                          },
+                          "height": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 0,
+                            "description": "Probed height in pixels. `null` when the image could not be probed.",
+                            "x-order": 3
+                          },
+                          "contentType": {
+                            "type": "string",
+                            "nullable": true,
+                            "maxLength": 255,
+                            "description": "Probed media type, for example `image/png`.",
+                            "x-order": 4
+                          },
+                          "bytes": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 0,
+                            "description": "Size of the image in bytes.",
+                            "x-order": 5
+                          },
+                          "alt": {
+                            "type": "string",
+                            "nullable": true,
+                            "maxLength": 2048,
+                            "description": "Alternative text the page gives for the image.",
+                            "x-order": 6
+                          }
+                        }
+                      }
+                    ],
+                    "description": "The image this platform shows on the card. Absent or `null` when it shows none.",
+                    "x-order": 5
+                  },
+                  "domain": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 255,
+                    "description": "The domain this platform shows on the card.",
+                    "x-order": 6
+                  },
+                  "usedFallbacks": {
+                    "type": "array",
+                    "description": "The fallbacks applied to fill the card, for example `og:title from <title>`.",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 512
+                    },
+                    "x-order": 7
+                  },
+                  "truncated": {
+                    "type": "boolean",
+                    "description": "Whether this platform cuts the title or the description.",
+                    "x-order": 8
+                  }
+                }
+              }
+            ],
+            "description": "The card fields as this destination shows them. Absent or `null` when `appears` is false.",
+            "x-order": 3
+          }
+        }
+      },
+      "ContentItemPreviewTarget": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The target post of a reply or engagement destination, as the\nRendition names it. When the target's content cannot be read, only\n`url` and a label parsed from it are set.\n",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "The target link, the item's `comment_on` or `amplify`.",
+            "x-order": 1
+          },
+          "label": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2048,
+            "description": "A label naming the target from its URL, for example the handle or the subreddit and post slug.",
+            "x-order": 2
+          },
+          "author": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 512,
+            "description": "The target author's display name, when read.",
+            "x-order": 3
+          },
+          "text": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 40000,
+            "description": "The target post's text, when read.",
+            "x-order": 4
+          }
+        }
+      },
+      "ContentItemPreview": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The Rendition of a content item for one destination (one platform,\none surface and one desk): what Blowhorn will actually put there.\nIt holds the text segments after the posting module's own split,\nthe title, the fold point, the media, and whether a link card\nappears and which fields it carries. The engine computes it from\nits own posting rules; a Mockup may only draw what the Rendition\nholds. It is derived from `ContentItemData`, computed per dialog\nsession and never stored, so it has no table and no endpoint in\nthis contract.\n",
+        "required": [
+          "platform",
+          "surface",
+          "segments",
+          "media",
+          "linkCard"
+        ],
+        "properties": {
+          "platform": {
+            "type": "string",
+            "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
+            "enum": [
+              "linkedin",
+              "x",
+              "twitter",
+              "reddit",
+              "hn",
+              "slack",
+              "bluesky",
+              "github",
+              "youtube",
+              "layer5",
+              "meshery"
+            ],
+            "x-enum-varnames": [
+              "ContentItemPlatformLinkedin",
+              "ContentItemPlatformX",
+              "ContentItemPlatformTwitter",
+              "ContentItemPlatformReddit",
+              "ContentItemPlatformHn",
+              "ContentItemPlatformSlack",
+              "ContentItemPlatformBluesky",
+              "ContentItemPlatformGithub",
+              "ContentItemPlatformYoutube",
+              "ContentItemPlatformLayer5",
+              "ContentItemPlatformMeshery"
+            ],
+            "x-order": 1
+          },
+          "surface": {
+            "x-order": 2,
+            "type": "string",
+            "description": "The surface of one destination: `post` for a new post, `reply` for a\ncomment on a target (`comment_on`), or `engagement` for a promotional\naction on a target (`amplify`).\n",
+            "enum": [
+              "post",
+              "reply",
+              "engagement"
+            ],
+            "x-enum-varnames": [
+              "ContentItemPreviewSurfacePost",
+              "ContentItemPreviewSurfaceReply",
+              "ContentItemPreviewSurfaceEngagement"
+            ]
+          },
+          "profile": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255,
+            "description": "The desk this destination posts from, the item's `profile`.",
+            "x-order": 3
+          },
+          "destination": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2048,
+            "description": "Where the post goes on that platform, the item's `destination`.",
+            "x-order": 4
+          },
+          "segments": {
+            "type": "array",
+            "description": "The text segments after the posting module's own split, in posting order.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "One text segment of a Rendition, after the posting module's own\nsplit. A post that the platform splits into a thread has one segment\nper thread post, in posting order.\n",
+              "required": [
+                "index",
+                "text"
+              ],
+              "properties": {
+                "index": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Zero-based position of this segment in posting order.",
+                  "x-order": 1
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 40000,
+                  "description": "The text Blowhorn will put in this segment, exactly as the posting module splits it.",
+                  "x-order": 2
+                }
+              }
+            },
+            "x-order": 5
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 300,
+            "description": "The title as it will be posted, after the posting module's title split. Used where the platform takes a title.",
+            "x-order": 6
+          },
+          "foldOffset": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "description": "Offset in the first segment where the platform folds the text (for\nexample behind \"see more\"), counted in Unicode code points (scalar\nvalues, as Rust `chars`), so it falls on a code point boundary. A\nJavaScript consumer counts with `Array.from(text)`, not with the\nUTF-16 code units of `slice` or `length`. `null` when this text is\nnot folded.\n",
+            "x-order": 7
+          },
+          "textLimit": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "description": "The text limit the posting module applies to this destination,\ncounted in Unicode code points (scalar values, as Rust `chars`). A\nJavaScript consumer counts with `Array.from(text).length`, not with\nthe UTF-16 code units of `length`.\n",
+            "x-order": 8
+          },
+          "media": {
+            "x-order": 9,
+            "type": "object",
+            "additionalProperties": false,
+            "description": "The media a Rendition carries for its destination, taken from the\nitem's `mediaAssetIds`, `image_url`, `video_url` or `gdrive_link`.\n`items` lists every file in posting order; `kind` and `url` describe\nthe first one.\n",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "description": "Which media the destination attaches. `none` when it attaches none.\n`unknown` when media is present but its type was not determined\noffline (for example an uploaded asset id or a Google Drive link\nwith no type hint).\n",
+                "enum": [
+                  "none",
+                  "image",
+                  "video",
+                  "unknown"
+                ],
+                "x-enum-varnames": [
+                  "ContentItemPreviewMediaKindNone",
+                  "ContentItemPreviewMediaKindImage",
+                  "ContentItemPreviewMediaKindVideo",
+                  "ContentItemPreviewMediaKindUnknown"
+                ],
+                "x-order": 1
+              },
+              "url": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 2048,
+                "description": "The media link the posting module will attach. Absent or `null` when `kind` is `none` or the first file is a media asset.",
+                "x-order": 2
+              },
+              "items": {
+                "type": "array",
+                "maxItems": 20,
+                "description": "The files the destination attaches, in posting order. Absent or empty when `kind` is `none`.",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "One file a Rendition attaches. A file from `mediaAssetIds` is named\nby `assetId`; a file from `image_url`, `video_url` or `gdrive_link`\nis given by `url`.\n",
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "description": "Whether this file is an image or a video. `unknown` when media is\npresent but its type was not determined offline (for example an\nuploaded asset id or a Google Drive link with no type hint).\n",
+                      "enum": [
+                        "image",
+                        "video",
+                        "unknown"
+                      ],
+                      "x-enum-varnames": [
+                        "ContentItemPreviewMediaItemKindImage",
+                        "ContentItemPreviewMediaItemKindVideo",
+                        "ContentItemPreviewMediaItemKindUnknown"
+                      ],
+                      "x-order": 1
+                    },
+                    "assetId": {
+                      "nullable": true,
+                      "allOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          }
+                        }
+                      ],
+                      "description": "ID of the media asset, when the file comes from `mediaAssetIds`.",
+                      "x-order": 2
+                    },
+                    "url": {
+                      "type": "string",
+                      "nullable": true,
+                      "maxLength": 2048,
+                      "description": "The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`.",
+                      "x-order": 3
+                    }
+                  }
+                },
+                "x-order": 3
+              }
+            }
+          },
+          "linkCard": {
+            "x-order": 10,
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Whether a destination shows a link card, and the fields that card\ncarries. A Mockup may draw a card only when `appears` is true. For\nexample, Bluesky shows the link as plain text until the engine\nattaches a link card.\n",
+            "required": [
+              "appears"
+            ],
+            "properties": {
+              "appears": {
+                "type": "boolean",
+                "description": "Whether Blowhorn will attach or the platform will show a link card on this destination.",
+                "x-order": 1
+              },
+              "url": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 2048,
+                "description": "The link the card points at.",
+                "x-order": 2
+              },
+              "card": {
+                "nullable": true,
+                "allOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "The link card as one platform resolves it from the fetched\nmetadata: the card type, and the title, description, image and\ndomain that platform will show after its own fallbacks and\ntruncation.\n",
+                    "required": [
+                      "platform",
+                      "cardType"
+                    ],
+                    "properties": {
+                      "platform": {
+                        "type": "string",
+                        "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
+                        "enum": [
+                          "linkedin",
+                          "x",
+                          "twitter",
+                          "reddit",
+                          "hn",
+                          "slack",
+                          "bluesky",
+                          "github",
+                          "youtube",
+                          "layer5",
+                          "meshery"
+                        ],
+                        "x-enum-varnames": [
+                          "ContentItemPlatformLinkedin",
+                          "ContentItemPlatformX",
+                          "ContentItemPlatformTwitter",
+                          "ContentItemPlatformReddit",
+                          "ContentItemPlatformHn",
+                          "ContentItemPlatformSlack",
+                          "ContentItemPlatformBluesky",
+                          "ContentItemPlatformGithub",
+                          "ContentItemPlatformYoutube",
+                          "ContentItemPlatformLayer5",
+                          "ContentItemPlatformMeshery"
+                        ],
+                        "x-order": 1
+                      },
+                      "cardType": {
+                        "x-order": 2,
+                        "type": "string",
+                        "description": "The layout of a link card: `summary` (small thumbnail),\n`summary_large_image` (large image above or beside the text),\n`thumbnail` (a link post's small thumbnail, as on Reddit),\n`unfurl` (an unfurled attachment, as in Slack), or `none` when no\ncard is drawn.\n",
+                        "enum": [
+                          "none",
+                          "summary",
+                          "summary_large_image",
+                          "thumbnail",
+                          "unfurl"
+                        ],
+                        "x-enum-varnames": [
+                          "ContentItemLinkCardTypeNone",
+                          "ContentItemLinkCardTypeSummary",
+                          "ContentItemLinkCardTypeSummaryLargeImage",
+                          "ContentItemLinkCardTypeThumbnail",
+                          "ContentItemLinkCardTypeUnfurl"
+                        ]
+                      },
+                      "title": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 40000,
+                        "description": "The title as this platform shows it, after truncation.",
+                        "x-order": 3
+                      },
+                      "description": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 40000,
+                        "description": "The description as this platform shows it, after truncation.",
+                        "x-order": 4
+                      },
+                      "image": {
+                        "nullable": true,
+                        "allOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "description": "The image of a link preview. Width, height, type and byte size are\nthe probed values of the image itself, not the sizes the page\ndeclares. An image is carried inline as a `data:` URL when the\nconsumer must not widen its content security policy.\n",
+                            "required": [
+                              "url"
+                            ],
+                            "properties": {
+                              "url": {
+                                "type": "string",
+                                "maxLength": 2097152,
+                                "description": "The image location, an http or https URL or a `data:` URL.",
+                                "x-order": 1
+                              },
+                              "width": {
+                                "type": "integer",
+                                "nullable": true,
+                                "minimum": 0,
+                                "description": "Probed width in pixels. `null` when the image could not be probed.",
+                                "x-order": 2
+                              },
+                              "height": {
+                                "type": "integer",
+                                "nullable": true,
+                                "minimum": 0,
+                                "description": "Probed height in pixels. `null` when the image could not be probed.",
+                                "x-order": 3
+                              },
+                              "contentType": {
+                                "type": "string",
+                                "nullable": true,
+                                "maxLength": 255,
+                                "description": "Probed media type, for example `image/png`.",
+                                "x-order": 4
+                              },
+                              "bytes": {
+                                "type": "integer",
+                                "nullable": true,
+                                "minimum": 0,
+                                "description": "Size of the image in bytes.",
+                                "x-order": 5
+                              },
+                              "alt": {
+                                "type": "string",
+                                "nullable": true,
+                                "maxLength": 2048,
+                                "description": "Alternative text the page gives for the image.",
+                                "x-order": 6
+                              }
+                            }
+                          }
+                        ],
+                        "description": "The image this platform shows on the card. Absent or `null` when it shows none.",
+                        "x-order": 5
+                      },
+                      "domain": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 255,
+                        "description": "The domain this platform shows on the card.",
+                        "x-order": 6
+                      },
+                      "usedFallbacks": {
+                        "type": "array",
+                        "description": "The fallbacks applied to fill the card, for example `og:title from <title>`.",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 512
+                        },
+                        "x-order": 7
+                      },
+                      "truncated": {
+                        "type": "boolean",
+                        "description": "Whether this platform cuts the title or the description.",
+                        "x-order": 8
+                      }
+                    }
+                  }
+                ],
+                "description": "The card fields as this destination shows them. Absent or `null` when `appears` is false.",
+                "x-order": 3
+              }
+            }
+          },
+          "target": {
+            "nullable": true,
+            "allOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "The target post of a reply or engagement destination, as the\nRendition names it. When the target's content cannot be read, only\n`url` and a label parsed from it are set.\n",
+                "required": [
+                  "url"
+                ],
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "The target link, the item's `comment_on` or `amplify`.",
+                    "x-order": 1
+                  },
+                  "label": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 2048,
+                    "description": "A label naming the target from its URL, for example the handle or the subreddit and post slug.",
+                    "x-order": 2
+                  },
+                  "author": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 512,
+                    "description": "The target author's display name, when read.",
+                    "x-order": 3
+                  },
+                  "text": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 40000,
+                    "description": "The target post's text, when read.",
+                    "x-order": 4
+                  }
+                }
+              }
+            ],
+            "description": "The target of a reply or engagement destination. Absent on a post.",
+            "x-order": 11
+          },
+          "engagementAction": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255,
+            "description": "The promotional action Blowhorn will press on an engagement destination. `null` on a post or reply.",
+            "x-order": 12
+          }
+        }
+      },
+      "ContentItemPreviewResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The response of the engine's preview command: one Rendition\n(`ContentItemPreview`) per destination of the unsaved content item.\n",
+        "required": [
+          "renditions"
+        ],
+        "properties": {
+          "renditions": {
+            "type": "array",
+            "description": "One Rendition per destination, in the order the destinations were given.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "The Rendition of a content item for one destination (one platform,\none surface and one desk): what Blowhorn will actually put there.\nIt holds the text segments after the posting module's own split,\nthe title, the fold point, the media, and whether a link card\nappears and which fields it carries. The engine computes it from\nits own posting rules; a Mockup may only draw what the Rendition\nholds. It is derived from `ContentItemData`, computed per dialog\nsession and never stored, so it has no table and no endpoint in\nthis contract.\n",
+              "required": [
+                "platform",
+                "surface",
+                "segments",
+                "media",
+                "linkCard"
+              ],
+              "properties": {
+                "platform": {
+                  "type": "string",
+                  "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
+                  "enum": [
+                    "linkedin",
+                    "x",
+                    "twitter",
+                    "reddit",
+                    "hn",
+                    "slack",
+                    "bluesky",
+                    "github",
+                    "youtube",
+                    "layer5",
+                    "meshery"
+                  ],
+                  "x-enum-varnames": [
+                    "ContentItemPlatformLinkedin",
+                    "ContentItemPlatformX",
+                    "ContentItemPlatformTwitter",
+                    "ContentItemPlatformReddit",
+                    "ContentItemPlatformHn",
+                    "ContentItemPlatformSlack",
+                    "ContentItemPlatformBluesky",
+                    "ContentItemPlatformGithub",
+                    "ContentItemPlatformYoutube",
+                    "ContentItemPlatformLayer5",
+                    "ContentItemPlatformMeshery"
+                  ],
+                  "x-order": 1
+                },
+                "surface": {
+                  "x-order": 2,
+                  "type": "string",
+                  "description": "The surface of one destination: `post` for a new post, `reply` for a\ncomment on a target (`comment_on`), or `engagement` for a promotional\naction on a target (`amplify`).\n",
+                  "enum": [
+                    "post",
+                    "reply",
+                    "engagement"
+                  ],
+                  "x-enum-varnames": [
+                    "ContentItemPreviewSurfacePost",
+                    "ContentItemPreviewSurfaceReply",
+                    "ContentItemPreviewSurfaceEngagement"
+                  ]
+                },
+                "profile": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "The desk this destination posts from, the item's `profile`.",
+                  "x-order": 3
+                },
+                "destination": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 2048,
+                  "description": "Where the post goes on that platform, the item's `destination`.",
+                  "x-order": 4
+                },
+                "segments": {
+                  "type": "array",
+                  "description": "The text segments after the posting module's own split, in posting order.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "One text segment of a Rendition, after the posting module's own\nsplit. A post that the platform splits into a thread has one segment\nper thread post, in posting order.\n",
+                    "required": [
+                      "index",
+                      "text"
+                    ],
+                    "properties": {
+                      "index": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Zero-based position of this segment in posting order.",
+                        "x-order": 1
+                      },
+                      "text": {
+                        "type": "string",
+                        "maxLength": 40000,
+                        "description": "The text Blowhorn will put in this segment, exactly as the posting module splits it.",
+                        "x-order": 2
+                      }
+                    }
+                  },
+                  "x-order": 5
+                },
+                "title": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 300,
+                  "description": "The title as it will be posted, after the posting module's title split. Used where the platform takes a title.",
+                  "x-order": 6
+                },
+                "foldOffset": {
+                  "type": "integer",
+                  "nullable": true,
+                  "minimum": 0,
+                  "description": "Offset in the first segment where the platform folds the text (for\nexample behind \"see more\"), counted in Unicode code points (scalar\nvalues, as Rust `chars`), so it falls on a code point boundary. A\nJavaScript consumer counts with `Array.from(text)`, not with the\nUTF-16 code units of `slice` or `length`. `null` when this text is\nnot folded.\n",
+                  "x-order": 7
+                },
+                "textLimit": {
+                  "type": "integer",
+                  "nullable": true,
+                  "minimum": 0,
+                  "description": "The text limit the posting module applies to this destination,\ncounted in Unicode code points (scalar values, as Rust `chars`). A\nJavaScript consumer counts with `Array.from(text).length`, not with\nthe UTF-16 code units of `length`.\n",
+                  "x-order": 8
+                },
+                "media": {
+                  "x-order": 9,
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "The media a Rendition carries for its destination, taken from the\nitem's `mediaAssetIds`, `image_url`, `video_url` or `gdrive_link`.\n`items` lists every file in posting order; `kind` and `url` describe\nthe first one.\n",
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "description": "Which media the destination attaches. `none` when it attaches none.\n`unknown` when media is present but its type was not determined\noffline (for example an uploaded asset id or a Google Drive link\nwith no type hint).\n",
+                      "enum": [
+                        "none",
+                        "image",
+                        "video",
+                        "unknown"
+                      ],
+                      "x-enum-varnames": [
+                        "ContentItemPreviewMediaKindNone",
+                        "ContentItemPreviewMediaKindImage",
+                        "ContentItemPreviewMediaKindVideo",
+                        "ContentItemPreviewMediaKindUnknown"
+                      ],
+                      "x-order": 1
+                    },
+                    "url": {
+                      "type": "string",
+                      "nullable": true,
+                      "maxLength": 2048,
+                      "description": "The media link the posting module will attach. Absent or `null` when `kind` is `none` or the first file is a media asset.",
+                      "x-order": 2
+                    },
+                    "items": {
+                      "type": "array",
+                      "maxItems": 20,
+                      "description": "The files the destination attaches, in posting order. Absent or empty when `kind` is `none`.",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "One file a Rendition attaches. A file from `mediaAssetIds` is named\nby `assetId`; a file from `image_url`, `video_url` or `gdrive_link`\nis given by `url`.\n",
+                        "required": [
+                          "kind"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "description": "Whether this file is an image or a video. `unknown` when media is\npresent but its type was not determined offline (for example an\nuploaded asset id or a Google Drive link with no type hint).\n",
+                            "enum": [
+                              "image",
+                              "video",
+                              "unknown"
+                            ],
+                            "x-enum-varnames": [
+                              "ContentItemPreviewMediaItemKindImage",
+                              "ContentItemPreviewMediaItemKindVideo",
+                              "ContentItemPreviewMediaItemKindUnknown"
+                            ],
+                            "x-order": 1
+                          },
+                          "assetId": {
+                            "nullable": true,
+                            "allOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                                "x-go-type": "uuid.UUID",
+                                "x-go-type-import": {
+                                  "path": "github.com/gofrs/uuid"
+                                }
+                              }
+                            ],
+                            "description": "ID of the media asset, when the file comes from `mediaAssetIds`.",
+                            "x-order": 2
+                          },
+                          "url": {
+                            "type": "string",
+                            "nullable": true,
+                            "maxLength": 2048,
+                            "description": "The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`.",
+                            "x-order": 3
+                          }
+                        }
+                      },
+                      "x-order": 3
+                    }
+                  }
+                },
+                "linkCard": {
+                  "x-order": 10,
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Whether a destination shows a link card, and the fields that card\ncarries. A Mockup may draw a card only when `appears` is true. For\nexample, Bluesky shows the link as plain text until the engine\nattaches a link card.\n",
+                  "required": [
+                    "appears"
+                  ],
+                  "properties": {
+                    "appears": {
+                      "type": "boolean",
+                      "description": "Whether Blowhorn will attach or the platform will show a link card on this destination.",
+                      "x-order": 1
+                    },
+                    "url": {
+                      "type": "string",
+                      "nullable": true,
+                      "maxLength": 2048,
+                      "description": "The link the card points at.",
+                      "x-order": 2
+                    },
+                    "card": {
+                      "nullable": true,
+                      "allOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "description": "The link card as one platform resolves it from the fetched\nmetadata: the card type, and the title, description, image and\ndomain that platform will show after its own fallbacks and\ntruncation.\n",
+                          "required": [
+                            "platform",
+                            "cardType"
+                          ],
+                          "properties": {
+                            "platform": {
+                              "type": "string",
+                              "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
+                              "enum": [
+                                "linkedin",
+                                "x",
+                                "twitter",
+                                "reddit",
+                                "hn",
+                                "slack",
+                                "bluesky",
+                                "github",
+                                "youtube",
+                                "layer5",
+                                "meshery"
+                              ],
+                              "x-enum-varnames": [
+                                "ContentItemPlatformLinkedin",
+                                "ContentItemPlatformX",
+                                "ContentItemPlatformTwitter",
+                                "ContentItemPlatformReddit",
+                                "ContentItemPlatformHn",
+                                "ContentItemPlatformSlack",
+                                "ContentItemPlatformBluesky",
+                                "ContentItemPlatformGithub",
+                                "ContentItemPlatformYoutube",
+                                "ContentItemPlatformLayer5",
+                                "ContentItemPlatformMeshery"
+                              ],
+                              "x-order": 1
+                            },
+                            "cardType": {
+                              "x-order": 2,
+                              "type": "string",
+                              "description": "The layout of a link card: `summary` (small thumbnail),\n`summary_large_image` (large image above or beside the text),\n`thumbnail` (a link post's small thumbnail, as on Reddit),\n`unfurl` (an unfurled attachment, as in Slack), or `none` when no\ncard is drawn.\n",
+                              "enum": [
+                                "none",
+                                "summary",
+                                "summary_large_image",
+                                "thumbnail",
+                                "unfurl"
+                              ],
+                              "x-enum-varnames": [
+                                "ContentItemLinkCardTypeNone",
+                                "ContentItemLinkCardTypeSummary",
+                                "ContentItemLinkCardTypeSummaryLargeImage",
+                                "ContentItemLinkCardTypeThumbnail",
+                                "ContentItemLinkCardTypeUnfurl"
+                              ]
+                            },
+                            "title": {
+                              "type": "string",
+                              "nullable": true,
+                              "maxLength": 40000,
+                              "description": "The title as this platform shows it, after truncation.",
+                              "x-order": 3
+                            },
+                            "description": {
+                              "type": "string",
+                              "nullable": true,
+                              "maxLength": 40000,
+                              "description": "The description as this platform shows it, after truncation.",
+                              "x-order": 4
+                            },
+                            "image": {
+                              "nullable": true,
+                              "allOf": [
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "description": "The image of a link preview. Width, height, type and byte size are\nthe probed values of the image itself, not the sizes the page\ndeclares. An image is carried inline as a `data:` URL when the\nconsumer must not widen its content security policy.\n",
+                                  "required": [
+                                    "url"
+                                  ],
+                                  "properties": {
+                                    "url": {
+                                      "type": "string",
+                                      "maxLength": 2097152,
+                                      "description": "The image location, an http or https URL or a `data:` URL.",
+                                      "x-order": 1
+                                    },
+                                    "width": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 0,
+                                      "description": "Probed width in pixels. `null` when the image could not be probed.",
+                                      "x-order": 2
+                                    },
+                                    "height": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 0,
+                                      "description": "Probed height in pixels. `null` when the image could not be probed.",
+                                      "x-order": 3
+                                    },
+                                    "contentType": {
+                                      "type": "string",
+                                      "nullable": true,
+                                      "maxLength": 255,
+                                      "description": "Probed media type, for example `image/png`.",
+                                      "x-order": 4
+                                    },
+                                    "bytes": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 0,
+                                      "description": "Size of the image in bytes.",
+                                      "x-order": 5
+                                    },
+                                    "alt": {
+                                      "type": "string",
+                                      "nullable": true,
+                                      "maxLength": 2048,
+                                      "description": "Alternative text the page gives for the image.",
+                                      "x-order": 6
+                                    }
+                                  }
+                                }
+                              ],
+                              "description": "The image this platform shows on the card. Absent or `null` when it shows none.",
+                              "x-order": 5
+                            },
+                            "domain": {
+                              "type": "string",
+                              "nullable": true,
+                              "maxLength": 255,
+                              "description": "The domain this platform shows on the card.",
+                              "x-order": 6
+                            },
+                            "usedFallbacks": {
+                              "type": "array",
+                              "description": "The fallbacks applied to fill the card, for example `og:title from <title>`.",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 512
+                              },
+                              "x-order": 7
+                            },
+                            "truncated": {
+                              "type": "boolean",
+                              "description": "Whether this platform cuts the title or the description.",
+                              "x-order": 8
+                            }
+                          }
+                        }
+                      ],
+                      "description": "The card fields as this destination shows them. Absent or `null` when `appears` is false.",
+                      "x-order": 3
+                    }
+                  }
+                },
+                "target": {
+                  "nullable": true,
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "description": "The target post of a reply or engagement destination, as the\nRendition names it. When the target's content cannot be read, only\n`url` and a label parsed from it are set.\n",
+                      "required": [
+                        "url"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "maxLength": 2048,
+                          "description": "The target link, the item's `comment_on` or `amplify`.",
+                          "x-order": 1
+                        },
+                        "label": {
+                          "type": "string",
+                          "nullable": true,
+                          "maxLength": 2048,
+                          "description": "A label naming the target from its URL, for example the handle or the subreddit and post slug.",
+                          "x-order": 2
+                        },
+                        "author": {
+                          "type": "string",
+                          "nullable": true,
+                          "maxLength": 512,
+                          "description": "The target author's display name, when read.",
+                          "x-order": 3
+                        },
+                        "text": {
+                          "type": "string",
+                          "nullable": true,
+                          "maxLength": 40000,
+                          "description": "The target post's text, when read.",
+                          "x-order": 4
+                        }
+                      }
+                    }
+                  ],
+                  "description": "The target of a reply or engagement destination. Absent on a post.",
+                  "x-order": 11
+                },
+                "engagementAction": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "The promotional action Blowhorn will press on an engagement destination. `null` on a post or reply.",
+                  "x-order": 12
+                }
+              }
+            },
+            "x-order": 1
           }
         }
       }

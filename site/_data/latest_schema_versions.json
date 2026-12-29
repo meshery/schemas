@@ -272,6 +272,13 @@
     "extension": true
   },
   {
+    "construct": "kubernetes_resource",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/kubernetes_resource/kubernetes_resource.yaml",
+    "core": false,
+    "extension": false
+  },
+  {
     "construct": "ledger",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/ledger/ledger_entry.yaml",
