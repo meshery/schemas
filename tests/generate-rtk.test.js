@@ -158,7 +158,7 @@ test("markOptionalRequestBodies fails loudly when the expected ApiArg type is mi
 
 // The cloud client holds 395+ endpoints in one injectEndpoints call, which made
 // the declaration build fail with TS7056; grouping must keep every endpoint and
-// hook typed. Intent: the pull request that fixed `npm run build`.
+// hook typed.
 function generatedClient(count, eol = "\n") {
   const entries = [];
   for (let i = 1; i <= count; i++) {
