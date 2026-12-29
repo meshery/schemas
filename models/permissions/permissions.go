@@ -6,7 +6,7 @@ package permissions
 import "github.com/gofrs/uuid"
 
 // Index ID used to generate this file
-const IndexID = "5359b3861816c43a85a7a50ea521074cb5f65171ef0285b489f98193a2faffcf"
+const IndexID = "eebf5d2090670d945d9934431431893199f748e09fad44a1b9953b0e03a09723"
 
 // PermissionKey represents a permission key identifier.
 type PermissionKey uuid.UUID
@@ -1457,6 +1457,12 @@ var (
 
 	// WorkflowManagementReadReddit - Read Reddit through the signed-in browser of the person, for example when a keyword watch runs
 	WorkflowManagementReadReddit = PermissionKey(uuid.Must(uuid.FromString("926744e0-bbe7-4b48-bcba-b6a3dd6d4576")))
+
+	// SecurityManagementConfigureModelConnections - Create, change, test and delete the model-provider connections of the organization, including their stored keys.
+	SecurityManagementConfigureModelConnections = PermissionKey(uuid.Must(uuid.FromString("83fe3cec-5020-496b-813f-8ed8760452ff")))
+
+	// SecurityManagementUseModelConnections - List the model-provider connections of the organization and generate text through them. Spends the usage of the connected provider account.
+	SecurityManagementUseModelConnections = PermissionKey(uuid.Must(uuid.FromString("a2b8a7aa-fcea-4c7a-9cff-bc7372103372")))
 )
 
 // OAuthScope is an OAuth scope string. A scope names exactly one keychain.

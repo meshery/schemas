@@ -7,7 +7,7 @@ const MetricDefinitionSchema: Record<string, unknown> = {
   "openapi": "3.0.0",
   "info": {
     "title": "Metric Definition",
-    "description": "The catalog of figures a platform can report, the same for every\norganization and seeded from catalog.json in this construct. It also\ndefines the value types the analytics history constructs share. See\ndocs/analytics-history-contract.md.\n",
+    "description": "The catalog of figures a platform can report, the same for every\norganization and seeded from catalog.json in this construct. It also\ndefines the value types the analytics history constructs share, and\nwrite_examples.json in this construct holds worked writes of the figures.\nSee docs/analytics-history-contract.md.\n",
     "version": "v1beta3",
     "contact": {
       "name": "Meshery Maintainers",
@@ -41,7 +41,13 @@ const MetricDefinitionSchema: Record<string, unknown> = {
         ],
         "summary": "List the figure catalog",
         "operationId": "listMetricDefinitions",
-        "description": "Returns catalog rows ordered by (`platform`, `subjectKind`, `scope`,\n`key`). The catalog is not organization data: any signed-in caller reads\nit, except a keychain-scoped token, which is refused with 403. Paging is by\ncursor (docs/http-api-design.md, cursor paging).\n",
+        "x-mcp": {
+          "expose": true,
+          "title": "List the analytics figure catalog",
+          "scope": "analytics:read",
+          "description": "Read-only. Returns the figures each platform can report, ordered by `platform`, `subjectKind`, `scope` and `key`: the key, its unit and its `kind`, which says how it combines over time (`flow` adds across days, `stock` is a level, `cumulative` is a running total, `window` is a period as the platform measured it and never adds). Filter by `platform`, `subjectKind` and `scope`. Send `nextCursor` back as `cursor`, with the same filters, until it is null."
+        },
+        "description": "Returns catalog rows ordered by (`platform`, `subjectKind`, `scope`,\n`key`). The catalog is not organization data: any signed-in caller reads\nit. A keychain-scoped token is accepted only when its keychain holds View\nLedger Entries, the key of the `analytics:read` scope, so that the hosted MCP\nserver can serve the read; any other scoped token is refused with 403.\n`X-Current-Orgid` selects the organization whose token is checked and\nchanges nothing in the answer. Paging is by cursor (docs/http-api-design.md,\ncursor paging).\n",
         "parameters": [
           {
             "name": "platform",
@@ -141,12 +147,24 @@ const MetricDefinitionSchema: Record<string, unknown> = {
             "name": "limit",
             "in": "query",
             "required": false,
-            "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list.",
+            "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list.",
             "schema": {
               "type": "integer",
               "minimum": 1,
               "maximum": 500,
               "default": 100
+            }
+          },
+          {
+            "name": "X-Current-Orgid",
+            "in": "header",
+            "required": false,
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "schema": {
+              "type": "string",
+              "minLength": 36,
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
             }
           }
         ],
@@ -331,6 +349,23 @@ const MetricDefinitionSchema: Record<string, unknown> = {
                               "db": "description"
                             },
                             "x-order": 8
+                          },
+                          "shape": {
+                            "description": "What a figure's value is. Omitted means `number`, a figure kept in `values`; `topList` is a ranked list of a window, kept in `topLists`.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "shape",
+                              "json": "shape,omitempty"
+                            },
+                            "x-order": 9,
+                            "type": "string",
+                            "enum": [
+                              "number",
+                              "topList"
+                            ],
+                            "x-enum-varnames": [
+                              "MetricShapeNumber",
+                              "MetricShapeTopList"
+                            ]
                           }
                         }
                       }
@@ -476,6 +511,72 @@ const MetricDefinitionSchema: Record<string, unknown> = {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
+                  "required": [
+                    "code",
+                    "message",
+                    "choices"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
+                      "enum": [
+                        "organization_selection_required"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "choices": {
+                      "type": "array",
+                      "minItems": 2,
+                      "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
+                      "items": {
+                        "type": "object",
+                        "description": "An organization the call could act in. Same fields as AvailableOrganization.",
+                        "required": [
+                          "id",
+                          "name",
+                          "description"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            },
+                            "description": "Organization ID.",
+                            "x-go-name": "ID"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "Name of the organization."
+                          },
+                          "description": {
+                            "type": "string",
+                            "description": "Description of the organization."
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -771,6 +872,72 @@ const MetricDefinitionSchema: Record<string, unknown> = {
           }
         }
       },
+      "OrganizationSelectionRequired": {
+        "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
+              "required": [
+                "code",
+                "message",
+                "choices"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
+                  "enum": [
+                    "organization_selection_required"
+                  ]
+                },
+                "message": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The sentence the caller is shown."
+                },
+                "choices": {
+                  "type": "array",
+                  "minItems": 2,
+                  "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
+                  "items": {
+                    "type": "object",
+                    "description": "An organization the call could act in. Same fields as AvailableOrganization.",
+                    "required": [
+                      "id",
+                      "name",
+                      "description"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "x-go-type": "uuid.UUID",
+                        "x-go-type-import": {
+                          "path": "github.com/gofrs/uuid"
+                        },
+                        "description": "Organization ID.",
+                        "x-go-name": "ID"
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "Name of the organization."
+                      },
+                      "description": {
+                        "type": "string",
+                        "description": "Description of the organization."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "MeshkitError429": {
         "description": "Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying.",
         "headers": {
@@ -964,12 +1131,24 @@ const MetricDefinitionSchema: Record<string, unknown> = {
         "name": "limit",
         "in": "query",
         "required": false,
-        "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list.",
+        "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list.",
         "schema": {
           "type": "integer",
           "minimum": 1,
           "maximum": 500,
           "default": 100
+        }
+      },
+      "currentOrgId": {
+        "name": "X-Current-Orgid",
+        "in": "header",
+        "required": false,
+        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+        "schema": {
+          "type": "string",
+          "minLength": 36,
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
         }
       },
       "subjectKind": {
@@ -1168,6 +1347,23 @@ const MetricDefinitionSchema: Record<string, unknown> = {
               "db": "description"
             },
             "x-order": 8
+          },
+          "shape": {
+            "description": "What a figure's value is. Omitted means `number`, a figure kept in `values`; `topList` is a ranked list of a window, kept in `topLists`.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "shape",
+              "json": "shape,omitempty"
+            },
+            "x-order": 9,
+            "type": "string",
+            "enum": [
+              "number",
+              "topList"
+            ],
+            "x-enum-varnames": [
+              "MetricShapeNumber",
+              "MetricShapeTopList"
+            ]
           }
         }
       },
@@ -1347,6 +1543,23 @@ const MetricDefinitionSchema: Record<string, unknown> = {
                     "db": "description"
                   },
                   "x-order": 8
+                },
+                "shape": {
+                  "description": "What a figure's value is. Omitted means `number`, a figure kept in `values`; `topList` is a ranked list of a window, kept in `topLists`.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "shape",
+                    "json": "shape,omitempty"
+                  },
+                  "x-order": 9,
+                  "type": "string",
+                  "enum": [
+                    "number",
+                    "topList"
+                  ],
+                  "x-enum-varnames": [
+                    "MetricShapeNumber",
+                    "MetricShapeTopList"
+                  ]
                 }
               }
             }
@@ -1370,6 +1583,114 @@ const MetricDefinitionSchema: Record<string, unknown> = {
           "MetricSubjectKindPage",
           "MetricSubjectKindProfile"
         ]
+      },
+      "MetricShape": {
+        "type": "string",
+        "description": "What a figure's value is: a `number` kept in a row's `values`, or a `topList` kept in its `topLists`.",
+        "enum": [
+          "number",
+          "topList"
+        ],
+        "x-enum-varnames": [
+          "MetricShapeNumber",
+          "MetricShapeTopList"
+        ]
+      },
+      "MetricTopList": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A platform's ranked list for a window, such as the sites that sent the most visitors. It is a window figure: it never adds across days or readings, and a write that carries a key replaces the whole list, subject to the row's `readAt` rule. See docs/analytics-history-contract.md.",
+        "required": [
+          "windowStart",
+          "windowEnd",
+          "entries"
+        ],
+        "properties": {
+          "windowStart": {
+            "type": "string",
+            "format": "date",
+            "x-go-type": "core.Date",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/core",
+              "name": "core"
+            },
+            "description": "The first day the list covers."
+          },
+          "windowEnd": {
+            "type": "string",
+            "format": "date",
+            "x-go-type": "core.Date",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/core",
+              "name": "core"
+            },
+            "description": "The last day the list covers."
+          },
+          "entries": {
+            "type": "array",
+            "maxItems": 10,
+            "description": "The ranked entries, the largest `count` first; at most 10.",
+            "items": {
+              "x-go-type": "MetricTopListEntry",
+              "type": "object",
+              "additionalProperties": false,
+              "description": "One ranked entry of a top list.",
+              "required": [
+                "name",
+                "count"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512,
+                  "description": "What is ranked, as the platform names it, such as a site or a path."
+                },
+                "count": {
+                  "type": "number",
+                  "format": "double",
+                  "minimum": 0,
+                  "description": "The entry's total over the window."
+                },
+                "uniqueCount": {
+                  "type": "number",
+                  "format": "double",
+                  "minimum": 0,
+                  "description": "The entry's distinct count over the window, omitted when the platform reports none."
+                }
+              }
+            }
+          }
+        }
+      },
+      "MetricTopListEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One ranked entry of a top list.",
+        "required": [
+          "name",
+          "count"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "What is ranked, as the platform names it, such as a site or a path."
+          },
+          "count": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "description": "The entry's total over the window."
+          },
+          "uniqueCount": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "description": "The entry's distinct count over the window, omitted when the platform reports none."
+          }
+        }
       },
       "MetricSource": {
         "type": "string",
@@ -1396,6 +1717,58 @@ const MetricDefinitionSchema: Record<string, unknown> = {
           "MetricCollectorService",
           "MetricCollectorDesktop"
         ]
+      },
+      "HistoryWindow": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "What the organization's plan let a history read show, so that no client has to guess. The window is enforced by the store on read, whatever `since` asked for; writes are never windowed. See docs/analytics-history-contract.md.",
+        "required": [
+          "days",
+          "earliestShown",
+          "earliestKept",
+          "narrowed",
+          "followersAtStart"
+        ],
+        "properties": {
+          "days": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited."
+          },
+          "earliestShown": {
+            "type": "string",
+            "format": "date",
+            "x-go-type": "core.Date",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/core",
+              "name": "core"
+            },
+            "description": "The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned."
+          },
+          "earliestKept": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "x-go-type": "core.Date",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/core",
+              "name": "core"
+            },
+            "description": "The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window."
+          },
+          "narrowed": {
+            "type": "boolean",
+            "description": "True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`."
+          },
+          "followersAtStart": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "nullable": true,
+            "description": "The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one."
+          }
+        }
       }
     }
   }

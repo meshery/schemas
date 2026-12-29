@@ -50,6 +50,13 @@
     "extension": true
   },
   {
+    "construct": "analytics_takeout",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/analytics_takeout/analytics_takeout.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "badge",
     "version": "v1beta2",
     "href": "/schemas/constructs/v1beta2/badge/api.yml",
@@ -265,6 +272,13 @@
     "extension": true
   },
   {
+    "construct": "kubernetes_resource",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/kubernetes_resource/kubernetes_resource.yaml",
+    "core": false,
+    "extension": false
+  },
+  {
     "construct": "ledger",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/ledger/ledger_entry.yaml",
@@ -314,10 +328,24 @@
     "extension": true
   },
   {
+    "construct": "metric_total",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/metric_total/metric_total.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "model",
     "version": "v1beta2",
     "href": "/schemas/constructs/v1beta2/model/model.yaml",
     "docs_href": "https://docs.meshery.io/concepts/logical/models",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "model_provider",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/model_provider/model_provider.yaml",
     "core": false,
     "extension": true
   },
@@ -509,6 +537,13 @@
     "construct": "token",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/token/token.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "usage",
+    "version": "v1beta1",
+    "href": "/schemas/constructs/v1beta1/usage/api.yml",
     "core": false,
     "extension": true
   },

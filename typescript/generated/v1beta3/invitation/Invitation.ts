@@ -390,8 +390,48 @@ export interface components {
             /** @description Total number of items available. */
             totalCount?: number;
             /** @description Signup requests returned on the current page. */
-            data?: {
-                [key: string]: unknown;
+            signupData?: {
+                /**
+                 * Format: uuid
+                 * @description Unique identifier of the signup request.
+                 */
+                id?: string;
+                /** @description First name of the requester. */
+                firstName?: string;
+                /** @description Last name of the requester. */
+                lastName?: string;
+                /**
+                 * Format: email
+                 * @description Email address of the requester.
+                 */
+                email?: string;
+                /** @description Occupation stated by the requester. */
+                occupation?: string;
+                /** @description Organization stated by the requester. */
+                organization?: string;
+                /** @description Role stated by the requester within their organization. */
+                role?: string;
+                /** @description Product form the signup request originated from. Known values include playground, meshmap, docker-extension, epsma-book, content, contact and event; the set is open-ended. */
+                formType?: string;
+                /** @description Moderation status of the signup request. */
+                status?: string;
+                /** @description Identifier of the tracking task created for this request in the external task system. */
+                taskId?: string;
+                /**
+                 * Format: uri
+                 * @description Link to the tracking task created for this request.
+                 */
+                taskLink?: string;
+                /**
+                 * Format: date-time
+                 * @description Timestamp when the signup request was created.
+                 */
+                createdAt?: string;
+                /**
+                 * Format: date-time
+                 * @description Timestamp when the signup request was last updated.
+                 */
+                updatedAt?: string;
             }[];
         };
         /** @description Payload for creating or updating an invitation. */
@@ -2567,8 +2607,48 @@ export interface operations {
                         /** @description Total number of items available. */
                         totalCount?: number;
                         /** @description Signup requests returned on the current page. */
-                        data?: {
-                            [key: string]: unknown;
+                        signupData?: {
+                            /**
+                             * Format: uuid
+                             * @description Unique identifier of the signup request.
+                             */
+                            id?: string;
+                            /** @description First name of the requester. */
+                            firstName?: string;
+                            /** @description Last name of the requester. */
+                            lastName?: string;
+                            /**
+                             * Format: email
+                             * @description Email address of the requester.
+                             */
+                            email?: string;
+                            /** @description Occupation stated by the requester. */
+                            occupation?: string;
+                            /** @description Organization stated by the requester. */
+                            organization?: string;
+                            /** @description Role stated by the requester within their organization. */
+                            role?: string;
+                            /** @description Product form the signup request originated from. Known values include playground, meshmap, docker-extension, epsma-book, content, contact and event; the set is open-ended. */
+                            formType?: string;
+                            /** @description Moderation status of the signup request. */
+                            status?: string;
+                            /** @description Identifier of the tracking task created for this request in the external task system. */
+                            taskId?: string;
+                            /**
+                             * Format: uri
+                             * @description Link to the tracking task created for this request.
+                             */
+                            taskLink?: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the signup request was created.
+                             */
+                            createdAt?: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the signup request was last updated.
+                             */
+                            updatedAt?: string;
                         }[];
                     };
                 };

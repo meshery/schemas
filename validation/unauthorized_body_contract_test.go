@@ -16,6 +16,7 @@ var cloudUnauthorizedExceptions = map[string]string{
 	"createSupportCase":             "client key",
 	"submitAnonymousSupportRequest": "client key",
 	"submitFailureDiagnostic":       "client key",
+	"submitLinkClickCounts":         "client key",
 
 	// Protocol endpoints with their own bodies.
 	"exchangeNativeAuthorizationCode": "{code, message}",

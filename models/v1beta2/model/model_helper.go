@@ -146,9 +146,15 @@ func (m *ModelDefinition) UpdateStatus(db *database.Handler, status entity.Entit
 }
 
 // WriteModelDefinition writes out the model to the given `modelDefPath` in the `outputType` format.
-// `outputType` can be `yaml` or `json`.
+// `outputType` can be `yaml` or `json`; any other value returns an error.
 // Usage: model.WriteModelDefinition("./modelName/model.yaml", "yaml")
 func (m ModelDefinition) WriteModelDefinition(modelDefPath string, outputType string) error {
+	// Reject the format before touching the file system.
+	switch outputType {
+	case "json", "yaml":
+	default:
+		return fmt.Errorf("unsupported output format %q: expected \"json\" or \"yaml\"", outputType)
+	}
 	err := utils.CreateDirectory(filepath.Dir(modelDefPath))
 	if err != nil {
 		return err
@@ -186,6 +192,14 @@ func (m *ModelDefinition) ReplaceSVGData(baseDir string) error {
 		svgData, err := utils.ReadSVGData(baseDir, metadata.SvgWhite)
 		if err == nil {
 			metadata.SvgWhite = svgData
+		} else {
+			return err
+		}
+	}
+	if metadata.SvgComplete != nil && *metadata.SvgComplete != "" {
+		svgData, err := utils.ReadSVGData(baseDir, *metadata.SvgComplete)
+		if err == nil {
+			metadata.SvgComplete = &svgData
 		} else {
 			return err
 		}

@@ -5,6 +5,7 @@ package metric_rollup
 
 import (
 	core "github.com/meshery/schemas/models/core"
+	metric_definitionv1beta3 "github.com/meshery/schemas/models/v1beta3/metric_definition"
 	platformv1beta3 "github.com/meshery/schemas/models/v1beta3/platform"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
@@ -108,6 +109,9 @@ type MetricRollupOrigin string
 
 // MetricRollupPage One cursor page of rollups.
 type MetricRollupPage struct {
+	// HistoryWindow What the organization's plan let a history read show, so that no client has to guess. The window is enforced by the store on read, whatever `since` asked for; writes are never windowed. See docs/analytics-history-contract.md.
+	HistoryWindow metric_definitionv1beta3.HistoryWindow `json:"historyWindow" yaml:"historyWindow"`
+
 	// MetricRollups The rows on this page, in the order the operation states.
 	MetricRollups []MetricRollup `json:"metricRollups" yaml:"metricRollups"`
 

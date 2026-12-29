@@ -23,7 +23,7 @@
    - `publish-schemas.yml` updates schema versions in `base_cloud.yml` and `base_meshery.yml`
    - Performs the npm publish through `publish-npm-package.yml`
    - Notifies downstream repositories via `notify-dependents.yml`, which opens `go get`-based dependency-bump PRs against `meshery/meshery` (including the nested `server/policies/wasm` module) and `meshery/meshkit`. A `wait-for-module` gate polls `proxy.golang.org` and `sum.golang.org` until the freshly-tagged version is indexed before any `go get` runs, so the bump jobs no longer fail on their first attempt with a transient `sum.golang.org` 500 while the checksum database catches up. If a bump job ever does fail, re-run it with `gh run rerun --failed <run-id>` once indexing settles.
-   - Publishes OpenAPI documentation
+   - Publishes OpenAPI documentation through `publish-openapi-docs.yml`: it pushes `data/openapi.yml` to `layer5io/docs`, and opens or updates one pull request in `meshery/meshery` (branch `update-openapi-docs-bot`) that changes `docs/data/openapi.yml`. `meshery/meshery` refuses direct pushes to `master`, so the Meshery docs copy updates only once a maintainer there approves that pull request; auto-merge is enabled on it, so the approval sends it to the merge queue.
 
 ## What NOT to Do
 

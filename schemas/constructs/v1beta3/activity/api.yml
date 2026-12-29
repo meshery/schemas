@@ -2,7 +2,7 @@ openapi: 3.0.0
 info:
   title: Activity
   description: |
-    Posts, videos, submissions and comments, and their latest figures. The read
+    Posts, videos, submissions, comments and releases, and their latest figures. The read
     acts only in the organization of the session (X-Current-Orgid, then the
     selected organization). See docs/analytics-history-contract.md.
   version: v1beta3
@@ -28,6 +28,12 @@ paths:
         - analytics
       summary: List activities
       operationId: listActivities
+      x-mcp:
+        expose: true
+        title: List ranked posts and activities
+        scope: analytics:read
+        description: >-
+          Read-only. Returns the organization's posts, videos, submissions, comments and releases with their latest figures, newest first by `publishedAt`, or highest first by one figure when `rankBy` names it (which requires `since`). Filter by `subjectId`, `platform`, `kind`, `contentItemId`, `platformRef`, `since` and `until`. The plan's window applies: no activity published before `historyWindow.earliestShown` is returned, and `historyWindow` says how much more is kept. Send `nextCursor` back as `cursor`, with the same filters, until it is null; a ranked list can shift between pages.
       description: |
         Returns activities published in a range, newest first by (`publishedAt`,
         `id`), rows with no `publishedAt` last. With `rankBy`, ordered instead by
@@ -40,6 +46,11 @@ paths:
         needs a stable list reads the unranked order or takes the top rows from one
         page. Authorization: View Ledger Entries (Workflow Management / Ledgers) in
         the session organization.
+        The plan windows this read (docs/analytics-history-contract.md, "The plan
+        window"): it answers no row dated before `historyWindow.earliestShown`,
+        whatever `since` asked for, and `historyWindow` says what happened. An
+        activity with no `publishedAt` is held to the UTC day its row was first
+        stored (`createdAt`).
       parameters:
         - $ref: "#/components/parameters/subjectId"
         - $ref: "#/components/parameters/platform"
@@ -196,7 +207,7 @@ components:
         Only activities of this kind.
       schema:
         type: string
-        enum: [post, video, submission, comment]
+        enum: [post, video, submission, comment, release]
     contentItemId:
       name: contentItemId
       in: query
@@ -259,14 +270,17 @@ components:
             The post's identifier on its platform: a LinkedIn URN
             (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`),
             `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`,
-            `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`.
+            `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`,
+            `instagram:media:<id>`,
+            `github:comment:<repository id>:<comment id>` or, for a release,
+            `github:release:<repository id>:<release id>`.
           x-oapi-codegen-extra-tags:
             db: platform_ref
         kind:
           type: string
-          enum: [post, video, submission, comment]
+          enum: [post, video, submission, comment, release]
           description: >-
-            What the activity is. A message is a `post`.
+            What the activity is. A message is a `post`; a published release of a repository is a `release`.
           x-oapi-codegen-extra-tags:
             db: kind
         publishedAt:
@@ -307,6 +321,68 @@ components:
           x-oapi-codegen-extra-tags:
             db: link
             json: "link,omitempty"
+        postType:
+          type: string
+          maxLength: 64
+          nullable: true
+          description: >-
+            The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value.
+          x-oapi-codegen-extra-tags:
+            db: post_type
+            json: "postType,omitempty"
+        postedBy:
+          type: string
+          maxLength: 255
+          nullable: true
+          description: >-
+            Who posted the activity, as the platform or export names them; omitted or null keeps the stored value.
+          x-oapi-codegen-extra-tags:
+            db: posted_by
+            json: "postedBy,omitempty"
+        audience:
+          type: string
+          maxLength: 255
+          nullable: true
+          description: >-
+            The audience the activity was shown to, as named by the platform or export; omitted or null keeps the stored value.
+          x-oapi-codegen-extra-tags:
+            db: audience
+            json: "audience,omitempty"
+        contentType:
+          type: string
+          maxLength: 64
+          nullable: true
+          description: >-
+            The content type of the activity as named by the platform or export; omitted or null keeps the stored value.
+          x-oapi-codegen-extra-tags:
+            db: content_type
+            json: "contentType,omitempty"
+        contentRow:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: >-
+            The content row the activity matched; omitted or null keeps the stored value.
+          x-oapi-codegen-extra-tags:
+            db: content_row
+            json: "contentRow,omitempty"
+        contentProfile:
+          type: string
+          maxLength: 255
+          nullable: true
+          description: >-
+            The profile whose promotion link matched, for an activity shared by several profiles; omitted or null keeps the stored value.
+          x-oapi-codegen-extra-tags:
+            db: content_profile
+            json: "contentProfile,omitempty"
+        sourceFile:
+          type: string
+          maxLength: 1024
+          description: >-
+            The export file the activity was read from; empty when it did not come from a file export.
+          x-oapi-codegen-extra-tags:
+            db: source_file
+            json: "sourceFile,omitempty"
 
     ActivitiesPayload:
       type: object
@@ -349,6 +425,7 @@ components:
       required:
         - activities
         - nextCursor
+        - historyWindow
       properties:
         activities:
           type: array
@@ -356,6 +433,15 @@ components:
           items:
             $ref: "#/components/schemas/Activity"
             x-go-type: Activity
+        historyWindow:
+          $ref: ../metric_definition/api.yml#/components/schemas/HistoryWindow
+          x-go-type: "metric_definitionv1beta3.HistoryWindow"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/metric_definition
+            name: metric_definitionv1beta3
+          description: >-
+            What the organization's plan let this read show; the answer carries no row
+            dated before `historyWindow.earliestShown`.
         nextCursor:
           type: string
           nullable: true

@@ -24,6 +24,11 @@ export interface paths {
          *     needs a stable list reads the unranked order or takes the top rows from one
          *     page. Authorization: View Ledger Entries (Workflow Management / Ledgers) in
          *     the session organization.
+         *     The plan windows this read (docs/analytics-history-contract.md, "The plan
+         *     window"): it answers no row dated before `historyWindow.earliestShown`,
+         *     whatever `since` asked for, and `historyWindow` says what happened. An
+         *     activity with no `publishedAt` is held to the UTC day its row was first
+         *     stored (`createdAt`).
          */
         get: operations["listActivities"];
         put?: never;
@@ -49,7 +54,7 @@ export interface components {
     schemas: {
         /**
          * Activity Schema
-         * @description A post, video, submission or comment of a subject, with its latest figures. Stored in
+         * @description A post, video, submission, comment or release of a subject, with its latest figures. Stored in
          *     `activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,
          *     `platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the
          *     activity's readings, so ranking posts never reads `activity_readings`.
@@ -70,13 +75,13 @@ export interface components {
              * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
              */
             subjectId: string;
-            /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+            /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
             platformRef: string;
             /**
-             * @description What the activity is. A message is a `post`.
+             * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
              * @enum {string}
              */
-            kind: "post" | "video" | "submission" | "comment";
+            kind: "post" | "video" | "submission" | "comment" | "release";
             /**
              * Format: date-time
              * @description When the activity was published; null when the source does not say.
@@ -91,6 +96,20 @@ export interface components {
             title?: string;
             /** @description Address of the post, for display; omitted when unknown. */
             link?: string;
+            /** @description The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
+            postType?: string | null;
+            /** @description Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept. */
+            postedBy?: string | null;
+            /** @description The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept. */
+            audience?: string | null;
+            /** @description The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept. */
+            contentType?: string | null;
+            /** @description The content row the activity matched; null until a match is recorded, then the last matched row is kept. */
+            contentRow?: number | null;
+            /** @description The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept. */
+            contentProfile?: string | null;
+            /** @description The export file the activity was read from; empty when it did not come from a file export. */
+            sourceFile?: string;
             /** @description Each figure's value in the newest reading that carries it; empty before the first reading. */
             latestValues: {
                 [key: string]: number;
@@ -118,13 +137,13 @@ export interface components {
              * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
              */
             subjectId: string;
-            /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+            /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
             platformRef: string;
             /**
-             * @description What the activity is. A message is a `post`.
+             * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
              * @enum {string}
              */
-            kind: "post" | "video" | "submission" | "comment";
+            kind: "post" | "video" | "submission" | "comment" | "release";
             /**
              * Format: date-time
              * @description When the activity was published; null when the source does not say.
@@ -139,6 +158,20 @@ export interface components {
             title?: string;
             /** @description Address of the post, for display; omitted when unknown. */
             link?: string;
+            /** @description The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value. */
+            postType?: string | null;
+            /** @description Who posted the activity, as the platform or export names them; omitted or null keeps the stored value. */
+            postedBy?: string | null;
+            /** @description The audience the activity was shown to, as named by the platform or export; omitted or null keeps the stored value. */
+            audience?: string | null;
+            /** @description The content type of the activity as named by the platform or export; omitted or null keeps the stored value. */
+            contentType?: string | null;
+            /** @description The content row the activity matched; omitted or null keeps the stored value. */
+            contentRow?: number | null;
+            /** @description The profile whose promotion link matched, for an activity shared by several profiles; omitted or null keeps the stored value. */
+            contentProfile?: string | null;
+            /** @description The export file the activity was read from; empty when it did not come from a file export. */
+            sourceFile?: string;
         };
         /** @description Activities to write in one request. */
         ActivitiesPayload: {
@@ -149,13 +182,13 @@ export interface components {
                  * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                  */
                 subjectId: string;
-                /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+                /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
                 platformRef: string;
                 /**
-                 * @description What the activity is. A message is a `post`.
+                 * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
                  * @enum {string}
                  */
-                kind: "post" | "video" | "submission" | "comment";
+                kind: "post" | "video" | "submission" | "comment" | "release";
                 /**
                  * Format: date-time
                  * @description When the activity was published; null when the source does not say.
@@ -170,6 +203,20 @@ export interface components {
                 title?: string;
                 /** @description Address of the post, for display; omitted when unknown. */
                 link?: string;
+                /** @description The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value. */
+                postType?: string | null;
+                /** @description Who posted the activity, as the platform or export names them; omitted or null keeps the stored value. */
+                postedBy?: string | null;
+                /** @description The audience the activity was shown to, as named by the platform or export; omitted or null keeps the stored value. */
+                audience?: string | null;
+                /** @description The content type of the activity as named by the platform or export; omitted or null keeps the stored value. */
+                contentType?: string | null;
+                /** @description The content row the activity matched; omitted or null keeps the stored value. */
+                contentRow?: number | null;
+                /** @description The profile whose promotion link matched, for an activity shared by several profiles; omitted or null keeps the stored value. */
+                contentProfile?: string | null;
+                /** @description The export file the activity was read from; empty when it did not come from a file export. */
+                sourceFile?: string;
             }[];
         };
         /** @description The stored activities. */
@@ -191,13 +238,13 @@ export interface components {
                  * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                  */
                 subjectId: string;
-                /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+                /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
                 platformRef: string;
                 /**
-                 * @description What the activity is. A message is a `post`.
+                 * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
                  * @enum {string}
                  */
-                kind: "post" | "video" | "submission" | "comment";
+                kind: "post" | "video" | "submission" | "comment" | "release";
                 /**
                  * Format: date-time
                  * @description When the activity was published; null when the source does not say.
@@ -212,6 +259,20 @@ export interface components {
                 title?: string;
                 /** @description Address of the post, for display; omitted when unknown. */
                 link?: string;
+                /** @description The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
+                postType?: string | null;
+                /** @description Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept. */
+                postedBy?: string | null;
+                /** @description The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept. */
+                audience?: string | null;
+                /** @description The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept. */
+                contentType?: string | null;
+                /** @description The content row the activity matched; null until a match is recorded, then the last matched row is kept. */
+                contentRow?: number | null;
+                /** @description The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept. */
+                contentProfile?: string | null;
+                /** @description The export file the activity was read from; empty when it did not come from a file export. */
+                sourceFile?: string;
                 /** @description Each figure's value in the newest reading that carries it; empty before the first reading. */
                 latestValues: {
                     [key: string]: number;
@@ -252,13 +313,13 @@ export interface components {
                  * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                  */
                 subjectId: string;
-                /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+                /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
                 platformRef: string;
                 /**
-                 * @description What the activity is. A message is a `post`.
+                 * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
                  * @enum {string}
                  */
-                kind: "post" | "video" | "submission" | "comment";
+                kind: "post" | "video" | "submission" | "comment" | "release";
                 /**
                  * Format: date-time
                  * @description When the activity was published; null when the source does not say.
@@ -273,6 +334,20 @@ export interface components {
                 title?: string;
                 /** @description Address of the post, for display; omitted when unknown. */
                 link?: string;
+                /** @description The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
+                postType?: string | null;
+                /** @description Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept. */
+                postedBy?: string | null;
+                /** @description The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept. */
+                audience?: string | null;
+                /** @description The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept. */
+                contentType?: string | null;
+                /** @description The content row the activity matched; null until a match is recorded, then the last matched row is kept. */
+                contentRow?: number | null;
+                /** @description The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept. */
+                contentProfile?: string | null;
+                /** @description The export file the activity was read from; empty when it did not come from a file export. */
+                sourceFile?: string;
                 /** @description Each figure's value in the newest reading that carries it; empty before the first reading. */
                 latestValues: {
                     [key: string]: number;
@@ -293,6 +368,31 @@ export interface components {
                  */
                 updatedAt: string;
             }[];
+            /** @description What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
+            historyWindow: {
+                /**
+                 * Format: int64
+                 * @description The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited.
+                 */
+                days: number;
+                /**
+                 * Format: date
+                 * @description The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned.
+                 */
+                earliestShown: string;
+                /**
+                 * Format: date
+                 * @description The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window.
+                 */
+                earliestKept: string | null;
+                /** @description True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+                narrowed: boolean;
+                /**
+                 * Format: double
+                 * @description The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one.
+                 */
+                followersAtStart: number | null;
+            };
             /** @description Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
             nextCursor: string | null;
         };
@@ -469,12 +569,12 @@ export interface components {
         until: string;
         /** @description Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
         cursor: string;
-        /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+        /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
         limit: number;
         /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
         currentOrgId: string;
         /** @description Only activities of this kind. */
-        kind: "post" | "video" | "submission" | "comment";
+        kind: "post" | "video" | "submission" | "comment" | "release";
         /** @description Only activities this content item posted. */
         contentItemId: string;
         /** @description Only the activity with this identifier on its platform. */
@@ -496,7 +596,7 @@ export interface operations {
                 /** @description Only rows of subjects on this platform. */
                 platform?: "linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog" | "youtube" | "tiktok" | "instagram" | "facebook" | "whatsapp" | "layer5" | "meshery";
                 /** @description Only activities of this kind. */
-                kind?: "post" | "video" | "submission" | "comment";
+                kind?: "post" | "video" | "submission" | "comment" | "release";
                 /** @description Only activities this content item posted. */
                 contentItemId?: string;
                 /** @description Only the activity with this identifier on its platform. */
@@ -509,7 +609,7 @@ export interface operations {
                 rankBy?: string;
                 /** @description Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
                 cursor?: string;
-                /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+                /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
                 limit?: number;
             };
             header?: {
@@ -545,13 +645,13 @@ export interface operations {
                              * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                              */
                             subjectId: string;
-                            /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+                            /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
                             platformRef: string;
                             /**
-                             * @description What the activity is. A message is a `post`.
+                             * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
                              * @enum {string}
                              */
-                            kind: "post" | "video" | "submission" | "comment";
+                            kind: "post" | "video" | "submission" | "comment" | "release";
                             /**
                              * Format: date-time
                              * @description When the activity was published; null when the source does not say.
@@ -566,6 +666,20 @@ export interface operations {
                             title?: string;
                             /** @description Address of the post, for display; omitted when unknown. */
                             link?: string;
+                            /** @description The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
+                            postType?: string | null;
+                            /** @description Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept. */
+                            postedBy?: string | null;
+                            /** @description The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept. */
+                            audience?: string | null;
+                            /** @description The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept. */
+                            contentType?: string | null;
+                            /** @description The content row the activity matched; null until a match is recorded, then the last matched row is kept. */
+                            contentRow?: number | null;
+                            /** @description The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept. */
+                            contentProfile?: string | null;
+                            /** @description The export file the activity was read from; empty when it did not come from a file export. */
+                            sourceFile?: string;
                             /** @description Each figure's value in the newest reading that carries it; empty before the first reading. */
                             latestValues: {
                                 [key: string]: number;
@@ -586,6 +700,31 @@ export interface operations {
                              */
                             updatedAt: string;
                         }[];
+                        /** @description What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
+                        historyWindow: {
+                            /**
+                             * Format: int64
+                             * @description The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited.
+                             */
+                            days: number;
+                            /**
+                             * Format: date
+                             * @description The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned.
+                             */
+                            earliestShown: string;
+                            /**
+                             * Format: date
+                             * @description The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window.
+                             */
+                            earliestKept: string | null;
+                            /** @description True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+                            narrowed: boolean;
+                            /**
+                             * Format: double
+                             * @description The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one.
+                             */
+                            followersAtStart: number | null;
+                        };
                         /** @description Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
                         nextCursor: string | null;
                     };
@@ -772,13 +911,13 @@ export interface operations {
                          * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
                         subjectId: string;
-                        /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+                        /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
                         platformRef: string;
                         /**
-                         * @description What the activity is. A message is a `post`.
+                         * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
                          * @enum {string}
                          */
-                        kind: "post" | "video" | "submission" | "comment";
+                        kind: "post" | "video" | "submission" | "comment" | "release";
                         /**
                          * Format: date-time
                          * @description When the activity was published; null when the source does not say.
@@ -793,6 +932,20 @@ export interface operations {
                         title?: string;
                         /** @description Address of the post, for display; omitted when unknown. */
                         link?: string;
+                        /** @description The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value. */
+                        postType?: string | null;
+                        /** @description Who posted the activity, as the platform or export names them; omitted or null keeps the stored value. */
+                        postedBy?: string | null;
+                        /** @description The audience the activity was shown to, as named by the platform or export; omitted or null keeps the stored value. */
+                        audience?: string | null;
+                        /** @description The content type of the activity as named by the platform or export; omitted or null keeps the stored value. */
+                        contentType?: string | null;
+                        /** @description The content row the activity matched; omitted or null keeps the stored value. */
+                        contentRow?: number | null;
+                        /** @description The profile whose promotion link matched, for an activity shared by several profiles; omitted or null keeps the stored value. */
+                        contentProfile?: string | null;
+                        /** @description The export file the activity was read from; empty when it did not come from a file export. */
+                        sourceFile?: string;
                     }[];
                 };
             };
@@ -822,13 +975,13 @@ export interface operations {
                              * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                              */
                             subjectId: string;
-                            /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+                            /** @description The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
                             platformRef: string;
                             /**
-                             * @description What the activity is. A message is a `post`.
+                             * @description What the activity is. A message is a `post`; a published release of a repository is a `release`.
                              * @enum {string}
                              */
-                            kind: "post" | "video" | "submission" | "comment";
+                            kind: "post" | "video" | "submission" | "comment" | "release";
                             /**
                              * Format: date-time
                              * @description When the activity was published; null when the source does not say.
@@ -843,6 +996,20 @@ export interface operations {
                             title?: string;
                             /** @description Address of the post, for display; omitted when unknown. */
                             link?: string;
+                            /** @description The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
+                            postType?: string | null;
+                            /** @description Who posted the activity, as the platform or export names them; null until one is named, then the last one named is kept. */
+                            postedBy?: string | null;
+                            /** @description The audience the activity was shown to, as named by the platform or export; null until one is named, then the last one named is kept. */
+                            audience?: string | null;
+                            /** @description The content type of the activity as named by the platform or export; null until one is named, then the last one named is kept. */
+                            contentType?: string | null;
+                            /** @description The content row the activity matched; null until a match is recorded, then the last matched row is kept. */
+                            contentRow?: number | null;
+                            /** @description The profile whose promotion link matched, for an activity shared by several profiles; null until one is recorded, then the last one recorded is kept. */
+                            contentProfile?: string | null;
+                            /** @description The export file the activity was read from; empty when it did not come from a file export. */
+                            sourceFile?: string;
                             /** @description Each figure's value in the newest reading that carries it; empty before the first reading. */
                             latestValues: {
                                 [key: string]: number;

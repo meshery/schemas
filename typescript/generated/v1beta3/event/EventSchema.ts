@@ -29,8 +29,7 @@ const EventSchema: Record<string, unknown> = {
     "/api/events/{eventId}": {
       "delete": {
         "x-internal": [
-          "cloud",
-          "meshery"
+          "cloud"
         ],
         "tags": [
           "events"
@@ -328,8 +327,7 @@ const EventSchema: Record<string, unknown> = {
     "/api/events/delete": {
       "post": {
         "x-internal": [
-          "cloud",
-          "meshery"
+          "cloud"
         ],
         "tags": [
           "events"
@@ -849,8 +847,7 @@ const EventSchema: Record<string, unknown> = {
     "/api/events/status": {
       "put": {
         "x-internal": [
-          "cloud",
-          "meshery"
+          "cloud"
         ],
         "tags": [
           "events"
@@ -1180,8 +1177,7 @@ const EventSchema: Record<string, unknown> = {
     "/api/events/{eventId}/status": {
       "put": {
         "x-internal": [
-          "cloud",
-          "meshery"
+          "cloud"
         ],
         "tags": [
           "events"
@@ -1648,7 +1644,7 @@ const EventSchema: Record<string, unknown> = {
                         "properties": {
                           "visibility": {
                             "type": "string",
-                            "description": "Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.",
+                            "description": "Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.",
                             "enum": [
                               "private",
                               "public"
@@ -1949,6 +1945,7 @@ const EventSchema: Record<string, unknown> = {
                     "nextCursor": {
                       "type": "string",
                       "nullable": true,
+                      "x-omitempty": true,
                       "maxLength": 512,
                       "description": "Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode."
                     }
@@ -2848,8 +2845,7 @@ const EventSchema: Record<string, unknown> = {
       },
       "post": {
         "x-internal": [
-          "cloud",
-          "meshery"
+          "cloud"
         ],
         "tags": [
           "events"
@@ -4047,7 +4043,7 @@ const EventSchema: Record<string, unknown> = {
             "name": "limit",
             "in": "query",
             "required": false,
-            "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list.",
+            "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list.",
             "schema": {
               "type": "integer",
               "minimum": 1,
@@ -4075,7 +4071,7 @@ const EventSchema: Record<string, unknown> = {
             "name": "filter",
             "in": "query",
             "required": false,
-            "description": "JSON-encoded filter string for getEvents; see EventsFilter for the shape. `createdAfter` and `createdBefore` bound `createdAt`, so a client can page one time window instead of the whole history, once the server applies them (meshery/schemas#1397). Until then the bounds are accepted and ignored. Unknown fields are ignored.",
+            "description": "JSON-encoded filter string for getEvents; see EventsFilter for the shape. `createdAfter` and `createdBefore` bound `createdAt`, so a client can page one time window instead of the whole history, once the server applies them. Until then the bounds are accepted and ignored. Unknown fields are ignored.",
             "schema": {
               "type": "string"
             }
@@ -4148,7 +4144,7 @@ const EventSchema: Record<string, unknown> = {
                         "properties": {
                           "visibility": {
                             "type": "string",
-                            "description": "Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.",
+                            "description": "Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.",
                             "enum": [
                               "private",
                               "public"
@@ -4449,6 +4445,7 @@ const EventSchema: Record<string, unknown> = {
                     "nextCursor": {
                       "type": "string",
                       "nullable": true,
+                      "x-omitempty": true,
                       "maxLength": 512,
                       "description": "Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode."
                     }
@@ -6945,7 +6942,7 @@ const EventSchema: Record<string, unknown> = {
         "name": "limit",
         "in": "query",
         "required": false,
-        "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list.",
+        "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list.",
         "schema": {
           "type": "integer",
           "minimum": 1,
@@ -7057,7 +7054,7 @@ const EventSchema: Record<string, unknown> = {
         "name": "filter",
         "in": "query",
         "required": false,
-        "description": "JSON-encoded filter string for getEvents; see EventsFilter for the shape. `createdAfter` and `createdBefore` bound `createdAt`, so a client can page one time window instead of the whole history, once the server applies them (meshery/schemas#1397). Until then the bounds are accepted and ignored. Unknown fields are ignored.",
+        "description": "JSON-encoded filter string for getEvents; see EventsFilter for the shape. `createdAfter` and `createdBefore` bound `createdAt`, so a client can page one time window instead of the whole history, once the server applies them. Until then the bounds are accepted and ignored. Unknown fields are ignored.",
         "schema": {
           "type": "string"
         }
@@ -7387,7 +7384,7 @@ const EventSchema: Record<string, unknown> = {
         "properties": {
           "visibility": {
             "type": "string",
-            "description": "Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.",
+            "description": "Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.",
             "enum": [
               "private",
               "public"
@@ -8046,7 +8043,7 @@ const EventSchema: Record<string, unknown> = {
               "properties": {
                 "visibility": {
                   "type": "string",
-                  "description": "Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.",
+                  "description": "Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.",
                   "enum": [
                     "private",
                     "public"
@@ -8347,6 +8344,7 @@ const EventSchema: Record<string, unknown> = {
           "nextCursor": {
             "type": "string",
             "nullable": true,
+            "x-omitempty": true,
             "maxLength": 512,
             "description": "Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode."
           }
@@ -8354,7 +8352,7 @@ const EventSchema: Record<string, unknown> = {
       },
       "EventsFilter": {
         "type": "object",
-        "description": "JSON shape of the `filter` query parameter on getEvents, sent as a JSON-encoded string. Every field is optional; an omitted field does not filter on it. Unknown fields are ignored. `createdAfter` and `createdBefore` bound `createdAt` so a client can page one time window instead of the whole history; the server applies the bounds once meshkit and Cloud add the fields (meshery/schemas#1397), and until then they are accepted and ignored. The other fields mirror meshkit `models/events.EventsFilter` as it exists today.",
+        "description": "JSON shape of the `filter` query parameter on getEvents, sent as a JSON-encoded string. Every field is optional; an omitted field does not filter on it. Unknown fields are ignored. `createdAfter` and `createdBefore` bound `createdAt` so a client can page one time window instead of the whole history; the server applies the bounds once meshkit and Cloud add the fields, and until then they are accepted and ignored. The other fields mirror meshkit `models/events.EventsFilter` as it exists today.",
         "additionalProperties": true,
         "properties": {
           "action": {
@@ -8447,12 +8445,12 @@ const EventSchema: Record<string, unknown> = {
           "createdAfter": {
             "type": "string",
             "format": "date-time",
-            "description": "Lower bound on `createdAt` (inclusive): only events recorded at or after this RFC 3339 timestamp are returned. Omit for no lower bound. Planned: the server applies this bound once meshkit and Cloud add the field (meshery/schemas#1397); until then it is accepted and ignored."
+            "description": "Lower bound on `createdAt` (inclusive): only events recorded at or after this RFC 3339 timestamp are returned. Omit for no lower bound. Planned: the server applies this bound once meshkit and Cloud add the field; until then it is accepted and ignored."
           },
           "createdBefore": {
             "type": "string",
             "format": "date-time",
-            "description": "Upper bound on `createdAt` (inclusive): only events recorded at or before this RFC 3339 timestamp are returned. Omit for no upper bound. Planned: the server applies this bound once meshkit and Cloud add the field (meshery/schemas#1397); until then it is accepted and ignored."
+            "description": "Upper bound on `createdAt` (inclusive): only events recorded at or before this RFC 3339 timestamp are returned. Omit for no upper bound. Planned: the server applies this bound once meshkit and Cloud add the field; until then it is accepted and ignored."
           }
         }
       },
@@ -8468,7 +8466,7 @@ const EventSchema: Record<string, unknown> = {
       },
       "EventVisibility": {
         "type": "string",
-        "description": "Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.",
+        "description": "Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.",
         "enum": [
           "private",
           "public"

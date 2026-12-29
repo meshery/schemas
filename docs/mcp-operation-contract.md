@@ -211,6 +211,11 @@ cannot silently hide unchecked operations; only a spec that loads and carries
 | `getOrgs` | v1beta2/organization | `GET /api/identity/orgs` | `account:read` |
 | `getDesktopConnectionsOfOrganization` | v1beta3/connection | `GET /api/integrations/connections/desktop` | `connections:read` |
 | `listFollowerHistory` | v1beta3/analytics_history | `GET /api/analytics/follower-history` | `analytics:read` |
+| `listMetricSubjects` | v1beta3/metric_subject | `GET /api/analytics/metric-subjects` | `analytics:read` |
+| `listMetricDefinitions` | v1beta3/metric_definition | `GET /api/analytics/metric-definitions` | `analytics:read` |
+| `listActivities` | v1beta3/activity | `GET /api/analytics/activities` | `analytics:read` |
+| `listMetricRollups` | v1beta3/metric_rollup | `GET /api/analytics/metric-rollups` | `analytics:read` |
+| `listMetricTotals` | v1beta3/metric_total | `GET /api/analytics/metric-totals` | `analytics:read` |
 | `listActivityMetrics` | v1beta3/activity_metrics | `GET /api/analytics/activity-metrics` | `analytics:read` |
 | `listFollowerMetrics` | v1beta3/follower_metrics | `GET /api/analytics/follower-metrics` | `analytics:read` |
 | `listContentMetrics` | v1beta3/content_metrics | `GET /api/analytics/content-metrics` | `analytics:read` |
@@ -590,12 +595,15 @@ organization.
 ## `Idempotency-Key`
 
 `components.parameters.idempotencyKey` in `v1beta2/core/api.yml` is an
-optional header on `insertContentItem` and `createSchedule`. The server keeps
+optional header on `insertContentItem`, `createSchedule` and `createScheduleClaim`. The server keeps
 the organization, the user, the key, a hash of the request and the final
 response for 24 hours. Only a final response that is not a `5xx` is stored:
 
 - the same key with the same request hash returns the stored response and
-  creates nothing again;
+  creates nothing again. For `createScheduleClaim` a successful first call stores
+  its `201`, so the claim it carries is a snapshot of that moment: it may since
+  have been renewed, released or expired, and `getScheduleById` reads the live
+  claim;
 - the same key with a different request hash answers `422` and creates nothing;
 - a retry with the same key that arrives while the first request with that key
   is still being processed answers `409` and creates nothing; once the first
@@ -638,9 +646,10 @@ in-flight case by that `code`.
   other `409`: `row_number_taken` for a `rowNumber` a live item holds. The
   in-flight code is distinct from it.
 
-Both operations declare the `422` and the `409` responses. A test pins that
-only those two operations declare the header, that both declare the `409`, and
-that the in-flight code is declared on both and is distinct from the permanent
+All three operations declare the `422` and the `409` responses; the
+`createScheduleClaim` `409` is `ScheduleClaimConflict`. A test pins that only
+those three operations declare the header, that each declares the `409`, and
+that the in-flight code is declared on each and is distinct from the permanent
 insert codes.
 
 ## Tool errors

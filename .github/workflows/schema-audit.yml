@@ -89,7 +89,10 @@ jobs:
       # permissions outputs, so a stale permissions.go or permissions.ts fails
       # here instead of passing until the post-merge regeneration.
       - name: Run OAuth scope and verified-client tests
-        run: make test-oauth-scopes test-oauth-verified-clients
+        run: make test-oauth-scopes test-oauth-verified-clients test-apply-permissions
+
+      - name: Run no-mistakes worktree wrapper tests
+        run: make test-no-mistakes-worktree
 
       - name: Generate Go models
         run: make generate-golang

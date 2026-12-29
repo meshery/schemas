@@ -35,7 +35,7 @@ const DiagnosticsSchema: Record<string, unknown> = {
           "Diagnostics"
         ],
         "summary": "Submit a failure diagnostic",
-        "description": "Accepts a small, anonymous, redacted diagnostic of a client-side failure, so maintainers learn about it before anyone writes in. Authentication is a per-client-kind, per-release-channel pre-shared key in the X-Client-Key header (a speed bump plus a revocation handle, not a strong secret: the key ships in the app and can be extracted). A signed-in caller may use its bearer token instead; then the organization is attached, and only then. The server enforces a body cap, strict decoding (unknown fields are rejected), rate limits, server-side re-redaction, and a 90-day retention on stored rows. Served by Layer5 Cloud (meshery-cloud #6330); see the downstream desktop diagnostics issue #771.",
+        "description": "Accepts a small, anonymous, redacted diagnostic of a client-side failure, so maintainers learn about it before anyone writes in. Authentication is a per-client-kind, per-release-channel pre-shared key in the X-Client-Key header (a speed bump plus a revocation handle, not a strong secret: the key ships in the app and can be extracted). A signed-in caller may use its bearer token instead; then the organization is attached, and only then. The server enforces a body cap, strict decoding (unknown fields are rejected), rate limits, server-side re-redaction, and a 90-day retention on stored rows. A second POST with the same diagnosticId is an update, not a conflict: the stored report keeps everything from its first send, takes the larger count and the later occurredAt (a delayed retry of an earlier send never moves either backwards), and the server answers 200 with the same body as the 201. A client sends the first occurrence at once and later occurrences as one daily total this way. A repeat is applied only when it matches the stored report's client.kind and, when the stored report carries one, its installId and, when the stored report was sent signed in and so carries an organization, the caller's organization (a repeat with none is refused); otherwise the server answers 409 and changes nothing, so a reused id cannot move another report's count or occurredAt. A report sent with the client key alone carries no organization, so the organization is not compared for it. A 409 is final: the client drops that send and does not retry it. Served by Layer5 Cloud (meshery-cloud #6330), which must implement the repeat merge before any app sends a repeat; see the downstream desktop diagnostics issue #771.",
         "operationId": "submitFailureDiagnostic",
         "security": [
           {
@@ -182,9 +182,19 @@ const DiagnosticsSchema: Record<string, unknown> = {
                           "tray",
                           "popover",
                           "console",
-                          "service"
+                          "service",
+                          "extension",
+                          "cli"
                         ],
-                        "description": "Where the failure first became visible to the person."
+                        "x-enum-varnames": [
+                          "Tray",
+                          "Popover",
+                          "Console",
+                          "Service",
+                          "FailureDiagnosticFailureSurfaceExtension",
+                          "FailureDiagnosticFailureSurfaceCli"
+                        ],
+                        "description": "Where the failure first became visible to the person. `extension` is the Chrome extension and `cli` is a terminal command. Cloud must accept a surface before any app sends it; an older Cloud answers 400 to one it does not know."
                       },
                       "cause": {
                         "type": "string",
@@ -210,6 +220,75 @@ const DiagnosticsSchema: Record<string, unknown> = {
                         "title": "Ticks Skipped",
                         "minimum": 0,
                         "description": "How many scheduled ticks the failure skipped, when the failure interrupted scheduled work."
+                      },
+                      "context": {
+                        "type": "object",
+                        "title": "Failure Context",
+                        "additionalProperties": false,
+                        "description": "Optional, closed description of where the failure happened. Every field is optional and none is free text: each is an enum, a pattern or a range. The patterns check spelling and length, not where a value came from, so a client must build command and platform from its own fixed lists and never from user input. A client sends only the fields that apply to the failure. It is advisory: the server stores it as sent and does not check it against the surface, so a pair that does not fit (for example surface cli with an extensionVersion) is kept, and counted for the product management report instead of rejected.",
+                        "properties": {
+                          "command": {
+                            "type": "string",
+                            "title": "Command",
+                            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                            "maxLength": 32,
+                            "description": "Short lowercase name of the command or operation that failed, for example `publish` or `diagnostics`. A client takes it from its own list of commands, never from its arguments."
+                          },
+                          "platform": {
+                            "type": "string",
+                            "title": "Platform",
+                            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                            "maxLength": 32,
+                            "description": "Short lowercase name of the social platform the failure concerned, for example `linkedin`. A client takes it from its own list of platforms, never from an account."
+                          },
+                          "driver": {
+                            "type": "string",
+                            "title": "Driver",
+                            "enum": [
+                              "extension",
+                              "cdp"
+                            ],
+                            "x-enum-varnames": [
+                              "FailureDiagnosticFailureContextDriverExtension",
+                              "FailureDiagnosticFailureContextDriverCdp"
+                            ],
+                            "description": "How the browser was driven: the Chrome extension or the DevTools protocol."
+                          },
+                          "route": {
+                            "type": "string",
+                            "title": "Route",
+                            "enum": [
+                              "api",
+                              "browser"
+                            ],
+                            "x-enum-varnames": [
+                              "FailureDiagnosticFailureContextRouteApi",
+                              "FailureDiagnosticFailureContextRouteBrowser"
+                            ],
+                            "description": "Whether the work went through a platform API or through the browser."
+                          },
+                          "exitCode": {
+                            "type": "integer",
+                            "title": "Exit Code",
+                            "minimum": 0,
+                            "maximum": 255,
+                            "description": "Exit code of the command, when the failure ended one."
+                          },
+                          "extensionVersion": {
+                            "type": "string",
+                            "title": "Extension Version",
+                            "pattern": "^[0-9]+(\\.[0-9]+){1,3}$",
+                            "maxLength": 32,
+                            "description": "Chrome extension version, dotted numbers only, for example 1.4.2."
+                          },
+                          "browserMajor": {
+                            "type": "integer",
+                            "title": "Browser Major Version",
+                            "minimum": 1,
+                            "maximum": 999,
+                            "description": "Chrome major version, for example 131."
+                          }
+                        }
                       }
                     }
                   },
@@ -251,6 +330,27 @@ const DiagnosticsSchema: Record<string, unknown> = {
           }
         },
         "responses": {
+          "200": {
+            "description": "A report with this diagnosticId already existed; it kept the larger count and the later occurredAt, and nothing else changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "diagnosticId"
+                  ],
+                  "properties": {
+                    "diagnosticId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The stored diagnostic's id, the one the client sent."
+                    }
+                  }
+                }
+              }
+            }
+          },
           "201": {
             "description": "Failure diagnostic stored",
             "content": {
@@ -399,6 +499,120 @@ const DiagnosticsSchema: Record<string, unknown> = {
                     "message": {
                       "type": "string",
                       "description": "The refusal, for example \"Client key required for operation is invalid or missing\"."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
                     }
                   }
                 }
@@ -878,6 +1092,120 @@ const DiagnosticsSchema: Record<string, unknown> = {
     "responses": {
       "MeshkitError400": {
         "description": "Invalid request body or request param",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+              "required": [
+                "error"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The sentence the caller is shown."
+                },
+                "code": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                },
+                "severity": {
+                  "type": "string",
+                  "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                  "enum": [
+                    "emergency",
+                    "alert",
+                    "critical",
+                    "fatal"
+                  ]
+                },
+                "probableCause": {
+                  "type": "array",
+                  "description": "MeshKit's probable causes of the error.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "suggestedRemediation": {
+                  "type": "array",
+                  "description": "MeshKit's suggested remediations for the error.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "planRequirement": {
+                  "type": "object",
+                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                  "required": [
+                    "organizationId",
+                    "currentPlans",
+                    "eligiblePlans",
+                    "upgradeRoles"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "OrganizationID",
+                      "description": "The organization whose plan was checked, the acting organization of the call."
+                    },
+                    "feature": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                    },
+                    "featureTitle": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                    },
+                    "currentPlans": {
+                      "type": "array",
+                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "eligiblePlans": {
+                      "type": "array",
+                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "upgradeUrl": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                    },
+                    "upgradeRoles": {
+                      "type": "array",
+                      "minItems": 1,
+                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "MeshkitError409": {
+        "description": "Conflict",
         "content": {
           "application/json": {
             "schema": {
@@ -1508,9 +1836,19 @@ const DiagnosticsSchema: Record<string, unknown> = {
                   "tray",
                   "popover",
                   "console",
-                  "service"
+                  "service",
+                  "extension",
+                  "cli"
                 ],
-                "description": "Where the failure first became visible to the person."
+                "x-enum-varnames": [
+                  "Tray",
+                  "Popover",
+                  "Console",
+                  "Service",
+                  "FailureDiagnosticFailureSurfaceExtension",
+                  "FailureDiagnosticFailureSurfaceCli"
+                ],
+                "description": "Where the failure first became visible to the person. `extension` is the Chrome extension and `cli` is a terminal command. Cloud must accept a surface before any app sends it; an older Cloud answers 400 to one it does not know."
               },
               "cause": {
                 "type": "string",
@@ -1536,6 +1874,75 @@ const DiagnosticsSchema: Record<string, unknown> = {
                 "title": "Ticks Skipped",
                 "minimum": 0,
                 "description": "How many scheduled ticks the failure skipped, when the failure interrupted scheduled work."
+              },
+              "context": {
+                "type": "object",
+                "title": "Failure Context",
+                "additionalProperties": false,
+                "description": "Optional, closed description of where the failure happened. Every field is optional and none is free text: each is an enum, a pattern or a range. The patterns check spelling and length, not where a value came from, so a client must build command and platform from its own fixed lists and never from user input. A client sends only the fields that apply to the failure. It is advisory: the server stores it as sent and does not check it against the surface, so a pair that does not fit (for example surface cli with an extensionVersion) is kept, and counted for the product management report instead of rejected.",
+                "properties": {
+                  "command": {
+                    "type": "string",
+                    "title": "Command",
+                    "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                    "maxLength": 32,
+                    "description": "Short lowercase name of the command or operation that failed, for example `publish` or `diagnostics`. A client takes it from its own list of commands, never from its arguments."
+                  },
+                  "platform": {
+                    "type": "string",
+                    "title": "Platform",
+                    "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                    "maxLength": 32,
+                    "description": "Short lowercase name of the social platform the failure concerned, for example `linkedin`. A client takes it from its own list of platforms, never from an account."
+                  },
+                  "driver": {
+                    "type": "string",
+                    "title": "Driver",
+                    "enum": [
+                      "extension",
+                      "cdp"
+                    ],
+                    "x-enum-varnames": [
+                      "FailureDiagnosticFailureContextDriverExtension",
+                      "FailureDiagnosticFailureContextDriverCdp"
+                    ],
+                    "description": "How the browser was driven: the Chrome extension or the DevTools protocol."
+                  },
+                  "route": {
+                    "type": "string",
+                    "title": "Route",
+                    "enum": [
+                      "api",
+                      "browser"
+                    ],
+                    "x-enum-varnames": [
+                      "FailureDiagnosticFailureContextRouteApi",
+                      "FailureDiagnosticFailureContextRouteBrowser"
+                    ],
+                    "description": "Whether the work went through a platform API or through the browser."
+                  },
+                  "exitCode": {
+                    "type": "integer",
+                    "title": "Exit Code",
+                    "minimum": 0,
+                    "maximum": 255,
+                    "description": "Exit code of the command, when the failure ended one."
+                  },
+                  "extensionVersion": {
+                    "type": "string",
+                    "title": "Extension Version",
+                    "pattern": "^[0-9]+(\\.[0-9]+){1,3}$",
+                    "maxLength": 32,
+                    "description": "Chrome extension version, dotted numbers only, for example 1.4.2."
+                  },
+                  "browserMajor": {
+                    "type": "integer",
+                    "title": "Browser Major Version",
+                    "minimum": 1,
+                    "maximum": 999,
+                    "description": "Chrome major version, for example 131."
+                  }
+                }
               }
             }
           },

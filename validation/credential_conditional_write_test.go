@@ -18,10 +18,13 @@ func TestUpdateUserCredentialIsConditionalOnFingerprint(t *testing.T) {
 	if got := mustValue(put, "operationId"); got != "updateUserCredential" {
 		t.Fatalf("operationId = %v, want updateUserCredential", got)
 	}
-	if ref := mustLookup(t, put, "responses", "409", "$ref"); ref != "#/components/responses/FingerprintConflict" {
-		t.Errorf("updateUserCredential 409 $ref = %v, want FingerprintConflict", ref)
+	if ref := mustLookup(t, put, "responses", "409", "$ref"); ref != "#/components/responses/CredentialUpdateConflict" {
+		t.Errorf("updateUserCredential 409 $ref = %v, want CredentialUpdateConflict", ref)
 	}
-	mustLookup(t, doc, "components", "responses", "FingerprintConflict", "description")
+	// The fingerprint refusal keeps its plain text body.
+	if got := mustLookup(t, doc, "components", "responses", "CredentialUpdateConflict", "content", "text/plain", "schema", "type"); got != "string" {
+		t.Errorf("CredentialUpdateConflict text/plain schema type = %v, want string", got)
+	}
 
 	// Read side: the server's marker, never client-settable.
 	credential := mustLookup(t, doc, "components", "schemas", "Credential")

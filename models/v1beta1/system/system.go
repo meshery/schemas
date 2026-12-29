@@ -73,6 +73,21 @@ type AddKubernetesConfigResponse struct {
 	RegisteredContexts []connectionv1beta3.K8sContext `json:"registeredContexts" yaml:"registeredContexts"`
 }
 
+// BrokerConnectionSummary Aggregate NATS client connection summary reported by the Meshery Broker controller in `Broker.status.connections`. Mirrors `BrokerConnectionSummary` in meshery/meshery-operator (`api/v1alpha1/broker_types.go`, `api/v1alpha2/broker_types.go`).
+type BrokerConnectionSummary struct {
+	// DesiredReplicas Expected NATS replica count (`spec.size`).
+	DesiredReplicas int32 `json:"desiredReplicas" yaml:"desiredReplicas"`
+
+	// Partial True whenever `reachableReplicas < desiredReplicas` (including `0`). When `true`, `totalClients` is either a partial sum or unavailable.
+	Partial *bool `json:"partial,omitempty" yaml:"partial,omitempty"`
+
+	// ReachableReplicas Number of NATS replicas whose `/connz` endpoint responded.
+	ReachableReplicas int32 `json:"reachableReplicas" yaml:"reachableReplicas"`
+
+	// TotalClients Sum of active client connections reported by reachable NATS replicas. Authoritative only when `partial` is `false`. Consumers should treat `totalClients` as unavailable (not `0`) when `reachableReplicas` is `0`.
+	TotalClients int32 `json:"totalClients" yaml:"totalClients"`
+}
+
 // ConnectionDiagnostics Diagnostics for a kubernetes connection's Meshery controllers, for rendering a "Diagnostics" section in the connection detail view.
 type ConnectionDiagnostics struct {
 	// ConnectionId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
@@ -119,6 +134,9 @@ type ControllerDiagnosticSeverity string
 type ControllerInfo struct {
 	// ConnectionId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	ConnectionId core.Uuid `json:"connectionId" yaml:"connectionId"`
+
+	// Connections Aggregate NATS client connection summary reported by the Meshery Broker controller in `Broker.status.connections`. Mirrors `BrokerConnectionSummary` in meshery/meshery-operator (`api/v1alpha1/broker_types.go`, `api/v1alpha2/broker_types.go`).
+	Connections *BrokerConnectionSummary `json:"connections,omitempty" yaml:"connections,omitempty"`
 
 	// Name Controller name (e.g. MeshSync, MesheryBroker).
 	Name string `json:"name" yaml:"name"`

@@ -22,6 +22,9 @@ export interface paths {
          *     returns a period twice. Authorization:
          *     View Ledger Entries (Workflow Management / Ledgers) in the session
          *     organization.
+         *     The plan windows this read (docs/analytics-history-contract.md, "The plan
+         *     window"): it answers no row dated before `historyWindow.earliestShown`,
+         *     whatever `since` asked for, and `historyWindow` says what happened.
          */
         get: operations["listMetricRollups"];
         put?: never;
@@ -30,7 +33,9 @@ export interface paths {
          * @description Upserts each row by (`subjectId`, `grain`, `periodStart`, `origin`,
          *     `windowDays`, `revision`), replacing its figures. A write that changes a
          *     closed revision answers 409; write the next revision. A key the catalog
-         *     does not list for the subject answers 400. All rows are written or none; a
+         *     does not list for the subject's platform and kind, at scope `account`,
+         *     answers 400, as does a `topList` figure's key, since a rollup carries no
+         *     top lists; the 400 names each refused key. All rows are written or none; a
          *     row named twice in one batch answers 400. Authorization: a live member of
          *     the session organization, the rule of the ledger writes these replace.
          */
@@ -316,6 +321,31 @@ export interface components {
                  */
                 updatedAt: string;
             }[];
+            /** @description What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
+            historyWindow: {
+                /**
+                 * Format: int64
+                 * @description The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited.
+                 */
+                days: number;
+                /**
+                 * Format: date
+                 * @description The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned.
+                 */
+                earliestShown: string;
+                /**
+                 * Format: date
+                 * @description The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window.
+                 */
+                earliestKept: string | null;
+                /** @description True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+                narrowed: boolean;
+                /**
+                 * Format: double
+                 * @description The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one.
+                 */
+                followersAtStart: number | null;
+            };
             /** @description Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
             nextCursor: string | null;
         };
@@ -522,7 +552,7 @@ export interface components {
         until: string;
         /** @description Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
         cursor: string;
-        /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+        /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
         limit: number;
         /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
         currentOrgId: string;
@@ -558,7 +588,7 @@ export interface operations {
                 allRevisions?: boolean;
                 /** @description Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
                 cursor?: string;
-                /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+                /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
                 limit?: number;
             };
             header?: {
@@ -634,6 +664,31 @@ export interface operations {
                              */
                             updatedAt: string;
                         }[];
+                        /** @description What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
+                        historyWindow: {
+                            /**
+                             * Format: int64
+                             * @description The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited.
+                             */
+                            days: number;
+                            /**
+                             * Format: date
+                             * @description The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned.
+                             */
+                            earliestShown: string;
+                            /**
+                             * Format: date
+                             * @description The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window.
+                             */
+                            earliestKept: string | null;
+                            /** @description True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+                            narrowed: boolean;
+                            /**
+                             * Format: double
+                             * @description The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one.
+                             */
+                            followersAtStart: number | null;
+                        };
                         /** @description Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
                         nextCursor: string | null;
                     };

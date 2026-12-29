@@ -972,11 +972,9 @@ components:
             During the interim this field is stored and writable but
             is not consulted by approval resolution; it becomes the
             profile-level source once the hierarchy places that level (the
-            hierarchy proposal is https://github.com/layer5io/meshery-cloud/issues/6365,
-            and the interim does not wait on it). Target model, once the
+            interim does not wait on that hierarchy). Target model, once the
             hierarchy places the profile level: one profile-level source in the
-            approval hierarchy (platform, workspace, profile; hierarchy defined
-            in https://github.com/layer5io/meshery-cloud/issues/6365). Each
+            approval hierarchy (platform, workspace, profile). Each
             activity carries an approvalPolicy (required, not_required or
             inherit; no schema default, and absent behaves like inherit). An
             explicit required or not_required on the activity always wins and
@@ -986,8 +984,7 @@ components:
             places ahead of the profile has already decided. For such an
             activity: true means not_required, false means required, and absent
             sets nothing. If nothing sets a value, approval is required (fail
-            closed; this fallback is open for confirmation in
-            https://github.com/layer5io/meshery-cloud/issues/6365). AI apps
+            closed). AI apps
             never set approved; approvalPolicy only says whether approval is
             needed. No schema default is declared, so absence stays
             distinguishable from false. Typed replacement for the free-form
@@ -1094,13 +1091,11 @@ components:
             and the writer lacks Decide Content Item Approvals, narrowed by
             the token's scopes; to not_required otherwise), and this
             field is stored but not consulted by approval
-            resolution (see Preference.agentsActWithoutApproval; the hierarchy
-            proposal is https://github.com/layer5io/meshery-cloud/issues/6365).
+            resolution (see Preference.agentsActWithoutApproval).
             Target model, once the hierarchy places the profile level: one
             profile-level source for agent writes, consulted only for an AI-app
             activity whose approvalPolicy is inherit or absent, and only when no
-            higher-level setting (hierarchy defined in
-            https://github.com/layer5io/meshery-cloud/issues/6365) has decided
+            higher-level setting has decided
             (see Preference.agentsActWithoutApproval): true means not_required,
             false means required, and absent sets nothing. Three states on write:
             true or false stores that value; null clears the stored value back

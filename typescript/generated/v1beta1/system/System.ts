@@ -322,6 +322,26 @@ export interface components {
             /** @description Deployed controller version, when known. */
             version: string;
         };
+        /** @description Aggregate NATS client connection summary reported by the Meshery Broker controller in `Broker.status.connections`. Mirrors `BrokerConnectionSummary` in meshery/meshery-operator (`api/v1alpha1/broker_types.go`, `api/v1alpha2/broker_types.go`). */
+        BrokerConnectionSummary: {
+            /**
+             * Format: int32
+             * @description Sum of active client connections reported by reachable NATS replicas. Authoritative only when `partial` is `false`. Consumers should treat `totalClients` as unavailable (not `0`) when `reachableReplicas` is `0`.
+             */
+            totalClients: number;
+            /**
+             * Format: int32
+             * @description Number of NATS replicas whose `/connz` endpoint responded.
+             */
+            reachableReplicas: number;
+            /**
+             * Format: int32
+             * @description Expected NATS replica count (`spec.size`).
+             */
+            desiredReplicas: number;
+            /** @description True whenever `reachableReplicas < desiredReplicas` (including `0`). When `true`, `totalClients` is either a partial sum or unavailable. */
+            partial?: boolean;
+        };
         /** @description Detailed status of a named Meshery controller (MeshSync or Broker) for a kubernetes connection. */
         ControllerInfo: {
             /** @description Controller name (e.g. MeshSync, MesheryBroker). */
@@ -335,6 +355,26 @@ export interface components {
              * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
              */
             connectionId: string;
+            /** @description Aggregate NATS client connection summary for the Broker controller, populated from `Broker.status.connections` when reported by the operator. Omitted for MeshSync and for older operator versions that do not report `status.connections`. */
+            connections?: {
+                /**
+                 * Format: int32
+                 * @description Sum of active client connections reported by reachable NATS replicas. Authoritative only when `partial` is `false`. Consumers should treat `totalClients` as unavailable (not `0`) when `reachableReplicas` is `0`.
+                 */
+                totalClients: number;
+                /**
+                 * Format: int32
+                 * @description Number of NATS replicas whose `/connz` endpoint responded.
+                 */
+                reachableReplicas: number;
+                /**
+                 * Format: int32
+                 * @description Expected NATS replica count (`spec.size`).
+                 */
+                desiredReplicas: number;
+                /** @description True whenever `reachableReplicas < desiredReplicas` (including `0`). When `true`, `totalClients` is either a partial sum or unavailable. */
+                partial?: boolean;
+            };
         };
         /** @description A single human-actionable diagnostic about a kubernetes connection's Meshery controllers, with an explanation and remediation steps. */
         ControllerDiagnostic: {
@@ -1647,6 +1687,26 @@ export interface operations {
                          * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
                         connectionId: string;
+                        /** @description Aggregate NATS client connection summary for the Broker controller, populated from `Broker.status.connections` when reported by the operator. Omitted for MeshSync and for older operator versions that do not report `status.connections`. */
+                        connections?: {
+                            /**
+                             * Format: int32
+                             * @description Sum of active client connections reported by reachable NATS replicas. Authoritative only when `partial` is `false`. Consumers should treat `totalClients` as unavailable (not `0`) when `reachableReplicas` is `0`.
+                             */
+                            totalClients: number;
+                            /**
+                             * Format: int32
+                             * @description Number of NATS replicas whose `/connz` endpoint responded.
+                             */
+                            reachableReplicas: number;
+                            /**
+                             * Format: int32
+                             * @description Expected NATS replica count (`spec.size`).
+                             */
+                            desiredReplicas: number;
+                            /** @description True whenever `reachableReplicas < desiredReplicas` (including `0`). When `true`, `totalClients` is either a partial sum or unavailable. */
+                            partial?: boolean;
+                        };
                     };
                 };
             };
@@ -1698,6 +1758,26 @@ export interface operations {
                          * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
                         connectionId: string;
+                        /** @description Aggregate NATS client connection summary for the Broker controller, populated from `Broker.status.connections` when reported by the operator. Omitted for MeshSync and for older operator versions that do not report `status.connections`. */
+                        connections?: {
+                            /**
+                             * Format: int32
+                             * @description Sum of active client connections reported by reachable NATS replicas. Authoritative only when `partial` is `false`. Consumers should treat `totalClients` as unavailable (not `0`) when `reachableReplicas` is `0`.
+                             */
+                            totalClients: number;
+                            /**
+                             * Format: int32
+                             * @description Number of NATS replicas whose `/connz` endpoint responded.
+                             */
+                            reachableReplicas: number;
+                            /**
+                             * Format: int32
+                             * @description Expected NATS replica count (`spec.size`).
+                             */
+                            desiredReplicas: number;
+                            /** @description True whenever `reachableReplicas < desiredReplicas` (including `0`). When `true`, `totalClients` is either a partial sum or unavailable. */
+                            partial?: boolean;
+                        };
                     };
                 };
             };

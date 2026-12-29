@@ -42,6 +42,12 @@ const (
 	Reply     SupportCaseRequestContactPreference = "reply"
 )
 
+// Defines values for SupportCaseRequestKind.
+const (
+	PlatformDrift SupportCaseRequestKind = "platform-drift"
+	User          SupportCaseRequestKind = "user"
+)
+
 // Defines values for SupportCaseRequestReason.
 const (
 	SupportCaseRequestReasonConnect  SupportCaseRequestReason = "connect"
@@ -170,8 +176,14 @@ type SupportCaseRequest struct {
 	// ContactPreference `anonymous` stores no address. `reply` asks for an answer to this case. `fix-update` asks the support team to send an update once a fix ships; it is one request, not a subscription.
 	ContactPreference SupportCaseRequestContactPreference `json:"contactPreference" yaml:"contactPreference"`
 
+	// DriftFingerprint Lowercase hex SHA-256 fingerprint identifying a platform-drift incident for issue deduplication. Used when `kind` is `platform-drift`.
+	DriftFingerprint *string `json:"driftFingerprint,omitempty" yaml:"driftFingerprint,omitempty"`
+
 	// Email Bare address, no display name. Required when `contactPreference` is `reply` or `fix-update`.
 	Email *openapi_types.Email `json:"email,omitempty" yaml:"email,omitempty"`
+
+	// Kind Distinguishes user-submitted support requests (`user`, the default when omitted) from automated platform-drift diagnostic cases (`platform-drift`).
+	Kind *SupportCaseRequestKind `json:"kind,omitempty" yaml:"kind,omitempty"`
 
 	// Message What the person wrote, at most 20000 characters. Cloud trims surrounding whitespace before it counts, but this schema counts the string as sent, so send the trimmed text.
 	Message string `json:"message" yaml:"message"`
@@ -188,6 +200,9 @@ type SupportCaseRequest struct {
 
 // SupportCaseRequestContactPreference `anonymous` stores no address. `reply` asks for an answer to this case. `fix-update` asks the support team to send an update once a fix ships; it is one request, not a subscription.
 type SupportCaseRequestContactPreference string
+
+// SupportCaseRequestKind Distinguishes user-submitted support requests (`user`, the default when omitted) from automated platform-drift diagnostic cases (`platform-drift`).
+type SupportCaseRequestKind string
 
 // SupportCaseRequestReason Why the person is writing.
 type SupportCaseRequestReason string

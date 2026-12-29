@@ -24,7 +24,7 @@ export interface Key {
 /**
  * Permissions Index ID used for this generated file.
  */
-export const PERMISSIONS_INDEX_ID = "5359b3861816c43a85a7a50ea521074cb5f65171ef0285b489f98193a2faffcf" as const;
+export const PERMISSIONS_INDEX_ID = "eebf5d2090670d945d9934431431893199f748e09fad44a1b9953b0e03a09723" as const;
 
 /**
  * Creates a PermissionKey from a UUID string.
@@ -5284,6 +5284,28 @@ export const Keys = {
     subcategory: "Platforms",
     function: "Read Reddit",
     description: "Read Reddit through the signed-in browser of the person, for example when a keyword watch runs"
+  },
+
+  /**
+   * Create, change, test and delete the model-provider connections of the organization, including their stored keys.
+   */
+  SecurityManagementConfigureModelConnections: {
+    id: "83fe3cec-5020-496b-813f-8ed8760452ff" as PermissionKey,
+    category: "Security Management",
+    subcategory: "Model Connections",
+    function: "Configure Model Connections",
+    description: "Create, change, test and delete the model-provider connections of the organization, including their stored keys."
+  },
+
+  /**
+   * List the model-provider connections of the organization and generate text through them. Spends the usage of the connected provider account.
+   */
+  SecurityManagementUseModelConnections: {
+    id: "a2b8a7aa-fcea-4c7a-9cff-bc7372103372" as PermissionKey,
+    category: "Security Management",
+    subcategory: "Model Connections",
+    function: "Use Model Connections",
+    description: "List the model-provider connections of the organization and generate text through them. Spends the usage of the connected provider account."
   }
 } as const;
 
@@ -7675,7 +7697,17 @@ export const PermissionKeys = {
   /**
    * Read Reddit through the signed-in browser of the person, for example when a keyword watch runs
    */
-  WorkflowManagementReadReddit: "926744e0-bbe7-4b48-bcba-b6a3dd6d4576" as PermissionKey
+  WorkflowManagementReadReddit: "926744e0-bbe7-4b48-bcba-b6a3dd6d4576" as PermissionKey,
+
+  /**
+   * Create, change, test and delete the model-provider connections of the organization, including their stored keys.
+   */
+  SecurityManagementConfigureModelConnections: "83fe3cec-5020-496b-813f-8ed8760452ff" as PermissionKey,
+
+  /**
+   * List the model-provider connections of the organization and generate text through them. Spends the usage of the connected provider account.
+   */
+  SecurityManagementUseModelConnections: "a2b8a7aa-fcea-4c7a-9cff-bc7372103372" as PermissionKey
 } as const;
 
 /**

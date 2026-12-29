@@ -124,8 +124,8 @@ type BlowhornDesktopActivityRow struct {
 	// (`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and
 	// its outcome. Schedules belong to an organization and may be linked to a
 	// workspace. A worker takes a schedule through the generic `claim`
-	// construct (`POST /api/claims` with `resourceType` `schedule`); there is
-	// no schedule-specific claim route. While the claim is live no other worker
+	// construct (`POST /api/claims` with `resourceType` `schedule`), or creates
+	// and claims one in a single call with `POST /api/schedules/claims`. While the claim is live no other worker
 	// can take the schedule, and a claim past its `expiresAt` is stale so the
 	// schedule is claimable again. Releasing the claim records the run's
 	// outcome on the schedule in the same transaction (see `status`,
