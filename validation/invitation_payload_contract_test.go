@@ -1,6 +1,7 @@
 package validation
 
 import (
+	"encoding/json"
 	"maps"
 	"net/http"
 	"slices"
@@ -108,4 +109,25 @@ func TestInvitationMessageIsOptionalAndSeparateFromDescription(t *testing.T) {
 	if slices.Contains(entity.Required, "message") {
 		t.Error("message must stay optional in the response: invitations made before it have none")
 	}
+
+	// The payload in api.yml and the entity in invitation.yaml each declare
+	// message by hand, so the whole property is compared, tags included.
+	inPayload := spec.Components.Schemas["InvitationPayload"].Value.Properties["message"].Value
+	inEntity := entity.Properties["message"].Value
+	if inEntity.MaxLength == nil || *inEntity.MaxLength != 1000 {
+		t.Errorf("message maxLength in the response = %v, want 1000", inEntity.MaxLength)
+	}
+	payloadJSON, entityJSON := mustMarshalJSON(t, inPayload), mustMarshalJSON(t, inEntity)
+	if payloadJSON != entityJSON {
+		t.Errorf("message differs between api.yml and invitation.yaml:\npayload: %s\nentity:  %s", payloadJSON, entityJSON)
+	}
+}
+
+func mustMarshalJSON(t *testing.T, value any) string {
+	t.Helper()
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(encoded)
 }
