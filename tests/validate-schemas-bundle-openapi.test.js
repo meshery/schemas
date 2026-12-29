@@ -134,6 +134,61 @@ test("nested component refs keep their target through merge and filtering", () =
   assert.equal(filtered.components.schemas.Connection_API_Connection.properties.labels.items.type, "string");
 });
 
+test("nested refs preserve escaped JSON Pointer tokens across component sections", () => {
+  const spec = {
+    info: { title: "Example", version: "v1" },
+    paths: {
+      "/example": {
+        get: {
+          "x-internal": ["cloud"],
+          responses: {
+            "200": {
+              description: "Example response",
+              content: {
+                "application/json": {
+                  schema: { $ref: "#/components/responses/Result/content/application~1json/schema" },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    components: {
+      responses: {
+        Result: {
+          description: "Shared result",
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/Connection/properties/a~1b~0c/items" },
+            },
+          },
+        },
+      },
+      schemas: {
+        Connection: {
+          type: "object",
+          properties: { "a/b~c": { type: "array", items: { type: "string" } } },
+        },
+      },
+    },
+  };
+
+  const filtered = filterOpenapiByTag(mergeOpenapiSpec({}, spec), "cloud");
+  const response = filtered.paths["/example"].get.responses["200"];
+  assert.equal(
+    response.content["application/json"].schema.$ref,
+    "#/components/responses/Example_Result/content/application~1json/schema",
+  );
+  const result = filtered.components.responses.Example_Result;
+  assert.equal(
+    result.content["application/json"].schema.$ref,
+    "#/components/schemas/Example_Connection/properties/a~1b~0c/items",
+  );
+  const connection = filtered.components.schemas.Example_Connection;
+  assert.equal(connection.properties["a/b~c"].items.type, "string");
+});
+
 test("mergeOpenapiSpec rejects duplicate path operations", () => {
   const baseSpec = {
     openapi: "3.0.0",
