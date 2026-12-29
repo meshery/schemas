@@ -403,6 +403,52 @@ components:
         type: integer
 ```
 
+## Documentation links for constructs
+
+A link to a construct's guide describes the **type**. Keep it on the schema so
+that publishing the same Key, Model, or Component for a different audience does
+not require changing stored records or API payloads. A URL supplied by a user
+for a particular instance is a separate data field.
+
+Use OpenAPI's `externalDocs.url` for the default guide. Put it on the schema
+that defines the type, outside `properties`. For example, the `Key` schema in
+[`api.yml`](../schemas/constructs/v1beta2/key/api.yml) references
+[`key.yaml`](../schemas/constructs/v1beta2/key/key.yaml). Add the metadata
+to the root of `key.yaml` so every reference inherits it.
+
+```yaml
+type: object
+externalDocs:
+  description: Authorization keys
+  url: https://docs.meshery.io/reference/extensibility/authorization/#authorization-keys
+  x-doc-link:
+    cloud: https://cloud.example.org/guides/authorization-keys
+```
+
+### Proposed bundle resolution
+
+The default URL works with standard OpenAPI readers. The optional
+`x-doc-link` map above illustrates a Cloud override with an example domain.
+The bundler does not yet select overrides. Omit the map when all audiences
+share a guide.
+
+1. Keep the default and the map in the source and merged specifications.
+   Require an absolute HTTPS URL for the default and each override. Reject
+   unknown target names or invalid URLs during bundling.
+2. After [filtering operations](../build/filterOpenapiByTag.js) by
+   [`x-internal`](#x-internal-annotation), resolve links on a separate copy
+   of each output. Visit inline schemas as well as retained components.
+   For example, a Key can appear under `KeyPage.properties.keys.items` after
+   dereferencing.
+3. Use the entry for the output target (`meshery` or `cloud`) when present.
+   Otherwise keep the default. Write the result to `externalDocs.url`, keep
+   the description, and remove the override map from that output. Leave
+   schemas without documentation links unchanged.
+
+For the example, `meshery_openapi.yml` keeps the Meshery authorization guide
+and `cloud_openapi.yml` gets the Cloud guide. Generating the two outputs in
+either order must give the same URLs. Neither output adds a field to a Key.
+
 ## Reference Integrity
 
 Rule 49 rejects broken local component references and filesystem-based external `$ref` targets as a blocking load failure. Scheme-based references (such as `https:` URLs) are not inspected by this rule. Malformed YAML and typed OpenAPI decoding errors remain Rule 12.
