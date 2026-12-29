@@ -162,12 +162,11 @@
           "kind": "action",
           "type": "operator",
           "subType": "perf-test",
-          "key": "",
+          "key": "perf-test",
           "entityState": [
             "instance"
           ],
-          "status": "enabled",
-          "metadata": null
+          "status": "enabled"
         },
         {
           "schemaVersion": "capability.meshery.io/v1beta1",
@@ -177,12 +176,11 @@
           "kind": "mutate",
           "type": "configuration",
           "subType": "config",
-          "key": "",
+          "key": "workload-configuration",
           "entityState": [
             "declaration"
           ],
-          "status": "enabled",
-          "metadata": null
+          "status": "enabled"
         },
         {
           "schemaVersion": "capability.meshery.io/v1beta1",
@@ -192,12 +190,11 @@
           "kind": "mutate",
           "type": "configuration",
           "subType": "labels-and-annotations",
-          "key": "",
+          "key": "labels-and-annotations-configuration",
           "entityState": [
             "declaration"
           ],
-          "status": "enabled",
-          "metadata": null
+          "status": "enabled"
         },
         {
           "schemaVersion": "capability.meshery.io/v1beta1",
@@ -207,13 +204,12 @@
           "kind": "view",
           "type": "configuration",
           "subType": "relationship",
-          "key": "",
+          "key": "relationships",
           "entityState": [
             "declaration",
             "instance"
           ],
-          "status": "enabled",
-          "metadata": null
+          "status": "enabled"
         },
         {
           "schemaVersion": "capability.meshery.io/v1beta1",
@@ -223,13 +219,12 @@
           "kind": "view",
           "type": "configuration",
           "subType": "definition",
-          "key": "",
+          "key": "json-schema",
           "entityState": [
             "declaration",
             "instance"
           ],
-          "status": "enabled",
-          "metadata": null
+          "status": "enabled"
         },
         {
           "schemaVersion": "capability.meshery.io/v1beta1",
@@ -238,13 +233,12 @@
           "description": "Configure the visual styles for the component",
           "kind": "mutate",
           "type": "style",
-          "subType": "",
-          "key": "",
+          "subType": "style",
+          "key": "styling",
           "entityState": [
             "declaration"
           ],
-          "status": "enabled",
-          "metadata": null
+          "status": "enabled"
         },
         {
           "schemaVersion": "capability.meshery.io/v1beta1",
@@ -254,12 +248,11 @@
           "kind": "mutate",
           "type": "style",
           "subType": "shape",
-          "key": "",
+          "key": "change-shape",
           "entityState": [
             "declaration"
           ],
-          "status": "enabled",
-          "metadata": null
+          "status": "enabled"
         },
         {
           "schemaVersion": "capability.meshery.io/v1beta1",
@@ -269,12 +262,11 @@
           "kind": "interaction",
           "type": "graph",
           "subType": "compoundDnd",
-          "key": "",
+          "key": "compound-drag-and-drop",
           "entityState": [
             "declaration"
           ],
-          "status": "enabled",
-          "metadata": null
+          "status": "enabled"
         }
       ],
       "status": "enabled",

@@ -46,6 +46,54 @@ func TestSchemaDefaultsMatchDeclaredType(t *testing.T) {
 	}
 }
 
+// TestSchemaDefaultsValidateAgainstSchema checks every declared default
+// against its complete schema, including pattern, length, required-field, and
+// nested constraints that the JSON-type-only check above does not cover.
+func TestSchemaDefaultsValidateAgainstSchema(t *testing.T) {
+	root := repoRootDir(t)
+	apiFiles, err := filepath.Glob(filepath.Join(root, "schemas", "constructs", "*", "*", "api.yml"))
+	if err != nil {
+		t.Fatalf("glob api.yml files: %v", err)
+	}
+	if len(apiFiles) == 0 {
+		t.Fatal("found no construct api.yml files")
+	}
+
+	var violations []string
+	for _, apiFile := range apiFiles {
+		rel, _ := filepath.Rel(root, apiFile)
+		doc, err := loadAPISpec(apiFile)
+		if err != nil {
+			t.Fatalf("load %s: %v", rel, err)
+		}
+		violations = append(violations, defaultSchemaViolations(doc, rel)...)
+	}
+
+	if len(violations) > 0 {
+		sort.Strings(violations)
+		t.Errorf("%d schema default(s) do not satisfy their schema:\n  %s",
+			len(violations), strings.Join(violations, "\n  "))
+	}
+}
+
+// defaultSchemaViolations reports every schema reachable from doc's component
+// schemas whose default does not validate against that schema.
+func defaultSchemaViolations(doc *openapi3.T, label string) []string {
+	if doc.Components == nil {
+		return nil
+	}
+	var violations []string
+	seen := map[*openapi3.Schema]bool{}
+	for _, name := range sortedSchemaNames(doc.Components.Schemas) {
+		walkSchemaDefaults(doc.Components.Schemas[name], label+" "+name, seen, func(where string, schema *openapi3.Schema) {
+			if err := schema.VisitJSON(schema.Default); err != nil {
+				violations = append(violations, where+": default violates schema: "+err.Error())
+			}
+		})
+	}
+	return violations
+}
+
 // defaultTypeViolations reports every schema reachable from doc's component
 // schemas whose default is of a JSON type the schema does not declare.
 //
