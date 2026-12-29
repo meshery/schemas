@@ -501,6 +501,9 @@ function groupInjectedEndpoints(filePath) {
     );
   let patched = content.slice(0, start) + rebuilt + content.slice(end + tail.length);
   const importAt = patched.indexOf('import { ');
+  if (importAt === -1) {
+    throw new Error(`${filePath}: no import line to place the Api type import before`);
+  }
   patched = patched.slice(0, importAt) + lines('import type { Api } from "@reduxjs/toolkit/query/react";', "") + patched.slice(importAt);
   fs.writeFileSync(filePath, patched, "utf8");
   return groups.length;
@@ -544,6 +547,7 @@ module.exports = {
   findOptionalRequestBodyOperations,
   findUnguardedQueryParamAccesses,
   generateRtkClient,
+  groupInjectedEndpoints,
   guardOptionalQueryParams,
   main,
   markOptionalRequestBodies,
