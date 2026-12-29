@@ -709,6 +709,10 @@ func TestMediaAssetRemovalSettingAndLifecycle(t *testing.T) {
 	if _, ok := mappingValue(mustLookup(t, entity, "properties"), "contentItemId"); !ok {
 		t.Error("MediaAsset must carry contentItemId: the activity its copy is filed under")
 	}
+	entityDesc := flat(mustLookup(t, entity, "description"))
+	if !strings.Contains(entityDesc, "no item ever named lapses at its `retainUntil` when set") {
+		t.Error("MediaAsset must say a never-named asset keeps retainUntil when set, matching expiresAt")
+	}
 	expires := flat(mustLookup(t, entity, "properties", "expiresAt", "description"))
 	for _, want := range []string{"unposted, unretracted content item", "`rightAfter` deletes the asset", "posting time plus 30 days", "moves to Drive trash", "the later of", "no item ever named"} {
 		if !strings.Contains(expires, want) {

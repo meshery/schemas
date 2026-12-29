@@ -24,7 +24,7 @@ description: |
   unretracted content item names it, the asset does not expire
   (`expiresAt` is null). Once the item is written back as posted, the
   organization's `removeMediaAfterPosting` setting applies. An asset that
-  no unposted, unretracted item names lapses `defaultRetentionDays` after it stopped being named (after `completedAt` when none ever did), or, for an asset an item named and released, no sooner than its `retainUntil`, and an
+  no unposted, unretracted item names lapses `defaultRetentionDays` after it stopped being named; an asset no item ever named lapses at its `retainUntil` when set, otherwise `defaultRetentionDays` after `completedAt`; for an asset an item named and released, `retainUntil` can only lengthen the stay. An
   asset dropped from an item's `mediaAssetIds` by a caller who holds Delete
   Content Item is deleted at once: no versions are kept; for any other
   caller it is unfiled, its copy moving back to `Blowhorn/drafts/`, and lapses on the clock above. A drop, or a post under `rightAfter`, removes an asset only when no
