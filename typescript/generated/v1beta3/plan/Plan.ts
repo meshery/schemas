@@ -223,7 +223,7 @@ export interface components {
                 included: number | null;
                 /** @description How many voices the organization has, one per v1beta3 profile. */
                 counted: number;
-                /** @description The ids of the profiles that sit out because they are past `included`. Empty when every voice fits. */
+                /** @description The ids of the profiles that sit out because they are past `included`, limited to profiles the caller can see (the ones `getProfiles` returns to them), so a hidden profile's id is never listed. `counted` is still the organization's total. Empty when every voice fits. */
                 sittingOutProfileIds: string[];
             };
         };
@@ -233,7 +233,7 @@ export interface components {
             included: number | null;
             /** @description How many voices the organization has, one per v1beta3 profile. */
             counted: number;
-            /** @description The ids of the profiles that sit out because they are past `included`. Empty when every voice fits. */
+            /** @description The ids of the profiles that sit out because they are past `included`, limited to profiles the caller can see (the ones `getProfiles` returns to them), so a hidden profile's id is never listed. `counted` is still the organization's total. Empty when every voice fits. */
             sittingOutProfileIds: string[];
         };
         /** @description The plan that entitles the organization; null when no active or trialing subscription does. */
@@ -642,7 +642,7 @@ export interface operations {
                             included: number | null;
                             /** @description How many voices the organization has, one per v1beta3 profile. */
                             counted: number;
-                            /** @description The ids of the profiles that sit out because they are past `included`. Empty when every voice fits. */
+                            /** @description The ids of the profiles that sit out because they are past `included`, limited to profiles the caller can see (the ones `getProfiles` returns to them), so a hidden profile's id is never listed. `counted` is still the organization's total. Empty when every voice fits. */
                             sittingOutProfileIds: string[];
                         };
                     };

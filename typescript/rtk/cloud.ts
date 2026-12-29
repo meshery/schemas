@@ -29046,7 +29046,7 @@ export type GetEntitlementSummaryApiResponse = /** status 200 The entitlement su
     included: number | null;
     /** How many voices the organization has, one per v1beta3 profile. */
     counted: number;
-    /** The ids of the profiles that sit out because they are past `included`. Empty when every voice fits. */
+    /** The ids of the profiles that sit out because they are past `included`, limited to profiles the caller can see (the ones `getProfiles` returns to them), so a hidden profile's id is never listed. `counted` is still the organization's total. Empty when every voice fits. */
     sittingOutProfileIds: string[];
   };
 };

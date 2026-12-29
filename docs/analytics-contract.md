@@ -185,7 +185,9 @@ plan's `PendingMediaUploadsPerMember` quantity and the caller's pending uploads
 whichever caller started them), and `voices`: `included` (the plan's
 `BlowhornVoices` quantity, null for no cap, 0 when none is granted), `counted`
 (the organization's `v1beta3` profiles) and `sittingOutProfileIds` (the ids of
-profiles past `included`, the ones added last first; empty when `counted` fits).
+profiles past `included`, the ones added last first, limited to profiles the caller can
+see as `getProfiles` shows them, so a hidden profile's id is never listed; empty when
+`counted` fits; `counted` stays the organization's total).
 `voices` is the count a client enforces once a plan grants `BlowhornVoices`;
 `profiles` and `devicesPerSeat` are not limits on such a plan and read 0 when it
 does not list those features. A `limit` of

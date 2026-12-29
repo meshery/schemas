@@ -98,6 +98,7 @@ publish. It is separate from `BlowhornProfiles`, which a plan may stop listing
 once it grants voices. Extra voices bought on a paid plan raise the quantity
 the plan grants; a server reads the larger quantity as for any cap. The
 entitlement summary reports the cap, the count and the profiles that sit out
+(only those the caller can see, so a hidden profile's id is never listed)
 (see [analytics-contract.md](analytics-contract.md#entitlement-summary)).
 
 `BlowhornPublishApproval` ("Blowhorn approval before publishing") is a

@@ -126,7 +126,7 @@ type EntitlementVoices struct {
 	// Included The plan's `BlowhornVoices` quantity; null when there is no cap, 0 when none is granted.
 	Included *int `json:"included" yaml:"included"`
 
-	// SittingOutProfileIds The ids of the profiles that sit out because they are past `included`. Empty when every voice fits.
+	// SittingOutProfileIds The ids of the profiles that sit out because they are past `included`, limited to profiles the caller can see (the ones `getProfiles` returns to them), so a hidden profile's id is never listed. `counted` is still the organization's total. Empty when every voice fits.
 	SittingOutProfileIds []uuid.UUID `json:"sittingOutProfileIds" yaml:"sittingOutProfileIds"`
 }
 
