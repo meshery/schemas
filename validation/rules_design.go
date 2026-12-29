@@ -908,6 +908,76 @@ func checkRule47(filePath string, doc *openapi3.T, opts AuditOptions) []Violatio
 	return out
 }
 
+// --- Rule 54: 4xx/5xx responses must use MeshkitError ---
+
+// isMeshkitErrorSchema reports whether a schema is MeshkitError itself, or
+// extends it with allOf.
+func isMeshkitErrorSchema(s *openapi3.SchemaRef) bool {
+	if s == nil {
+		return false
+	}
+	if strings.HasSuffix(s.Ref, "/schemas/MeshkitError") {
+		return true
+	}
+	if s.Value != nil {
+		for _, part := range s.Value.AllOf {
+			if part != nil && strings.HasSuffix(part.Ref, "/schemas/MeshkitError") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// usesMeshkitError reports whether an error response has a body schema that is
+// MeshkitError.
+func usesMeshkitError(r *openapi3.ResponseRef) bool {
+	if r.Value == nil {
+		return false
+	}
+	for _, media := range r.Value.Content {
+		if media != nil && isMeshkitErrorSchema(media.Schema) {
+			return true
+		}
+	}
+	return false
+}
+
+func checkRule54(filePath string, doc *openapi3.T, opts AuditOptions) []Violation {
+	if doc == nil || doc.Paths == nil {
+		return nil
+	}
+	var out []Violation
+	for path, item := range doc.Paths.Map() {
+		for _, method := range httpMethods {
+			op := getOperation(item, method)
+			if op == nil || op.Responses == nil {
+				continue
+			}
+			for code, resp := range op.Responses.Map() {
+				// Only 4xx and 5xx responses are checked.
+				if !strings.HasPrefix(code, "4") && !strings.HasPrefix(code, "5") {
+					continue
+				}
+				// A broken $ref is reported by Rule 49, so skip it here.
+				if resp == nil || resp.Value == nil {
+					continue
+				}
+				if usesMeshkitError(resp) {
+					continue
+				}
+				out = append(out, Violation{
+					File:       filePath,
+					Message:    fmt.Sprintf("%s %s — response %s does not use `MeshkitError`. Reference a shared `MeshkitError<status>` response, or a schema that extends `MeshkitError`.", strings.ToUpper(method), path, code),
+					Severity:   classifyDesignIssue(opts),
+					RuleNumber: 54,
+				})
+			}
+		}
+	}
+	return out
+}
+
 // --- Rule 50: Operations must have a summary or description ---
 
 func checkRule50(filePath string, doc *openapi3.T, opts AuditOptions) []Violation {

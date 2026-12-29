@@ -926,7 +926,7 @@ make validate-schemas
 
 ### Schema Validation Modes
 
-The `validation/` Go package (invoked via `go run ./cmd/validate-schemas`) enforces 53 rules organized into four issue tiers. Different `make` targets control which tiers are visible and whether violations block the build.
+The `validation/` Go package (invoked via `go run ./cmd/validate-schemas`) enforces 54 rules organized into four issue tiers. Different `make` targets control which tiers are visible and whether violations block the build.
 
 | Mode | Command | Blocking | Style | Design | Contract |
 | --- | --- | --- | --- | --- | --- |
@@ -940,7 +940,7 @@ The `validation/` Go package (invoked via `go run ./cmd/validate-schemas`) enfor
 
 - **Blocking** (Rules 1-2, 5, 11-22, 27, 49, 53): Always enforced for active constructs. Break code generation or violate structural contracts. For reference checks, see [Reference Integrity](docs/schema-authoring-reference.md#reference-integrity). Rule 53 requires every `operationId` to be unique across validated API specifications. Deprecated constructs are audited with a narrower blocking-only rule set; see the [schema review checklist](docs/schema-review-checklist.md) for its scope.
 - **Style** (Rules 3-4, 6-10): Naming conventions. Silent by default; visible with `--style-debt`; blocking with `--strict-consistency`.
-- **Design** (Rules 23-26, 30-31, 52): API design patterns. Visible as advisories in `--warn` mode; `--warn-fail` fails on any advisory not covered by the baseline. For Rule 52 details, see [Reference Integrity](docs/schema-authoring-reference.md#reference-integrity).
+- **Design** (Rules 23-26, 30-31, 52, 54): API design patterns. Visible as advisories in `--warn` mode; `--warn-fail` fails on any advisory not covered by the baseline. For Rule 52 details, see [Reference Integrity](docs/schema-authoring-reference.md#reference-integrity). For Rule 54 details, see [HTTP response codes](docs/http-api-design.md#http-response-codes).
 - **Contract** (Rules 28-29): Published API contract checks (response codes, duplicate schemas). Visible as advisories in `--warn` mode; `--warn-fail` fails on any advisory not covered by the baseline.
 
 Run unit tests for the validation logic:
