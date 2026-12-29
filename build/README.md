@@ -60,7 +60,7 @@ The full pipeline runs the Go schema validator first, then the code-generation s
 │  dist/  (after npm run build / tsup)
 │  ├── index.js, index.d.ts
 │  ├── cloudApi.js, mesheryApi.js
-│  └── generated/<version>/<package>/<Package>Schema.js
+│  └── constructs/<version>/<package>/<Package>Schema.js
 └──────────────────────────────────────────────────────────────────
 ```
 
@@ -77,11 +77,21 @@ The full pipeline runs the Go schema validator first, then the code-generation s
 
 ## TypeScript Build with tsup
 
-After generating TypeScript files, the project uses `tsup` to build the final distribution:
+The npm build bundles the OpenAPI specs and regenerates both RTK clients before
+running `tsup`. This also applies to manual npm releases from a fresh checkout.
+The Makefile runs these prerequisites as separate targets, then calls
+`npm run build:dist` to avoid generating the clients twice.
 
 ```bash
-npm run build  # Runs tsup to build dist/
+npm run build  # Refresh the RTK clients and package the checked-in construct types
 ```
+
+The publish workflow restores the two tracked RTK sources after building
+the distribution. Only the package manifests belong in the version commit.
+The artifact-generation workflow updates the tracked clients.
+
+On Windows, set `npm_config_script_shell` to the path of Git Bash’s `bash.exe` in the current shell
+before running either build. The `build:dist` script uses a POSIX-style `NODE_OPTIONS` assignment.
 
 The `tsup.config.ts` automatically discovers all `*Schema.ts` files under `typescript/generated/`
 and creates individual entry points for each, allowing consumers to import schemas directly:
@@ -91,7 +101,7 @@ and creates individual entry points for each, allowing consumers to import schem
 import { v1beta1, ModelDefinitionV1Beta1OpenApiSchema } from "@meshery/schemas";
 
 // Or import individual schemas directly
-import ModelSchema from "@meshery/schemas/dist/constructs/v1beta1/model/ModelSchema";
+import ModelSchema from "@meshery/schemas/constructs/v1beta1/model/ModelSchema";
 ```
 
 ### Supporting Scripts
@@ -245,7 +255,7 @@ node build/generate-rtk.js
 # or
 npm run build:rtk
 # or
-make generate-rtk  # Auto-runs bundle-openapi first
+make generate-rtk
 ```
 
 **Configuration:**
@@ -253,8 +263,7 @@ make generate-rtk  # Auto-runs bundle-openapi first
 - `typescript/rtk/meshery-rtk-config.ts`
 
 **Output:**
-- `typescript/rtk/cloudApi.ts`
-- `typescript/rtk/mesheryApi.ts`
+- Each `outputFile` includes hooks and the [authentication map](../docs/schema-tooling.md#rtk-endpoint-authentication).
 
 **Prerequisites:**
 - Requires `_openapi_build/` directory (run `bundle-openapi.js` first)
@@ -402,8 +411,9 @@ go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest
 | `make test-gofmt` | Run the `lib/gofmt.js` regression tests |
 | `make test-generate-golang` | Run the Go generator regression tests |
 | `make test-no-mistakes-worktree` | Run the `no-mistakes.js` tests |
-| `make generate-rtk` | Generate RTK Query clients (auto-runs bundle) |
+| `make generate-rtk` | Generate RTK clients after bundling and generating construct types |
 | `make generate-ts` | Generate TypeScript types and schema exports |
+| `make build-ts` | Build the TypeScript distribution from a clean checkout after `npm ci` |
 | `make setup` | Install all dependencies |
 
 ## NPM Scripts
@@ -415,7 +425,7 @@ go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest
 | `npm run build:golang` | Generate Go code |
 | `npm run build:rtk` | Generate RTK Query clients |
 | `npm run generate:types` | Generate TypeScript types |
-| `npm run build` | Build TypeScript with tsup (generates dist/) |
+| `npm run build` | Bundle the specs, regenerate both RTK clients and build `dist/` |
 
 ---
 
@@ -475,7 +485,6 @@ Schemas are discovered automatically! Just:
 4. Run the build - it will be automatically discovered:
    ```bash
    make build
-   npm run build  # Build TypeScript distribution
    ```
 
 **Optional configurations in `build/lib/config.js`:**

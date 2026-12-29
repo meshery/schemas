@@ -86,6 +86,8 @@ jobs:
         run: |
           set -e
           npm run build
+          # Artifact generation owns updates to the tracked RTK clients.
+          git restore --worktree -- typescript/rtk/cloud.ts typescript/rtk/meshery.ts
           echo "Build New Package" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish Package
@@ -100,6 +102,7 @@ jobs:
         with:
           commit_message: Update schema
           commit_options: '--signoff'
+          file_pattern: 'package.json package-lock.json'
           branch: master
           commit_user_name: meshery
           commit_user_email: ci@meshery.io

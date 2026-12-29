@@ -550,7 +550,6 @@ Use the following command to perform the **entire schema-driven generation workf
 
 ```bash
 make build
-npm run build  # Build TypeScript distribution with tsup
 ```
 
 ### 🔧 What `make build` does:
@@ -568,7 +567,7 @@ npm run build  # Build TypeScript distribution with tsup
    * TypeScript schema exports (`*Schema.ts`) → `typescript/generated/`
    * RTK Query clients → `typescript/rtk/`
 
-3. **After `npm run build`:**
+3. **Packages the TypeScript distribution:**
 
    * Builds distribution files → `dist/`
    * Creates CJS and ESM bundles
@@ -742,6 +741,14 @@ Before using the generated RTK clients, ensure you have:
    - `RTK_CLOUD_ENDPOINT_PREFIX`: Base URL for Cloud API endpoints
    - `RTK_MESHERY_ENDPOINT_PREFIX`: Base URL for Meshery API endpoints
 
+## Checking authentication before an RTK request
+
+Both `@meshery/schemas/cloudApi` and `@meshery/schemas/mesheryApi` export a typed `endpointAuthRequirements` map.
+For dynamic lookups, type the endpoint name as `keyof typeof endpointAuthRequirements`.
+For anonymous visitors, [skip a query](#using-api-hooks) when `endpointAuthRequirements[endpointName]` is `true`.
+The value is `false` for `security: []`, an anonymous alternative (`{}`), or no declared or inherited security.
+Otherwise every alternative requires credentials. The map does not check permissions or enforce access.
+
 ## Store Configuration
 
 ### Import API Slices Correctly
@@ -750,8 +757,8 @@ To avoid cyclical imports that can break your application, import API slices fro
 
 ```javascript
 // ✅ Correct: Import from specific API exports
-import { cloudApi as cloudBaseApi } from "@meshery/schemas/dist/cloudApi";
-import { mesheryApi } from "@meshery/schemas/dist/mesheryApi";
+import { cloudApi as cloudBaseApi } from "@meshery/schemas/cloudApi";
+import { mesheryApi } from "@meshery/schemas/mesheryApi";
 
 // ❌ Incorrect: Do not import directly from generic API file
 // import { api } from "@meshery/schemas/dist/api"; // Can cause cyclical imports
@@ -763,7 +770,7 @@ Add the API reducers and middleware to your Redux store configuration:
 
 ```javascript
 import { combineReducers, configureStore } from "@reduxjs/toolkit";
-import { cloudApi as cloudBaseApi } from "@meshery/schemas/dist/cloudApi";
+import { cloudApi as cloudBaseApi } from "@meshery/schemas/cloudApi";
 import catalogReducer from "./slices/catalog";
 import connectionReducer from "./slices/connection";
 import organizationReducer from "./slices/organization";
@@ -819,16 +826,12 @@ After configuring your store, you can import and use the generated hooks:
 ### Cloud API Hooks
 
 ```javascript
-import {
-  useGetPlansQuery,
-  useCreateDesignMutation,
-  useGetDesignsQuery,
-  // Other cloud API hooks...
-} from "@meshery/schemas/dist/cloudApi";
+import { endpointAuthRequirements, useGetPlansQuery } from "@meshery/schemas/cloudApi";
 
-function MyComponent() {
-  // Use hooks directly in your components
-  const { data: plans, isLoading, error } = useGetPlansQuery();
+function MyComponent({ signedIn }) {
+  const { data: plans = [], isLoading, error } = useGetPlansQuery({}, {
+    skip: !signedIn && endpointAuthRequirements.getPlans,
+  });
 
   // Handle loading states
   if (isLoading) return <div>Loading plans...</div>;
@@ -850,14 +853,12 @@ function MyComponent() {
 ### Meshery API Hooks
 
 ```javascript
-import {
-  useGetMeshModelsQuery,
-  useSubmitMeshConfigMutation,
-  // Other Meshery API hooks...
-} from "@meshery/schemas/dist/mesheryApi";
+import { endpointAuthRequirements, useGetRegistryModelsQuery } from "@meshery/schemas/mesheryApi";
 
-function MesheryComponent() {
-  const { data: meshModels } = useGetMeshModelsQuery();
+function MesheryComponent({ signedIn }) {
+  const { data: meshModels } = useGetRegistryModelsQuery({}, {
+    skip: !signedIn && endpointAuthRequirements.getRegistryModels,
+  });
   // ...
 }
 ```
@@ -872,7 +873,7 @@ function MesheryComponent() {
    - Ensure proper authentication headers are included
 
 2. **Cyclical Imports**:
-   - Always import from specific API files (`cloudApi.ts`, `mesheryApi.ts`)
+   - Import from the [client entry points](#import-api-slices-correctly)
    - Avoid importing from generic `api.ts` files
 
 3. **Multiple RTK Instances**:
@@ -951,7 +952,7 @@ go test ./validation/...
 
 ### Build Pipeline
 
-`make build` runs 8 steps in sequence. Each step depends on the previous.
+`make build` runs these stages in order. Make runs shared prerequisites once per invocation.
 
 ```
 schemas/constructs/          (OpenAPI YAML source files)
@@ -969,18 +970,20 @@ schemas/constructs/          (OpenAPI YAML source files)
         |                    Per-package: oapi-codegen → models/<ver>/<pkg>/<pkg>.go
         |                    Post-processing pipeline (see below)
         v
-[4] generate-rtk             node build/generate-rtk.js
-        |                    RTK Query clients from bundled OpenAPI specs
-        v
-[5] generate-ts              npm run generate:types
+[4] generate-ts              npm run generate:types
         |                    openapi-typescript → typescript/generated/<ver>/<pkg>/
         v
-[6] generate-permissions     Go + TypeScript permission key generation
+[5] generate-rtk             node build/generate-rtk.js
+        |                    RTK Query clients from bundled OpenAPI specs
         v
-[7] build-ts                 npm run build (tsup)
+[6] generate-enums-ts        npm run generate:enums:ts
+        v
+[7] generate-permissions     Go + TypeScript permission key generation
+        v
+[8] build-ts                 npm run build:dist (tsup)
         |                    Bundles TypeScript distribution → dist/
         v
-[8] test-golang              go build ./... && go test ./...
+[9] test-golang              go build ./... && go test ./...
 ```
 
 ### Go Generation Pipeline

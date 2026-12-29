@@ -144,45 +144,27 @@ import PatternSchema from "@meshery/schemas/dist/constructs/v1beta1/pattern/Patt
 
 ### Using with RTK Query
 
-The library also exports RTK Query clients for API integration:
-
-```typescript
-import {
-  useGetPlansQuery,
-  useCreateDesignMutation,
-} from "@meshery/schemas/dist/cloudApi";
-
-import {
-  useGetMeshModelsQuery,
-} from "@meshery/schemas/dist/mesheryApi";
-
-function MyComponent() {
-  const { data: plans, isLoading } = useGetPlansQuery();
-  
-  if (isLoading) return <div>Loading...</div>;
-  
-  return (
-    <ul>
-      {plans?.map(plan => (
-        <li key={plan.id}>{plan.name}</li>
-      ))}
-    </ul>
-  );
-}
-```
+See the [Cloud and Meshery hook examples](../README.md#using-api-hooks) for imports and authentication checks.
 
 ## Build Process
 
 The TypeScript types and schemas are generated from OpenAPI specifications:
 
 ```bash
-# Generate all code (from repository root)
-make build
-
-# Or just TypeScript generation
-node build/generate-typescript.js
-npm run build
+# From the repository root
+npm ci
+make build-ts
 ```
+
+`make build-ts` bundles the OpenAPI specifications, generates construct types
+and both RTK clients, then builds `dist/`. It does not require Go. Use `make build`
+for the full build, including Go models.
+
+For Windows shell setup and manual releases, see the [npm build](../build/README.md#typescript-build-with-tsup).
+
+Before packing, `npm pack` and `npm publish` check that the CommonJS and ESM
+entry points expose the same authentication map for every endpoint. They also
+check that consumers can index each map with the client’s typed endpoint keys.
 
 ### What Gets Generated
 

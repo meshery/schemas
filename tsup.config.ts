@@ -48,7 +48,9 @@ export default defineConfig([
       api: "typescript/rtk/api.ts",
       permissions: "typescript/permissions.ts",
     },
-    dts: true,
+    // Honor package exports so RTK types refer to @reduxjs/toolkit/query/react
+    // rather than its private dist path, which loses endpoint keys in consumers.
+    dts: { compilerOptions: { module: "ESNext", moduleResolution: "Bundler" } },
   },
   {
     // Generated construct schemas — large files (497 K lines total), JS only.
