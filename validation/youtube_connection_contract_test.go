@@ -1,6 +1,7 @@
 package validation
 
 import (
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -118,38 +119,50 @@ func TestYouTubeResponsesCarryNoRefreshTokenOrClientSecret(t *testing.T) {
 	roots = append(roots, "HeldSignInConnectionMetadata", "HeldSignInCallbackLanding")
 
 	seen := map[string]bool{}
-	var walk func(name string)
-	walk = func(name string) {
+	var walkNode func(path string, node any)
+	walkComponent := func(name string) {
 		if seen[name] {
 			return
 		}
 		seen[name] = true
-		props, ok := mappingValue(mustLookup(t, schemas, name), "properties")
-		if !ok {
+		walkNode(name, mustLookup(t, schemas, name))
+	}
+	// Inline objects, composition branches and map-valued additionalProperties
+	// declare properties without a $ref, so every schema node is visited, not
+	// only the referenced components.
+	walkNode = func(path string, node any) {
+		if ref, ok := mappingValue(node, "$ref"); ok {
+			if r := strings.TrimPrefix(ref.(string), "#/components/schemas/"); r != ref {
+				walkComponent(r)
+			}
 			return
 		}
-		for _, key := range sortedMappingKeys(props) {
-			lower := strings.ToLower(key)
-			if strings.Contains(lower, "refresh") || strings.Contains(lower, "clientsecret") || strings.Contains(lower, "secret") {
-				t.Errorf("%s.%s: a YouTube response must not name a refresh token or client secret", name, key)
-			}
-			prop := mustValue(props, key)
-			if ref, ok := mappingValue(prop, "$ref"); ok {
-				if r := strings.TrimPrefix(ref.(string), "#/components/schemas/"); r != ref {
-					walk(r)
+		if props, ok := mappingValue(node, "properties"); ok {
+			for _, key := range sortedMappingKeys(props) {
+				lower := strings.ToLower(key)
+				if strings.Contains(lower, "refresh") || strings.Contains(lower, "secret") {
+					t.Errorf("%s.%s: a YouTube response must not name a refresh token or client secret", path, key)
 				}
+				walkNode(path+"."+key, mustValue(props, key))
 			}
-			if items, ok := mappingValue(prop, "items"); ok {
-				if ref, ok := mappingValue(items, "$ref"); ok {
-					if r := strings.TrimPrefix(ref.(string), "#/components/schemas/"); r != ref {
-						walk(r)
+		}
+		for _, key := range []string{"items", "additionalProperties"} {
+			if child, ok := mappingValue(node, key); ok {
+				walkNode(path+"."+key, child)
+			}
+		}
+		for _, key := range []string{"allOf", "anyOf", "oneOf"} {
+			if branches, ok := mappingValue(node, key); ok {
+				if list, ok := branches.([]any); ok {
+					for n, branch := range list {
+						walkNode(fmt.Sprintf("%s.%s[%d]", path, key, n), branch)
 					}
 				}
 			}
 		}
 	}
 	for _, root := range roots {
-		walk(root)
+		walkComponent(root)
 	}
 	if !seen["HeldSignInAccessToken"] || !seen["HeldSignInState"] || !seen["HeldSignInAccount"] {
 		t.Errorf("the walk missed a response schema: %v", seen)
