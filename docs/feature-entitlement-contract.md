@@ -33,7 +33,8 @@ Two rules hold for both kinds:
 ## The posting-client set
 
 The downstream posting client gates publishing on these values. The client
-flag column is the name `outbox/entitlement.py` maps each value to.
+flag column is the name `outbox/entitlement.py` maps each value to; the two voice
+values have no flag, since the engine reads them from the plan by name.
 
 | Value | Kind | Client flag |
 | --- | --- | --- |
@@ -49,6 +50,8 @@ flag column is the name `outbox/entitlement.py` maps each value to.
 | `BlowhornPlatformBluesky` | Capability | `platforms` (`bluesky`) |
 | `BlowhornPlatformGitHub` | Capability | `platforms` (`github`) |
 | `BlowhornPlatformBlog` | Capability | `platforms` (`blog`) |
+| `BlowhornVoices` | Cap | Read from the plan by name; no flag. Profiles past it sit out |
+| `BlowhornPublishApproval` | Capability | Read from the plan by name; no flag. Gates approval before publishing |
 
 ## The daily schedule limit
 
@@ -92,7 +95,10 @@ list the feature, or lists it with `quantity` `0`, gets the plan-miss refusal
 `BlowhornVoices` ("Blowhorn voices") is a cap: how many voices an organization
 may run. A voice is a `v1beta3` profile; a brand with several handles in one
 profile is one voice, and a delegated account counts where its profile lives.
-The count is of the organization's profiles. Profiles past the cap sit out, the
+The count is of the organization's profiles. As for any cap, a plan that does not list
+`BlowhornVoices` grants none: the summary reads `included` as `0` and every profile the
+caller can see sits out, so a plan must list it before an enforcing client turns plan
+checks on. Profiles past the cap sit out, the
 ones added last first; nothing is deleted, and a sitting-out profile does not
 publish. It is separate from `BlowhornProfiles`, which a plan may stop listing
 once it grants voices. Extra voices bought on a paid plan raise the quantity
