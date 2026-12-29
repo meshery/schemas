@@ -175,10 +175,12 @@ paths:
         `promotion_link` or `extra["Approved by"]` is refused with a 400
         and nothing is inserted. A person's write and the posting client's
         may set them.
-        Each `mediaAssetIds` entry must name a media asset of the session
-        organization, else 400 (the same 400 for a missing, another
-        organization's and a deleted asset), on insert and on update alike.
-        Each must also be a `ready` asset: a `pending`, `rejected` or
+        Each `mediaAssetIds` entry a write adds must name a media asset of the
+        session organization, else 400 (the same 400 for a missing, another
+        organization's and a deleted asset), on insert and on update alike;
+        ids the item already listed are not rechecked, so a posted item whose
+        asset has since expired or been removed stays editable.
+        Each added entry must also be a `ready` asset: a `pending`, `rejected` or
         `expired` asset answers 400 too, so an approver always reviews media
         whose bytes are final (a `ready` asset's bytes never change).
         Deleting an asset afterwards does not check content item
@@ -831,8 +833,9 @@ components:
             The media assets the item posts, in posting order. Omitted on
             insert means none; omitted on update keeps the stored list (old
             clients send the whole item without it); an empty array clears it.
-            Every id must name a live `ready` media asset of the session
-            organization, else 400.
+            Every id the write adds must name a live `ready` media asset of the
+            session organization, else 400; ids the item already listed are
+            not rechecked.
           x-oapi-codegen-extra-tags:
             json: "mediaAssetIds,omitempty"
         approvalPolicy:
@@ -920,8 +923,10 @@ components:
             description: ID of a media_asset in the same organization.
           description: |
             Replaces the stored list when sent, in posting order; an empty
-            array clears it; omitted keeps it. Every id must name a live
-            `ready` media asset of the session organization, else 400.
+            array clears it; omitted keeps it. Every id the write
+            adds must name a live `ready` media asset of the session
+            organization, else 400; ids the item already listed are not
+            rechecked.
           x-oapi-codegen-extra-tags:
             json: "mediaAssetIds,omitempty"
         approvalPolicy:

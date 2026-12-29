@@ -24,7 +24,7 @@ description: |
   unretracted content item names it, the asset does not expire
   (`expiresAt` is null). Once the item is written back as posted, the
   organization's `removeMediaAfterPosting` setting applies. An asset that
-  no unposted, unretracted item names lapses `defaultRetentionDays` after it stopped being named (after `completedAt` when none ever did), and an
+  no unposted, unretracted item names lapses `defaultRetentionDays` after it stopped being named (after `completedAt` when none ever did), or, for an asset an item named and released, no sooner than its `retainUntil`, and an
   asset dropped from an item's `mediaAssetIds` by a caller who holds Delete
   Content Item is deleted at once: no versions are kept; for any other
   caller it is unfiled, its copy moving back to `Blowhorn/drafts/`, and lapses on the clock above. A drop, or a post under `rightAfter`, removes an asset only when no
@@ -223,10 +223,11 @@ properties:
       Time the asset stops being usable, set by the server; null when it
       never expires. While `pending` it is the end of the upload window
       (`uploadWindowSeconds` of the quota after creation). Once `ready` and
-      no unposted, unretracted content item names it, it is the later of
-      `retainUntil` (when the client set one) and the time it stopped being
-      named (or `completedAt` for one never named) plus the organization's
-      `defaultRetentionDays`.
+      no unposted, unretracted content item names it, it is `retainUntil` when
+      the client set one, otherwise `completedAt` plus the organization's
+      `defaultRetentionDays`, for an asset no item ever named; for one an
+      item named and then released it is the later of `retainUntil` (when set)
+      and the time it stopped being named plus `defaultRetentionDays`.
       While an unposted, unretracted content item names it, it is null: the
       asset does not expire before the post. Once that item is written back
       as posted, the organization's `removeMediaAfterPosting` decides:

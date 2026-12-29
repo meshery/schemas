@@ -710,7 +710,7 @@ func TestMediaAssetRemovalSettingAndLifecycle(t *testing.T) {
 		t.Error("MediaAsset must carry contentItemId: the activity its copy is filed under")
 	}
 	expires := flat(mustLookup(t, entity, "properties", "expiresAt", "description"))
-	for _, want := range []string{"unposted, unretracted content item", "`rightAfter` deletes the asset", "posting time plus 30 days", "moves to Drive trash", "the later of"} {
+	for _, want := range []string{"unposted, unretracted content item", "`rightAfter` deletes the asset", "posting time plus 30 days", "moves to Drive trash", "the later of", "no item ever named"} {
 		if !strings.Contains(expires, want) {
 			t.Errorf("MediaAsset.expiresAt must say %q", want)
 		}

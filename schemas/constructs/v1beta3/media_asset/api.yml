@@ -587,8 +587,9 @@ paths:
       description: |
         Sets `retainUntil`, the only field of an asset that changes after
         create, for example when the post that uses it is rescheduled. On a
-        `ready` asset `expiresAt` becomes `retainUntil`, so retention can be
-        shortened as well as extended; on a `pending` asset it is recorded
+        `ready` asset that no item ever named, `expiresAt` becomes `retainUntil`,
+        so retention can be shortened as well as extended (for an asset an
+        item named and released it can only lengthen the stay); on a `pending` asset it is recorded
         and applied when the asset is completed. While an unposted,
         unretracted content item names the asset, it does not expire:
         `retainUntil` is recorded and read back but moves nothing until the
@@ -1561,8 +1562,9 @@ components:
         defaultRetentionDays:
           type: integer
           description: >
-            Days a `ready` asset is kept when no `retainUntil` was set and no
-            unposted, unretracted content item names it, counted from the
+            Days a `ready` asset is kept when no `retainUntil` was set, or when
+            `retainUntil` is earlier than this clock for an asset an item named
+            and released, and no unposted, unretracted content item names it, counted from the
             time it stopped being named (from `completedAt` for an asset never
             named, such as a drafts asset). An asset named by an unposted,
             unretracted content item is not on this clock.

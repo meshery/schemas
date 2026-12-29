@@ -250,8 +250,9 @@ construct.
   trash. The person's original is never touched.
 - `updateMediaAsset` (`PUT`, `MediaAssetUpdatePayload`) changes only
   `retainUntil`, for example when the post that uses the asset is
-  rescheduled. It can shorten retention as well as extend it, which is why it
-  is not a hosted MCP tool. While an unposted, unretracted content item names
+  rescheduled. On an asset no item ever named it can shorten retention as well as extend
+  it, which is why it is not a hosted MCP tool; on one an item named and
+  released it can only lengthen the stay past `defaultRetentionDays`. While an unposted, unretracted content item names
   the asset it is recorded and moves nothing. A
   `retainUntil` that is in the past, or more than `maxRetentionDays` from
   now, answers `400`. Updating a `rejected` or `expired` asset answers `409`.
@@ -271,9 +272,10 @@ construct.
 | The item is written back as posted, setting `rightAfter` | The asset is deleted, unless another unposted, unretracted item still names it (then it keeps the state of that item) |
 | The item is written back as posted, setting `after30Days` | Posting time plus 30 days, unless another unposted, unretracted item still names it (then it keeps the state of that item) |
 | The item is written back as posted, setting `never` | `null` |
-| In `Blowhorn/drafts/`, or its item retracted, and no unposted item names it | The later of `retainUntil` (when set) and the time it stopped being named (or `completedAt`) plus `defaultRetentionDays`: a `retainUntil` that passed while an item named the asset never expires it at once on unfiling |
+| In `Blowhorn/drafts/` and never named by an item | `retainUntil` when set, otherwise `completedAt` plus `defaultRetentionDays` |
+| Named by an item that was then unfiled, or whose item was retracted, and no unposted item names it now | The later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`: a `retainUntil` that passed while an item named the asset never expires it at once on unfiling |
 | Dropped from an item's `mediaAssetIds` by a caller who holds Delete Content Item | Deleted at once: no versions, unless another unposted, unretracted item still names it |
-| Dropped by any other caller | Unfiled (`contentItemId` cleared, copy moved back to `Blowhorn/drafts/`), then `defaultRetentionDays` after it stopped being named |
+| Dropped by any other caller | Unfiled (`contentItemId` cleared, copy moved back to `Blowhorn/drafts/`), then the same later-of clock as an unfiled asset (`defaultRetentionDays` after it stopped being named, or `retainUntil` when later) |
 
 A soft-deleted content item still names its assets: they never expire and count against the organization's storage limit until the item is retracted or its `mediaAssetIds` drop them.
 
