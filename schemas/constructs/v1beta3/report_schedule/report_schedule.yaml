@@ -85,10 +85,11 @@ properties:
     x-order: 8
   unsubscribed:
     type: array
-    maxItems: 10
     description: >-
-      The `recipients` who followed the unsubscribe link in a report mail. They
-      stay in `recipients`, receive nothing, and count toward the limit of 10.
+      The addresses that followed the unsubscribe link in a report mail. They
+      receive nothing, and stay here for the life of the schedule even when an
+      update drops them from `recipients`, so adding one back does not mail it
+      again. While in `recipients` they count toward the limit of 10.
       Server-owned and never client-settable.
     items:
       type: string

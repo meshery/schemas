@@ -37,9 +37,9 @@ paths:
         then `id`. Narrow them with `snapshotId` and `revoked`. A share past its
         `expiresAt` is still listed. Paging is by cursor (docs/http-api-design.md,
         cursor paging). Needs `BlowhornAnalyticsReports` of 2 on the
-        organization's plan, else 403 with `planRequirement`. Authorization: View
-        Ledger Entries (Workflow Management / Ledgers) in the session
-        organization.
+        organization's plan, else 403 with `planRequirement`. Authorization: Share
+        analytics snapshots (Workflow Management / Schedules) in the session
+        organization, because a share lists outside addresses.
       parameters:
         - $ref: "#/components/parameters/snapshotIdQuery"
         - $ref: "#/components/parameters/revoked"

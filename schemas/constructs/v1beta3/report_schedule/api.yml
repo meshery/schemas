@@ -38,8 +38,8 @@ paths:
         `createdAt`, then `id`. Narrow them with `enabled`. Paging is by cursor
         (docs/http-api-design.md, cursor paging). Needs `BlowhornAnalyticsReports`
         of 2 on the organization's plan, else 403 with `planRequirement`.
-        Authorization: View Ledger Entries (Workflow Management / Ledgers) in the
-        session organization.
+        Authorization: Manage report schedules (Workflow Management / Schedules)
+        in the session organization, because a schedule lists outside addresses.
       parameters:
         - $ref: "#/components/parameters/enabled"
         - $ref: "#/components/parameters/cursor"
@@ -125,8 +125,9 @@ paths:
         Returns one schedule of the organization. An id that names no schedule of
         the session organization is 404, the same answer whether it never existed
         or belongs to another organization. Needs `BlowhornAnalyticsReports` of 2,
-        else 403 with `planRequirement`. Authorization: View Ledger Entries
-        (Workflow Management / Ledgers) in the session organization.
+        else 403 with `planRequirement`. Authorization: Manage report schedules
+        (Workflow Management / Schedules) in the session organization, because a
+        schedule lists outside addresses.
       parameters:
         - $ref: "#/components/parameters/reportScheduleId"
         - $ref: "#/components/parameters/currentOrgId"
@@ -159,9 +160,9 @@ paths:
       operationId: updateReportSchedule
       description: |
         Replaces the client-settable fields of the schedule and recomputes
-        `nextSendAt`. `enabled` false pauses it. A changed `recipients` list drops
-        from `unsubscribed` every address it no longer holds; an address kept
-        stays unsubscribed. The same limits and refusals as `createReportSchedule`
+        `nextSendAt`. `enabled` false pauses it. An address in `unsubscribed`
+        stays there for the life of the schedule, even when a changed `recipients`
+        list drops it, so adding it back does not mail it again. The same limits and refusals as `createReportSchedule`
         apply. An id that names no schedule of the session organization is 404.
         Authorization as `createReportSchedule`.
       parameters:

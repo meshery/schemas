@@ -381,8 +381,9 @@ func TestReportScheduleListColumnsAreSQLTypedAndRevisionsAreNotAColumn(t *testin
 	}
 }
 
-// Sending figures outside the organization needs keys of their own, not the
-// read key the analytics:read scope grants.
+// Sending figures outside the organization, and reading the outside addresses
+// they go to, need keys of their own, not the read key the analytics:read
+// scope grants.
 func TestReportWritesNeedTheirOwnKeys(t *testing.T) {
 	createOp := map[string]string{"report_schedule": "createReportSchedule", "snapshot_share": "createSnapshotShare"}
 	raw, err := os.ReadFile(filepath.Join(repoRootDir(t), "build", "permissions.csv"))
@@ -434,9 +435,6 @@ func TestReportWritesNeedTheirOwnKeys(t *testing.T) {
 		spec := reportsSpec(t, construct)
 		for path, item := range spec.Paths.Map() {
 			for method, op := range item.Operations() {
-				if method == "GET" {
-					continue
-				}
 				if op.Security != nil && len(*op.Security) == 0 {
 					continue
 				}

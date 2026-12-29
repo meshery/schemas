@@ -81,7 +81,9 @@ only, never the marketing sender.
 `lastSend` records the latest send as `sent` or `failed`, with the period and
 the failure reason. Each report mail carries an unsubscribe link; an address that
 followed it (`unsubscribeReportSchedule`, an unauthenticated operation that takes the link's secret in the `X-Report-Unsubscribe-Token` header; the mail's link opens a page of the app that calls it) is listed in `unsubscribed`, stays in `recipients` (so it still
-counts toward the limit) and receives nothing. A schedule is created with
+counts toward the limit) and receives nothing. It stays in `unsubscribed` for the
+life of the schedule, even when an update drops it from `recipients`, so adding it
+back does not mail it again; a new schedule starts with an empty list. A schedule is created with
 `ReportSchedulePayload`, which carries none of the server-owned fields; its scope
 is `ReportScheduleScopePayload` (`kind` and `profileId` only), so the server derives
 `profileName`. An
@@ -134,8 +136,10 @@ on every plan. Turning it off sends no further warning and recalls nothing sent.
 
 ## Authorization and what is not here
 
-Reads need View Ledger Entries (Workflow Management / Ledgers), the key the
-`analytics:read` scope grants. Sending figures outside the organization needs a
+Reading figures needs View Ledger Entries (Workflow Management / Ledgers), the key the
+`analytics:read` scope grants. Reading a schedule or a share lists addresses outside
+the organization, so `listReportSchedules` and `getReportSchedule` need Manage
+report schedules and `listSnapshotShares` needs Share analytics snapshots. Sending figures outside the organization needs a
 key of its own, in the Organization Management keychain and so outside that
 scope: Manage report schedules (create, update and delete a schedule) and Share
 analytics snapshots (create and revoke a share), both under Workflow Management /
