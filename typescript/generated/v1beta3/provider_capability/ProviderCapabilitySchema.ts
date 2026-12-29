@@ -567,7 +567,9 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                                   "PendingMediaUploadsPerMember",
                                   "BlowhornAnalyticsHistoryDays",
                                   "BlowhornAnalyticsReports",
-                                  "BlowhornAnalyticsRollup"
+                                  "BlowhornAnalyticsRollup",
+                                  "BlowhornVoices",
+                                  "BlowhornPublishApproval"
                                 ],
                                 "x-enumDescriptions": {
                                   "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -593,7 +595,9 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                                   "PendingMediaUploadsPerMember": "Maximum number of pending media uploads a member may hold in an organization at once, counting those started by any caller acting for the member; 999999999999 is unlimited.",
                                   "BlowhornAnalyticsHistoryDays": "Maximum number of days, counted back from today, of analytics history the organization may see on a read; 999999999999 is unlimited. It limits what is shown, never what is kept or written.",
                                   "BlowhornAnalyticsReports": "The client may export analytics reports; granted when quantity is greater than 0, and scheduled delivery where quantity is 2.",
-                                  "BlowhornAnalyticsRollup": "The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0."
+                                  "BlowhornAnalyticsRollup": "The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0.",
+                                  "BlowhornVoices": "Maximum number of voices, meaning v1beta3 profiles, the organization may run; 999999999999 is unlimited. Profiles past the count sit out, the ones added last first.",
+                                  "BlowhornPublishApproval": "The client may require approval before publishing (the Team plan); granted when quantity is greater than 0."
                                 },
                                 "x-enumTitles": {
                                   "ComponentsInDesign": "Components per design",
@@ -619,7 +623,9 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                                   "PendingMediaUploadsPerMember": "Pending media uploads per member",
                                   "BlowhornAnalyticsHistoryDays": "Blowhorn analytics history days",
                                   "BlowhornAnalyticsReports": "Blowhorn analytics reports",
-                                  "BlowhornAnalyticsRollup": "Blowhorn workspace analytics"
+                                  "BlowhornAnalyticsRollup": "Blowhorn workspace analytics",
+                                  "BlowhornVoices": "Blowhorn voices",
+                                  "BlowhornPublishApproval": "Blowhorn approval before publishing"
                                 }
                               },
                               "quantity": {
@@ -1642,7 +1648,9 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                         "PendingMediaUploadsPerMember",
                         "BlowhornAnalyticsHistoryDays",
                         "BlowhornAnalyticsReports",
-                        "BlowhornAnalyticsRollup"
+                        "BlowhornAnalyticsRollup",
+                        "BlowhornVoices",
+                        "BlowhornPublishApproval"
                       ],
                       "x-enumDescriptions": {
                         "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -1668,7 +1676,9 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                         "PendingMediaUploadsPerMember": "Maximum number of pending media uploads a member may hold in an organization at once, counting those started by any caller acting for the member; 999999999999 is unlimited.",
                         "BlowhornAnalyticsHistoryDays": "Maximum number of days, counted back from today, of analytics history the organization may see on a read; 999999999999 is unlimited. It limits what is shown, never what is kept or written.",
                         "BlowhornAnalyticsReports": "The client may export analytics reports; granted when quantity is greater than 0, and scheduled delivery where quantity is 2.",
-                        "BlowhornAnalyticsRollup": "The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0."
+                        "BlowhornAnalyticsRollup": "The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0.",
+                        "BlowhornVoices": "Maximum number of voices, meaning v1beta3 profiles, the organization may run; 999999999999 is unlimited. Profiles past the count sit out, the ones added last first.",
+                        "BlowhornPublishApproval": "The client may require approval before publishing (the Team plan); granted when quantity is greater than 0."
                       },
                       "x-enumTitles": {
                         "ComponentsInDesign": "Components per design",
@@ -1694,7 +1704,9 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                         "PendingMediaUploadsPerMember": "Pending media uploads per member",
                         "BlowhornAnalyticsHistoryDays": "Blowhorn analytics history days",
                         "BlowhornAnalyticsReports": "Blowhorn analytics reports",
-                        "BlowhornAnalyticsRollup": "Blowhorn workspace analytics"
+                        "BlowhornAnalyticsRollup": "Blowhorn workspace analytics",
+                        "BlowhornVoices": "Blowhorn voices",
+                        "BlowhornPublishApproval": "Blowhorn approval before publishing"
                       }
                     },
                     "quantity": {
@@ -2371,7 +2383,9 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                     "PendingMediaUploadsPerMember",
                     "BlowhornAnalyticsHistoryDays",
                     "BlowhornAnalyticsReports",
-                    "BlowhornAnalyticsRollup"
+                    "BlowhornAnalyticsRollup",
+                    "BlowhornVoices",
+                    "BlowhornPublishApproval"
                   ],
                   "x-enumDescriptions": {
                     "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -2397,7 +2411,9 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                     "PendingMediaUploadsPerMember": "Maximum number of pending media uploads a member may hold in an organization at once, counting those started by any caller acting for the member; 999999999999 is unlimited.",
                     "BlowhornAnalyticsHistoryDays": "Maximum number of days, counted back from today, of analytics history the organization may see on a read; 999999999999 is unlimited. It limits what is shown, never what is kept or written.",
                     "BlowhornAnalyticsReports": "The client may export analytics reports; granted when quantity is greater than 0, and scheduled delivery where quantity is 2.",
-                    "BlowhornAnalyticsRollup": "The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0."
+                    "BlowhornAnalyticsRollup": "The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0.",
+                    "BlowhornVoices": "Maximum number of voices, meaning v1beta3 profiles, the organization may run; 999999999999 is unlimited. Profiles past the count sit out, the ones added last first.",
+                    "BlowhornPublishApproval": "The client may require approval before publishing (the Team plan); granted when quantity is greater than 0."
                   },
                   "x-enumTitles": {
                     "ComponentsInDesign": "Components per design",
@@ -2423,7 +2439,9 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                     "PendingMediaUploadsPerMember": "Pending media uploads per member",
                     "BlowhornAnalyticsHistoryDays": "Blowhorn analytics history days",
                     "BlowhornAnalyticsReports": "Blowhorn analytics reports",
-                    "BlowhornAnalyticsRollup": "Blowhorn workspace analytics"
+                    "BlowhornAnalyticsRollup": "Blowhorn workspace analytics",
+                    "BlowhornVoices": "Blowhorn voices",
+                    "BlowhornPublishApproval": "Blowhorn approval before publishing"
                   }
                 },
                 "quantity": {

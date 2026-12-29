@@ -3852,7 +3852,9 @@ export type GetFeaturesApiResponse = /** status 200 Features response */ {
     | "PendingMediaUploadsPerMember"
     | "BlowhornAnalyticsHistoryDays"
     | "BlowhornAnalyticsReports"
-    | "BlowhornAnalyticsRollup";
+    | "BlowhornAnalyticsRollup"
+    | "BlowhornVoices"
+    | "BlowhornPublishApproval";
   /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
   quantity: number;
   /** Timestamp when the resource was created. */
@@ -3913,7 +3915,9 @@ export type GetFeaturesByOrganizationApiResponse = /** status 200 Features respo
     | "PendingMediaUploadsPerMember"
     | "BlowhornAnalyticsHistoryDays"
     | "BlowhornAnalyticsReports"
-    | "BlowhornAnalyticsRollup";
+    | "BlowhornAnalyticsRollup"
+    | "BlowhornVoices"
+    | "BlowhornPublishApproval";
   /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
   quantity: number;
   /** Timestamp when the resource was created. */
@@ -29009,16 +29013,16 @@ export type GetEntitlementSummaryApiResponse = /** status 200 The entitlement su
   browserAutomation: boolean;
   /** Whether the plan lets the organization run scheduled publishes. */
   scheduler: boolean;
-  /** Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy, while an explicit approvalPolicy of required still holds it. False until a plan grants publish approval. */
+  /** Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy, while an explicit approvalPolicy of required still holds it. True when the plan grants `BlowhornPublishApproval` (quantity above 0); false until a plan does. */
   publishApprovalRequired: boolean;
-  /** A cap and how much of it is in use. */
+  /** The plan's `BlowhornProfiles` quantity and how many profiles the organization holds. Not a limit on a plan that grants `BlowhornVoices`; `voices` is the count a client enforces there. */
   profiles: {
     /** The cap; null when there is no cap, 0 when nothing is granted. */
     limit: number | null;
     /** How much is in use now. It can exceed `limit` when the cap was lowered. */
     used: number;
   };
-  /** Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none. */
+  /** Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none. Not a limit on a plan that grants `BlowhornVoices`, which does not count computers. */
   devicesPerSeat: number | null;
   /** The plan's `ContentItemsPerDay` quantity, how many content items the organization created since 00:00 UTC today (deleted ones included, whoever made them) and when the count resets. */
   contentItemsPerDay: {
@@ -29035,6 +29039,15 @@ export type GetEntitlementSummaryApiResponse = /** status 200 The entitlement su
     limit: number | null;
     /** How much is in use now. It can exceed `limit` when the cap was lowered. */
     used: number;
+  };
+  /** The voices the plan includes and how many the organization uses. A voice is a v1beta3 profile. Profiles past the included count sit out, the ones added last first. */
+  voices: {
+    /** The plan's `BlowhornVoices` quantity; the unlimited sentinel quantity (999999999999) is served as null, never as the number, and 0 means none is granted. */
+    included: number | null;
+    /** How many voices the organization has, one per v1beta3 profile. */
+    counted: number;
+    /** The ids of the profiles that sit out because they are past `included`, limited to profiles the caller can see (the ones `getProfiles` returns to them), so a hidden profile's id is never listed. `counted` is still the organization's total. Empty when every voice fits. */
+    sittingOutProfileIds: string[];
   };
 };
 export type GetEntitlementSummaryApiArg = {
@@ -29717,7 +29730,9 @@ export type GetProviderCapabilitiesApiResponse = /** status 200 The capabilities
         | "PendingMediaUploadsPerMember"
         | "BlowhornAnalyticsHistoryDays"
         | "BlowhornAnalyticsReports"
-        | "BlowhornAnalyticsRollup";
+        | "BlowhornAnalyticsRollup"
+        | "BlowhornVoices"
+        | "BlowhornPublishApproval";
       /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
       quantity: number;
       /** Timestamp when the resource was created. */
