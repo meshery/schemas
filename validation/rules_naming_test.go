@@ -61,7 +61,7 @@ func TestCheckRule45ForAPI_AllCamelPasses(t *testing.T) {
 		},
 	}
 	vs := checkRule45ForAPI("t.yml", docWithSchema("Canonical", schema),
-		AuditOptions{StyleDebt: true})
+		AuditOptions{})
 	if len(vs) != 0 {
 		t.Errorf("all-camel struct should not trip Rule 45; got %d: %+v", len(vs), vs)
 	}
@@ -85,7 +85,7 @@ func TestCheckRule45ForAPI_AllSnakePasses(t *testing.T) {
 		},
 	}
 	vs := checkRule45ForAPI("t.yml", docWithSchema("LegacyUniform", schema),
-		AuditOptions{StyleDebt: true})
+		AuditOptions{})
 	if len(vs) != 0 {
 		t.Errorf("all-snake legacy struct should not trip Rule 45; got %d: %+v", len(vs), vs)
 	}
@@ -105,7 +105,7 @@ func TestCheckRule45ForAPI_LowercaseAgnostic(t *testing.T) {
 		},
 	}
 	vs := checkRule45ForAPI("t.yml", docWithSchema("Simple", schema),
-		AuditOptions{StyleDebt: true})
+		AuditOptions{})
 	if len(vs) != 0 {
 		t.Errorf("lowercase-only struct should not trip Rule 45; got %d: %+v", len(vs), vs)
 	}
@@ -128,7 +128,7 @@ func TestCheckRule45ForAPI_MixedFails(t *testing.T) {
 		},
 	}
 	vs := checkRule45ForAPI("t.yml", docWithSchema("MesheryPattern", schema),
-		AuditOptions{StyleDebt: true})
+		AuditOptions{})
 	if len(vs) != 1 {
 		t.Fatalf("expected 1 Rule 45 violation, got %d: %+v", len(vs), vs)
 	}
@@ -154,7 +154,7 @@ func TestCheckRule45ForAPI_ScreamingFails(t *testing.T) {
 		},
 	}
 	vs := checkRule45ForAPI("t.yml", docWithSchema("Mixed", schema),
-		AuditOptions{StyleDebt: true})
+		AuditOptions{})
 	if len(vs) != 1 {
 		t.Fatalf("expected 1 Rule 45 violation for camel+screaming mix; got %d: %+v", len(vs), vs)
 	}
@@ -178,7 +178,7 @@ func TestCheckRule45ForAPI_JSONTagOverrideWins(t *testing.T) {
 		},
 	}
 	vs := checkRule45ForAPI("t.yml", docWithSchema("OverrideConsistent", schema),
-		AuditOptions{StyleDebt: true})
+		AuditOptions{})
 	if len(vs) != 0 {
 		t.Errorf("JSON-tag override should set the effective wire name; got %d: %+v", len(vs), vs)
 	}
@@ -202,16 +202,15 @@ func TestCheckRule45ForAPI_WalksComposition(t *testing.T) {
 		},
 	}
 	vs := checkRule45ForAPI("t.yml", docWithSchema("CompositeDrift", schema),
-		AuditOptions{StyleDebt: true})
+		AuditOptions{})
 	if len(vs) != 1 {
 		t.Fatalf("composition should contribute to the same family set; got %d: %+v", len(vs), vs)
 	}
 }
 
-// TestCheckRule45ForAPI_SuppressedWhenNotStyleDebt — the rule is gated by
-// classifyStyleIssue, so a plain AuditOptions (no --style-debt) returns
-// nothing.
-func TestCheckRule45ForAPI_SuppressedWhenNotStyleDebt(t *testing.T) {
+// TestCheckRule45ForAPI_AdvisoryByDefault — a mixed family is a warning
+// unless --strict promotes it.
+func TestCheckRule45ForAPI_AdvisoryByDefault(t *testing.T) {
 	schema := &openapi3.Schema{
 		Type: &openapi3.Types{"object"},
 		Properties: openapi3.Schemas{
@@ -221,12 +220,15 @@ func TestCheckRule45ForAPI_SuppressedWhenNotStyleDebt(t *testing.T) {
 	}
 	vs := checkRule45ForAPI("t.yml", docWithSchema("Mixed", schema),
 		AuditOptions{})
-	if len(vs) != 0 {
-		t.Errorf("expected Rule 45 suppressed without --style-debt; got %d: %+v", len(vs), vs)
+	if len(vs) != 1 {
+		t.Fatalf("expected 1 advisory Rule 45 violation; got %d: %+v", len(vs), vs)
+	}
+	if vs[0].Severity != SeverityAdvisory {
+		t.Errorf("expected SeverityAdvisory, got %v", vs[0].Severity)
 	}
 }
 
-// TestCheckRule45ForAPI_StrictBlocks — under --strict-consistency Rule 45
+// TestCheckRule45ForAPI_StrictBlocks — under --strict Rule 45
 // fires at SeverityBlocking (same path as every other style rule).
 func TestCheckRule45ForAPI_StrictBlocks(t *testing.T) {
 	schema := &openapi3.Schema{
@@ -239,10 +241,10 @@ func TestCheckRule45ForAPI_StrictBlocks(t *testing.T) {
 	vs := checkRule45ForAPI("t.yml", docWithSchema("Mixed", schema),
 		AuditOptions{Strict: true})
 	if len(vs) != 1 {
-		t.Fatalf("expected 1 Rule 45 violation under --strict-consistency; got %d", len(vs))
+		t.Fatalf("expected 1 Rule 45 violation under --strict; got %d", len(vs))
 	}
 	if vs[0].Severity != SeverityBlocking {
-		t.Errorf("expected SeverityBlocking under --strict-consistency, got %v", vs[0].Severity)
+		t.Errorf("expected SeverityBlocking under --strict, got %v", vs[0].Severity)
 	}
 }
 
@@ -261,9 +263,9 @@ func TestCheckRule45ForAPI_Deterministic(t *testing.T) {
 			},
 		})
 	}
-	first := checkRule45ForAPI("t.yml", mk(), AuditOptions{StyleDebt: true})
+	first := checkRule45ForAPI("t.yml", mk(), AuditOptions{})
 	for i := 0; i < 10; i++ {
-		again := checkRule45ForAPI("t.yml", mk(), AuditOptions{StyleDebt: true})
+		again := checkRule45ForAPI("t.yml", mk(), AuditOptions{})
 		if len(first) != len(again) {
 			t.Fatalf("violation count changed between runs: %d vs %d", len(first), len(again))
 		}
@@ -350,7 +352,7 @@ func TestCheckRule45ForAPI_JSONDashExcluded(t *testing.T) {
 		},
 	}
 	vs := checkRule45ForAPI("t.yml", docWithSchema("HasDBOnly", schema),
-		AuditOptions{StyleDebt: true})
+		AuditOptions{})
 	if len(vs) != 0 {
 		t.Errorf("json:\"-\" DB-only field should be excluded from Rule 45; got %d: %+v", len(vs), vs)
 	}
@@ -394,7 +396,7 @@ func mkDocWithParamsAndPath(path string, pathLevel, opLevel openapi3.Parameters)
 // with `Id` suffix). No Rule 4 violation should fire.
 func TestCheckRule4_PathParamPasses(t *testing.T) {
 	doc := mkDocWithParamsAndPath("/api/orgs/{orgId}", nil, nil)
-	vs := checkRule4("api.yml", doc, AuditOptions{StyleDebt: true})
+	vs := checkRule4("api.yml", doc, AuditOptions{})
 	if len(vs) != 0 {
 		t.Errorf("canonical {orgId} path param should not trigger Rule 4; got %d: %+v", len(vs), vs)
 	}
@@ -404,7 +406,7 @@ func TestCheckRule4_PathParamPasses(t *testing.T) {
 // drift. Rule 4 must flag it and suggest `{orgId}`.
 func TestCheckRule4_PathParamScreamingFails(t *testing.T) {
 	doc := mkDocWithParamsAndPath("/api/orgs/{orgID}", nil, nil)
-	vs := checkRule4("api.yml", doc, AuditOptions{StyleDebt: true})
+	vs := checkRule4("api.yml", doc, AuditOptions{})
 	if len(vs) != 1 {
 		t.Fatalf("expected 1 Rule 4 violation for {orgID}; got %d: %+v", len(vs), vs)
 	}
@@ -422,7 +424,7 @@ func TestCheckRule4_PathParamScreamingFails(t *testing.T) {
 // must flag and suggest `{orgId}`.
 func TestCheckRule4_PathParamSnakeFails(t *testing.T) {
 	doc := mkDocWithParamsAndPath("/api/orgs/{org_id}", nil, nil)
-	vs := checkRule4("api.yml", doc, AuditOptions{StyleDebt: true})
+	vs := checkRule4("api.yml", doc, AuditOptions{})
 	if len(vs) != 1 {
 		t.Fatalf("expected 1 Rule 4 violation for {org_id}; got %d: %+v", len(vs), vs)
 	}
@@ -438,7 +440,7 @@ func TestCheckRule4_PathParamSnakeFails(t *testing.T) {
 func TestCheckRule4_QueryParamPasses(t *testing.T) {
 	doc := mkDocWithParamsAndPath("/api/things",
 		openapi3.Parameters{mkParamRef("query", "orgId")}, nil)
-	vs := checkRule4("api.yml", doc, AuditOptions{StyleDebt: true})
+	vs := checkRule4("api.yml", doc, AuditOptions{})
 	if len(vs) != 0 {
 		t.Errorf("canonical query param %q should not trigger Rule 4; got %d: %+v",
 			"orgId", len(vs), vs)
@@ -450,7 +452,7 @@ func TestCheckRule4_QueryParamPasses(t *testing.T) {
 func TestCheckRule4_QueryParamSnakeFails(t *testing.T) {
 	doc := mkDocWithParamsAndPath("/api/tokens/infinite",
 		nil, openapi3.Parameters{mkParamRef("query", "user_id")})
-	vs := checkRule4("api.yml", doc, AuditOptions{StyleDebt: true})
+	vs := checkRule4("api.yml", doc, AuditOptions{})
 	if len(vs) != 1 {
 		t.Fatalf("expected 1 Rule 4 violation for user_id query param; got %d: %+v", len(vs), vs)
 	}
@@ -474,7 +476,7 @@ func TestCheckRule4_QueryParamSnakeFails(t *testing.T) {
 func TestCheckRule4_QueryParamScreamingFails(t *testing.T) {
 	doc := mkDocWithParamsAndPath("/api/things",
 		openapi3.Parameters{mkParamRef("query", "orgID")}, nil)
-	vs := checkRule4("api.yml", doc, AuditOptions{StyleDebt: true})
+	vs := checkRule4("api.yml", doc, AuditOptions{})
 	if len(vs) != 1 {
 		t.Fatalf("expected 1 Rule 4 violation for orgID query param; got %d: %+v", len(vs), vs)
 	}
@@ -492,7 +494,7 @@ func TestCheckRule4_QueryParamScreamingFails(t *testing.T) {
 func TestCheckRule4_QueryParamLongFormCamelPasses(t *testing.T) {
 	doc := mkDocWithParamsAndPath("/api/things",
 		openapi3.Parameters{mkParamRef("query", "organizationId")}, nil)
-	vs := checkRule4("api.yml", doc, AuditOptions{StyleDebt: true})
+	vs := checkRule4("api.yml", doc, AuditOptions{})
 	if len(vs) != 0 {
 		t.Errorf("long-form camelCase query param %q should not trigger Rule 4; got %d: %+v",
 			"organizationId", len(vs), vs)
@@ -509,7 +511,7 @@ func TestCheckRule4_HeaderParamUntouched(t *testing.T) {
 			mkParamRef("header", "If-None-Match"),
 			mkParamRef("header", "X-Request-ID"),
 		})
-	vs := checkRule4("api.yml", doc, AuditOptions{StyleDebt: true})
+	vs := checkRule4("api.yml", doc, AuditOptions{})
 	if len(vs) != 0 {
 		t.Errorf("header parameters must be out of scope for Rule 4; got %d: %+v", len(vs), vs)
 	}
@@ -528,7 +530,7 @@ func TestCheckRule4_InlineAndRefParamsBothChecked(t *testing.T) {
 		openapi3.Parameters{inlineSnake, cleanPage},
 		openapi3.Parameters{refStyleScream},
 	)
-	vs := checkRule4("api.yml", doc, AuditOptions{StyleDebt: true})
+	vs := checkRule4("api.yml", doc, AuditOptions{})
 	if len(vs) != 2 {
 		t.Fatalf("expected 2 query-param violations (user_id + orgID); got %d: %+v", len(vs), vs)
 	}
@@ -554,7 +556,7 @@ func TestCheckRule4_QueryParamDedupedAcrossLevels(t *testing.T) {
 		openapi3.Parameters{shared},
 		openapi3.Parameters{shared}, // same ref appears again at op-level
 	)
-	vs := checkRule4("api.yml", doc, AuditOptions{StyleDebt: true})
+	vs := checkRule4("api.yml", doc, AuditOptions{})
 	if len(vs) != 1 {
 		t.Errorf("expected 1 deduped Rule 4 violation, got %d: %+v", len(vs), vs)
 	}
@@ -567,7 +569,7 @@ func TestCheckRule4_QueryParamDedupedAcrossLevels(t *testing.T) {
 func TestCheckRule4_MixedPathAndQueryParams(t *testing.T) {
 	doc := mkDocWithParamsAndPath("/api/tokens/{org_id}",
 		nil, openapi3.Parameters{mkParamRef("query", "user_id")})
-	vs := checkRule4("api.yml", doc, AuditOptions{StyleDebt: true})
+	vs := checkRule4("api.yml", doc, AuditOptions{})
 	if len(vs) != 2 {
 		t.Fatalf("expected 2 violations (path {org_id} + query user_id); got %d: %+v", len(vs), vs)
 	}
@@ -583,31 +585,34 @@ func TestCheckRule4_MixedPathAndQueryParams(t *testing.T) {
 	}
 }
 
-// TestCheckRule4_SuppressedWhenNotStyleDebt — Rule 4 is gated via
-// classifyStyleIssue, so with no `--style-debt` / `--strict-consistency`
-// flag the rule returns nothing. Default `make validate-schemas` keeps
-// shipping green even with a bad query param in the tree — this is the
-// safety valve while Phase 1.G baselines the known outliers.
-func TestCheckRule4_SuppressedWhenNotStyleDebt(t *testing.T) {
+// TestCheckRule4_AdvisoryByDefault — a snake_case query param is a warning.
+// `make validate-schemas` still exits 0 because it only fails on blocking
+// violations.
+func TestCheckRule4_AdvisoryByDefault(t *testing.T) {
 	doc := mkDocWithParamsAndPath("/api/orgs/{org_id}",
 		nil, openapi3.Parameters{mkParamRef("query", "user_id")})
 	vs := checkRule4("api.yml", doc, AuditOptions{})
-	if len(vs) != 0 {
-		t.Errorf("expected Rule 4 suppressed without --style-debt; got %d: %+v", len(vs), vs)
+	if len(vs) != 2 {
+		t.Fatalf("expected advisory Rule 4 violations for the path and query params; got %d: %+v", len(vs), vs)
+	}
+	for _, v := range vs {
+		if v.Severity != SeverityAdvisory {
+			t.Errorf("expected SeverityAdvisory, got %v", v.Severity)
+		}
 	}
 }
 
-// TestCheckRule4_StrictBlocks — under `--strict-consistency`, Rule 4 fires
+// TestCheckRule4_StrictBlocks — under `--strict`, Rule 4 fires
 // at SeverityBlocking, matching every other style rule's gated behaviour.
 func TestCheckRule4_StrictBlocks(t *testing.T) {
 	doc := mkDocWithParamsAndPath("/api/things",
 		nil, openapi3.Parameters{mkParamRef("query", "user_id")})
 	vs := checkRule4("api.yml", doc, AuditOptions{Strict: true})
 	if len(vs) != 1 {
-		t.Fatalf("expected 1 blocking Rule 4 violation under --strict-consistency; got %d", len(vs))
+		t.Fatalf("expected 1 blocking Rule 4 violation under --strict; got %d", len(vs))
 	}
 	if vs[0].Severity != SeverityBlocking {
-		t.Errorf("expected SeverityBlocking under --strict-consistency, got %v", vs[0].Severity)
+		t.Errorf("expected SeverityBlocking under --strict, got %v", vs[0].Severity)
 	}
 }
 
@@ -644,9 +649,9 @@ func TestCheckRule4_Deterministic(t *testing.T) {
 		doc.Paths.Set("/api/alpha", item2)
 		return doc
 	}
-	first := checkRule4("t.yml", mk(), AuditOptions{StyleDebt: true})
+	first := checkRule4("t.yml", mk(), AuditOptions{})
 	for i := 0; i < 10; i++ {
-		again := checkRule4("t.yml", mk(), AuditOptions{StyleDebt: true})
+		again := checkRule4("t.yml", mk(), AuditOptions{})
 		if len(first) != len(again) {
 			t.Fatalf("violation count changed between runs: %d vs %d", len(first), len(again))
 		}
@@ -662,7 +667,7 @@ func TestCheckRule4_Deterministic(t *testing.T) {
 // TestCheckRule4_NilDoc / TestCheckRule4_NoPaths — the defensive shells at
 // the top of checkRule4 stay consistent with the rest of the validator.
 func TestCheckRule4_NilDoc(t *testing.T) {
-	vs := checkRule4("t.yml", nil, AuditOptions{StyleDebt: true})
+	vs := checkRule4("t.yml", nil, AuditOptions{})
 	if len(vs) != 0 {
 		t.Errorf("nil doc should yield no violations; got %d: %+v", len(vs), vs)
 	}
@@ -673,7 +678,7 @@ func TestCheckRule4_NoPaths(t *testing.T) {
 		OpenAPI: "3.0.0",
 		Info:    &openapi3.Info{Title: "T", Version: "v1"},
 	}
-	vs := checkRule4("t.yml", doc, AuditOptions{StyleDebt: true})
+	vs := checkRule4("t.yml", doc, AuditOptions{})
 	if len(vs) != 0 {
 		t.Errorf("doc with no paths should yield no violations; got %d: %+v", len(vs), vs)
 	}

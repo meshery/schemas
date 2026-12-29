@@ -24,8 +24,17 @@ func checkRule8(filePath, relFile string, doc *openapi3.T, opts AuditOptions, ba
 		return nil
 	}
 
-	baselineDoc := loadBaselineDoc(opts.RootDir, relFile, baselineRef)
-	baselineEnums := collectEnumValuesByPath(baselineDoc)
+	var (
+		baselineLoaded bool
+		baselineEnums  map[string]map[string]bool
+	)
+	getBaselineEnums := func() map[string]map[string]bool {
+		if !baselineLoaded {
+			baselineLoaded = true
+			baselineEnums = collectEnumValuesByPath(loadBaselineDoc(opts.RootDir, relFile, baselineRef))
+		}
+		return baselineEnums
+	}
 	var violations []Violation
 
 	onPath := map[*openapi3.Schema]bool{}
@@ -35,7 +44,7 @@ func checkRule8(filePath, relFile string, doc *openapi3.T, opts AuditOptions, ba
 		}
 		// Use relFile (repo-relative) so that violations match advisory baseline keys.
 		visitEnumsInSchema(schemaRef.Value, fmt.Sprintf("Schema %q", schemaName),
-			baselineEnums, *sev, relFile, &violations, onPath)
+			getBaselineEnums, *sev, relFile, &violations, onPath)
 	}
 
 	return violations
@@ -46,7 +55,7 @@ func checkRule8(filePath, relFile string, doc *openapi3.T, opts AuditOptions, ba
 // in the resolved schema graph terminates instead of recursing until the
 // stack is exhausted. See visitFormatFile for the rationale.
 func visitEnumsInSchema(schema *openapi3.Schema, path string,
-	baselineEnums map[string]map[string]bool, sev Severity,
+	getBaselineEnums func() map[string]map[string]bool, sev Severity,
 	filePath string, violations *[]Violation, onPath map[*openapi3.Schema]bool) {
 
 	if schema == nil || onPath[schema] {
@@ -59,7 +68,6 @@ func visitEnumsInSchema(schema *openapi3.Schema, path string,
 	if exempt, ok := schema.Extensions["x-enum-casing-exempt"].(bool); ok && exempt {
 		// Skip — this enum is permanently exempt from lowercase enforcement.
 	} else if len(schema.Enum) > 0 {
-		existing := baselineEnums[path]
 		for _, val := range schema.Enum {
 			strVal, ok := val.(string)
 			if !ok {
@@ -68,7 +76,7 @@ func visitEnumsInSchema(schema *openapi3.Schema, path string,
 			if isLowercaseEnumValue(strVal) {
 				continue
 			}
-			if existing != nil && existing[strVal] {
+			if existing := getBaselineEnums()[path]; existing != nil && existing[strVal] {
 				continue // Published value — exempt
 			}
 			*violations = append(*violations, Violation{
@@ -90,7 +98,7 @@ func visitEnumsInSchema(schema *openapi3.Schema, path string,
 			continue
 		}
 		visitEnumsInSchema(propRef.Value, fmt.Sprintf("%s.%s", path, propName),
-			baselineEnums, sev, filePath, violations, onPath)
+			getBaselineEnums, sev, filePath, violations, onPath)
 	}
 
 	// Recurse into allOf/oneOf/anyOf using the correct combiner name in the path.
@@ -107,14 +115,14 @@ func visitEnumsInSchema(schema *openapi3.Schema, path string,
 				continue
 			}
 			visitEnumsInSchema(ref.Value, fmt.Sprintf("%s.%s[%d]", path, combiner.name, i),
-				baselineEnums, sev, filePath, violations, onPath)
+				getBaselineEnums, sev, filePath, violations, onPath)
 		}
 	}
 
 	// Recurse into items.
 	if schema.Items != nil && schema.Items.Value != nil {
 		visitEnumsInSchema(schema.Items.Value, path+".items",
-			baselineEnums, sev, filePath, violations, onPath)
+			getBaselineEnums, sev, filePath, violations, onPath)
 	}
 }
 

@@ -36,11 +36,11 @@ func checkRule32ForAPI(_ string, _ *openapi3.T, _ AuditOptions) []Violation {
 // backward compatibility, but newly authored / canonical-casing API
 // versions must use the camelCase forms.
 //
-// This rule is non-blocking: it surfaces the legacy snake_case usage as
-// advisory output so it can be tracked and resolved per-resource via
-// the Phase 3 version-bump rollout. The camelCase forms are the
-// canonical shape and are never flagged.
-func checkRule33(filePath string, doc *openapi3.T, _ AuditOptions) []Violation {
+// This rule is advisory by default (blocking under --strict): it surfaces
+// the legacy snake_case usage as advisory output so it can be tracked and
+// resolved per-resource via the Phase 3 version-bump rollout. The
+// camelCase forms are the canonical shape and are never flagged.
+func checkRule33(filePath string, doc *openapi3.T, opts AuditOptions) []Violation {
 	if doc == nil || doc.Components == nil || doc.Components.Schemas == nil {
 		return nil
 	}
@@ -64,12 +64,12 @@ func checkRule33(filePath string, doc *openapi3.T, _ AuditOptions) []Violation {
 		if hasPageSizeSnake {
 			out = append(out, Violation{File: filePath,
 				Message:  fmt.Sprintf(`Schema %q - pagination envelopes should use "pageSize" (canonical camelCase), not "page_size". (migrate at the resource's next API-version bump per docs/casing-rules.md)`, name),
-				Severity: SeverityAdvisory, RuleNumber: 33})
+				Severity: classifyDesignIssue(opts), RuleNumber: 33})
 		}
 		if hasTotalCountSnake {
 			out = append(out, Violation{File: filePath,
 				Message:  fmt.Sprintf(`Schema %q - pagination envelopes should use "totalCount" (canonical camelCase), not "total_count". (migrate at the resource's next API-version bump per docs/casing-rules.md)`, name),
-				Severity: SeverityAdvisory, RuleNumber: 33})
+				Severity: classifyDesignIssue(opts), RuleNumber: 33})
 		}
 	}
 	return out

@@ -1,16 +1,15 @@
 // Command validate-schemas runs schema design validation on the
-// meshery/schemas repository. It replaces the JavaScript validator
-// (build/validate-schemas.js) with a Go implementation using kin-openapi.
+// meshery/schemas repository.
 //
 // Usage:
 //
-//	go run ./cmd/validate-schemas                                    # blocking violations only
-//	go run ./cmd/validate-schemas --warn                             # include advisory warnings
-//	go run ./cmd/validate-schemas --warn-fail                        # fail on unbaselined advisories
-//	go run ./cmd/validate-schemas --warn --no-baseline               # full advisory backlog
-//	go run ./cmd/validate-schemas --warn --no-baseline --style-debt  # include legacy style debt
-//	go run ./cmd/validate-schemas --warn --no-baseline --rule 37,38  # report only these rules
-//	go run ./cmd/validate-schemas --strict-consistency --style-debt --contract-debt  # fail on all debt
+//	go run ./cmd/validate-schemas                 # blocking violations only
+//	go run ./cmd/validate-schemas --warn          # print advisory warnings, exit 0
+//	go run ./cmd/validate-schemas --warn --baseline  # hide baselined advisories
+//	go run ./cmd/validate-schemas --warn --rule 37,38  # report only these rules
+//	go run ./cmd/validate-schemas --strict        # fail on every advisory issue
+//
+// --strict cannot be combined with --warn. --baseline requires --warn.
 package main
 
 import (
@@ -26,17 +25,9 @@ import (
 )
 
 func main() {
-	warn := flag.Bool("warn", false, "Include advisory warnings in output (exit 0)")
-	warnFail := flag.Bool("warn-fail", false, "Include advisory warnings and exit non-zero on unbaselined advisories (takes precedence over --warn)")
-	noBaseline := flag.Bool("no-baseline", false, "Ignore advisory baseline file")
-	styleDebt := flag.Bool("style-debt", false, "Include legacy style debt")
-	contractDebt := flag.Bool("contract-debt", false, "Include legacy contract debt")
-	strict := flag.Bool("strict-consistency", false, "Fail on all style/design/contract debt")
-
-	// Accept legacy flag aliases — bound to the same variables as their canonical counterparts.
-	flag.BoolVar(styleDebt, "legacy-style", false, "Alias for --style-debt")
-	flag.BoolVar(contractDebt, "compat-debt", false, "Alias for --contract-debt")
-	flag.BoolVar(strict, "strict-debt", false, "Alias for --strict-consistency")
+	warn := flag.Bool("warn", false, "Print advisory warnings and exit 0")
+	baseline := flag.Bool("baseline", false, "Hide advisory issues listed in the baseline file")
+	strict := flag.Bool("strict", false, "Promote every advisory issue to a blocking error")
 
 	var rules []int
 	flag.Func("rule", "Report only these rule numbers, comma-separated (exit status reflects only them)", func(value string) error {
@@ -47,6 +38,15 @@ func main() {
 
 	flag.Parse()
 
+	if *strict && *warn {
+		fmt.Fprintln(os.Stderr, "error: --strict and --warn cannot be used together")
+		os.Exit(2)
+	}
+	if *baseline && !*warn {
+		fmt.Fprintln(os.Stderr, "error: --baseline requires --warn")
+		os.Exit(2)
+	}
+
 	// Resolve repository root by walking up from the current working
 	// directory looking for go.mod. This means validate-schemas must be
 	// run from within the repository tree.
@@ -56,15 +56,11 @@ func main() {
 		os.Exit(1)
 	}
 
-	warnEnabled := *warn || *warnFail
-
 	opts := validation.AuditOptions{
-		RootDir:      rootDir,
-		Strict:       *strict,
-		Warn:         warnEnabled,
-		NoBaseline:   *noBaseline,
-		StyleDebt:    *styleDebt,
-		ContractDebt: *contractDebt,
+		RootDir:  rootDir,
+		Strict:   *strict,
+		Warn:     *warn,
+		Baseline: *baseline,
 	}
 
 	result := filterRules(validation.Audit(opts), rules)
@@ -80,7 +76,7 @@ func main() {
 	}
 
 	// Report advisory violations.
-	if warnEnabled && len(result.Advisory) > 0 {
+	if *warn && len(result.Advisory) > 0 {
 		fmt.Fprintf(os.Stderr, "\nvalidate-schemas: %d advisory issue(s) found:\n\n",
 			len(result.Advisory))
 		for _, v := range result.Advisory {
@@ -90,19 +86,19 @@ func main() {
 
 	// Success messages.
 	if !result.HasBlocking() {
-		if warnEnabled && len(result.Advisory) == 0 {
-			if *noBaseline {
-				fmt.Println("✓ validate-schemas: no advisory issues found" + scope + ".")
-			} else {
+		if *warn && len(result.Advisory) == 0 {
+			if *baseline {
 				fmt.Println("✓ validate-schemas: no unbaselined advisory issues found" + scope + ".")
+			} else {
+				fmt.Println("✓ validate-schemas: no advisory issues found" + scope + ".")
 			}
-		} else if !warnEnabled {
+		} else if !*warn {
 			fmt.Println("✓ validate-schemas: no blocking violations found" + scope + ".")
 		}
 	}
 
 	// Exit code.
-	os.Exit(exitCode(*warn, *warnFail, result))
+	os.Exit(exitCode(*warn, result))
 }
 
 // parseRules reads a comma-separated list of rule numbers.
@@ -151,17 +147,10 @@ func ruleScope(rules []int) string {
 
 // exitCode returns the process exit status for the selected mode. It is a pure
 // function (no side effects, no os.Exit calls). The actual os.Exit() call is
-// exclusively in main() via: os.Exit(exitCode(*warn, *warnFail, result)).
-// --warn keeps its historical contract and always exits 0. --warn-fail fails on
-// any blocking violation or any advisory that is not covered by the baseline. The
-// default mode fails on blocking violations only.
-func exitCode(warn, warnFail bool, result validation.AuditResult) int {
-	if warnFail {
-		if result.HasBlocking() || len(result.Advisory) > 0 {
-			return 1
-		}
-		return 0
-	}
+// exclusively in main() via: os.Exit(exitCode(*warn, result)).
+// --warn always exits 0. The default and --strict modes fail on blocking
+// violations (under --strict, advisories are promoted to blocking).
+func exitCode(warn bool, result validation.AuditResult) int {
 	if warn {
 		return 0
 	}

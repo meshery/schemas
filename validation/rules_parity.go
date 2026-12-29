@@ -35,10 +35,9 @@ import (
 // check fires from Audit() after every api.yml has been scanned — mirror-
 // ing the Rule 29 cross-construct fingerprint pattern.
 //
-// Severity is flag-gated via classifyStyleIssue — advisory under
-// `--style-debt`, blocking under `--strict-consistency`, suppressed
-// otherwise. Agent 1.G baselines the surface; after Phase 3 per-resource
-// migrations, Rule 46 should run clean.
+// Severity comes from classifyStyleIssue: advisory by default, blocking
+// under `--strict`. After Phase 3 per-resource migrations, Rule 46 should
+// run clean.
 
 // parityEndpoint is one top-level collection-list GET endpoint captured
 // from an api.yml.
@@ -247,8 +246,8 @@ func reportParityViolations(acc *parityAccumulator, opts AuditOptions) []Violati
 			// variable list of sibling paths (which grows as new
 			// endpoints adopt orgIdQuery, invalidating
 			// advisory-baseline hashes). Readers can run
-			// `make audit-schemas-style-full | grep orgIdQuery` to see
-			// the full sibling list, or look at violated-endpoint
+			// `make audit-schemas 2>&1 | grep orgIdQuery` to see
+			// matching findings, or look at violated-endpoint
 			// siblings in the same version directory.
 			out = append(out, Violation{
 				File: e.file,
