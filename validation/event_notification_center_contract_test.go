@@ -45,14 +45,14 @@ func TestEventShowInNotificationCenterContract(t *testing.T) {
 		if desc, _ := def["description"].(string); strings.TrimSpace(desc) == "" {
 			t.Errorf("%s.showInNotificationCenter has no description", name)
 		}
+		if got := mustLookup(t, def, "x-oapi-codegen-extra-tags", "json"); got != "showInNotificationCenter,omitempty" {
+			t.Errorf("%s.showInNotificationCenter json tag = %v, want showInNotificationCenter,omitempty", name, got)
+		}
 		if got := contractOf(def); !reflect.DeepEqual(got, wantContract) {
 			t.Errorf("%s.showInNotificationCenter = %v, want EventPayload contract %v", name, got, wantContract)
 		}
 	}
 
-	if got := mustLookup(t, payloadProps, "showInNotificationCenter", "x-oapi-codegen-extra-tags", "json"); got != "showInNotificationCenter,omitempty" {
-		t.Errorf("EventPayload.showInNotificationCenter json tag = %v, want showInNotificationCenter,omitempty", got)
-	}
 	for _, name := range []string{"Event", "EventResult"} {
 		props := eventMetadataProperties(t, name, shapes[name])
 		if got := mustLookup(t, props, "showInNotificationCenter", "x-oapi-codegen-extra-tags", "db"); got != "show_in_notification_center" {

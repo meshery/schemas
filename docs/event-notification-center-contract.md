@@ -2,7 +2,7 @@
 
 `showInNotificationCenter` on `schemas/constructs/v1beta3/event` (`EventPayload`,
 `Event`, and `EventResult`) declares whether a recorded event is eligible to
-appear in the Notification Center (tracking `meshery/meshery#11982`).
+appear in the Notification Center (tracking [meshery/meshery#11982](https://github.com/meshery/meshery/issues/11982)).
 
 ## Field definition and backward compatibility
 
@@ -19,6 +19,11 @@ appear in the Notification Center (tracking `meshery/meshery#11982`).
   [event-feed-contract.md](event-feed-contract.md)), whereas
   `showInNotificationCenter` controls Notification Center presentation and live
   alerting.
+
+Before emitting either boolean value in event lists, upgrade readers that
+validate against the previous closed `EventResult` schema. A single unknown
+field can cause those readers to reject the entire page. Omit the field
+until those readers have upgraded.
 
 ## Planned consumer behavior (`meshery/meshery#11982`)
 

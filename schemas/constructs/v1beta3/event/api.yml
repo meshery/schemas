@@ -958,9 +958,7 @@ components:
             event records for audit/history while suppressing Notification
             Center display, live broadcasts, and unread/type summaries
             (orthogonal to `visibility`, which governs the public event feed).
-            Planned: MeshKit, Meshery Server, and Meshery Cloud honor this
-            property once adopted (`meshery/meshery#11982`); until then servers
-            ignore it.
+            Servers currently ignore this field.
           x-oapi-codegen-extra-tags:
             json: "showInNotificationCenter,omitempty"
     UpdateEventStatusRequest:
@@ -1382,11 +1380,10 @@ components:
             Whether the event is displayed in the Notification Center; see
             EventPayload.showInNotificationCenter. Optional; omitted when unset
             and treated as `true` so events recorded without it stay visible.
-            Planned: MeshKit, Meshery Server, and Meshery Cloud honor this
-            property once adopted (`meshery/meshery#11982`); until then servers
-            ignore it.
+            Servers currently ignore this field.
           x-oapi-codegen-extra-tags:
             db: show_in_notification_center
+            json: "showInNotificationCenter,omitempty"
           x-order: 27
     EventsPage:
       type: object
