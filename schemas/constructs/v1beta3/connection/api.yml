@@ -370,7 +370,8 @@ paths:
         one that has them, is refused with a `409` MeshKit error. Only
         `handleYouTubeCallback` gives it a credential, apart from the
         `registered` placeholder `registerConnection` accepts, and only
-        `revokeYouTubeSignIn` and a consent check change its status.
+        `handleYouTubeCallback`, `revokeYouTubeSignIn`, a consent check and a
+        token request that finds the consent gone change its status.
         `organizationId` is not in the body. The server keeps the organization
         assigned at registration.
       parameters:
@@ -1033,8 +1034,8 @@ paths:
         is still answered without setting `maintenance`.
         A connection of kind `youtube` and sub-type `oauth` is the same
         exception: its `status` is written only by `handleYouTubeCallback`,
-        `revokeYouTubeSignIn` and a consent check, never by a heartbeat, by
-        silence or by a `426`.
+        `revokeYouTubeSignIn`, a consent check and a token request that finds
+        the consent gone, never by a heartbeat, by silence or by a `426`.
       parameters:
         - $ref: "#/components/parameters/connectionId"
       responses:
@@ -1699,7 +1700,8 @@ paths:
         (its id and title), and stores the sign-in as a `youtube-oauth`
         credential (`HeldSignInCredential`) on a `youtube` connection of
         sub-type `oauth`: the caller's existing one for that channel in the
-        organization, else a new one. The refresh token and the client secret
+        organization, else a new one. It sets that connection's `status`
+        `connected` and removes `metadata.disconnectedReason`. The refresh token and the client secret
         stay in the account service and appear in no response. The server
         records when it last checked with Google that the consent still holds
         (`consentCheckedAt`). It never touches a `youtube` connection of any
@@ -1775,8 +1777,9 @@ paths:
         the consent still holds. It reads from what the account service holds
         and does not call Google; the answer carries no token of any kind.
         `status` is `disconnected` after `revokeYouTubeSignIn` and after a
-        consent check finds the consent gone (`disconnectedReason`
-        `consent-lapsed`), and the stored credential is deleted then.
+        consent check or a token request finds the consent gone
+        (`disconnectedReason` `consent-lapsed`), and the stored credential is
+        deleted then.
         `disconnectedReason` is the connection's `metadata.disconnectedReason`
         (`HeldSignInConnectionMetadata`).
 

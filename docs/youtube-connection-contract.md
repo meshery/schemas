@@ -15,7 +15,7 @@ which keeps working and which nothing here reads, replaces or deletes.
 | `subType` | `oauth`, the only thing that tells it from a `youtube` connection of any other sub-type |
 | `credentialId` | the credential of type `youtube-oauth` holding a `HeldSignInCredential` |
 | `metadata` | `HeldSignInConnectionMetadata`: `accountId` (the channel id), `accountName`, `scopes`, `consentCheckedAt`, `disconnectedReason`; all server-written, so `updateConnection` can neither set nor erase them |
-| `status` | `connected`, or `disconnected` after `revokeYouTubeSignIn` or a lapsed consent; only the callback, the revoke and a consent check change it, never a heartbeat, silence or a `426` |
+| `status` | `connected`, or `disconnected` after `revokeYouTubeSignIn` or a lapsed consent; only the callback, the revoke, a consent check and a token request that finds the consent gone change it, never a heartbeat, silence or a `426` |
 
 ## Scopes are read-only
 

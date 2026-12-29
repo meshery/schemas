@@ -280,7 +280,7 @@ func TestYouTubeProseContracts(t *testing.T) {
 		}},
 		{"updateConnection", []string{"paths", "/api/integrations/connections/{connectionId}", "put", "description"}, []string{
 			"`accountId`, `accountName`, `scopes`, `consentCheckedAt` and `disconnectedReason`",
-			"only `revokeYouTubeSignIn` and a consent check change its status",
+			"only `handleYouTubeCallback`, `revokeYouTubeSignIn`, a consent check and a token request that finds the consent gone change its status",
 		}},
 		{"recordConnectionHeartbeat", []string{"paths", "/api/integrations/connections/{connectionId}/heartbeat", "post", "description"}, []string{
 			"A connection of kind `youtube` and sub-type `oauth` is the same exception",
