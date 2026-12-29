@@ -104,7 +104,7 @@ func TestKubernetesResourceContract(t *testing.T) {
 	assert.Equal(t, "column:unique_id;index", kvUniqueExtra["gorm"])
 	assert.Equal(t, "uniqueId", kvUniqueExtra["json"])
 
-	// Verify KubernetesResourceObjectMeta matches MeshSync model (name index, deletionGracePeriodSeconds *int64, gorm:"-" exclusions)
+	// Verify KubernetesResourceObjectMeta matches MeshSync model (name index, deletionGracePeriodSeconds *int64, stored ownerReferences, gorm:"-" exclusions)
 	meta := requireMap(t, schemas["KubernetesResourceObjectMeta"], "KubernetesResourceObjectMeta")
 	metaProps := requireMap(t, meta["properties"], "KubernetesResourceObjectMeta.properties")
 
@@ -118,7 +118,17 @@ func TestKubernetesResourceContract(t *testing.T) {
 	assert.Equal(t, true, dgp["nullable"])
 	assert.Nil(t, dgp["x-go-type-skip-optional-pointer"])
 
-	for _, excluded := range []string{"ownerReferences", "finalizers", "managedFields"} {
+	// ownerReferences is stored, and stays a pointer in Go so that a reader can
+	// tell null (ownership not known yet) from "" (no owner).
+	owners := requireMap(t, metaProps["ownerReferences"], "KubernetesResourceObjectMeta.ownerReferences")
+	assert.Equal(t, "string", owners["type"])
+	assert.Equal(t, true, owners["nullable"])
+	assert.Nil(t, owners["x-go-type-skip-optional-pointer"])
+	assert.NotContains(t, meta["required"], "ownerReferences")
+	ownersExtra := requireMap(t, owners["x-oapi-codegen-extra-tags"], "KubernetesResourceObjectMeta.ownerReferences.extra")
+	assert.Equal(t, "column:owner_references", ownersExtra["gorm"])
+
+	for _, excluded := range []string{"finalizers", "managedFields"} {
 		prop := requireMap(t, metaProps[excluded], "KubernetesResourceObjectMeta."+excluded)
 		extra := requireMap(t, prop["x-oapi-codegen-extra-tags"], "KubernetesResourceObjectMeta."+excluded+".extra")
 		assert.Equal(t, "-", extra["gorm"], "%s must carry gorm:\"-\"", excluded)

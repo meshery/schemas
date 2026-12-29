@@ -20,6 +20,20 @@ The `kubernetes_resource` construct (`schemas/constructs/v1beta3/kubernetes_reso
 
 `DeletedAt` uses `gorm.DeletedAt` with `json:"-"` and `gorm:"index"` so soft-delete state stays database-only and omitted on the wire.
 
+## Stored Owner References
+
+`KubernetesResourceObjectMeta.ownerReferences` is stored in the `owner_references` column, so ownership survives a Meshery Server restart ([meshery/meshery#17098](https://github.com/meshery/meshery/issues/17098)). It is nullable, and its three states mean different things:
+
+| Database and wire | Go | Meaning |
+|---|---|---|
+| `NULL` / `null` or absent | `nil` | Ownership is not known yet, for example a row saved before this column existed. |
+| Empty string | pointer to `""` | The resource has no owner. |
+| JSON array as a string | pointer to that string | The owners. |
+
+A producer that knows a resource has no owner must send the empty string. Leaving the field out means "not known". A reader must not treat `nil` as "no owner".
+
+`finalizers` and `managedFields` stay `gorm:"-"` and are not stored.
+
 ## GORM Embedding Compatibility Note for `meshery/meshsync`
 
 Go does not allow defining methods (`BeforeCreate`, `BeforeSave`, `BeforeDelete`) on type aliases to structs in another package. In `meshery/meshsync/pkg/model/model.go`:
