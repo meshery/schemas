@@ -109,6 +109,8 @@ components:
           description: Kubernetes resource name.
           maxLength: 255
           x-go-type-skip-optional-pointer: true
+          x-oapi-codegen-extra-tags:
+            gorm: index
         generateName:
           type: string
           description: Prefix used by Kubernetes to generate a unique name.
@@ -152,10 +154,11 @@ components:
           maxLength: 64
           x-go-type-skip-optional-pointer: true
         deletionGracePeriodSeconds:
-          type: string
+          type: integer
+          format: int64
+          minimum: 0
+          nullable: true
           description: Seconds allowed for graceful termination before forced deletion.
-          maxLength: 64
-          x-go-type-skip-optional-pointer: true
         labels:
           type: array
           description: Kubernetes labels attached to the resource.
@@ -177,11 +180,15 @@ components:
           description: Serialized owner references for the resource.
           maxLength: 65535
           x-go-type-skip-optional-pointer: true
+          x-oapi-codegen-extra-tags:
+            gorm: "-"
         finalizers:
           type: string
           description: Serialized list of finalizers on the resource.
           maxLength: 65535
           x-go-type-skip-optional-pointer: true
+          x-oapi-codegen-extra-tags:
+            gorm: "-"
         clusterName:
           type: string
           description: Legacy Kubernetes cluster name field.
@@ -192,6 +199,8 @@ components:
           description: Serialized server-side apply managed fields.
           maxLength: 1048576
           x-go-type-skip-optional-pointer: true
+          x-oapi-codegen-extra-tags:
+            gorm: "-"
         clusterId:
           type: string
           x-go-name: ClusterID
