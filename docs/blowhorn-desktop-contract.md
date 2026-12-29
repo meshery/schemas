@@ -122,7 +122,10 @@ email addresses. Each part is already a hosted tool on its own route
   ascending. `schedule` is the live schedule with `targetType`
   `content_item` and `targetId` the item (the most recently updated when
   several). `claim` is the item's own live claim (`resourceType`
-  `content_item`).
+  `content_item`). While Meshery Cloud's thread switch is on, an item that
+  carries a `threadId` has no row and is not counted in `counts.posts`, as
+  in `listContentItems` (see
+  [Turning threads on and off](content-item-contract.md#threads)).
 - `routines`: one row per live schedule, ordered by `updatedAt` then `id`,
   descending, its live claim in `schedule.claim`, exactly as
   `listSchedules` answers it.

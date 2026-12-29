@@ -75,7 +75,7 @@ Readiness belongs to the resource's construct or to the client that acts. For
 example, a content item reply waits until its parent's link was read back.
 That wait is the client's check, made after it holds the claim, and not a claim
 rule. The reasons are in
-[`content-item-contract.md`](content-item-contract.md#a-reply-waits-for-its-parents-link-client-behaviour-not-a-claim-rule).
+[Threads section of `content-item-contract.md`](content-item-contract.md#threads).
 
 ## Permission keys (build/permissions.csv, "Workflow Management / Claims")
 
