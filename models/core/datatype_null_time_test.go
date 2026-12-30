@@ -241,6 +241,20 @@ func TestNullTime(t *testing.T) {
 				assert.Contains(t, string(data), tt.wantOffset)
 				if tt.wantFraction {
 					assert.Contains(t, string(data), ".")
+
+					jsonData, err := json.Marshal(original)
+					if !assert.NoError(t, err) {
+						return
+					}
+					var jsonTimestamp string
+					if !assert.NoError(t, json.Unmarshal(jsonData, &jsonTimestamp)) {
+						return
+					}
+					var yamlTimestamp string
+					if !assert.NoError(t, yaml.Unmarshal(data, &yamlTimestamp)) {
+						return
+					}
+					assert.Equal(t, jsonTimestamp, yamlTimestamp)
 				} else {
 					assert.NotContains(t, string(data), ".")
 				}
