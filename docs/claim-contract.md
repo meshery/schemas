@@ -31,7 +31,9 @@ It is the "in progress" set. The ledger (`v1beta3/ledger`) stays the
   not stored: an `expired` claim followed by an `active` claim on the same
   resource.
 - Renew moves `expiresAt` and sets `renewedAt`, for the holding connection
-  only. A claim that is not active answers `409`.
+  only. A claim that is not active answers `409`, and so does renewing a
+  `runner` connection's claim, which is never extended
+  ([hosted runner contract](hosted-runner-contract.md)).
 - Release takes the outcome (`ClaimReleasePayload`). The holder may release
   from any of its connections. A member holding "Release claims of other
   members" may release anyone's. An expired claim cannot be released (`409`).

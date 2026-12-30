@@ -613,7 +613,8 @@ answers an `ETag`; send it as `If-Match` on `PUT` to make the update conditional
 The rules a consumer must enforce:
 
 - The race is decided server-side in one statement; of two racing claimants exactly one wins.
-- Only the holding connection renews. The holder (from any of its connections) or a member holding
+- Only the holding connection renews, and a `runner` connection's claim is never extended
+  (renewing it answers 409). The holder (from any of its connections) or a member holding
   "Release claims of other members" releases; anyone else gets 409 and the claim is never taken back.
 - A claim past `expiresAt` reads as `expired` and the resource is claimable again; at most one claim
   per resource is active in an organization.
