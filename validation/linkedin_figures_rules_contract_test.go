@@ -61,6 +61,9 @@ func TestUpsertActivitiesConflictIsDeclaredAndAliasesAccumulate(t *testing.T) {
 		"the newer `readAt` wins",
 		"`latestValues` and `latestReadingDate` are recomputed",
 		"A write answers `409` when it names a `platformRef` among its own `platformRefAliases`",
+		"`title` without both `titleSource` and `titleReadAt`, or either of them without `title`, answers 400 and nothing is written",
+		"keeps the stored `title`, `titleSource` and `titleReadAt`",
+		"moves `title`, `titleSource` and `titleReadAt` together",
 	} {
 		if !strings.Contains(flat, p) {
 			t.Errorf("upsertActivities description lacks %q", p)
@@ -95,6 +98,11 @@ func TestActivityTitleRecordsItsSourceAndReadTime(t *testing.T) {
 	}
 	if ref := mustLookup(t, payload, "titleSource", "$ref"); ref != "../metric_definition/api.yml#/components/schemas/MetricSource" {
 		t.Errorf("titleSource $ref = %v, want the shared MetricSource", ref)
+	}
+	for _, name := range []string{"titleSource", "titleReadAt"} {
+		if d := flatDescription(mustLookup(t, payload, name)); !strings.Contains(d, "Required with `title`") || !strings.Contains(d, "without") {
+			t.Errorf("%s must say it is required with title and refused without it", name)
+		}
 	}
 	entity := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), analyticsHistoryRoot, "activity/activity.yaml"))
 	props := mustLookup(t, entity, "properties")

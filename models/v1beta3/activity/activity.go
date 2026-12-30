@@ -185,7 +185,7 @@ type ActivityPayload struct {
 	// Title The post's title or opening text, for display; omitted when unknown.
 	Title *string `db:"title" json:"title,omitempty" yaml:"title,omitempty"`
 
-	// TitleReadAt When the `title` was read from its source. Required with `title`.
+	// TitleReadAt When the `title` was read from its source. Required with `title` and refused without it, as for `titleSource`.
 	TitleReadAt *core.NullTime `db:"title_read_at" json:"titleReadAt,omitempty" yaml:"titleReadAt,omitempty"`
 
 	// TitleSource How figures were obtained: an export file, the platform's API, or the platform's page in a browser.

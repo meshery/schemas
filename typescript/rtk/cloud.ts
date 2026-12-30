@@ -12883,9 +12883,9 @@ export type UpsertActivitiesApiArg = {
       contentItemId?: string;
       /** The post's title or opening text, for display; omitted when unknown. */
       title?: string;
-      /** How the `title` was obtained. Required with `title`: a write that carries `title` carries `titleSource` and `titleReadAt`, and the stored values are replaced with the title. A write with no `title` keeps all three. */
+      /** How the `title` was obtained. Required with `title`, and refused without it: a row that carries `title` without both `titleSource` and `titleReadAt`, or either of them without `title`, answers 400. The three are stored, kept and joined together, and an older `titleReadAt` never replaces a newer one. */
       titleSource?: "export" | "api" | "page";
-      /** When the `title` was read from its source. Required with `title`. */
+      /** When the `title` was read from its source. Required with `title` and refused without it, as for `titleSource`. */
       titleReadAt?: string | null;
       /** Address of the post, for display; omitted when unknown. */
       link?: string;
