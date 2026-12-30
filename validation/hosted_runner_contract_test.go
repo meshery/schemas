@@ -200,3 +200,30 @@ func TestOrganizationHostedRunsPreference(t *testing.T) {
 		t.Error("an unknown key must be refused")
 	}
 }
+
+// Intent: the captain's ruling on the hosted runner contract: a pending-send
+// ledger entry is updated only by its writer's connection and never deleted
+// while its occurrence is open, so both ledger writes declare 409.
+func TestPendingSendLedgerEntryIsGuarded(t *testing.T) {
+	doc := loadRunnerContractSpec(t, "schemas/constructs/v1beta3/ledger/api.yml")
+	for _, id := range []string{"updateLedgerEntry", "deleteLedgerEntry"} {
+		found := false
+		for _, item := range doc.Paths.Map() {
+			for _, op := range item.Operations() {
+				if op.OperationID != id {
+					continue
+				}
+				found = true
+				if op.Responses.Value("409") == nil {
+					t.Errorf("%s declares no 409 for a pending-send entry", id)
+				}
+				if !strings.Contains(op.Description, "pending-send") {
+					t.Errorf("%s description does not state the pending-send rule", id)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("operation %s not found", id)
+		}
+	}
+}

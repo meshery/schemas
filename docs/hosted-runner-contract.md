@@ -130,6 +130,11 @@ one: the schedule, the occurrence's due time, the profile, platform and target, 
 
 Any taker, a hosted runner included, reads the entry before sending, and the `201` rule above decides who sends when two takers race. The entry is pending until the run that wrote it records the outcome on it with `updateLedgerEntry`, which keeps the writer's connection in `value` (the daily count reads it); a run that finds a pending entry sends nothing and reports `send not confirmed`, since a pending entry alone proves neither that the send happened nor that it did not (a `200` can be the taker's own retry after a lost `201`), and one that finds a finished entry sends nothing.
 
+Only the connection that wrote a `pending-send` entry may update it, and no one
+may delete it while its occurrence is open; `updateLedgerEntry` and
+`deleteLedgerEntry` answer `409` otherwise. A member therefore cannot reopen a
+send already begun or remove the evidence the daily count reads.
+
 ## Run records
 
 `run_record.source` documents the value `hosted` (a hosted runner started the

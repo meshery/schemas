@@ -253,7 +253,10 @@ paths:
         preconditions may be sent; then both must hold. With neither, the
         update is unconditional. A precondition that does not match returns
         `412` and changes nothing. A bad ledger name, key, or body (for
-        example a missing `value` or a non-object value) is `400`.
+        example a missing `value` or a non-object value) is `400`. An entry
+        in the ledger `pending-send` (the hosted runner contract's pending
+        entry) may be updated only by the connection that wrote it, as named
+        in its `value`; any other caller answers `409` and changes nothing.
       parameters:
         - $ref: "#/components/parameters/ledger"
         - $ref: "#/components/parameters/entryKey"
@@ -276,6 +279,8 @@ paths:
           $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/409"
         "412":
           $ref: "#/components/responses/412"
         "429":
@@ -288,7 +293,13 @@ paths:
         - ledgers
       summary: Delete a ledger entry
       operationId: deleteLedgerEntry
-      description: Removes the entry, and with it any claim, so its key can be recorded or claimed again. Returns `404` when the key is not in this ledger.
+      description: >-
+        Removes the entry, and with it any claim, so its key can be recorded
+        or claimed again. Returns `404` when the key is not in this ledger.
+        An entry in the ledger `pending-send` (the hosted runner contract's
+        pending entry) is never deleted while its occurrence is open. It
+        answers `409` and keeps the entry, so a send already begun cannot be
+        reopened.
       parameters:
         - $ref: "#/components/parameters/ledger"
         - $ref: "#/components/parameters/entryKey"
@@ -299,6 +310,8 @@ paths:
           $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/409"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
