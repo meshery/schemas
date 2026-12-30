@@ -31039,6 +31039,9 @@ const ConnectionSchema: Record<string, unknown> = {
           "memberEmailDigest": {
             "type": "string",
             "description": "A keyed one-way digest (HMAC-SHA-256, hex, with a server secret, of the lower-cased verified email) that LinkedIn returned with this token, never the email. Every successful sign-in records it. The callback compares it with the new sign-in's digest to decide whether the other application's credential may be replaced. No read returns it. A stored credential without one is replaced by the other application only after a sign-in through its own application records one; until then the callback reports `account-identity`.",
+            "minLength": 64,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$",
             "writeOnly": true,
             "x-order": 9
           }
