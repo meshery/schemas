@@ -259,6 +259,16 @@ func TestSnapshotShareShape(t *testing.T) {
 			walk(path+"[]", schema.Items.Value)
 		}
 	}
+	// A wrong, expired or revoked secret and an unknown id all answer 404, so no other
+	// status may tell a caller which of them it was.
+	for _, status := range []int{401, 403, 409, 410} {
+		if open.Responses.Status(status) != nil {
+			t.Errorf("opening a share declares %d, which would tell a caller why the link failed: it answers 404", status)
+		}
+	}
+	if open.Responses.Status(404) == nil {
+		t.Error("opening a share must declare the one uniform 404")
+	}
 	if ref := open.Responses.Status(200).Value.Content.Get("application/json").Schema.Ref; ref != "#/components/schemas/SharedSnapshot" {
 		t.Errorf("opening a share must answer the id-free SharedSnapshot, got %s", ref)
 	}
