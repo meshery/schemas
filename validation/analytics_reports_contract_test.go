@@ -259,6 +259,9 @@ func TestSnapshotShareShape(t *testing.T) {
 			walk(path+"[]", schema.Items.Value)
 		}
 	}
+	if ref := open.Responses.Status(200).Value.Content.Get("application/json").Schema.Ref; ref != "#/components/schemas/SharedSnapshot" {
+		t.Errorf("opening a share must answer the id-free SharedSnapshot, got %s", ref)
+	}
 	walk("SharedSnapshot", reportSchema(t, spec, "SharedSnapshot"))
 }
 
@@ -318,7 +321,9 @@ func TestEveryCatalogRowCarriesLookbackDays(t *testing.T) {
 	if err := json.Unmarshal(raw, &rows); err != nil {
 		t.Fatal(err)
 	}
-	traffic := []string{"visits", "clones", "uniqueVisitors", "uniqueCloners", "referrers", "popularPaths"}
+	traffic := []string{"visits", "clones", "uniqueVisitors", "uniqueCloners"}
+	// A top list is only the platform's current window, so a missed day cannot be recovered.
+	topLists := []string{"referrers", "popularPaths"}
 	for _, row := range rows {
 		id := row["platform"].(string) + "/" + row["subjectKind"].(string) + "/" + row["scope"].(string) + "/" + row["key"].(string)
 		days, ok := row["lookbackDays"].(float64)
@@ -329,6 +334,9 @@ func TestEveryCatalogRowCarriesLookbackDays(t *testing.T) {
 		// GitHub reports traffic for the last 14 days only (analytics-history-contract.md).
 		if row["platform"] == "github" && row["scope"] == "account" && slices.Contains(traffic, row["key"].(string)) && days != 14 {
 			t.Errorf("%s: GitHub traffic is served for 14 days, got %v", id, days)
+		}
+		if row["platform"] == "github" && row["scope"] == "account" && slices.Contains(topLists, row["key"].(string)) && days != 0 {
+			t.Errorf("%s: a GitHub top list keeps no past value, want 0, got %v", id, days)
 		}
 	}
 	definition := mustLoadAPISpec(t, analyticsHistoryRoot+"/metric_definition/api.yml")

@@ -167,7 +167,7 @@ export interface components {
             };
             /** @description The addresses the report is mailed to, at most 10. */
             recipients: string[];
-            /** @description False while the schedule is paused; nothing is sent and `nextSendAt` is omitted. */
+            /** @description False while the schedule is paused; nothing is sent and `nextSendAt` is null. */
             enabled: boolean;
             /** @description The addresses that followed the unsubscribe link in a report mail. They receive nothing, and stay here for the life of the schedule even when an update drops them from `recipients`, so adding one back does not mail it again. An address is matched ignoring case. While in `recipients` they count toward the limit of 10. Server-owned and never client-settable. */
             unsubscribed: string[];
@@ -329,7 +329,7 @@ export interface components {
                 };
                 /** @description The addresses the report is mailed to, at most 10. */
                 recipients: string[];
-                /** @description False while the schedule is paused; nothing is sent and `nextSendAt` is omitted. */
+                /** @description False while the schedule is paused; nothing is sent and `nextSendAt` is null. */
                 enabled: boolean;
                 /** @description The addresses that followed the unsubscribe link in a report mail. They receive nothing, and stay here for the life of the schedule even when an update drops them from `recipients`, so adding one back does not mail it again. An address is matched ignoring case. While in `recipients` they count toward the limit of 10. Server-owned and never client-settable. */
                 unsubscribed: string[];
@@ -401,15 +401,6 @@ export interface components {
                 "text/plain": string;
             };
         };
-        /** @description Publish request already exists */
-        409: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "text/plain": string;
-            };
-        };
         /** @description Internal server error */
         500: {
             headers: {
@@ -463,6 +454,15 @@ export interface components {
                         upgradeRoles: string[];
                     };
                 };
+            };
+        };
+        /** @description Conflict - the organization already keeps 20 report schedules. Nothing is created. */
+        ScheduleLimitReached: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
             };
         };
         /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
@@ -630,7 +630,7 @@ export interface operations {
                             };
                             /** @description The addresses the report is mailed to, at most 10. */
                             recipients: string[];
-                            /** @description False while the schedule is paused; nothing is sent and `nextSendAt` is omitted. */
+                            /** @description False while the schedule is paused; nothing is sent and `nextSendAt` is null. */
                             enabled: boolean;
                             /** @description The addresses that followed the unsubscribe link in a report mail. They receive nothing, and stay here for the life of the schedule even when an update drops them from `recipients`, so adding one back does not mail it again. An address is matched ignoring case. While in `recipients` they count toward the limit of 10. Server-owned and never client-settable. */
                             unsubscribed: string[];
@@ -928,7 +928,7 @@ export interface operations {
                         };
                         /** @description The addresses the report is mailed to, at most 10. */
                         recipients: string[];
-                        /** @description False while the schedule is paused; nothing is sent and `nextSendAt` is omitted. */
+                        /** @description False while the schedule is paused; nothing is sent and `nextSendAt` is null. */
                         enabled: boolean;
                         /** @description The addresses that followed the unsubscribe link in a report mail. They receive nothing, and stay here for the life of the schedule even when an update drops them from `recipients`, so adding one back does not mail it again. An address is matched ignoring case. While in `recipients` they count toward the limit of 10. Server-owned and never client-settable. */
                         unsubscribed: string[];
@@ -1043,7 +1043,7 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Publish request already exists */
+            /** @description Conflict - the organization already keeps 20 report schedules. Nothing is created. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1172,7 +1172,7 @@ export interface operations {
                         };
                         /** @description The addresses the report is mailed to, at most 10. */
                         recipients: string[];
-                        /** @description False while the schedule is paused; nothing is sent and `nextSendAt` is omitted. */
+                        /** @description False while the schedule is paused; nothing is sent and `nextSendAt` is null. */
                         enabled: boolean;
                         /** @description The addresses that followed the unsubscribe link in a report mail. They receive nothing, and stay here for the life of the schedule even when an update drops them from `recipients`, so adding one back does not mail it again. An address is matched ignoring case. While in `recipients` they count toward the limit of 10. Server-owned and never client-settable. */
                         unsubscribed: string[];
@@ -1470,7 +1470,7 @@ export interface operations {
                         };
                         /** @description The addresses the report is mailed to, at most 10. */
                         recipients: string[];
-                        /** @description False while the schedule is paused; nothing is sent and `nextSendAt` is omitted. */
+                        /** @description False while the schedule is paused; nothing is sent and `nextSendAt` is null. */
                         enabled: boolean;
                         /** @description The addresses that followed the unsubscribe link in a report mail. They receive nothing, and stay here for the life of the schedule even when an update drops them from `recipients`, so adding one back does not mail it again. An address is matched ignoring case. While in `recipients` they count toward the limit of 10. Server-owned and never client-settable. */
                         unsubscribed: string[];

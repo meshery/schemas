@@ -108,7 +108,7 @@ paths:
         "404":
           $ref: "#/components/responses/404"
         "409":
-          $ref: "#/components/responses/409"
+          $ref: "#/components/responses/ScheduleLimitReached"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -274,8 +274,12 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/403"
     404:
       $ref: "../../v1beta2/core/api.yml#/components/responses/404"
-    409:
-      $ref: "../../v1beta2/core/api.yml#/components/responses/409"
+    ScheduleLimitReached:
+      description: Conflict - the organization already keeps 20 report schedules. Nothing is created.
+      content:
+        text/plain:
+          schema:
+            type: string
     OrganizationSelectionRequired:
       $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
     MeshkitError429:

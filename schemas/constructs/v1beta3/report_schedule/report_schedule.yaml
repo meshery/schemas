@@ -83,7 +83,7 @@ properties:
     type: boolean
     description: >-
       False while the schedule is paused; nothing is sent and `nextSendAt` is
-      omitted.
+      null.
     x-oapi-codegen-extra-tags:
       db: enabled
     x-order: 8

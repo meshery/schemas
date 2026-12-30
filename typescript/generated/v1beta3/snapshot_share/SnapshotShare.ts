@@ -397,15 +397,6 @@ export interface components {
                 "text/plain": string;
             };
         };
-        /** @description Publish request already exists */
-        409: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "text/plain": string;
-            };
-        };
         /** @description Internal server error */
         500: {
             headers: {
@@ -459,6 +450,15 @@ export interface components {
                         upgradeRoles: string[];
                     };
                 };
+            };
+        };
+        /** @description Conflict - a live share of this snapshot to this address already exists. Nothing is created. */
+        ShareConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
             };
         };
         /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
@@ -962,7 +962,7 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Publish request already exists */
+            /** @description Conflict - a live share of this snapshot to this address already exists. Nothing is created. */
             409: {
                 headers: {
                     [name: string]: unknown;

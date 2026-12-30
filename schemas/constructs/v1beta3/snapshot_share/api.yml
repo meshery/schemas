@@ -110,7 +110,7 @@ paths:
         "404":
           $ref: "#/components/responses/404"
         "409":
-          $ref: "#/components/responses/409"
+          $ref: "#/components/responses/ShareConflict"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -212,8 +212,12 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/403"
     404:
       $ref: "../../v1beta2/core/api.yml#/components/responses/404"
-    409:
-      $ref: "../../v1beta2/core/api.yml#/components/responses/409"
+    ShareConflict:
+      description: Conflict - a live share of this snapshot to this address already exists. Nothing is created.
+      content:
+        text/plain:
+          schema:
+            type: string
     OrganizationSelectionRequired:
       $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
     MeshkitError429:

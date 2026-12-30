@@ -968,7 +968,7 @@ const SnapshotShareSchema: Record<string, unknown> = {
             }
           },
           "409": {
-            "description": "Publish request already exists",
+            "description": "Conflict - a live share of this snapshot to this address already exists. Nothing is created.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -2161,16 +2161,6 @@ const SnapshotShareSchema: Record<string, unknown> = {
           }
         }
       },
-      "409": {
-        "description": "Publish request already exists",
-        "content": {
-          "text/plain": {
-            "schema": {
-              "type": "string"
-            }
-          }
-        }
-      },
       "500": {
         "description": "Internal server error",
         "content": {
@@ -2291,6 +2281,16 @@ const SnapshotShareSchema: Record<string, unknown> = {
                   }
                 }
               }
+            }
+          }
+        }
+      },
+      "ShareConflict": {
+        "description": "Conflict - a live share of this snapshot to this address already exists. Nothing is created.",
+        "content": {
+          "text/plain": {
+            "schema": {
+              "type": "string"
             }
           }
         }

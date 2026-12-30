@@ -267,7 +267,7 @@ const ReportScheduleSchema: Record<string, unknown> = {
                           },
                           "enabled": {
                             "type": "boolean",
-                            "description": "False while the schedule is paused; nothing is sent and `nextSendAt` is omitted.",
+                            "description": "False while the schedule is paused; nothing is sent and `nextSendAt` is null.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "enabled"
                             },
@@ -1021,7 +1021,7 @@ const ReportScheduleSchema: Record<string, unknown> = {
                     },
                     "enabled": {
                       "type": "boolean",
-                      "description": "False while the schedule is paused; nothing is sent and `nextSendAt` is omitted.",
+                      "description": "False while the schedule is paused; nothing is sent and `nextSendAt` is null.",
                       "x-oapi-codegen-extra-tags": {
                         "db": "enabled"
                       },
@@ -1279,7 +1279,7 @@ const ReportScheduleSchema: Record<string, unknown> = {
             }
           },
           "409": {
-            "description": "Publish request already exists",
+            "description": "Conflict - the organization already keeps 20 report schedules. Nothing is created.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -1631,7 +1631,7 @@ const ReportScheduleSchema: Record<string, unknown> = {
                     },
                     "enabled": {
                       "type": "boolean",
-                      "description": "False while the schedule is paused; nothing is sent and `nextSendAt` is omitted.",
+                      "description": "False while the schedule is paused; nothing is sent and `nextSendAt` is null.",
                       "x-oapi-codegen-extra-tags": {
                         "db": "enabled"
                       },
@@ -2391,7 +2391,7 @@ const ReportScheduleSchema: Record<string, unknown> = {
                     },
                     "enabled": {
                       "type": "boolean",
-                      "description": "False while the schedule is paused; nothing is sent and `nextSendAt` is omitted.",
+                      "description": "False while the schedule is paused; nothing is sent and `nextSendAt` is null.",
                       "x-oapi-codegen-extra-tags": {
                         "db": "enabled"
                       },
@@ -3349,16 +3349,6 @@ const ReportScheduleSchema: Record<string, unknown> = {
           }
         }
       },
-      "409": {
-        "description": "Publish request already exists",
-        "content": {
-          "text/plain": {
-            "schema": {
-              "type": "string"
-            }
-          }
-        }
-      },
       "500": {
         "description": "Internal server error",
         "content": {
@@ -3479,6 +3469,16 @@ const ReportScheduleSchema: Record<string, unknown> = {
                   }
                 }
               }
+            }
+          }
+        }
+      },
+      "ScheduleLimitReached": {
+        "description": "Conflict - the organization already keeps 20 report schedules. Nothing is created.",
+        "content": {
+          "text/plain": {
+            "schema": {
+              "type": "string"
             }
           }
         }
@@ -3908,7 +3908,7 @@ const ReportScheduleSchema: Record<string, unknown> = {
           },
           "enabled": {
             "type": "boolean",
-            "description": "False while the schedule is paused; nothing is sent and `nextSendAt` is omitted.",
+            "description": "False while the schedule is paused; nothing is sent and `nextSendAt` is null.",
             "x-oapi-codegen-extra-tags": {
               "db": "enabled"
             },
@@ -4397,7 +4397,7 @@ const ReportScheduleSchema: Record<string, unknown> = {
                 },
                 "enabled": {
                   "type": "boolean",
-                  "description": "False while the schedule is paused; nothing is sent and `nextSendAt` is omitted.",
+                  "description": "False while the schedule is paused; nothing is sent and `nextSendAt` is null.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "enabled"
                   },

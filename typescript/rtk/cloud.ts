@@ -2816,6 +2816,8 @@ const endpointGroup3 = (build: EndpointBuilderOf) => ({
         }),
         providesTags: ["ModelProvider_ModelProviders"],
       }),
+});
+const endpointGroup4 = (build: EndpointBuilderOf) => ({
       updateModelProviderConnection: build.mutation<
         UpdateModelProviderConnectionApiResponse,
         UpdateModelProviderConnectionApiArg
@@ -2847,8 +2849,6 @@ const endpointGroup3 = (build: EndpointBuilderOf) => ({
         }),
         invalidatesTags: ["ModelProvider_ModelProviders"],
       }),
-});
-const endpointGroup4 = (build: EndpointBuilderOf) => ({
       listModelProviderConnectionModels: build.query<
         ListModelProviderConnectionModelsApiResponse,
         ListModelProviderConnectionModelsApiArg
@@ -3811,6 +3811,8 @@ const endpointGroup4 = (build: EndpointBuilderOf) => ({
         }),
         providesTags: ["Workspace_workspaces"],
       }),
+});
+const endpointGroup5 = (build: EndpointBuilderOf) => ({
       assignEnvironmentToWorkspace: build.mutation<
         AssignEnvironmentToWorkspaceApiResponse,
         AssignEnvironmentToWorkspaceApiArg
@@ -3845,8 +3847,6 @@ const endpointGroup4 = (build: EndpointBuilderOf) => ({
         }),
         providesTags: ["Workspace_workspaces", "Workspace_designs"],
       }),
-});
-const endpointGroup5 = (build: EndpointBuilderOf) => ({
       assignDesignToWorkspace: build.mutation<AssignDesignToWorkspaceApiResponse, AssignDesignToWorkspaceApiArg>({
         query: (queryArg) => ({
           url: `/api/workspaces/${queryArg.workspaceId}/designs/${queryArg.designId}`,
@@ -30579,7 +30579,7 @@ export type ListReportSchedulesApiResponse = /** status 200 A page of report sch
     };
     /** The addresses the report is mailed to, at most 10. */
     recipients: string[];
-    /** False while the schedule is paused; nothing is sent and `nextSendAt` is omitted. */
+    /** False while the schedule is paused; nothing is sent and `nextSendAt` is null. */
     enabled: boolean;
     /** The addresses that followed the unsubscribe link in a report mail. They receive nothing, and stay here for the life of the schedule even when an update drops them from `recipients`, so adding one back does not mail it again. An address is matched ignoring case. While in `recipients` they count toward the limit of 10. Server-owned and never client-settable. */
     unsubscribed: string[];
@@ -30636,7 +30636,7 @@ export type CreateReportScheduleApiResponse = /** status 201 The created schedul
   };
   /** The addresses the report is mailed to, at most 10. */
   recipients: string[];
-  /** False while the schedule is paused; nothing is sent and `nextSendAt` is omitted. */
+  /** False while the schedule is paused; nothing is sent and `nextSendAt` is null. */
   enabled: boolean;
   /** The addresses that followed the unsubscribe link in a report mail. They receive nothing, and stay here for the life of the schedule even when an update drops them from `recipients`, so adding one back does not mail it again. An address is matched ignoring case. While in `recipients` they count toward the limit of 10. Server-owned and never client-settable. */
   unsubscribed: string[];
@@ -30703,7 +30703,7 @@ export type GetReportScheduleApiResponse = /** status 200 The schedule */ {
   };
   /** The addresses the report is mailed to, at most 10. */
   recipients: string[];
-  /** False while the schedule is paused; nothing is sent and `nextSendAt` is omitted. */
+  /** False while the schedule is paused; nothing is sent and `nextSendAt` is null. */
   enabled: boolean;
   /** The addresses that followed the unsubscribe link in a report mail. They receive nothing, and stay here for the life of the schedule even when an update drops them from `recipients`, so adding one back does not mail it again. An address is matched ignoring case. While in `recipients` they count toward the limit of 10. Server-owned and never client-settable. */
   unsubscribed: string[];
@@ -30753,7 +30753,7 @@ export type UpdateReportScheduleApiResponse = /** status 200 The updated schedul
   };
   /** The addresses the report is mailed to, at most 10. */
   recipients: string[];
-  /** False while the schedule is paused; nothing is sent and `nextSendAt` is omitted. */
+  /** False while the schedule is paused; nothing is sent and `nextSendAt` is null. */
   enabled: boolean;
   /** The addresses that followed the unsubscribe link in a report mail. They receive nothing, and stay here for the life of the schedule even when an update drops them from `recipients`, so adding one back does not mail it again. An address is matched ignoring case. While in `recipients` they count toward the limit of 10. Server-owned and never client-settable. */
   unsubscribed: string[];
