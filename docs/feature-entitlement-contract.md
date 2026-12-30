@@ -131,7 +131,7 @@ the plan grants `HostedSending` and the organization is under
 `HostedSendsPerDay`; it may collect analytics readings when the plan grants
 `HostedReadings`, and readings never count against the daily sending amount,
 nor does a take that ended without a recorded send attempt
-(no `pending-send` ledger entry for its schedule written during the take by that take's own runner connection).
+(no `pending-send` ledger entry for its schedule written during the take by that take's own runner connection (a claim on it never moves, so the writer stays that connection)).
 The seed grants both capabilities on every plan. A
 plan that has not decided an amount lists `HostedSendsPerDay` and
 `HostedRunsAtOnce` with the sentinel `999999999999`; unlisted reads as `0`,

@@ -869,14 +869,17 @@ with the `{entryKey}` route. It returns `201` when it created the entry, `200`
 when the connection now holds an existing entry or already held it, and `409`
 when another live connection holds it. The holder is returned as
 `claimedByConnectionId`, a reference to `connections.id`; a claim ends when the
-entry is deleted or the holding connection is deleted.
+entry is deleted or the holding connection is deleted, except in the ledger
+`pending-send`, where a claim is never moved and `claim` answers `409` for
+that key while the entry exists.
 
 `GET`, `PUT` and `DELETE /api/ledgers/{ledger}/entries/{entryKey}` read,
 replace and release a key; a key outside that ledger is `404`. `PUT`
 (`updateLedgerEntry`) replaces `value` wholesale and advances `updatedAt`
 (strictly increasing, so it works as a version token). It never changes
 `entryKey`, `claimedByConnectionId`, `claimedAt`, `createdAt` or `id`, does
-not create a missing key, and does not check who holds a claim. Optional
+not create a missing key, and does not check who holds a claim, except in the ledger `pending-send`, where
+it must carry the holder's `connectionId` (`409` otherwise). Optional
 `expectedValue` and `expectedUpdatedAt` make the write conditional: JSON
 equality for the value (key order and whitespace do not matter) and exact
 equality for `updatedAt`. Both may be sent, and then both must hold. With

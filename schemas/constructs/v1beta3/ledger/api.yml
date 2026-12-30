@@ -36,8 +36,9 @@ info:
     one that does not exist, is `404`, the same answer as a missing ledger. A
     delete or an update never checks who holds the key, except in the ledger
     `pending-send` (the hosted runner contract's pending entry): there an
-    update must name the holder's connection and a delete is refused while
-    the occurrence is open (both `409` otherwise). A key is scoped to
+    update must name the holder's connection, a delete is refused while
+    the attempt is open (both `409` otherwise), and a claim is never moved,
+    even when its holder's connection is deleted. A key is scoped to
     (organization, ledger), so an entry in another ledger is `404`.
 
     Updating an entry replaces the stored `value` and advances `updatedAt`
@@ -173,6 +174,10 @@ paths:
         refused with `409` and nothing changes. A claim ends when the entry is
         deleted or when the holding connection is deleted; a key whose holder
         was deleted can be claimed again.
+        In the ledger `pending-send` (the hosted runner contract's pending
+        entry) a claim is never moved: it outlives its holder's deletion, and
+        this call answers `409` for that key for as long as the entry exists,
+        whoever asks, so the writer recorded for the daily count never changes.
       parameters:
         - $ref: "#/components/parameters/ledger"
       requestBody:

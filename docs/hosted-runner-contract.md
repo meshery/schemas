@@ -46,7 +46,7 @@ differs, drops a taken run its registry refuses without releasing it: the
 lease expires, a take skips the schedule until then, and once the lease has
 ended only a computer takes it: a hosted take never takes again a run whose
 hosted lease ended unreleased. A take that ended without a recorded send
-attempt, that is with no `pending-send` entry for its schedule written during the take by that take's own runner connection, is not counted toward `HostedSendsPerDay`.
+attempt, that is with no `pending-send` entry for its schedule written during the take by that take's own runner connection (a claim on it never moves, so the writer stays that connection), is not counted toward `HostedSendsPerDay`.
 
 ## The runner connection
 
@@ -126,7 +126,7 @@ The pending entry is a ledger entry (`v1beta3/ledger`) in the ledger
 `pending-send`, written and read through the existing ledger operations. Whoever
 sends, a hosted runner or a computer, writes it with `claimLedgerEntry`, naming
 its own live connection, before every send, and sends only when
-`claimLedgerEntry` answers `201` for its key; a `200`, or a `409` because another live connection already holds the key (the taker then reads the entry with `getLedgerEntry`, since the `409` carries no entry, and treats it as below), means an entry another run wrote, pending or finished, so it sends nothing. Its `entryKey` identifies the send, so every taker derives the same
+`claimLedgerEntry` answers `201` for its key; a `200`, or a `409` because another live connection already holds the key (the taker then reads the entry with `getLedgerEntry`, since the `409` carries no entry, and treats it as below; a `pending-send` claim is never moved, so that `409` lasts as long as the entry), means an entry another run wrote, pending or finished, so it sends nothing. Its `entryKey` identifies the send, so every taker derives the same
 one: the schedule, the due time the attempt was taken at, the profile, platform and target, and, when the send is one queue item among several in the occurrence, that item's immutable ID, so two items sent to the same target never share a key and a repeat of the same attempt (a taker's own retry after a lost `201`, or a computer covering it after a lease expiry) derives the same key. Its `value` records those and the time written; the writer is the entry's `claimedByConnectionId`, which the server checks is the caller's own connection.
 
 Each attempt keys on the due time it was taken at (the schedule's `nextRunAt` when claimed, which a lease expiry does not move, so a computer covering the same attempt derives the same key). When the platform refused every send of the run and none is unconfirmed or confirmed sent, the writer records that outcome on each entry and releases `failed`, and a retry with retries left, due again at its new `nextRunAt`, sends under its own new key; when any send of the run was confirmed sent, has a lost answer or finds a pending entry, the whole run releases `completed`, whatever else was refused, with `outcomeEventId` naming its run event that reports `send not confirmed` where one is unconfirmed, so nothing retries and the refused or unconfirmed sends wait for the next occurrence.
@@ -135,7 +135,7 @@ Any taker, a hosted runner included, reads the entry before sending, and the `20
 
 Only the connection that wrote a `pending-send` entry may update it:
 `updateLedgerEntry` takes an optional `connectionId`, required for this ledger,
-and answers `409` unless it equals the entry's `claimedByConnectionId`. No one
+and answers `409` unless it equals the entry's `claimedByConnectionId`. A claim on a `pending-send` entry is never moved: it outlives its holder's deletion, and `claimLedgerEntry` answers `409` for that key for as long as the entry exists, whoever asks. No one
 may delete it while its attempt is open, that is until the schedule's
 `nextRunAt` is past the due time the entry's key records (or the schedule has ended and has no `nextRunAt`), nor before the UTC day
 it was written ends, so the daily count keeps it; `deleteLedgerEntry` answers
@@ -167,7 +167,7 @@ Four `FeatureName` values, read the way
 | Feature | Kind | Meaning |
 | --- | --- | --- |
 | `HostedSending` | Capability | A hosted runner may run schedules that send. |
-| `HostedSendsPerDay` | Cap | Most hosted sending runs per organization per UTC day, in the pattern of `SchedulesPerDay`. Hosted readings are never counted, nor is a take that ended without a recorded send attempt (no [pending entry](#the-pending-entry) written during the take by that take's own runner connection). |
+| `HostedSendsPerDay` | Cap | Most hosted sending runs per organization per UTC day, in the pattern of `SchedulesPerDay`. Hosted readings are never counted, nor is a take that ended without a recorded send attempt (no [pending entry](#the-pending-entry) written during the take by that take's own runner connection (a claim on it never moves, so the writer stays that connection)). |
 | `HostedRunsAtOnce` | Cap | Most hosted runs of any kind in progress at once per organization. |
 | `HostedReadings` | Capability | A hosted runner may collect analytics readings. Independent of `HostedSending`. |
 
