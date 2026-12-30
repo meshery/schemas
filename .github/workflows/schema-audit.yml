@@ -97,6 +97,10 @@ jobs:
       - name: Run workflow tests
         run: make test-workflows
 
+      # Runs the pinned oasdiff through `go run`, so it needs the Go setup above.
+      - name: Run OpenAPI compatibility report tests
+        run: make test-openapi-compat
+
       - name: Generate Go models
         run: make generate-golang
 
@@ -181,6 +185,49 @@ jobs:
 
       - name: Fail on new advisory issues
         run: make audit-schemas-gate
+
+  # Advisory: lists the changes between the base revision's Meshery OpenAPI
+  # bundle and this pull request's that can break existing clients (removed
+  # endpoints, removed request enum values, newly required request
+  # properties). Findings never fail the job, so intentional changes and
+  # migrations stay possible; only a failure of the tooling itself does.
+  # The report goes to the check summary and needs no write permission, so
+  # it works the same on pull requests from forks.
+  openapi-compatibility:
+    name: OpenAPI compatibility report (advisory)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      # The checkout is shallow and holds only the merge commit. When the
+      # fetch fails, the report step still runs and says the baseline is
+      # unavailable instead of the job ending with no summary.
+      - name: Fetch the base revision
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA" \
+            || echo "::warning::Could not fetch the base revision $BASE_SHA."
+
+      - name: Report breaking changes in the Meshery OpenAPI bundle
+        run: make openapi-compat-report BASE_REF="$BASE_SHA" SUMMARY_FILE="$GITHUB_STEP_SUMMARY"
 
   # Read-only consumer audit: a non-zero exit from `make consumer-audit` fails
   # the build, while reported drift is surfaced in the PR comment/artifact for

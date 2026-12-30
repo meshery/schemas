@@ -73,6 +73,7 @@ The full pipeline runs the Go schema validator first, then the code-generation s
 | `generate-golang.js` | Generates Go structs from OpenAPI | `bundle-openapi.js` |
 | `generate-rtk.js` | Generates RTK Query clients | `bundle-openapi.js` |
 | `generate-typescript.js` | Generates TypeScript types and schema exports | `bundle-openapi.js` |
+| `openapi-compat-report.js` | Reports breaking changes in the Meshery OpenAPI bundle against a base revision (advisory); see [`docs/schema-tooling.md`](../docs/schema-tooling.md#openapi-compatibility-report) | `bundle-openapi.js` |
 | `index.js` | CLI entry point for running build scripts | - |
 
 ## TypeScript Build with tsup
@@ -389,6 +390,8 @@ Install via `npm install`:
 go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest
 ```
 
+`openapi-compat-report.js` runs [oasdiff](https://github.com/oasdiff/oasdiff) with `go run` at the version pinned as `openapiCompat` in `lib/config.js`; it needs Go on the `PATH` and no install step.
+
 ---
 
 ## Make Targets
@@ -398,6 +401,8 @@ go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest
 | `make build` | Run full build pipeline (validate → bundle → generate → test) |
 | `make validate-schemas` | Run the Go schema validator |
 | `make bundle-openapi` | Bundle and merge OpenAPI specs |
+| `make openapi-compat-report BASE_REF=origin/master` | Report breaking changes in the Meshery OpenAPI bundle against a base revision (advisory; auto-runs bundle) |
+| `make test-openapi-compat` | Run the `openapi-compat-report.js` regression tests (needs Go) |
 | `make generate-golang` | Generate Go code (auto-runs bundle, then `test-gofmt` and `test-generate-golang`) |
 | `make test-gofmt` | Run the `lib/gofmt.js` regression tests |
 | `make test-generate-golang` | Run the Go generator regression tests |
