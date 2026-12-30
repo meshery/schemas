@@ -58,7 +58,7 @@ makes it itself (below):
 | Operation | Effect | Repeat |
 | --- | --- | --- |
 | `createRunnerConnection` (`POST /api/runner-connections`) | The member consents; no body, the server assigns every field | `201` first, then `200` with the same connection |
-| `deleteRunnerConnection` (`DELETE /api/runner-connections/{connectionId}`) | The member withdraws consent; the claim is released and schedules run on a computer | `204` every time for the caller's own connection, deleted or not; `404` for an unknown ID or another member's, the same for both |
+| `deleteRunnerConnection` (`DELETE /api/runner-connections/{connectionId}`) | The member withdraws consent; the claim ends as `expired`, the schedule keeps its `nextRunAt`, and schedules run on a computer | `204` every time for the caller's own connection, deleted or not; `404` for an unknown ID or another member's, the same for both |
 
 `registerConnection`, `updateConnection` and `deleteConnection` refuse the kind
 with `409`, so generic registration never makes or removes one.
@@ -115,8 +115,7 @@ call the token makes; the runner never decides whose data a run may read.
 
 ### A refused run token
 
-Turning `hostedRuns` off and deleting a runner connection both refuse the run
-tokens already issued. When its run token is refused the runner stops at its
+Turning `hostedRuns` off and deleting a runner connection both refuse the run tokens already issued and end the live hosted claims as `expired`; the schedule keeps its `nextRunAt`. When its run token is refused the runner stops at its
 next call. A computer may claim the occurrence at once, with no wait for the
 lease end. A send already begun is covered by the
 [pending entry](#the-pending-entry).
@@ -127,8 +126,7 @@ The pending entry is a ledger entry (`v1beta3/ledger`) in the ledger
 `pending-send`, written and read through the existing ledger operations. Whoever
 sends, a hosted runner or a computer, writes it with `recordLedgerEntry` before
 every send, and sends only when `recordLedgerEntry` answers `201` for its key; a `200` means an entry another run wrote, pending or finished, so it sends nothing. Its `entryKey` identifies the send, so every taker derives the same
-one: the schedule, the occurrence's due time, and the profile, platform and
-target. Its `value` records those, the writer's connection and the time written.
+one: the schedule, the occurrence's due time, the profile, platform and target, and, when the send is one queue item among several in the occurrence, that item's immutable ID, so two items sent to the same target never share a key and a retry of the same send derives the same key. Its `value` records those, the writer's connection and the time written.
 
 Any taker, a hosted runner included, reads the entry before sending, and the `201` rule above decides who sends when two takers race. The entry is pending until the run that wrote it records the outcome on it with `updateLedgerEntry`; a run that finds a pending entry sends nothing and reports `sent, outcome not read`, and one that finds a finished entry sends nothing.
 

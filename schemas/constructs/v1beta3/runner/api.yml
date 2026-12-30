@@ -116,8 +116,7 @@ paths:
       operationId: deleteRunnerConnection
       description: >-
         Deletes the caller's own runner connection, which withdraws the
-        member's consent: a claim the hosted runner holds on the member's
-        schedules is released, no run token for it is honored again, and the
+        member's consent: a claim the hosted runner holds on the member's schedules ends as `expired` and the schedule keeps its `nextRunAt`, no run token for it is honored again, and the
         member's schedules run on a client computer from then on. When its run
         token is refused the runner stops at its next call. A computer may
         claim the occurrence at once, with no wait for the lease end. A send
@@ -197,8 +196,7 @@ paths:
         never extends the lease or the token's `expiresAt`: the answer keeps the
         original `leaseExpiresAt`, whatever `leaseSeconds` the repeat asks for,
         so a run cannot be kept past its first lease by re-taking it. Turning
-        the organization's `hostedRuns` switch off ends its live hosted claims
-        and refuses their run tokens at once, so a repeat take does not return
+        the organization's `hostedRuns` switch off ends its live hosted claims (each becomes `expired`, and the schedule keeps its `nextRunAt`) and refuses their run tokens at once, so a repeat take does not return
         those runs. When its run token is refused the runner stops at its next
         call. A computer may claim the occurrence at once, with no wait for
         the lease end. A send
