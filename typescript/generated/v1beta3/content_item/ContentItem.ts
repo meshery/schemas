@@ -59,15 +59,25 @@ export interface paths {
          *     `promotion_link` or `extra["Approved by"]` is refused with a 400
          *     and nothing is inserted. A person's write and the posting client's
          *     may set them.
-         *     Each `mediaAssetIds` entry must name a media asset of the session
-         *     organization, else 400 (the same 400 for a missing, another
-         *     organization's and a deleted asset), on insert and on update alike.
-         *     Each must also be a `ready` asset: a `pending`, `rejected` or
+         *     Each `mediaAssetIds` entry a write adds must name a media asset of the
+         *     session organization, else 400 (the same 400 for a missing, another
+         *     organization's and a deleted asset), on insert and on update alike;
+         *     ids the item already listed are not rechecked, so a posted item whose
+         *     asset has since expired or been removed stays editable.
+         *     Each added entry must also be a `ready` asset: a `pending`, `rejected` or
          *     `expired` asset answers 400 too, so an approver always reviews media
          *     whose bytes are final (a `ready` asset's bytes never change).
          *     Deleting an asset afterwards does not check content item
          *     references, so the posting client still checks readiness when the
          *     item posts.
+         *     Filing: a `gdrive` asset still in `Blowhorn/drafts/` that the
+         *     write names is filed under `Blowhorn/activity/<item id>/media/` in
+         *     the same call. An asset already filed under another item answers
+         *     400 naming the asset: `copyMediaAsset` makes the copy this item
+         *     needs. An asset dropped from `mediaAssetIds` on update: a caller who holds Delete Content Item sees the asset deleted at once (no versions), its Drive copy moving to the Drive trash; for any other caller, including a hosted tool, the asset is unfiled (its `contentItemId` is cleared and its Drive copy moves back to `Blowhorn/drafts/`) and lapses `defaultRetentionDays` after it stopped being named. Either way nothing is removed while another unposted, unretracted item of the organization still names it (an `r2` asset can be named by several items of one order). The
+         *     organization's `removeMediaAfterPosting` setting applies to the
+         *     item's assets once it is written back as posted (see
+         *     `docs/media-asset-contract.md`).
          *     The organization's plan limits how many content items may be
          *     created per UTC day (the `ContentItemsPerDay` quantity). Every
          *     create since 00:00 UTC counts, deleted items included, whoever made
@@ -133,7 +143,11 @@ export interface paths {
          *     onto a `rowNumber` another live content item of the organization
          *     holds. An omitted `rowNumber` keeps the stored one.
          *     An omitted `mediaAssetIds` keeps the stored list and `[]`
-         *     clears it. A sent `data` replaces the stored blob whole; an omitted
+         *     clears it. Assets the sent list drops follow the rule of `insertContentItem` (deleted
+         *     at once only for a caller who holds Delete Content Item and when no other
+         *     unposted, unretracted item names them; otherwise unfiled into `Blowhorn/drafts/` and lapsing), and a drafts
+         *     asset it names is filed under this item and one filed under another
+         *     item is refused with 400 naming it, exactly as on insert. A sent `data` replaces the stored blob whole; an omitted
          *     `data` keeps it (`updateContentItemFields` merges keys instead).
          *     The body is closed, as on insert: an undeclared field, including
          *     `rulesOfEngagement`, `threadId`, `replyToId` and `threadIndex`, is
@@ -252,7 +266,11 @@ export interface paths {
          *     `null` is removed (every key may be `null` except `platform`). `data.extra` is
          *     merged the same way one level down. A merge never touches the
          *     server-owned `Approved?` mirror. `mediaAssetIds` sent replaces the
-         *     stored list and `[]` clears it.
+         *     stored list and `[]` clears it; the assets it drops are deleted at once only for a caller who holds
+         *     Delete Content Item and when no other unposted, unretracted item names
+         *     them; otherwise they are unfiled into `Blowhorn/drafts/` and lapse, a
+         *     drafts asset it names is filed under this item and one filed under
+         *     another item is refused with 400 naming it.
          *     Concurrency: `expectedFingerprint` is required. A value that no
          *     longer matches the stored fingerprint refuses the write with a 409
          *     and nothing changes, so two merges never interleave. A body that
@@ -514,7 +532,7 @@ export interface components {
              * @description ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
              */
             createdBy?: string;
-            /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
+            /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
             mediaAssetIds?: string[];
             /**
              * @description Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -739,8 +757,9 @@ export interface components {
              * @description The media assets the item posts, in posting order. Omitted on
              *     insert means none; omitted on update keeps the stored list (old
              *     clients send the whole item without it); an empty array clears it.
-             *     Every id must name a live `ready` media asset of the session
-             *     organization, else 400.
+             *     Every id the write adds must name a live `ready` media asset of the
+             *     session organization, else 400; ids the item already listed are
+             *     not rechecked.
              */
             mediaAssetIds?: string[];
             /**
@@ -938,8 +957,10 @@ export interface components {
             expectedFingerprint: string;
             /**
              * @description Replaces the stored list when sent, in posting order; an empty
-             *     array clears it; omitted keeps it. Every id must name a live
-             *     `ready` media asset of the session organization, else 400.
+             *     array clears it; omitted keeps it. Every id the write
+             *     adds must name a live `ready` media asset of the session
+             *     organization, else 400; ids the item already listed are not
+             *     rechecked.
              */
             mediaAssetIds?: string[];
             /**
@@ -1394,7 +1415,7 @@ export interface components {
                  * @description ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
                  */
                 createdBy?: string;
-                /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
+                /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
                 mediaAssetIds?: string[];
                 /**
                  * @description Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -2657,7 +2678,7 @@ export interface operations {
                              * @description ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
                              */
                             createdBy?: string;
-                            /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
+                            /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
                             mediaAssetIds?: string[];
                             /**
                              * @description Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -3047,8 +3068,9 @@ export interface operations {
                      * @description The media assets the item posts, in posting order. Omitted on
                      *     insert means none; omitted on update keeps the stored list (old
                      *     clients send the whole item without it); an empty array clears it.
-                     *     Every id must name a live `ready` media asset of the session
-                     *     organization, else 400.
+                     *     Every id the write adds must name a live `ready` media asset of the
+                     *     session organization, else 400; ids the item already listed are
+                     *     not rechecked.
                      */
                     mediaAssetIds?: string[];
                     /**
@@ -3259,7 +3281,7 @@ export interface operations {
                          * @description ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
                          */
                         createdBy?: string;
-                        /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
+                        /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
                         mediaAssetIds?: string[];
                         /**
                          * @description Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -3718,7 +3740,7 @@ export interface operations {
                          * @description ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
                          */
                         createdBy?: string;
-                        /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
+                        /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
                         mediaAssetIds?: string[];
                         /**
                          * @description Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -4106,8 +4128,9 @@ export interface operations {
                      * @description The media assets the item posts, in posting order. Omitted on
                      *     insert means none; omitted on update keeps the stored list (old
                      *     clients send the whole item without it); an empty array clears it.
-                     *     Every id must name a live `ready` media asset of the session
-                     *     organization, else 400.
+                     *     Every id the write adds must name a live `ready` media asset of the
+                     *     session organization, else 400; ids the item already listed are
+                     *     not rechecked.
                      */
                     mediaAssetIds?: string[];
                     /**
@@ -4318,7 +4341,7 @@ export interface operations {
                          * @description ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
                          */
                         createdBy?: string;
-                        /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
+                        /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
                         mediaAssetIds?: string[];
                         /**
                          * @description Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -4862,8 +4885,10 @@ export interface operations {
                     expectedFingerprint: string;
                     /**
                      * @description Replaces the stored list when sent, in posting order; an empty
-                     *     array clears it; omitted keeps it. Every id must name a live
-                     *     `ready` media asset of the session organization, else 400.
+                     *     array clears it; omitted keeps it. Every id the write
+                     *     adds must name a live `ready` media asset of the session
+                     *     organization, else 400; ids the item already listed are not
+                     *     rechecked.
                      */
                     mediaAssetIds?: string[];
                     /**
@@ -5060,7 +5085,7 @@ export interface operations {
                          * @description ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
                          */
                         createdBy?: string;
-                        /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
+                        /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
                         mediaAssetIds?: string[];
                         /**
                          * @description Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -5474,7 +5499,7 @@ export interface operations {
                          * @description ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
                          */
                         createdBy?: string;
-                        /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
+                        /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
                         mediaAssetIds?: string[];
                         /**
                          * @description Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.

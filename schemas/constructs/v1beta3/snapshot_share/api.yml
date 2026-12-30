@@ -1,0 +1,461 @@
+openapi: 3.0.0
+info:
+  title: Snapshot Share
+  description: |
+    Sharing an analytics snapshot with named email addresses. A member names a
+    recipient; the server mails that address a link that expires 30 days after
+    it is created and can be revoked. The person who holds the link opens the snapshot
+    without an account, and sees only what `SharedSnapshot` carries. Every route
+    but `openSharedSnapshot` is Cloud-only and acts only in the organization of
+    the session (X-Current-Orgid, then the selected organization). See
+    docs/analytics-reports-contract.md.
+  version: v1beta3
+  contact:
+    name: Meshery Maintainers
+    email: maintainers@meshery.io
+    url: https://meshery.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+security:
+  - jwt: []
+tags:
+  - name: analytics
+    description: The organization's analytics history.
+
+paths:
+  /api/analytics/snapshot-shares:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: List snapshot shares
+      operationId: listSnapshotShares
+      description: |
+        Returns the organization's snapshot shares, newest first by `createdAt`,
+        then `id`. Narrow them with `snapshotId` and `revoked`. A share past its
+        `expiresAt` is still listed. Paging is by cursor (docs/http-api-design.md,
+        cursor paging). Needs `BlowhornAnalyticsReports` of 2 on the
+        organization's plan, else 403 with `planRequirement`. Authorization: Share
+        analytics snapshots (Workflow Management / Schedules) in the session
+        organization, because a share lists outside addresses.
+      parameters:
+        - $ref: "#/components/parameters/snapshotIdQuery"
+        - $ref: "#/components/parameters/revoked"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: A page of snapshot shares
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SnapshotSharePage"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: Share a snapshot
+      operationId: createSnapshotShare
+      description: |
+        Shares one snapshot of the session organization with one address and
+        answers the share with 201. The server mails the link to
+        `recipientEmail`; the link and its secret are never part of the answer.
+        A recipient already holding a live (unexpired, unrevoked) share of the
+        snapshot answers 409. A `snapshotId` that names no snapshot of the
+        organization is 404. The server sets `expiresAt` to 30 days after the
+        request; a client cannot choose it. Sharing the same snapshot with another address is a
+        separate request. Needs `BlowhornAnalyticsReports` of 2, else 403 with
+        `planRequirement`. Authorization: Share analytics snapshots (Workflow
+        Management / Schedules) in the session organization, a key View Ledger
+        Entries does not imply, so a token scoped only to read analytics cannot
+        send figures outside it.
+      parameters:
+        - $ref: "#/components/parameters/currentOrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SnapshotSharePayload"
+      responses:
+        "201":
+          description: The created share
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SnapshotShare"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/ShareConflict"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/analytics/snapshot-shares/{snapshotShareId}:
+    put:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: Revoke a snapshot share
+      operationId: revokeSnapshotShare
+      description: |
+        Revokes the share: `revoked` becomes true, `revokedAt` is set, and the
+        link opens nothing from the next request. Revoking a share again answers
+        200 with it unchanged. A share cannot be un-revoked. An id that names no
+        share of the session organization is 404. Authorization as
+        `createSnapshotShare`.
+      parameters:
+        - $ref: "#/components/parameters/snapshotShareId"
+        - $ref: "#/components/parameters/currentOrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SnapshotShareRevokePayload"
+      responses:
+        "200":
+          description: The revoked share
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SnapshotShare"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/analytics/shared-snapshots/{snapshotShareId}:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: Open a shared snapshot
+      operationId: openSharedSnapshot
+      security: []
+      description: |
+        Answers the snapshot a share names, to whoever holds the mailed link:
+        no session or account is needed, so the link's secret, sent in the
+        `X-Snapshot-Share-Token` header, is the only credential. The answer is a
+        `SharedSnapshot`: the snapshot's period, its figures, the profile names
+        and the top posts, and nothing else. It carries no credential, run
+        record, other period, later day, organization or recipient. A token that
+        does not match, a share past `expiresAt`, a revoked share and an unknown
+        id all answer the same 404, so the answer never says which. Each answered
+        request sets `lastOpenedAt`. The route is rate limited by caller address
+        and answers 429 past the limit.
+      parameters:
+        - $ref: "#/components/parameters/snapshotShareId"
+        - $ref: "#/components/parameters/shareToken"
+      responses:
+        "200":
+          description: The shared snapshot
+          headers:
+            Cache-Control:
+              description: "Always `no-store`. The body is private to the holder of the link, and a stored copy would outlive a revoked or expired share."
+              required: true
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SharedSnapshot"
+        "400":
+          $ref: "#/components/responses/400"
+        "404":
+          $ref: "#/components/responses/404"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/400"
+    MeshkitError401:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError401"
+    403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
+    404:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    ShareConflict:
+      description: Conflict - either a live share of this snapshot to this address already exists (a plain-text body), or no organization was named and more than one qualifies (a JSON body whose `code` is `organization_selection_required`, with `choices[]`; pass one `choices[].id` as `X-Current-Orgid`). Nothing is created.
+      content:
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/OrganizationSelectionRequiredError"
+        text/plain:
+          schema:
+            type: string
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
+    MeshkitError429:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
+    500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/500"
+
+  parameters:
+    snapshotShareId:
+      name: snapshotShareId
+      in: path
+      required: true
+      description: Snapshot share ID
+      schema:
+        $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+    snapshotIdQuery:
+      name: snapshotId
+      in: query
+      required: false
+      description: Only the shares of this snapshot.
+      schema:
+        $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+    revoked:
+      name: revoked
+      in: query
+      required: false
+      description: Only shares that are revoked (`true`) or not (`false`).
+      schema:
+        type: boolean
+    shareToken:
+      name: X-Snapshot-Share-Token
+      in: header
+      required: true
+      description: >-
+        The secret of the mailed link. It is a credential: send it in this
+        header, never in a path or query, so it stays out of access logs.
+      schema:
+        type: string
+        minLength: 32
+        maxLength: 256
+    cursor:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/cursor"
+    limit:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/limit"
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
+
+  schemas:
+    SnapshotShare:
+      $ref: "./snapshot_share.yaml"
+
+    SnapshotSharePayload:
+      type: object
+      description: >-
+        The client-settable fields of a snapshot share. Contains no `id`,
+        `organizationId`, `revoked`, `expiresAt` or timestamps: the server owns them.
+      additionalProperties: false
+      required:
+        - snapshotId
+        - recipientEmail
+      properties:
+        snapshotId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: The snapshot to share.
+          x-go-name: SnapshotID
+        recipientEmail:
+          type: string
+          format: email
+          maxLength: 254
+          description: The address to mail the link to.
+
+    SnapshotShareRevokePayload:
+      type: object
+      description: >-
+        The one change a client makes to an existing share: revoking it.
+      additionalProperties: false
+      required:
+        - revoked
+      properties:
+        revoked:
+          type: boolean
+          enum: [true]
+          description: Must be true; a share is never un-revoked.
+
+    SnapshotSharePage:
+      type: object
+      description: One cursor page of snapshot shares.
+      additionalProperties: false
+      required:
+        - snapshotShares
+        - nextCursor
+      properties:
+        snapshotShares:
+          type: array
+          description: The shares on this page.
+          items:
+            $ref: "#/components/schemas/SnapshotShare"
+            x-go-type: SnapshotShare
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: Send it back as `cursor`, with the same filters, for the next page; null on the last page.
+
+    SharedSnapshot:
+      type: object
+      additionalProperties: false
+      description: >-
+        What a person holding a share's link sees of one snapshot: its period, its
+        figures, the profile names and the top posts, and nothing else. It is its
+        own shape, not the report document: it carries no subject, profile,
+        organization, snapshot or revision identifier, and no credential, run
+        record, other period, later day or recipient.
+      required:
+        - grain
+        - periodStart
+        - periodEnd
+        - expiresAt
+        - subjects
+        - totals
+      properties:
+        grain:
+          type: string
+          enum: [month, quarter]
+          description: Length of the shared period.
+        periodStart:
+          type: string
+          format: date
+          x-go-type: core.Date
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          description: First day of the shared period.
+        periodEnd:
+          type: string
+          format: date
+          x-go-type: core.Date
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          description: Last day of the shared period.
+        expiresAt:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Time"
+          description: When the link stops working.
+        profileName:
+          type: string
+          maxLength: 200
+          description: The profile's name when the snapshot covers one profile; omitted for the workspace.
+        subjects:
+          type: array
+          maxItems: 200
+          description: One row per subject, ordered by `platform`, then `displayName`.
+          items:
+            $ref: "#/components/schemas/SharedSnapshotSubject"
+            x-go-type: SharedSnapshotSubject
+        totals:
+          type: array
+          maxItems: 1
+          description: >-
+            The period's figures summed across `subjects`, by the rules of
+            `listMetricTotals`; empty when no subject contributed.
+          items:
+            $ref: ../metric_total/api.yml#/components/schemas/MetricTotal
+            x-go-type: "metric_totalv1beta3.MetricTotal"
+            x-go-type-import:
+              path: github.com/meshery/schemas/models/v1beta3/metric_total
+              name: metric_totalv1beta3
+
+    SharedSnapshotSubject:
+      type: object
+      additionalProperties: false
+      description: One subject's figures for the shared period.
+      required:
+        - platform
+        - kind
+        - displayName
+        - daysCovered
+        - daysExpected
+        - values
+      properties:
+        platform:
+          $ref: "../platform/api.yml#/components/schemas/Platform"
+          x-go-type: "platformv1beta3.Platform"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/platform
+            name: platformv1beta3
+          description: The platform of the subject.
+        kind:
+          $ref: ../metric_definition/api.yml#/components/schemas/MetricSubjectKind
+          x-go-type: "metric_definitionv1beta3.MetricSubjectKind"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/metric_definition
+            name: metric_definitionv1beta3
+          description: Whether the subject is a page or a profile.
+        displayName:
+          type: string
+          maxLength: 200
+          description: The subject's name when the snapshot was taken.
+        daysCovered:
+          type: integer
+          minimum: 0
+          description: Days of the period with collected figures.
+        daysExpected:
+          type: integer
+          minimum: 1
+          description: Days the period has.
+        values:
+          type: object
+          x-go-type-skip-optional-pointer: true
+          maxProperties: 100
+          additionalProperties:
+            type: number
+            format: double
+          x-go-type: core.Map
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          description: The frozen figures, keyed by the catalog's `key`. A figure not reported is absent, never zero.
+        topActivities:
+          type: array
+          maxItems: 10
+          description: The subject's most active posts of the period, largest `value` first.
+          items:
+            $ref: ../analytics_report/api.yml#/components/schemas/AnalyticsReportActivity
+            x-go-type: "analytics_reportv1beta3.AnalyticsReportActivity"
+            x-go-type-import:
+              path: github.com/meshery/schemas/models/v1beta3/analytics_report
+              name: analytics_reportv1beta3

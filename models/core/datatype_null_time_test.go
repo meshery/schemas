@@ -170,6 +170,98 @@ func TestNullTime(t *testing.T) {
 		}
 	})
 
+	t.Run("YAML round-trip preserves fractional seconds", func(t *testing.T) {
+		positiveOffset := time.FixedZone("UTC+05:30", 5*60*60+30*60)
+		negativeOffset := time.FixedZone("UTC-07:00", -7*60*60)
+		tests := []struct {
+			name         string
+			value        time.Time
+			wantFraction bool
+			wantOffset   string
+		}{
+			{
+				name:       "whole second UTC",
+				value:      time.Date(2026, 12, 29, 17, 27, 30, 0, time.UTC),
+				wantOffset: "Z",
+			},
+			{
+				name:         "millisecond precision",
+				value:        time.Date(2026, 12, 29, 17, 27, 30, 123000000, time.UTC),
+				wantFraction: true,
+				wantOffset:   "Z",
+			},
+			{
+				name:         "microsecond precision",
+				value:        time.Date(2026, 12, 29, 17, 27, 30, 123456000, time.UTC),
+				wantFraction: true,
+				wantOffset:   "Z",
+			},
+			{
+				name:         "nanosecond precision",
+				value:        time.Date(2026, 12, 29, 17, 27, 30, 123456789, time.UTC),
+				wantFraction: true,
+				wantOffset:   "Z",
+			},
+			{
+				name:         "fractional seconds with trailing zeros",
+				value:        time.Date(2026, 12, 29, 17, 27, 30, 120000000, time.UTC),
+				wantFraction: true,
+				wantOffset:   "Z",
+			},
+			{
+				name:         "positive timezone offset",
+				value:        time.Date(2026, 12, 29, 17, 27, 30, 123456789, positiveOffset),
+				wantFraction: true,
+				wantOffset:   "+05:30",
+			},
+			{
+				name:         "negative timezone offset",
+				value:        time.Date(2026, 12, 29, 17, 27, 30, 123456000, negativeOffset),
+				wantFraction: true,
+				wantOffset:   "-07:00",
+			},
+		}
+
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				original := NewTime(tt.value)
+				data, err := yaml.Marshal(original)
+				assert.NoError(t, err)
+
+				var decoded NullTime
+				err = yaml.Unmarshal(data, &decoded)
+				assert.NoError(t, err)
+				assert.True(t, decoded.Valid)
+				assert.True(t, original.Time.Equal(decoded.Time),
+					"original %s, decoded %s, yaml %q",
+					original.Time.Format(time.RFC3339Nano),
+					decoded.Time.Format(time.RFC3339Nano),
+					string(data))
+				assert.Equal(t, original.Time.Nanosecond(), decoded.Time.Nanosecond())
+				assert.Contains(t, string(data), tt.wantOffset)
+				if tt.wantFraction {
+					assert.Contains(t, string(data), ".")
+
+					jsonData, err := json.Marshal(original)
+					if !assert.NoError(t, err) {
+						return
+					}
+					var jsonTimestamp string
+					if !assert.NoError(t, json.Unmarshal(jsonData, &jsonTimestamp)) {
+						return
+					}
+					var yamlTimestamp string
+					if !assert.NoError(t, yaml.Unmarshal(data, &yamlTimestamp)) {
+						return
+					}
+					assert.Equal(t, jsonTimestamp, yamlTimestamp)
+				} else {
+					assert.NotContains(t, string(data), ".")
+				}
+			})
+		}
+	})
+
 	t.Run("UnmarshalYAML", func(t *testing.T) {
 		tests := []struct {
 			name      string

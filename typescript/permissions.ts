@@ -24,7 +24,7 @@ export interface Key {
 /**
  * Permissions Index ID used for this generated file.
  */
-export const PERMISSIONS_INDEX_ID = "eebf5d2090670d945d9934431431893199f748e09fad44a1b9953b0e03a09723" as const;
+export const PERMISSIONS_INDEX_ID = "b387c67d8df86cf672f0053e63ce2765d5890a9de437829981fa65df7ffbea45" as const;
 
 /**
  * Creates a PermissionKey from a UUID string.
@@ -5306,6 +5306,28 @@ export const Keys = {
     subcategory: "Model Connections",
     function: "Use Model Connections",
     description: "List the model-provider connections of the organization and generate text through them. Spends the usage of the connected provider account."
+  },
+
+  /**
+   * Create, change or delete a schedule that emails analytics reports to addresses outside the organization
+   */
+  WorkflowManagementManageReportSchedules: {
+    id: "79b6e1fb-4e09-4129-9c01-ee199ad1165f" as PermissionKey,
+    category: "Workflow Management",
+    subcategory: "Schedules",
+    function: "Manage report schedules",
+    description: "Create, change or delete a schedule that emails analytics reports to addresses outside the organization"
+  },
+
+  /**
+   * Share an analytics snapshot with a named email address outside the organization, and revoke the share
+   */
+  WorkflowManagementShareAnalyticsSnapshots: {
+    id: "f8aa3d22-2078-4a24-a263-bf6032b28ad8" as PermissionKey,
+    category: "Workflow Management",
+    subcategory: "Schedules",
+    function: "Share analytics snapshots",
+    description: "Share an analytics snapshot with a named email address outside the organization, and revoke the share"
   }
 } as const;
 
@@ -7707,7 +7729,17 @@ export const PermissionKeys = {
   /**
    * List the model-provider connections of the organization and generate text through them. Spends the usage of the connected provider account.
    */
-  SecurityManagementUseModelConnections: "a2b8a7aa-fcea-4c7a-9cff-bc7372103372" as PermissionKey
+  SecurityManagementUseModelConnections: "a2b8a7aa-fcea-4c7a-9cff-bc7372103372" as PermissionKey,
+
+  /**
+   * Create, change or delete a schedule that emails analytics reports to addresses outside the organization
+   */
+  WorkflowManagementManageReportSchedules: "79b6e1fb-4e09-4129-9c01-ee199ad1165f" as PermissionKey,
+
+  /**
+   * Share an analytics snapshot with a named email address outside the organization, and revoke the share
+   */
+  WorkflowManagementShareAnalyticsSnapshots: "f8aa3d22-2078-4a24-a263-bf6032b28ad8" as PermissionKey
 } as const;
 
 /**

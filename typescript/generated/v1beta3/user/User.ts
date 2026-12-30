@@ -183,6 +183,8 @@ export interface components {
                 anonymousUsageStats: boolean;
                 /** @description Account-wide switch for whether events the user marked public appear on GET /api/events/feed. If absent, the preference is on. Cloud reads it at feed time; turning it off hides all of the user's past public events from the next response, and events are never rewritten. */
                 shareActivityPublicly?: boolean;
+                /** @description Account-wide switch for the email that warns the account owner when a profile has gone unread and its figures are about to leave the platform's lookback (`lookbackDays` of the figure catalog). If absent, the preference is on, on every plan. Cloud reads it when the daily check runs; turning it off sends no further warning, and nothing already sent is recalled. See docs/analytics-reports-contract.md. */
+                unreadProfileEmail?: boolean;
                 /** @description The anonymous perf results of the preference. */
                 anonymousPerfResults: boolean;
                 /**
@@ -639,6 +641,8 @@ export interface components {
             anonymousUsageStats: boolean;
             /** @description Account-wide switch for whether events the user marked public appear on GET /api/events/feed. If absent, the preference is on. Cloud reads it at feed time; turning it off hides all of the user's past public events from the next response, and events are never rewritten. */
             shareActivityPublicly?: boolean;
+            /** @description Account-wide switch for the email that warns the account owner when a profile has gone unread and its figures are about to leave the platform's lookback (`lookbackDays` of the figure catalog). If absent, the preference is on, on every plan. Cloud reads it when the daily check runs; turning it off sends no further warning, and nothing already sent is recalled. See docs/analytics-reports-contract.md. */
+            unreadProfileEmail?: boolean;
             /** @description The anonymous perf results of the preference. */
             anonymousPerfResults: boolean;
             /**
@@ -716,6 +720,8 @@ export interface components {
             anonymousUsageStats?: boolean;
             /** @description Account-wide switch for whether events the user marked public appear on GET /api/events/feed. If absent, the preference is on. Cloud reads it at feed time; turning it off hides all of the user's past public events from the next response, and events are never rewritten. */
             shareActivityPublicly?: boolean;
+            /** @description Account-wide switch for the email that warns the account owner when a profile has gone unread and its figures are about to leave the platform's lookback (`lookbackDays` of the figure catalog). If absent, the preference is on, on every plan. Cloud reads it when the daily check runs; turning it off sends no further warning, and nothing already sent is recalled. See docs/analytics-reports-contract.md. */
+            unreadProfileEmail?: boolean;
             /** @description The anonymous perf results of the preference. */
             anonymousPerfResults?: boolean;
             /** @description The dashboard preferences of the preference. */
@@ -1337,6 +1343,8 @@ export interface operations {
                     anonymousUsageStats?: boolean;
                     /** @description Account-wide switch for whether events the user marked public appear on GET /api/events/feed. If absent, the preference is on. Cloud reads it at feed time; turning it off hides all of the user's past public events from the next response, and events are never rewritten. */
                     shareActivityPublicly?: boolean;
+                    /** @description Account-wide switch for the email that warns the account owner when a profile has gone unread and its figures are about to leave the platform's lookback (`lookbackDays` of the figure catalog). If absent, the preference is on, on every plan. Cloud reads it when the daily check runs; turning it off sends no further warning, and nothing already sent is recalled. See docs/analytics-reports-contract.md. */
+                    unreadProfileEmail?: boolean;
                     /** @description The anonymous perf results of the preference. */
                     anonymousPerfResults?: boolean;
                     /** @description The dashboard preferences of the preference. */

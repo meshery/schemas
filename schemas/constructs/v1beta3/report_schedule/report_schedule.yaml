@@ -1,0 +1,142 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Report Schedule Schema
+description: |
+  Server-returned report schedule: an organization's standing order to email an
+  analytics report on a cadence. Stored in `report_schedules`, keyed by
+  (`organizationId`, `id`). Each send is the report of the period that ended
+  before the send day, in the chosen format, to at most 10 recipients over the
+  product mail path; each send records whether it was sent or failed and why.
+  Writes use `ReportSchedulePayload`. See docs/analytics-reports-contract.md.
+type: object
+additionalProperties: false
+required:
+  - id
+  - organizationId
+  - cadence
+  - sendDay
+  - format
+  - scope
+  - recipients
+  - enabled
+  - unsubscribed
+  - createdAt
+  - updatedAt
+properties:
+  id:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >-
+      Server-generated schedule ID.
+    x-go-name: ID
+    x-oapi-codegen-extra-tags:
+      db: id
+    x-order: 1
+  organizationId:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >-
+      Owning organization, the first column of every key. Derived from the
+      session, never client-settable.
+    x-go-name: OrganizationID
+    x-oapi-codegen-extra-tags:
+      db: organization_id
+    x-order: 2
+  cadence:
+    $ref: ./api.yml#/components/schemas/ReportScheduleCadence
+    description: How often the schedule sends, monthly or quarterly.
+    x-oapi-codegen-extra-tags:
+      db: cadence
+    x-order: 3
+  sendDay:
+    $ref: ./api.yml#/components/schemas/ReportScheduleSendDay
+    description: The day of the month the mail goes out, 1 to 28.
+    x-oapi-codegen-extra-tags:
+      db: send_day
+    x-order: 4
+  format:
+    $ref: ./api.yml#/components/schemas/ReportScheduleFormat
+    description: "What the mail attaches: the PDF report, the CSV report or both."
+    x-oapi-codegen-extra-tags:
+      db: format
+    x-order: 5
+  scope:
+    $ref: ../analytics_report/api.yml#/components/schemas/AnalyticsReportScope
+    x-go-type: "analytics_reportv1beta3.AnalyticsReportScope"
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/v1beta3/analytics_report
+      name: analytics_reportv1beta3
+    description: >-
+      What each report covers: one profile or the whole workspace. Stored as one
+      JSON column.
+    x-oapi-codegen-extra-tags:
+      db: scope
+    x-order: 6
+  recipients:
+    $ref: ./api.yml#/components/schemas/ReportScheduleRecipients
+    description: The addresses the report is mailed to, at most 10.
+    x-go-type: pq.StringArray
+    x-go-type-import:
+      path: github.com/lib/pq
+    x-go-type-skip-optional-pointer: true
+    x-oapi-codegen-extra-tags:
+      db: recipients
+    x-order: 7
+  enabled:
+    type: boolean
+    description: >-
+      False while the schedule is paused; nothing is sent and `nextSendAt` is
+      null.
+    x-oapi-codegen-extra-tags:
+      db: enabled
+    x-order: 8
+  unsubscribed:
+    type: array
+    description: >-
+      The addresses that followed the unsubscribe link in a report mail. They
+      receive nothing, and stay here for the life of the schedule even when an
+      update drops them from `recipients`, so adding one back does not mail it
+      again. An address is matched ignoring case. While in `recipients` they count
+      toward the limit of 10.
+      Server-owned and never client-settable.
+    items:
+      type: string
+      format: email
+      maxLength: 254
+    x-go-type: pq.StringArray
+    x-go-type-import:
+      path: github.com/lib/pq
+    x-go-type-skip-optional-pointer: true
+    x-oapi-codegen-extra-tags:
+      db: unsubscribed
+    x-order: 9
+  nextSendAt:
+    type: string
+    format: date-time
+    x-go-type: core.NullTime
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    nullable: true
+    description: >-
+      When the next send is due; null while the schedule is paused.
+    x-oapi-codegen-extra-tags:
+      db: next_send_at
+    x-order: 10
+  lastSend:
+    $ref: ./api.yml#/components/schemas/ReportScheduleSend
+    description: The latest send and whether it succeeded; absent before the first send.
+    x-oapi-codegen-extra-tags:
+      db: last_send
+    x-order: 11
+  createdAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: >-
+      Timestamp of row creation.
+    x-oapi-codegen-extra-tags:
+      db: created_at
+    x-order: 12
+  updatedAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: >-
+      Timestamp of the last write to the row.
+    x-oapi-codegen-extra-tags:
+      db: updated_at
+    x-order: 13

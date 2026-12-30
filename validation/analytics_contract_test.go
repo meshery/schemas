@@ -323,7 +323,7 @@ var analyticsExamples = []analyticsExample{
 	},
 	{
 		spec: "schemas/constructs/v1beta3/plan/api.yml", schema: "EntitlementSummary",
-		valid: `{"organizationId":"11111111-1111-4111-8111-111111111111","plan":{"id":"22222222-2222-4222-8222-222222222222","name":"Solo","status":"trialing"},"platforms":["linkedin","x","bluesky"],"browserAutomation":true,"scheduler":true,"publishApprovalRequired":false,"profiles":{"limit":5,"used":2},"devicesPerSeat":2,"contentItemsPerDay":{"limit":100,"used":7,"resetsAt":"2026-12-02T00:00:00Z"},"mediaPendingPerMember":{"limit":25,"used":1}}`,
+		valid: `{"organizationId":"11111111-1111-4111-8111-111111111111","plan":{"id":"22222222-2222-4222-8222-222222222222","name":"Solo","status":"trialing"},"platforms":["linkedin","x","bluesky"],"browserAutomation":true,"scheduler":true,"publishApprovalRequired":false,"profiles":{"limit":5,"used":2},"devicesPerSeat":2,"contentItemsPerDay":{"limit":100,"used":7,"resetsAt":"2026-12-02T00:00:00Z"},"mediaPendingPerMember":{"limit":25,"used":1},"voices":{"included":2,"counted":3,"sittingOutProfileIds":["33333333-3333-4333-8333-333333333333"]}}`,
 		breaks: map[string]func(map[string]any){
 			"unknown platform":      func(b map[string]any) { b["platforms"] = []any{"myspace"} },
 			"negative usage":        func(b map[string]any) { b["profiles"].(map[string]any)["used"] = -1 },
@@ -331,6 +331,11 @@ var analyticsExamples = []analyticsExample{
 			"missing approval":      func(b map[string]any) { delete(b, "publishApprovalRequired") },
 			"missing reset":         func(b map[string]any) { delete(b["contentItemsPerDay"].(map[string]any), "resetsAt") },
 			"unknown field":         func(b map[string]any) { b["seats"] = 3 },
+			"missing voices":        func(b map[string]any) { delete(b, "voices") },
+			"negative voices count": func(b map[string]any) { b["voices"].(map[string]any)["counted"] = -1 },
+			"sitting out not a uuid": func(b map[string]any) {
+				b["voices"].(map[string]any)["sittingOutProfileIds"] = []any{"profile-3"}
+			},
 		},
 	},
 }
@@ -365,7 +370,7 @@ func TestAnalyticsExamplePayloads(t *testing.T) {
 
 	// Edge case a server answers: no entitling subscription, so every limit is 0.
 	summary := schemaOf(t, loadSpec(t, "schemas/constructs/v1beta3/plan/api.yml"), "EntitlementSummary")
-	none := decodeExample(t, `{"organizationId":"11111111-1111-4111-8111-111111111111","plan":null,"platforms":[],"browserAutomation":false,"scheduler":false,"publishApprovalRequired":false,"profiles":{"limit":0,"used":1},"devicesPerSeat":0,"contentItemsPerDay":{"limit":0,"used":0,"resetsAt":"2026-12-02T00:00:00Z"},"mediaPendingPerMember":{"limit":0,"used":0}}`)
+	none := decodeExample(t, `{"organizationId":"11111111-1111-4111-8111-111111111111","plan":null,"platforms":[],"browserAutomation":false,"scheduler":false,"publishApprovalRequired":false,"profiles":{"limit":0,"used":1},"devicesPerSeat":0,"contentItemsPerDay":{"limit":0,"used":0,"resetsAt":"2026-12-02T00:00:00Z"},"mediaPendingPerMember":{"limit":0,"used":0},"voices":{"included":0,"counted":1,"sittingOutProfileIds":["33333333-3333-4333-8333-333333333333"]}}`)
 	if err := summary.VisitJSON(none); err != nil {
 		t.Errorf("summary with no subscription refused: %v", err)
 	}

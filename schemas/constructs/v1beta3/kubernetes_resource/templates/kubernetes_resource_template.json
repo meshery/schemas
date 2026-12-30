@@ -1,0 +1,9 @@
+{
+  "id": "",
+  "apiVersion": "v1",
+  "kind": "Pod",
+  "model": "kubernetes",
+  "clusterId": "",
+  "patternResource": null,
+  "componentMetadata": {}
+}
