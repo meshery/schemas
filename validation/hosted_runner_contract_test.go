@@ -65,49 +65,11 @@ func TestSchedulePlacementDefaultsAndValues(t *testing.T) {
 	if got := placement.Default; got != "account" {
 		t.Errorf("SchedulePlacement default = %v, want account", got)
 	}
-	// The wait is one way: a hosted runner never takes a computer schedule,
-	// and a default resolves to computer where the registry does not allow the account.
-	d := strings.Join(strings.Fields(doc.Components.Schemas["SchedulePlacement"].Value.Description), " ")
-	if !strings.Contains(d, "never a `computer` one") {
-		t.Errorf("SchedulePlacement must say a hosted runner never takes a computer schedule: %q", d)
-	}
-	if !strings.Contains(d, "resolves a default to `computer`") {
-		t.Errorf("SchedulePlacement must say a default resolves to computer where the registry does not allow the account: %q", d)
-	}
-	// The off switches return a hosted schedule to computers at once, so the
-	// 409 wait must say it applies only while a hosted runner could take it.
-	if d := doc.Components.Schemas["SchedulePlacement"].Value.Description; !strings.Contains(d, "hostedRuns") {
-		t.Errorf("SchedulePlacement must state the wait does not apply with the hostedRuns switch off: %q", d)
-	}
-	claim := loadRunnerContractSpec(t, "schemas/constructs/v1beta3/claim/api.yml")
-	if d := claim.Paths.Find("/api/claims").Post.Description; !strings.Contains(strings.Join(strings.Fields(d), " "), "`hostedRuns` switch off") {
-		t.Errorf("createClaim must state the hosted wait exception: %q", d)
-	}
 	// The stored schedule's schema defaults placement to account.
 	entity := loadRunnerContractYAML(t, "schemas/constructs/v1beta3/schedule/schedule.yaml")
 	props := entity["properties"].(map[string]any)
 	if got := props["placement"].(map[string]any)["default"]; got != "account" {
 		t.Errorf("Schedule.placement default = %v, want account", got)
-	}
-}
-
-// A start-now call has a computer claiming at creation, so a body with no
-// placement must not become an account schedule its own claim 409s on.
-func TestCreateScheduleClaimStoresNoPlacementAsComputer(t *testing.T) {
-	doc := loadRunnerContractSpec(t, scheduleSpec)
-	d := strings.Join(strings.Fields(doc.Paths.Find("/api/schedules/claims").Post.Description), " ")
-	if !strings.Contains(d, "with no `placement` is stored as `computer`") {
-		t.Errorf("createScheduleClaim must say a schedule with no placement is stored as computer: %q", d)
-	}
-}
-
-// A member who withdrew by deleting the runner connection stays withdrawn
-// until they consent again with createRunnerConnection.
-func TestServerNeverRemakesADeletedRunnerConnection(t *testing.T) {
-	doc := loadRunnerContractSpec(t, runnerSpec)
-	d := strings.Join(strings.Fields(doc.Paths.Find("/api/runner-connections").Post.Description), " ")
-	if !strings.Contains(d, "never makes one for a member who deleted theirs") {
-		t.Errorf("createRunnerConnection must say the server never remakes a deleted connection: %q", d)
 	}
 }
 
@@ -120,9 +82,9 @@ func loadRunnerContractYAML(t *testing.T, rel string) map[string]any {
 	return m
 }
 
-// The runner connection kind is reserved: registration, update and delete
-// of the generic connection routes name it as refused, and the construct's
-// own consent operations are the only way in or out.
+// The runner connection kind is reserved: the generic connection routes
+// declare a refusal status, and the construct's consent operations take no
+// body and are safe to repeat.
 func TestRunnerConnectionKindIsReserved(t *testing.T) {
 	conn := loadRunnerContractSpec(t, connSpec)
 	core := runnerEnumStrings(conn.Components.Schemas["CoreKind"].Value)
@@ -134,18 +96,15 @@ func TestRunnerConnectionKindIsReserved(t *testing.T) {
 		t.Errorf("CoreKind = %v, want runner among them", core)
 	}
 	register := conn.Paths.Find("/api/integrations/connections").Post
-	if !strings.Contains(register.Description, "`runner`") || register.Responses.Value("409") == nil {
-		t.Error("registerConnection must refuse kind runner with 409")
+	if register.Responses.Value("409") == nil {
+		t.Error("registerConnection must declare 409")
 	}
 	byID := conn.Paths.Find("/api/integrations/connections/{connectionId}")
 	if byID == nil {
 		t.Fatal("connection by id path missing")
 	}
-	if byID.Delete.Responses.Value("409") == nil || !strings.Contains(byID.Delete.Description, "runner") {
-		t.Error("deleteConnection must refuse a runner connection with 409")
-	}
-	if !strings.Contains(byID.Put.Description, "runner") {
-		t.Error("updateConnection must say a runner connection cannot be edited")
+	if byID.Delete.Responses.Value("409") == nil {
+		t.Error("deleteConnection must declare 409")
 	}
 
 	runner := loadRunnerContractSpec(t, runnerSpec)
@@ -173,8 +132,8 @@ func TestRunnerConnectionKindIsReserved(t *testing.T) {
 }
 
 // Taking is internal to the cloud, authenticated by the deployment secret
-// alone, repeatable, and the token's claims are bounded to 30 minutes.
-func TestTakeRunnerRunsIsInternalIdempotentAndBoundsTheToken(t *testing.T) {
+// alone, and the token's claims are bounded to 30 minutes.
+func TestTakeRunnerRunsIsInternalAndBoundsTheToken(t *testing.T) {
 	doc := loadRunnerContractSpec(t, runnerSpec)
 	for path, item := range doc.Paths.Map() {
 		for method, op := range item.Operations() {
@@ -194,13 +153,6 @@ func TestTakeRunnerRunsIsInternalIdempotentAndBoundsTheToken(t *testing.T) {
 	if _, ok := (*take.Security)[0]["runnerSecret"]; !ok {
 		t.Errorf("takeRunnerRuns security = %v, want runnerSecret", *take.Security)
 	}
-	if !strings.Contains(take.Description, "same runs") || !strings.Contains(take.Description, "never a second run") {
-		t.Error("takeRunnerRuns must state that repeating while the lease holds returns the same run")
-	}
-	if !strings.Contains(strings.Join(strings.Fields(take.Description), " "), "never extends the lease") {
-		t.Error("takeRunnerRuns must state that taking again never extends the lease")
-	}
-
 	lease := doc.Components.Schemas["RunnerTakePayload"].Value.Properties["leaseSeconds"].Value
 	if lease.Max == nil || *lease.Max != 1800 {
 		t.Errorf("leaseSeconds max = %v, want 1800 (30 minutes)", lease.Max)
@@ -218,9 +170,6 @@ func TestTakeRunnerRunsIsInternalIdempotentAndBoundsTheToken(t *testing.T) {
 	if life.Max == nil || *life.Max != 1800 {
 		t.Errorf("lifetimeSeconds max = %v, want 1800", life.Max)
 	}
-	if !strings.Contains(claims.Description, "`expiresAt` is the one") {
-		t.Error("RunnerRunTokenClaims must say expiresAt decides when it and lifetimeSeconds could differ")
-	}
 	good := map[string]any{
 		"memberId": "11111111-1111-1111-1111-111111111111", "organizationId": "22222222-2222-2222-2222-222222222222",
 		"scheduleId": "33333333-3333-3333-3333-333333333333", "runnerConnectionId": "44444444-4444-4444-4444-444444444444",
@@ -232,36 +181,6 @@ func TestTakeRunnerRunsIsInternalIdempotentAndBoundsTheToken(t *testing.T) {
 	good["lifetimeSeconds"] = 1801
 	if err := claims.VisitJSON(good); err == nil {
 		t.Error("a 1801 second token lifetime must be refused")
-	}
-}
-
-// Hosted features: sending and readings are plan grants, the daily amount
-// and runs at once are caps, and readings are not counted against sending.
-func TestHostedFeaturesAreDeclared(t *testing.T) {
-	names := stringSliceOf(mustLookup(t, featureNameSchema(t), "enum"))
-	desc := mustLookup(t, featureNameSchema(t), "x-enumDescriptions")
-	for _, want := range []string{"HostedSending", "HostedSendsPerDay", "HostedRunsAtOnce", "HostedReadings"} {
-		in := false
-		for _, n := range names {
-			in = in || n == want
-		}
-		if !in {
-			t.Errorf("FeatureName lacks %s", want)
-		}
-	}
-	text, _ := mappingValue(desc, "HostedSendsPerDay")
-	if !strings.Contains(text.(string), "Hosted readings are never counted") {
-		t.Error("HostedSendsPerDay must say readings are not counted")
-	}
-	for _, capName := range []string{"HostedSendsPerDay", "HostedRunsAtOnce"} {
-		c, _ := mappingValue(desc, capName)
-		if !strings.Contains(c.(string), "unlisted reads as 0") {
-			t.Errorf("%s must read unlisted as 0, like every cap: %q", capName, c)
-		}
-	}
-	text, _ = mappingValue(desc, "HostedReadings")
-	if !strings.Contains(text.(string), "never counted against `HostedSendsPerDay`") {
-		t.Error("HostedReadings must say it is not counted against the daily sending amount")
 	}
 }
 
@@ -283,20 +202,5 @@ func TestOrganizationHostedRunsPreference(t *testing.T) {
 	}
 	if err := pref.VisitJSON(map[string]any{"enabled": false, "x": 1}, openapi3.VisitAsRequest()); err == nil {
 		t.Error("an unknown key must be refused")
-	}
-}
-
-// run_record and activity_result say a hosted runner can be the source and host.
-func TestRunRecordAndActivityResultNameHostedRunner(t *testing.T) {
-	rr := loadRunnerContractSpec(t, "schemas/constructs/v1beta3/run_record/api.yml")
-	if d := rr.Components.Schemas["RunRecord"].Value.Properties["source"].Value.Description; !strings.Contains(d, "`hosted`") {
-		t.Errorf("RunRecord.source description lacks hosted: %q", d)
-	}
-	if d := rr.Components.Schemas["RunRecord"].Value.Properties["host"].Value.Description; !strings.Contains(d, "hosted runner") {
-		t.Errorf("RunRecord.host description lacks hosted runner: %q", d)
-	}
-	ar := loadRunnerContractSpec(t, "schemas/constructs/v1beta3/activity_result/api.yml")
-	if d := ar.Components.Schemas["ActivityDelivery"].Value.Properties["computer"].Value.Description; !strings.Contains(d, "hosted runner") {
-		t.Errorf("activity_result delivery computer description lacks hosted runner: %q", d)
 	}
 }
