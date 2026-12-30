@@ -1,3 +1,5 @@
+schemas/constructs/v1alpha1/capability/api.yml	Schema "Capability" — string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/capability/capability.yaml	Entity string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
 schemas/constructs/v1alpha1/controllers_config/api.yml	Schema "ConnectionControllersConfig".default.broker.service.type — new enum value "ClusterIP" must be lowercase. Existing published enum values are exempt for compatibility; use "clusterip" for new additions. See docs/casing-rules.md.
 schemas/constructs/v1alpha1/controllers_config/api.yml	Schema "ConnectionControllersConfig".default.broker.service.type — new enum value "LoadBalancer" must be lowercase. Existing published enum values are exempt for compatibility; use "loadbalancer" for new additions. See docs/casing-rules.md.
 schemas/constructs/v1alpha1/controllers_config/api.yml	Schema "ConnectionControllersConfig".default.broker.service.type — new enum value "NodePort" must be lowercase. Existing published enum values are exempt for compatibility; use "nodeport" for new additions. See docs/casing-rules.md.
@@ -37,6 +39,403 @@ schemas/constructs/v1alpha1/controllers_config/api.yml	Schema "MesheryController
 schemas/constructs/v1alpha1/controllers_config/api.yml	Schema "MesheryControllersConfigPayload".meshsync.watchList.whitelist.items.events.items — new enum value "ADDED" must be lowercase. Existing published enum values are exempt for compatibility; use "added" for new additions. See docs/casing-rules.md.
 schemas/constructs/v1alpha1/controllers_config/api.yml	Schema "MesheryControllersConfigPayload".meshsync.watchList.whitelist.items.events.items — new enum value "DELETED" must be lowercase. Existing published enum values are exempt for compatibility; use "deleted" for new additions. See docs/casing-rules.md.
 schemas/constructs/v1alpha1/controllers_config/api.yml	Schema "MesheryControllersConfigPayload".meshsync.watchList.whitelist.items.events.items — new enum value "MODIFIED" must be lowercase. Existing published enum values are exempt for compatibility; use "modified" for new additions. See docs/casing-rules.md.
+schemas/constructs/v1alpha1/core/api.yml	Schema "NonResolvedAlias" — property "immediate_ref_field_path" is missing a description.
+schemas/constructs/v1alpha1/core/api.yml	Schema "OrganizationSelectionChoice" — string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "OrganizationSelectionChoice" — string property "name" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "OrganizationSelectionRequiredError.choices.items" — string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "OrganizationSelectionRequiredError.choices.items" — string property "name" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "ResolvedAlias.allOf[0]" — property "immediate_ref_field_path" is missing a description.
+schemas/constructs/v1alpha1/core/api.yml	Schema "ResolvedAlias.allOf[1]" — property "resolved_ref_field_path" is missing a description.
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[0]" — integer property "z-index" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[0]" — string property "color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[0]" — string property "font-family" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[0]" — string property "font-size" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[0]" — string property "font-style" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[0]" — string property "font-weight" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[0]" — string property "label" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[0]" — string property "primaryColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[0]" — string property "secondaryColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[0]" — string property "svgColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[0]" — string property "svgComplete" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[0]" — string property "svgWhite" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — number property "body-text-font-size" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — number property "height" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — number property "selection-box-border-width" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — number property "width" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "active-bg-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "active-bg-opacity" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "active-bg-size" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "background-clip" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "background-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "background-fit" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "background-height-relative-to" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "background-image" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "background-offset-x" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "background-offset-y" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "background-position-x" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "background-position-y" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "background-width-relative-to" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "body-text" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "body-text-background-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "body-text-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "body-text-decoration" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "body-text-font-weight" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "body-text-horizontal-align" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "body-text-max-width" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "body-text-vertical-align" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "body-text-wrap" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "border-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "menu-background-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "menu-forground-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "outside-texture-bg-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "selection-box-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1]" — string property "shape-polygon-points" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1].position" — number property "x" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha1/core/api.yml	Schema "componentStyles.allOf[1].position" — number property "y" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha1/core/api.yml	Schema "edgeStyles.allOf[0]" — integer property "z-index" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha1/core/api.yml	Schema "edgeStyles.allOf[0]" — string property "color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "edgeStyles.allOf[0]" — string property "font-family" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "edgeStyles.allOf[0]" — string property "font-size" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "edgeStyles.allOf[0]" — string property "font-style" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "edgeStyles.allOf[0]" — string property "font-weight" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "edgeStyles.allOf[0]" — string property "label" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "edgeStyles.allOf[0]" — string property "primaryColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "edgeStyles.allOf[0]" — string property "secondaryColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "edgeStyles.allOf[0]" — string property "svgColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "edgeStyles.allOf[0]" — string property "svgComplete" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "edgeStyles.allOf[0]" — string property "svgWhite" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "edgeStyles.allOf[1]" — string property "edge-animation" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "edgeStyles.allOf[1]" — string property "line-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "edgeStyles.allOf[1]" — string property "mid-target-arrow-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "edgeStyles.allOf[1]" — string property "source-label" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "edgeStyles.allOf[1]" — string property "target-arrow-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "edgeStyles.allOf[1]" — string property "target-label" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "email_preference" — property "notify_role_change" is missing a description.
+schemas/constructs/v1alpha1/core/api.yml	Schema "email_preference" — property "welcome_email" is missing a description.
+schemas/constructs/v1alpha1/core/api.yml	Schema "recordsPage" - pagination envelopes should use "pageSize" (canonical camelCase), not "page_size". (migrate at the resource's next API-version bump per docs/casing-rules.md)
+schemas/constructs/v1alpha1/core/api.yml	Schema "recordsPage" — integer property "page" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha1/core/api.yml	Schema "recordsPage" — integer property "page_size" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha1/core/api.yml	Schema "recordsPage" — integer property "records_total" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha1/core/api.yml	Schema "recordsPage" — page-size property "page_size" must have minimum: 1.
+schemas/constructs/v1alpha1/core/api.yml	Schema "recordsPage" — property "page" is missing a description.
+schemas/constructs/v1alpha1/core/api.yml	Schema "recordsPage" — property "page_size" is missing a description.
+schemas/constructs/v1alpha1/core/api.yml	Schema "recordsPage" — property "recordType" is missing a description.
+schemas/constructs/v1alpha1/core/api.yml	Schema "recordsPage" — property "records_total" is missing a description.
+schemas/constructs/v1alpha1/core/api.yml	Schema "recordsPage" — string property "recordType" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[0].allOf[0]" — integer property "z-index" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[0].allOf[0]" — string property "color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[0].allOf[0]" — string property "font-family" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[0].allOf[0]" — string property "font-size" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[0].allOf[0]" — string property "font-style" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[0].allOf[0]" — string property "font-weight" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[0].allOf[0]" — string property "label" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[0].allOf[0]" — string property "primaryColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[0].allOf[0]" — string property "secondaryColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[0].allOf[0]" — string property "svgColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[0].allOf[0]" — string property "svgComplete" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[0].allOf[0]" — string property "svgWhite" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[0].allOf[1]" — string property "edge-animation" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[0].allOf[1]" — string property "line-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[0].allOf[1]" — string property "mid-target-arrow-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[0].allOf[1]" — string property "source-label" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[0].allOf[1]" — string property "target-arrow-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[0].allOf[1]" — string property "target-label" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[1].allOf[0]" — integer property "z-index" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[1].allOf[0]" — string property "color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[1].allOf[0]" — string property "font-family" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[1].allOf[0]" — string property "font-size" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[1].allOf[0]" — string property "font-style" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[1].allOf[0]" — string property "font-weight" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[1].allOf[0]" — string property "label" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[1].allOf[0]" — string property "primaryColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[1].allOf[0]" — string property "secondaryColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[1].allOf[0]" — string property "svgColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[1].allOf[0]" — string property "svgComplete" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "relationshipStyles.oneOf[1].allOf[0]" — string property "svgWhite" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "resultsPage" - pagination envelopes should use "pageSize" (canonical camelCase), not "page_size". (migrate at the resource's next API-version bump per docs/casing-rules.md)
+schemas/constructs/v1alpha1/core/api.yml	Schema "resultsPage" - pagination envelopes should use "totalCount" (canonical camelCase), not "total_count". (migrate at the resource's next API-version bump per docs/casing-rules.md)
+schemas/constructs/v1alpha1/core/api.yml	Schema "resultsPage" — integer property "page" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha1/core/api.yml	Schema "resultsPage" — integer property "page_size" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha1/core/api.yml	Schema "resultsPage" — integer property "total_count" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha1/core/api.yml	Schema "resultsPage" — page-size property "page_size" must have minimum: 1.
+schemas/constructs/v1alpha1/core/api.yml	Schema "resultsPage" — property "page" is missing a description.
+schemas/constructs/v1alpha1/core/api.yml	Schema "resultsPage" — property "page_size" is missing a description.
+schemas/constructs/v1alpha1/core/api.yml	Schema "resultsPage" — property "resultType" is missing a description.
+schemas/constructs/v1alpha1/core/api.yml	Schema "resultsPage" — property "total_count" is missing a description.
+schemas/constructs/v1alpha1/core/api.yml	Schema "resultsPage" — string property "resultType" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "styles" — integer property "z-index" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha1/core/api.yml	Schema "styles" — string property "color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "styles" — string property "font-family" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "styles" — string property "font-size" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "styles" — string property "font-style" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "styles" — string property "font-weight" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "styles" — string property "label" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "styles" — string property "primaryColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "styles" — string property "secondaryColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "styles" — string property "svgColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "styles" — string property "svgComplete" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha1/core/api.yml	Schema "styles" — string property "svgWhite" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha2/catalog/api.yml	Schema "CatalogData" — string property "contentClass" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha2/catalog/api.yml	Schema "CatalogData" — string property "patternCaveats" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha2/catalog/api.yml	Schema "CatalogData" — string property "publishedVersion" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha2/catalog/catalog.yaml	Entity string property "contentClass" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha2/catalog/catalog.yaml	Entity string property "patternCaveats" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha2/catalog/catalog.yaml	Entity string property "publishedVersion" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "MatchSelector" — property "from" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "MatchSelector" — property "from" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "MatchSelector" — property "refs" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "MatchSelector" — property "refs" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "MatchSelector" — property "to" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "MatchSelector" — property "to" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "MatchSelector.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "MatchSelector.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "MatchSelector.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "MatchSelector.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "MatchSelectorItem" — property "kind" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "MatchSelectorItem" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "MatchSelectorItem" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition" — property "capabilities" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition" — property "evaluationQuery" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition" — property "kind" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition" — property "status" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition" — property "subType" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition" — property "type" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition" — string property "evaluationQuery" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition" — string property "subType" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition" — string property "type" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.capabilities.items" — string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata" — string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata.styles" — integer property "z-index" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata.styles" — number property "arrow-scale" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata.styles" — number property "line-opacity" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata.styles" — number property "opacity" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata.styles" — number property "text-opacity" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata.styles" — string property "color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata.styles" — string property "edge-animation" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata.styles" — string property "font-family" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata.styles" — string property "font-size" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata.styles" — string property "font-style" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata.styles" — string property "font-weight" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata.styles" — string property "label" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata.styles" — string property "line-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata.styles" — string property "mid-target-arrow-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata.styles" — string property "primaryColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata.styles" — string property "secondaryColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata.styles" — string property "source-label" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata.styles" — string property "svgColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata.styles" — string property "svgComplete" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata.styles" — string property "svgWhite" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata.styles" — string property "target-arrow-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.metadata.styles" — string property "target-label" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.allow.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.allow.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.allow.from.items.match" — property "from" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.allow.from.items.match" — property "refs" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.allow.from.items.match" — property "to" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.allow.from.items.match.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.allow.from.items.match.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.allow.from.items.match.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.allow.from.items.match.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.allow.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.allow.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.allow.to.items.match" — property "from" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.allow.to.items.match" — property "refs" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.allow.to.items.match" — property "to" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.allow.to.items.match.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.allow.to.items.match.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.allow.to.items.match.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.allow.to.items.match.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.deny.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.deny.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.deny.from.items.match" — property "from" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.deny.from.items.match" — property "refs" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.deny.from.items.match" — property "to" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.deny.from.items.match.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.deny.from.items.match.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.deny.from.items.match.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.deny.from.items.match.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.deny.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.deny.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.deny.to.items.match" — property "from" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.deny.to.items.match" — property "refs" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.deny.to.items.match" — property "to" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.deny.to.items.match.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.deny.to.items.match.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.deny.to.items.match.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinition.selectors.items.deny.to.items.match.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — integer property "z-index" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — number property "arrow-scale" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — number property "line-opacity" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — number property "opacity" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — number property "text-opacity" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — property "arrow-scale" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — property "color" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — property "edge-animation" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — property "font-family" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — property "font-size" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — property "font-style" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — property "font-weight" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — property "label" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — property "line-color" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — property "line-opacity" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — property "mid-target-arrow-color" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — property "opacity" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — property "primaryColor" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — property "secondaryColor" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — property "source-label" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — property "svgColor" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — property "svgComplete" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — property "svgWhite" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — property "target-arrow-color" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — property "target-label" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — property "text-opacity" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — property "z-index" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — string property "color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — string property "edge-animation" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — string property "font-family" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — string property "font-size" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — string property "font-style" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — string property "font-weight" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — string property "label" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — string property "line-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — string property "mid-target-arrow-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — string property "primaryColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — string property "secondaryColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — string property "source-label" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — string property "svgColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — string property "svgComplete" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — string property "svgWhite" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — string property "target-arrow-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "RelationshipDefinitionMetadataStyles" — string property "target-label" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata" — property "description" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata" — property "isAnnotation" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata" — string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata.styles" — integer property "z-index" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata.styles" — number property "arrow-scale" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata.styles" — number property "line-opacity" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata.styles" — number property "opacity" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata.styles" — number property "text-opacity" has no bounds (minimum/maximum).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata.styles" — string property "color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata.styles" — string property "edge-animation" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata.styles" — string property "font-family" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata.styles" — string property "font-size" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata.styles" — string property "font-style" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata.styles" — string property "font-weight" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata.styles" — string property "label" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata.styles" — string property "line-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata.styles" — string property "mid-target-arrow-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata.styles" — string property "primaryColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata.styles" — string property "secondaryColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata.styles" — string property "source-label" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata.styles" — string property "svgColor" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata.styles" — string property "svgComplete" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata.styles" — string property "svgWhite" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata.styles" — string property "target-arrow-color" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Relationship_Metadata.styles" — string property "target-label" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Selector" — property "from" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Selector" — property "to" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Selector.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Selector.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Selector.from.items.match" — property "from" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Selector.from.items.match" — property "refs" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Selector.from.items.match" — property "to" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Selector.from.items.match.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Selector.from.items.match.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Selector.from.items.match.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Selector.from.items.match.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Selector.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Selector.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Selector.to.items.match" — property "from" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Selector.to.items.match" — property "refs" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Selector.to.items.match" — property "to" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Selector.to.items.match.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Selector.to.items.match.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Selector.to.items.match.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "Selector.to.items.match.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorItem" — property "kind" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorItem" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorItem" — property "match" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorItem" — property "match_strategy_matrix" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorItem" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorItem.match" — property "from" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorItem.match" — property "refs" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorItem.match" — property "to" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorItem.match.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorItem.match.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorItem.match.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorItem.match.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.allow.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.allow.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.allow.from.items.match" — property "from" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.allow.from.items.match" — property "refs" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.allow.from.items.match" — property "to" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.allow.from.items.match.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.allow.from.items.match.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.allow.from.items.match.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.allow.from.items.match.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.allow.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.allow.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.allow.to.items.match" — property "from" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.allow.to.items.match" — property "refs" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.allow.to.items.match" — property "to" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.allow.to.items.match.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.allow.to.items.match.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.allow.to.items.match.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.allow.to.items.match.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.deny.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.deny.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.deny.from.items.match" — property "from" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.deny.from.items.match" — property "refs" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.deny.from.items.match" — property "to" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.deny.from.items.match.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.deny.from.items.match.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.deny.from.items.match.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.deny.from.items.match.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.deny.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.deny.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.deny.to.items.match" — property "from" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.deny.to.items.match" — property "refs" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.deny.to.items.match" — property "to" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.deny.to.items.match.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.deny.to.items.match.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.deny.to.items.match.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSet.items.deny.to.items.match.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.allow.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.allow.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.allow.from.items.match" — property "from" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.allow.from.items.match" — property "refs" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.allow.from.items.match" — property "to" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.allow.from.items.match.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.allow.from.items.match.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.allow.from.items.match.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.allow.from.items.match.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.allow.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.allow.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.allow.to.items.match" — property "from" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.allow.to.items.match" — property "refs" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.allow.to.items.match" — property "to" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.allow.to.items.match.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.allow.to.items.match.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.allow.to.items.match.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.allow.to.items.match.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.deny.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.deny.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.deny.from.items.match" — property "from" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.deny.from.items.match" — property "refs" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.deny.from.items.match" — property "to" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.deny.from.items.match.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.deny.from.items.match.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.deny.from.items.match.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.deny.from.items.match.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.deny.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.deny.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.deny.to.items.match" — property "from" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.deny.to.items.match" — property "refs" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.deny.to.items.match" — property "to" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.deny.to.items.match.from.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.deny.to.items.match.from.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.deny.to.items.match.to.items" — property "kind" is missing a description.
+schemas/constructs/v1alpha3/relationship/api.yml	Schema "SelectorSetItem.deny.to.items.match.to.items" — string property "kind" has no validation constraint (minLength, maxLength, pattern, or format).
 schemas/constructs/v1beta1/capability/api.yml	No security schemes declared. api.yml files with path operations must define at least one entry under `components.securitySchemes`.
 schemas/constructs/v1beta1/category/api.yml	No security schemes declared. api.yml files with path operations must define at least one entry under `components.securitySchemes`.
 schemas/constructs/v1beta1/category/api.yml	Schema "CategoryDefinition" — property "metadata" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
@@ -890,6 +1289,16 @@ schemas/constructs/v1beta2/badge/api.yml	POST /api/organizations/badges — appe
 schemas/constructs/v1beta2/badge/api.yml	PUT /api/identity/users/badges — response 200 is missing a `content` block. All 2xx responses (except 204 and 205) must declare a content-type.
 schemas/constructs/v1beta2/catalog/api.yml	No security schemes declared. api.yml files with path operations must define at least one entry under `components.securitySchemes`.
 schemas/constructs/v1beta2/catalog/api.yml	Schema "CatalogData" mixes JSON-tag casing conventions across its properties - camel: [contentClass, patternCaveats, patternInfo, publishedVersion]; lowercase: [compatibility, type]; screaming: [imageURL]. Partial casing migrations are forbidden under the canonical identifier-naming contract. If the wire format must change, introduce a new API version and migrate every property consistently. See docs/casing-rules.md.
+schemas/constructs/v1beta2/component/api.yml	Schema "ComponentDefinition" — property "capabilities" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1beta2/component/api.yml	Schema "ComponentDefinition" — property "created_at" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1beta2/component/api.yml	Schema "ComponentDefinition" — property "description" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1beta2/component/api.yml	Schema "ComponentDefinition" — property "format" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1beta2/component/api.yml	Schema "ComponentDefinition" — property "status" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1beta2/component/api.yml	Schema "ComponentDefinition" — property "updated_at" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1beta2/component/component.yaml	Entity property "component" is missing a description.
+schemas/constructs/v1beta2/component/component.yaml	Entity property "created_at" is missing a description.
+schemas/constructs/v1beta2/component/component.yaml	Entity property "styles" is missing a description.
+schemas/constructs/v1beta2/component/component.yaml	Entity property "updated_at" is missing a description.
 schemas/constructs/v1beta2/core/api.yml	No security schemes declared. api.yml files with path operations must define at least one entry under `components.securitySchemes`.
 schemas/constructs/v1beta2/core/api.yml	Schema "McpToolError" — integer property "httpStatus" has no bounds (minimum/maximum).
 schemas/constructs/v1beta2/core/api.yml	Schema "McpToolError.choices.items" — string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
@@ -1036,9 +1445,56 @@ schemas/constructs/v1beta2/organization/api.yml	/api/identity/orgs - header para
 schemas/constructs/v1beta2/organization/api.yml	/api/identity/orgs/{orgId}/preferences - header parameter "If-Match" starts with uppercase (must be camelCase, not PascalCase). Use camelCase instead: "ifMatch".
 schemas/constructs/v1beta2/organization/api.yml	/api/identity/orgs/{orgId}/schedule-pause - header parameter "X-Current-Orgid" starts with uppercase (must be camelCase, not PascalCase). Use camelCase instead: "xCurrentOrgid".
 schemas/constructs/v1beta2/organization/api.yml	GET "/api/identity/orgs" (operationId "getOrgs") is missing the "#/components/parameters/orgIdQuery" parameter ref, while sibling list endpoints in the v1beta2 directory declare it. Partial parity across sibling list endpoints is the drift class that dropped the workspaces-orgId query in production. Either add the ref here, or remove it from the sibling for consistency. See docs/casing-rules.md.
+schemas/constructs/v1beta2/relationship/api.yml	Schema "RelationshipDefinition" — property "capabilities" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1beta2/relationship/api.yml	Schema "RelationshipDefinition" — property "evaluationQuery" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1beta2/relationship/api.yml	Schema "RelationshipDefinition" — property "kind" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1beta2/relationship/api.yml	Schema "RelationshipDefinition" — property "status" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1beta2/relationship/api.yml	Schema "RelationshipDefinition" — property "subType" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1beta2/relationship/api.yml	Schema "RelationshipDefinition" — property "type" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
+schemas/constructs/v1beta2/relationship/relationship.yaml	Entity property "metadata" is missing a description.
+schemas/constructs/v1beta2/relationship/relationship.yaml	Entity property "selectors" is missing a description.
 schemas/constructs/v1beta2/role/api.yml	POST /api/identity/orgs/{orgId}/roles/{roleId}/keychains/{keychainId} — response 200 is missing a `content` block. All 2xx responses (except 204 and 205) must declare a content-type.
 schemas/constructs/v1beta2/role/api.yml	POST /api/identity/roles — response 201 is missing a `content` block. All 2xx responses (except 204 and 205) must declare a content-type.
 schemas/constructs/v1beta2/role/api.yml	PUT /api/identity/orgs/{orgId}/roles — response 200 is missing a `content` block. All 2xx responses (except 204 and 205) must declare a content-type.
+schemas/constructs/v1beta2/user/api.yml	GET /api/identity/users/{userId}/emails — list endpoint (returns array or paged response) is missing pagination parameter(s): page, pageSize. Reference the shared parameters from v1alpha1/core/api.yml for consistent pagination across all list endpoints.
+schemas/constructs/v1beta2/user/api.yml	POST /api/identity/users/anonymous — appears to create a resource but uses 200 instead of 201 (Created). Use 201 for POST endpoints that exclusively create new resources.
+schemas/constructs/v1beta2/user/api.yml	POST /api/identity/users/anonymous — missing `400` (Bad Request) response.
+schemas/constructs/v1beta2/user/api.yml	POST /api/identity/users/notify/comment — missing `400` (Bad Request) response.
+schemas/constructs/v1beta2/user/api.yml	POST /api/identity/users/notify/comment — response 200 is missing a `content` block. All 2xx responses (except 204 and 205) must declare a content-type.
+schemas/constructs/v1beta2/user/api.yml	PUT /api/identity/users/preferences — missing `400` (Bad Request) response.
+schemas/constructs/v1beta2/user/api.yml	PUT /api/identity/users/preferences — response 201 is missing a `content` block. All 2xx responses (except 204 and 205) must declare a content-type.
+schemas/constructs/v1beta2/user/api.yml	Schema "OrganizationMembership" — string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "OrganizationMembership" — string property "name" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "OrganizationWithRoles" — string property "country" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "OrganizationWithRoles" — string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "OrganizationWithRoles" — string property "name" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "OrganizationWithRoles" — string property "region" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "TeamWithRoles" — string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "TeamWithRoles" — string property "name" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "User.organizations.organizationsWithRoles.items" — string property "country" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "User.organizations.organizationsWithRoles.items" — string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "User.organizations.organizationsWithRoles.items" — string property "name" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "User.organizations.organizationsWithRoles.items" — string property "region" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "User.teams.teamsWithRoles.items" — string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "User.teams.teamsWithRoles.items" — string property "name" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "UserIdentity" — string property "firstName" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "UserIdentity" — string property "lastName" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "UserIdentity.organizations.organizationsWithRoles.items" — string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "UserIdentity.organizations.organizationsWithRoles.items" — string property "name" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "UserIdentityOrganizations.organizationsWithRoles.items" — string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "UserIdentityOrganizations.organizationsWithRoles.items" — string property "name" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "UsersPageForAdmin.data.items.organizations.organizationsWithRoles.items" — string property "country" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "UsersPageForAdmin.data.items.organizations.organizationsWithRoles.items" — string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "UsersPageForAdmin.data.items.organizations.organizationsWithRoles.items" — string property "name" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "UsersPageForAdmin.data.items.organizations.organizationsWithRoles.items" — string property "region" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "UsersPageForAdmin.data.items.teams.teamsWithRoles.items" — string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "UsersPageForAdmin.data.items.teams.teamsWithRoles.items" — string property "name" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "UsersPageForNonAdmin.data.items.organizations.organizationsWithRoles.items" — string property "country" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "UsersPageForNonAdmin.data.items.organizations.organizationsWithRoles.items" — string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "UsersPageForNonAdmin.data.items.organizations.organizationsWithRoles.items" — string property "name" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "UsersPageForNonAdmin.data.items.organizations.organizationsWithRoles.items" — string property "region" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "UsersPageForNonAdmin.data.items.teams.teamsWithRoles.items" — string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/user/api.yml	Schema "UsersPageForNonAdmin.data.items.teams.teamsWithRoles.items" — string property "name" has no validation constraint (minLength, maxLength, pattern, or format).
 schemas/constructs/v1beta2/view/api.yml	POST /api/content/view/share — response 200 is missing a `content` block. All 2xx responses (except 204 and 205) must declare a content-type.
 schemas/constructs/v1beta2/view/api.yml	Schema "MesheryView.filters" — string property "search" has no validation constraint (minLength, maxLength, pattern, or format).
 schemas/constructs/v1beta2/view/api.yml	Schema "MesheryViewPage.views.items.filters" — string property "search" has no validation constraint (minLength, maxLength, pattern, or format).
