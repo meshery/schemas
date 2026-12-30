@@ -410,10 +410,9 @@ remain, and the take-out leaves such rows out.
 | --- | --- | --- | --- | --- | --- |
 | `linkedin` | `page` | `api` | `figures` | 1 year | LinkedIn's page reporting terms |
 | `linkedin` | `page` | `api` | `postText` | 6 months | LinkedIn's terms for page post text |
-| `linkedin` | `profile` | `api` | `figures` | 48 hours | LinkedIn's member social activity terms; the owner chose 48 hours and a read on each run |
+| `linkedin` | `profile` | `api` | `figures` | 2 years | The owner's choice, the same keeping as every other reading |
 
-A person's own LinkedIn figures from the API are therefore not kept as history,
-in any table: the server reads them again on each run. A limit of the API does not cover a
+A person's own LinkedIn figures from the API are kept two years, like every other reading, and are kept as history in the tables. A limit of the API does not cover a
 file the person exported, and the plan window below governs what is shown, not
 what is kept.
 

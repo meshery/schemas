@@ -7,8 +7,8 @@ import (
 
 // Intent (the LinkedIn schemas goal): storage limits are data by platform,
 // subject kind and source - LinkedIn page figures read from the API one year,
-// page post text six months, and people's own figures the 48 hours the owner
-// approved. The values are typed here from that goal, not read from the file.
+// page post text six months, and people's own figures the two years the owner
+// chose. The values are typed here from that goal, not read from the file.
 func TestLinkedInStorageLimits(t *testing.T) {
 	limits, err := StorageLimits()
 	if err != nil {
@@ -28,7 +28,7 @@ func TestLinkedInStorageLimits(t *testing.T) {
 	}{
 		{MetricSubjectKindPage, MetricSourceApi, StorageLimitDataFigures}:    {1, StorageLimitUnitYears, true},
 		{MetricSubjectKindPage, MetricSourceApi, StorageLimitDataPostText}:   {6, StorageLimitUnitMonths, true},
-		{MetricSubjectKindProfile, MetricSourceApi, StorageLimitDataFigures}: {48, StorageLimitUnitHours, false},
+		{MetricSubjectKindProfile, MetricSourceApi, StorageLimitDataFigures}: {2, StorageLimitUnitYears, false},
 	}
 	got := map[key]StorageLimit{}
 	for _, l := range limits {
