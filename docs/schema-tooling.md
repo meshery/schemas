@@ -31,6 +31,24 @@ Each finding names its rule after the file path, as in `[Rule 37]`. To work thro
 
 Rule numbers must be positive whole numbers. Unknown numbers are accepted and match no findings; a success message names the selected rules. Omit `--rule` to report all enabled rules.
 
+Findings print as text by default. Pass `--format=json` to have scripts read them instead, for example `go run ./cmd/validate-schemas --warn --no-baseline --format=json`. Standard output then holds one JSON document and nothing else:
+
+```json
+{
+  "blocking": [],
+  "advisory": [
+    {
+      "file": "schemas/constructs/v1beta1/category/api.yml",
+      "rule": 8,
+      "severity": "warning",
+      "message": "Schema \"CategoryDefinition\".name — new enum value \"Security & Compliance\" must be lowercase. ..."
+    }
+  ]
+}
+```
+
+Both arrays are always present and are empty when there is nothing to report. `severity` is `error` for a blocking finding and `warning` for an advisory one. `advisory` lists findings only when `--warn` or `--warn-fail` is set, as text output does. Every other flag, the baseline and the exit status work the same as with text output. Errors that stop the run, such as a missing repository root, still go to standard error. Any value other than `text` or `json` stops the run with an error before the audit starts.
+
 `make audit-schemas` suppresses violations listed in `build/validate-schemas.advisory-baseline.txt` (one `file\tmessage` per line, `#` comments allowed) and always exits 0. This file holds the *pre-canonical* backlog, so a `make audit-schemas` run reports only what is not in it. The `advisory-audit` CI job runs `make audit-schemas-full`, which ignores the baseline.
 
 `make audit-schemas-gate` runs the same audit with `--warn-fail` and is the enforcing gate: it exits 1 on any blocking violation or any design/contract advisory not listed in the baseline. **New design/contract advisories introduced after the baseline was last refreshed block CI** - the baseline is subtractive, not additive. Style-tier checks (such as a new `json:"snake_case"` tag or a missing `orgIdQuery` ref on a list endpoint) are not gated; they are reported by `make audit-schemas-style-full`.
@@ -41,8 +59,8 @@ To resolve a baselined violation, migrate the affected resource to the canonical
 set -o pipefail
 tmp=$(mktemp build/validate-schemas.advisory-baseline.txt.XXXXXX) || exit 1
 trap 'rm -f "$tmp"' EXIT
-make audit-schemas-style-full 2>&1 \
-  | awk '/^  schemas\// { f=$1; next } /^    → / { sub(/^    → /, "", $0); if (f) print f "\t" $0 }' \
+go run ./cmd/validate-schemas --warn --no-baseline --style-debt --format=json \
+  | jq -r '.advisory[] | "\(.file)\t\(.message)"' \
   | sort -u > "$tmp"
 if [ $? -eq 0 ] && [ -s "$tmp" ]; then
   mv "$tmp" build/validate-schemas.advisory-baseline.txt
@@ -50,6 +68,8 @@ else
   echo "Baseline refresh failed or produced no output; existing baseline unchanged."
 fi
 ```
+
+This runs the same audit as `make audit-schemas-style-full` and needs [`jq`](https://jqlang.org/). The baseline only suppresses advisories, so the recipe keeps only the `advisory` array.
 
 Do not add new entries to the baseline by hand - every entry must correspond to a real audit finding that is deferred to a Phase 3 migration.
 

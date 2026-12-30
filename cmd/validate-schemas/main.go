@@ -11,11 +11,14 @@
 //	go run ./cmd/validate-schemas --warn --no-baseline --style-debt  # include legacy style debt
 //	go run ./cmd/validate-schemas --warn --no-baseline --rule 37,38  # report only these rules
 //	go run ./cmd/validate-schemas --strict-consistency --style-debt --contract-debt  # fail on all debt
+//	go run ./cmd/validate-schemas --warn --no-baseline --format=json # findings as one JSON document on stdout
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -45,6 +48,13 @@ func main() {
 		return err
 	})
 
+	format := formatText
+	flag.Func("format", "Output format: text (default) or json. json writes one document with blocking and advisory arrays to stdout", func(value string) error {
+		parsed, err := parseFormat(value)
+		format = parsed
+		return err
+	})
+
 	flag.Parse()
 
 	// Resolve repository root by walking up from the current working
@@ -69,6 +79,14 @@ func main() {
 
 	result := filterRules(validation.Audit(opts), rules)
 	scope := ruleScope(rules)
+
+	if format == formatJSON {
+		if err := writeJSON(os.Stdout, result, warnEnabled); err != nil {
+			fmt.Fprintf(os.Stderr, "error: could not write JSON output: %v\n", err)
+			os.Exit(1)
+		}
+		os.Exit(exitCode(*warn, *warnFail, result))
+	}
 
 	// Report blocking violations.
 	if result.HasBlocking() {
@@ -103,6 +121,70 @@ func main() {
 
 	// Exit code.
 	os.Exit(exitCode(*warn, *warnFail, result))
+}
+
+// outputFormat selects how findings are written.
+type outputFormat string
+
+const (
+	formatText outputFormat = "text"
+	formatJSON outputFormat = "json"
+)
+
+// parseFormat reads the --format value.
+func parseFormat(value string) (outputFormat, error) {
+	switch f := outputFormat(value); f {
+	case formatText, formatJSON:
+		return f, nil
+	}
+	return formatText, fmt.Errorf("unsupported format %q (supported: text, json)", value)
+}
+
+// jsonFinding is one violation in --format=json output. The keys are part of
+// the CLI's output contract for scripts such as the baseline refresh in
+// docs/schema-tooling.md; rename them only with that recipe.
+type jsonFinding struct {
+	File     string `json:"file"`
+	Rule     int    `json:"rule"`
+	Severity string `json:"severity"`
+	Message  string `json:"message"`
+}
+
+// jsonReport is the whole --format=json document. Both arrays are always
+// present, empty rather than null, so readers need no nil checks.
+type jsonReport struct {
+	Blocking []jsonFinding `json:"blocking"`
+	Advisory []jsonFinding `json:"advisory"`
+}
+
+// writeJSON writes the findings as one JSON document. Advisory findings are
+// listed only when warnings are enabled, matching what text output prints.
+func writeJSON(w io.Writer, result validation.AuditResult, warnEnabled bool) error {
+	report := jsonReport{
+		Blocking: jsonFindings(result.Blocking),
+		Advisory: []jsonFinding{},
+	}
+	if warnEnabled {
+		report.Advisory = jsonFindings(result.Advisory)
+	}
+	enc := json.NewEncoder(w)
+	// Messages quote schema text such as "<construct>" and "&"; keep them readable.
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	return enc.Encode(report)
+}
+
+func jsonFindings(violations []validation.Violation) []jsonFinding {
+	out := make([]jsonFinding, 0, len(violations))
+	for _, v := range violations {
+		out = append(out, jsonFinding{
+			File:     v.File,
+			Rule:     v.RuleNumber,
+			Severity: v.Severity.String(),
+			Message:  v.Message,
+		})
+	}
+	return out
 }
 
 // parseRules reads a comma-separated list of rule numbers.
