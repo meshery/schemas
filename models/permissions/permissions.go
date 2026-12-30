@@ -6,7 +6,7 @@ package permissions
 import "github.com/gofrs/uuid"
 
 // Index ID used to generate this file
-const IndexID = "eebf5d2090670d945d9934431431893199f748e09fad44a1b9953b0e03a09723"
+const IndexID = "b387c67d8df86cf672f0053e63ce2765d5890a9de437829981fa65df7ffbea45"
 
 // PermissionKey represents a permission key identifier.
 type PermissionKey uuid.UUID
@@ -1454,6 +1454,12 @@ var (
 
 	// WorkflowManagementViewLedgerEntries - Read the ledger entries of the organization, such as recorded analytics
 	WorkflowManagementViewLedgerEntries = PermissionKey(uuid.Must(uuid.FromString("a8eb690d-9e91-4735-85ca-79d82d276c5c")))
+
+	// WorkflowManagementManageReportSchedules - Create, change or delete a schedule that emails analytics reports to addresses outside the organization
+	WorkflowManagementManageReportSchedules = PermissionKey(uuid.Must(uuid.FromString("79b6e1fb-4e09-4129-9c01-ee199ad1165f")))
+
+	// WorkflowManagementShareAnalyticsSnapshots - Share an analytics snapshot with a named email address outside the organization, and revoke the share
+	WorkflowManagementShareAnalyticsSnapshots = PermissionKey(uuid.Must(uuid.FromString("f8aa3d22-2078-4a24-a263-bf6032b28ad8")))
 
 	// WorkflowManagementReadReddit - Read Reddit through the signed-in browser of the person, for example when a keyword watch runs
 	WorkflowManagementReadReddit = PermissionKey(uuid.Must(uuid.FromString("926744e0-bbe7-4b48-bcba-b6a3dd6d4576")))

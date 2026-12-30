@@ -1,3 +1,4 @@
+import type { Api } from "@reduxjs/toolkit/query/react";
 import { mesheryBaseApi as api } from "./api";
 export const addTagTypes = [
   "Meshery_Controllers_Configuration_controllers",
@@ -19,12 +20,12 @@ export const addTagTypes = [
   "Workspace_designs",
   "Workspace_views",
 ] as const;
-const injectedRtkApi = api
-  .enhanceEndpoints({
-    addTagTypes,
-  })
-  .injectEndpoints({
-    endpoints: (build) => ({
+const enhancedApi = api.enhanceEndpoints({
+  addTagTypes,
+});
+type EnhancedApi = typeof enhancedApi;
+type EndpointBuilderOf = Parameters<Parameters<EnhancedApi["injectEndpoints"]>[0]["endpoints"]>[0];
+const endpointGroup1 = (build: EndpointBuilderOf) => ({
       getControllersDefaultConfig: build.query<
         GetControllersDefaultConfigApiResponse,
         GetControllersDefaultConfigApiArg
@@ -1026,6 +1027,8 @@ const injectedRtkApi = api
         query: (queryArg) => ({ url: `/api/performance/profiles`, method: "POST", body: queryArg.body }),
         invalidatesTags: ["Performance_Profile_performance"],
       }),
+});
+const endpointGroup2 = (build: EndpointBuilderOf) => ({
       getPerformanceProfile: build.query<GetPerformanceProfileApiResponse, GetPerformanceProfileApiArg>({
         query: (queryArg) => ({ url: `/api/performance/profiles/${queryArg.performanceProfileId}` }),
         providesTags: ["Performance_Profile_performance"],
@@ -1257,9 +1260,18 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["Workspace_workspaces", "Workspace_views"],
       }),
-    }),
-    overrideExisting: false,
-  });
+});
+type InjectedApi =
+  EnhancedApi extends Api<infer BaseQuery, infer Definitions, infer ReducerPath, infer TagTypes, infer Modules>
+    ? Api<BaseQuery, Definitions & ReturnType<typeof endpointGroup1> & ReturnType<typeof endpointGroup2>, ReducerPath, TagTypes, Modules>
+    : never;
+const injectedRtkApi: InjectedApi = enhancedApi.injectEndpoints({
+  endpoints: (build) => ({
+    ...endpointGroup1(build),
+    ...endpointGroup2(build),
+  }),
+  overrideExisting: false,
+});
 export { injectedRtkApi as mesheryApi, injectedRtkApi };
 export type GetControllersDefaultConfigApiResponse =
   /** status 200 Server-wide controllers configuration defaults */ MesheryControllersConfig;
