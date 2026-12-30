@@ -27,7 +27,7 @@ func TestLinkedInStorageLimits(t *testing.T) {
 		exportable bool
 	}{
 		{MetricSubjectKindPage, MetricSourceApi, StorageLimitDataFigures}:    {1, StorageLimitUnitYears, true},
-		{MetricSubjectKindPage, MetricSourceApi, StorageLimitDataPostText}:   {6, StorageLimitUnitMonths, true},
+		{MetricSubjectKindPage, MetricSourceApi, StorageLimitDataTitle}:   {6, StorageLimitUnitMonths, true},
 		{MetricSubjectKindProfile, MetricSourceApi, StorageLimitDataFigures}: {2, StorageLimitUnitYears, false},
 	}
 	got := map[key]StorageLimit{}

@@ -63,8 +63,8 @@ const (
 
 // Defines values for StorageLimitData.
 const (
-	StorageLimitDataFigures  StorageLimitData = "figures"
-	StorageLimitDataPostText StorageLimitData = "postText"
+	StorageLimitDataFigures StorageLimitData = "figures"
+	StorageLimitDataTitle   StorageLimitData = "title"
 )
 
 // Defines values for StorageLimitUnit.
@@ -201,7 +201,7 @@ type MetricTopListEntry struct {
 	UniqueCount *float64 `json:"uniqueCount,omitempty" yaml:"uniqueCount,omitempty"`
 }
 
-// StorageLimit How long a platform lets Blowhorn keep what it read, one row of `storage_limits.json` in this construct. The key is (`platform`, `subjectKind`, `source`, `data`). A server deletes what is older than the limit; where no row matches, no platform limit applies and the server's own rule on keeping applies. A deletion compares a row's `readAt` with `Cutoff(now)`, a rollup or an activity's `latestValues` the newest `readAt` of the rows it is computed from, and an activity's `title` (`postText`) its `titleReadAt`, for a title whose `titleSource` is the limit's `source` (a title with no `titleSource` is covered by no limit, and a write that does not carry the title never moves `titleReadAt`); the deletion runs at least once a day, so a row is gone no later than one day after `Cutoff(now)` passes it. A frozen report snapshot's copy of the figures and post titles a limit covers goes with them, and a report document carries none of what an `exportable` false limit covers. It is data, never a table: no route writes it. See docs/analytics-history-contract.md.
+// StorageLimit How long a platform lets Blowhorn keep what it read, one row of `storage_limits.json` in this construct. The key is (`platform`, `subjectKind`, `source`, `data`). A server deletes what is older than the limit; where no row matches, no platform limit applies and the server's own rule on keeping applies. A deletion compares a row's `readAt` with `Cutoff(now)`, a rollup or an activity's `latestValues` the newest `readAt` of the rows it is computed from, and an activity's `title` its `titleReadAt`, for a title whose `titleSource` is the limit's `source` (a title with no `titleSource` is covered by no limit, and a write that does not carry the title never moves `titleReadAt`); the deletion runs at least once a day, so a row is gone no later than one day after `Cutoff(now)` passes it. A frozen report snapshot's copy of the figures and post titles a limit covers goes with them, and a report document carries none of what an `exportable` false limit covers. It is data, never a table: no route writes it. See docs/analytics-history-contract.md.
 type StorageLimit struct {
 	// Amount How many `unit`s the data may be kept.
 	Amount int `json:"amount" yaml:"amount"`
@@ -209,7 +209,7 @@ type StorageLimit struct {
 	// Basis Where the limit comes from, in the platform's words or the owner's recorded choice, so a reader can tell a term from a decision.
 	Basis string `json:"basis" yaml:"basis"`
 
-	// Data What a storage limit bounds: the numbers of `metric_daily`, `activities`, `activity_readings` and `metric_rollups` of the subject, so the sums computed from them go with them (`figures`), or the text of a post kept in an activity's `title` (`postText`). A rollup or an activity's `latestValues` carries no source column, so it counts as read from a source when any row it is computed from carries it; the deletion recomputes it from the rows that remain.
+	// Data What a storage limit bounds: the numbers of `metric_daily`, `activities`, `activity_readings` and `metric_rollups` of the subject, so the sums computed from them go with them (`figures`), or the text of a post kept in an activity's `title`. A rollup or an activity's `latestValues` carries no source column, so it counts as read from a source when any row it is computed from carries it; the deletion recomputes it from the rows that remain.
 	Data StorageLimitData `json:"data" yaml:"data"`
 
 	// Exportable Whether `listAnalyticsTakeOut` may return the covered rows. False where the platform lets the data be shown only inside Blowhorn: the take-out leaves out the rows of a subject, platform and source the limit names, and so do reports. A rollup or an activity's `latestValues` counts as read from that source when any row it is computed from carries it, so the exclusion reaches it. See docs/analytics-history-contract.md.
@@ -238,7 +238,7 @@ type StorageLimit struct {
 	Unit StorageLimitUnit `json:"unit" yaml:"unit"`
 }
 
-// StorageLimitData What a storage limit bounds: the numbers of `metric_daily`, `activities`, `activity_readings` and `metric_rollups` of the subject, so the sums computed from them go with them (`figures`), or the text of a post kept in an activity's `title` (`postText`). A rollup or an activity's `latestValues` carries no source column, so it counts as read from a source when any row it is computed from carries it; the deletion recomputes it from the rows that remain.
+// StorageLimitData What a storage limit bounds: the numbers of `metric_daily`, `activities`, `activity_readings` and `metric_rollups` of the subject, so the sums computed from them go with them (`figures`), or the text of a post kept in an activity's `title`. A rollup or an activity's `latestValues` carries no source column, so it counts as read from a source when any row it is computed from carries it; the deletion recomputes it from the rows that remain.
 type StorageLimitData string
 
 // StorageLimitUnit The unit of a storage limit's `amount`: calendar months or years counted back from the day a deletion runs.

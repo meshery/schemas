@@ -793,7 +793,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                               "path": "github.com/meshery/schemas/models/core",
                               "name": "core"
                             },
-                            "description": "When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.",
+                            "description": "When the `title` was read from its source, the instant a `title` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "title_read_at",
                               "json": "titleReadAt,omitempty"
@@ -2776,7 +2776,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                     "path": "github.com/meshery/schemas/models/core",
                     "name": "core"
                   },
-                  "description": "When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.",
+                  "description": "When the `title` was read from its source, the instant a `title` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "title_read_at",
                     "json": "titleReadAt,omitempty"

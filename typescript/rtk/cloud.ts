@@ -12726,7 +12726,7 @@ export type ListActivitiesApiResponse = /** status 200 A page of activities */ {
     title?: string;
     /** How the `title` was obtained, so a storage limit on post text covers a title read from an API and leaves one read from an export. Set with the title by the write that sets it; omitted when there is no title or its source was never recorded. */
     titleSource?: "export" | "api" | "page";
-    /** When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed. */
+    /** When the `title` was read from its source, the instant a `title` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed. */
     titleReadAt?: string | null;
     /** Address of the post, for display; omitted when unknown. */
     link?: string;
@@ -12833,7 +12833,7 @@ export type UpsertActivitiesApiResponse = /** status 200 The stored activities *
     title?: string;
     /** How the `title` was obtained, so a storage limit on post text covers a title read from an API and leaves one read from an export. Set with the title by the write that sets it; omitted when there is no title or its source was never recorded. */
     titleSource?: "export" | "api" | "page";
-    /** When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed. */
+    /** When the `title` was read from its source, the instant a `title` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed. */
     titleReadAt?: string | null;
     /** Address of the post, for display; omitted when unknown. */
     link?: string;
@@ -13873,7 +13873,7 @@ export type ListAnalyticsTakeOutApiResponse = /** status 200 A page of one table
     title?: string;
     /** How the `title` was obtained, so a storage limit on post text covers a title read from an API and leaves one read from an export. Set with the title by the write that sets it; omitted when there is no title or its source was never recorded. */
     titleSource?: "export" | "api" | "page";
-    /** When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed. */
+    /** When the `title` was read from its source, the instant a `title` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed. */
     titleReadAt?: string | null;
     /** Address of the post, for display; omitted when unknown. */
     link?: string;

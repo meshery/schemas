@@ -90,7 +90,7 @@ kind with such figures has no entry. A new platform or post figure in the catalo
 adds or changes an entry here in the same change.
 
 A report document carries no figure or post title read from a source whose storage
-limit has `exportable` false and covers that kind of data, `figures` or `postText` (today a person's own LinkedIn figures from the API), so
+limit has `exportable` false and covers that kind of data, `figures` or `title` (today a person's own LinkedIn figures from the API), so
 no report, email of it or share of it carries them. A snapshot is frozen from a report
 document, and the storage limit deletion of the history contract removes the figures and
 post titles a limit covers from the snapshot as well as from the tables.

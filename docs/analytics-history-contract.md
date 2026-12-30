@@ -401,14 +401,14 @@ embedded in the Go module and read with `metric_definition.StorageLimits()`,
 holds one `StorageLimit` per (`platform`, `subjectKind`, `source`, `data`):
 `data` is `figures` (the numbers of the subject's daily rows, activities, readings and
 rollups, so a sum computed from them goes with them) or
-`postText` (the text kept in an activity's `title`), `source` is how it was
+`title` (the text kept in an activity's `title`), `source` is how it was
 obtained (`api`, `export` or `page`), and `amount` with `unit` (`months` or
 `years`) say how long. `exportable` is false where the platform lets the data be shown only inside
 Blowhorn (see [Take-out](#take-out)), and `basis` says whether the limit is the
 platform's term or the owner's choice. `Cutoff(now)` is the instant before
 which a deletion removes the covered data; a row is compared on its `readAt`, and
 a rollup or an activity's `latestValues` on the newest `readAt` of the rows it is
-computed from. An activity's `title` (`postText`) is compared on its `titleReadAt` when its `titleSource` is the limit's `source`: the writer sets both with the title, a write without a title leaves them alone, so an upsert or a recomputed `latestValues` never keeps a title past its limit, an API title with no readings is covered, and an export title is never deleted by an API limit. A title with no `titleSource` is covered by no limit; only a title stored before the field existed has none, since a write cannot omit it. The deletion clears the title, `titleSource` and `titleReadAt` together. The deletion runs at least once a day, so a row is gone no later than one
+computed from. An activity's `title` is compared on its `titleReadAt` when its `titleSource` is the limit's `source`: the writer sets both with the title, a write without a title leaves them alone, so an upsert or a recomputed `latestValues` never keeps a title past its limit, an API title with no readings is covered, and an export title is never deleted by an API limit. A title with no `titleSource` is covered by no limit; only a title stored before the field existed has none, since a write cannot omit it. The deletion clears the title, `titleSource` and `titleReadAt` together. The deletion runs at least once a day, so a row is gone no later than one
 day after `Cutoff(now)` passes it; months and years are calendar units. A frozen
 report snapshot's copy of the figures and post titles a limit covers goes with
 them, and a report document, so a snapshot, carries none of what a limit whose
@@ -421,7 +421,7 @@ remain, and the take-out leaves such rows out.
 | Platform | Subject | Source | Data | Kept | Basis |
 | --- | --- | --- | --- | --- | --- |
 | `linkedin` | `page` | `api` | `figures` | 1 year | LinkedIn's page reporting terms |
-| `linkedin` | `page` | `api` | `postText` | 6 months | LinkedIn's terms for page post text |
+| `linkedin` | `page` | `api` | `title` | 6 months | LinkedIn's terms for page post text |
 | `linkedin` | `profile` | `api` | `figures` | 2 years | The owner's choice, the same keeping as every other reading |
 
 A person's own LinkedIn figures from the API are kept two years, like every other reading, and are kept as history in the tables. A limit of the API does not cover a
