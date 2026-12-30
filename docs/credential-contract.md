@@ -4,6 +4,11 @@ Two rules of `v1beta2/credential`: the conditional write, and what the
 generic credential operations do with a
 [managed credential](#managed-credentials).
 
+## Request size
+
+Saving or updating a credential with a request body larger than 4 MiB returns
+`413 Payload Too Large` in v1beta1 and v1beta2. Do not retry the same body.
+
 ## The conditional write
 
 `updateUserCredential` (`PUT /api/integrations/credentials`, v1beta2) can be
