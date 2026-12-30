@@ -117,8 +117,9 @@ summary reads it as `publishApprovalRequired`.
 `BlowhornAnalyticsHistoryDays` ("Blowhorn analytics history days") is a cap in
 days, the way `ImageSizeInDesign` is a cap in bytes: how far back from today a
 history read may show, never how much is kept or written. `BlowhornAnalyticsReports`
-and `BlowhornAnalyticsRollup` are capabilities, the first for report export
-(scheduled delivery where `quantity` is `2`) and the second for totals across
+and `BlowhornAnalyticsRollup` are capabilities, the first for report export and monthly snapshots
+(quarterly snapshots, schedules and snapshot shares where `quantity` is `2`; see
+[analytics-reports-contract.md](analytics-reports-contract.md)) and the second for totals across
 every seat of the workspace. The window, the totals read and the answers that
 carry them are in [analytics-history-contract.md](analytics-history-contract.md#the-plan-window).
 

@@ -1,3 +1,4 @@
+import type { Api } from "@reduxjs/toolkit/query/react";
 import { cloudBaseApi as api } from "./api";
 export const addTagTypes = [
   "Diagnostics_Diagnostics",
@@ -25,6 +26,8 @@ export const addTagTypes = [
   "Activity_Reading_analytics",
   "ActivityResult_analytics",
   "Analytics_History_analytics",
+  "Analytics_Report_analytics",
+  "Analytics_Snapshot_analytics",
   "Analytics_Take-out_analytics",
   "BlowhornDesktop_blowhornDesktop",
   "Claim_claims",
@@ -63,10 +66,12 @@ export const addTagTypes = [
   "Profile_profiles",
   "ProviderCapability_capabilities",
   "Recognition_recognition",
+  "Report_Schedule_analytics",
   "Request_requests",
   "Run_Record_runs",
   "Schedule_schedules",
   "Schedule_Stop_schedules",
+  "Snapshot_Share_analytics",
   "Subscription_Subscriptions",
   "Subscription_Payment Processors",
   "TenantEmailMessage_tenantEmailMessages",
@@ -77,12 +82,12 @@ export const addTagTypes = [
   "Workspace_profiles",
   "Workspace_views",
 ] as const;
-const injectedRtkApi = api
-  .enhanceEndpoints({
-    addTagTypes,
-  })
-  .injectEndpoints({
-    endpoints: (build) => ({
+const enhancedApi = api.enhanceEndpoints({
+  addTagTypes,
+});
+type EnhancedApi = typeof enhancedApi;
+type EndpointBuilderOf = Parameters<Parameters<EnhancedApi["injectEndpoints"]>[0]["endpoints"]>[0];
+const endpointGroup1 = (build: EndpointBuilderOf) => ({
       submitFailureDiagnostic: build.mutation<SubmitFailureDiagnosticApiResponse, SubmitFailureDiagnosticApiArg>({
         query: (queryArg) => ({ url: `/api/diagnostics/failures`, method: "POST", body: queryArg.body }),
         invalidatesTags: ["Diagnostics_Diagnostics"],
@@ -856,6 +861,8 @@ const injectedRtkApi = api
         query: (queryArg) => ({ url: `/api/content/views/${queryArg.viewId}`, method: "PUT", body: queryArg.body }),
         invalidatesTags: ["View_views"],
       }),
+});
+const endpointGroup2 = (build: EndpointBuilderOf) => ({
       deleteView: build.mutation<DeleteViewApiResponse, DeleteViewApiArg>({
         query: (queryArg) => ({ url: `/api/content/views/${queryArg.viewId}`, method: "DELETE" }),
         invalidatesTags: ["View_views"],
@@ -1151,6 +1158,53 @@ const injectedRtkApi = api
           },
         }),
         providesTags: ["Analytics_History_analytics"],
+      }),
+      getAnalyticsReport: build.query<GetAnalyticsReportApiResponse, GetAnalyticsReportApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/reports`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            grain: queryArg?.grain,
+            scope: queryArg?.scope,
+            profileId: queryArg?.profileId,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            format: queryArg?.format,
+          },
+        }),
+        providesTags: ["Analytics_Report_analytics"],
+      }),
+      listAnalyticsSnapshots: build.query<ListAnalyticsSnapshotsApiResponse, ListAnalyticsSnapshotsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/snapshots`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            grain: queryArg?.grain,
+            scope: queryArg?.scope,
+            profileId: queryArg?.profileId,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Analytics_Snapshot_analytics"],
+      }),
+      getAnalyticsSnapshot: build.query<GetAnalyticsSnapshotApiResponse, GetAnalyticsSnapshotApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/snapshots/${queryArg.snapshotId}`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            format: queryArg?.format,
+          },
+        }),
+        providesTags: ["Analytics_Snapshot_analytics"],
       }),
       listAnalyticsTakeOut: build.query<ListAnalyticsTakeOutApiResponse, ListAnalyticsTakeOutApiArg>({
         query: (queryArg) => ({
@@ -1807,6 +1861,8 @@ const injectedRtkApi = api
         query: (queryArg) => ({ url: `/api/catalog/requests/approve`, method: "POST", body: queryArg.body }),
         invalidatesTags: ["Design_designs"],
       }),
+});
+const endpointGroup3 = (build: EndpointBuilderOf) => ({
       denyCatalogRequest: build.mutation<DenyCatalogRequestApiResponse, DenyCatalogRequestApiArg>({
         query: (queryArg) => ({ url: `/api/catalog/requests/deny`, method: "POST", body: queryArg.body }),
         invalidatesTags: ["Design_designs"],
@@ -2760,6 +2816,8 @@ const injectedRtkApi = api
         }),
         providesTags: ["ModelProvider_ModelProviders"],
       }),
+});
+const endpointGroup4 = (build: EndpointBuilderOf) => ({
       updateModelProviderConnection: build.mutation<
         UpdateModelProviderConnectionApiResponse,
         UpdateModelProviderConnectionApiArg
@@ -3104,6 +3162,71 @@ const injectedRtkApi = api
         }),
         providesTags: ["Recognition_recognition"],
       }),
+      listReportSchedules: build.query<ListReportSchedulesApiResponse, ListReportSchedulesApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/report-schedules`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            enabled: queryArg?.enabled,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Report_Schedule_analytics"],
+      }),
+      createReportSchedule: build.mutation<CreateReportScheduleApiResponse, CreateReportScheduleApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/report-schedules`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Report_Schedule_analytics"],
+      }),
+      getReportSchedule: build.query<GetReportScheduleApiResponse, GetReportScheduleApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/report-schedules/${queryArg.reportScheduleId}`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        providesTags: ["Report_Schedule_analytics"],
+      }),
+      updateReportSchedule: build.mutation<UpdateReportScheduleApiResponse, UpdateReportScheduleApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/report-schedules/${queryArg.reportScheduleId}`,
+          method: "PUT",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Report_Schedule_analytics"],
+      }),
+      deleteReportSchedule: build.mutation<DeleteReportScheduleApiResponse, DeleteReportScheduleApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/report-schedules/${queryArg.reportScheduleId}`,
+          method: "DELETE",
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Report_Schedule_analytics"],
+      }),
+      unsubscribeReportSchedule: build.mutation<UnsubscribeReportScheduleApiResponse, UnsubscribeReportScheduleApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/report-schedules/${queryArg.reportScheduleId}/unsubscribe`,
+          method: "POST",
+          headers: {
+            "X-Report-Unsubscribe-Token": queryArg["X-Report-Unsubscribe-Token"],
+          },
+        }),
+        invalidatesTags: ["Report_Schedule_analytics"],
+      }),
       listRequests: build.query<ListRequestsApiResponse, ListRequestsApiArg>({
         query: (queryArg) => ({
           url: `/api/requests`,
@@ -3334,6 +3457,52 @@ const injectedRtkApi = api
           },
         }),
         invalidatesTags: ["Schedule_Stop_schedules"],
+      }),
+      listSnapshotShares: build.query<ListSnapshotSharesApiResponse, ListSnapshotSharesApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/snapshot-shares`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            snapshotId: queryArg?.snapshotId,
+            revoked: queryArg?.revoked,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Snapshot_Share_analytics"],
+      }),
+      createSnapshotShare: build.mutation<CreateSnapshotShareApiResponse, CreateSnapshotShareApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/snapshot-shares`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Snapshot_Share_analytics"],
+      }),
+      revokeSnapshotShare: build.mutation<RevokeSnapshotShareApiResponse, RevokeSnapshotShareApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/snapshot-shares/${queryArg.snapshotShareId}`,
+          method: "PUT",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Snapshot_Share_analytics"],
+      }),
+      openSharedSnapshot: build.query<OpenSharedSnapshotApiResponse, OpenSharedSnapshotApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/shared-snapshots/${queryArg.snapshotShareId}`,
+          headers: {
+            "X-Snapshot-Share-Token": queryArg["X-Snapshot-Share-Token"],
+          },
+        }),
+        providesTags: ["Snapshot_Share_analytics"],
       }),
       getSubscriptions: build.query<GetSubscriptionsApiResponse, GetSubscriptionsApiArg>({
         query: (queryArg) => ({
@@ -3642,6 +3811,8 @@ const injectedRtkApi = api
         }),
         providesTags: ["Workspace_workspaces"],
       }),
+});
+const endpointGroup5 = (build: EndpointBuilderOf) => ({
       assignEnvironmentToWorkspace: build.mutation<
         AssignEnvironmentToWorkspaceApiResponse,
         AssignEnvironmentToWorkspaceApiArg
@@ -3755,9 +3926,21 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["Workspace_workspaces", "Workspace_views"],
       }),
-    }),
-    overrideExisting: false,
-  });
+});
+type InjectedApi =
+  EnhancedApi extends Api<infer BaseQuery, infer Definitions, infer ReducerPath, infer TagTypes, infer Modules>
+    ? Api<BaseQuery, Definitions & ReturnType<typeof endpointGroup1> & ReturnType<typeof endpointGroup2> & ReturnType<typeof endpointGroup3> & ReturnType<typeof endpointGroup4> & ReturnType<typeof endpointGroup5>, ReducerPath, TagTypes, Modules>
+    : never;
+const injectedRtkApi: InjectedApi = enhancedApi.injectEndpoints({
+  endpoints: (build) => ({
+    ...endpointGroup1(build),
+    ...endpointGroup2(build),
+    ...endpointGroup3(build),
+    ...endpointGroup4(build),
+    ...endpointGroup5(build),
+  }),
+  overrideExisting: false,
+});
 export { injectedRtkApi as cloudApi };
 export type SubmitFailureDiagnosticApiResponse =
   /** status 200 A report with this diagnosticId already existed; it kept the larger count and the later occurredAt, and nothing else changed. */
@@ -9589,6 +9772,8 @@ export type UpdateUserPreferencesApiArg = {
     anonymousUsageStats?: boolean;
     /** Account-wide switch for whether events the user marked public appear on GET /api/events/feed. If absent, the preference is on. Cloud reads it at feed time; turning it off hides all of the user's past public events from the next response, and events are never rewritten. */
     shareActivityPublicly?: boolean;
+    /** Account-wide switch for the email that warns the account owner when a profile has gone unread and its figures are about to leave the platform's lookback (`lookbackDays` of the figure catalog). If absent, the preference is on, on every plan. Cloud reads it when the daily check runs; turning it off sends no further warning, and nothing already sent is recalled. See docs/analytics-reports-contract.md. */
+    unreadProfileEmail?: boolean;
     /** The anonymous perf results of the preference. */
     anonymousPerfResults?: boolean;
     /** The dashboard preferences of the preference. */
@@ -13093,6 +13278,374 @@ export type ListFollowerHistoryApiArg = {
   cursor?: string;
   /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type GetAnalyticsReportApiResponse = /** status 200 The report, in the requested format */ {
+  /** Length of each period in the report. Calendar months, quarters and years; a week is not offered because a report is read by months and longer. */
+  grain: "month" | "quarter" | "year";
+  /** First day of the first period in the report. */
+  periodStart: string;
+  /** Last day of the last period in the report. */
+  periodEnd: string;
+  /** What the report covers: one profile, or the whole workspace. */
+  scope: {
+    /** Whether the report covers one profile or the whole workspace. */
+    kind: "profile" | "workspace";
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    profileId?: string;
+    /** The profile's name when the report was made; present when `kind` is `profile`. */
+    profileName?: string;
+  };
+  /** When the server read the stored periods into this document. */
+  generatedAt: string;
+  /** One row per subject of the scope that has a stored period in the range, ordered by `platform`, then `displayName`. */
+  subjects: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** The platform of the subject. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
+    /** Whether the subject is a page or a profile. */
+    kind: "page" | "profile";
+    /** The subject's name when the report was made. */
+    displayName: string;
+    /** The stored periods of the range for this subject, oldest first. */
+    periods: {
+      /** First day of the period. */
+      periodStart: string;
+      /** The revision of the stored `computed` rollup this row was read from. A later revision of the period does not change a snapshot that cites this one. */
+      revision: number;
+      /** True when that revision was closed (its `closedAt` was set) when the report was made; false while it could still change. */
+      closed: boolean;
+      /** Days of the period with collected figures. */
+      daysCovered: number;
+      /** Days the period has. */
+      daysExpected: number;
+      /** The figures of the revision, keyed by the catalog's `key`. A figure that was not reported is absent, never zero. */
+      values: {
+        [key: string]: number;
+      };
+    }[];
+    /** The subject's most active posts of the range, largest `value` first; empty when the platform reports none. A snapshot share shows these and nothing of a post beyond them. */
+    topActivities?: {
+      /** The post's identifier on its platform (`activity.platformRef`). */
+      platformRef: string;
+      /** The post's title or first line, when the platform gives one. */
+      title?: string;
+      /** The post's public link, when it has one. */
+      link?: string;
+      /** The catalog `activity` key the post is ranked by. */
+      key: string;
+      /** The post's latest value of `key`. */
+      value: number;
+    }[];
+  }[];
+  /** How much of the requested range the stored periods cover. */
+  coverage: {
+    /** Subjects with at least one stored period in the report. */
+    subjects: number;
+    /** Stored subject periods in the report. */
+    periods: number;
+    /** Of `periods`, those whose cited revision was closed. */
+    periodsClosed: number;
+    /** Of `periods`, those whose cited revision was still open. */
+    periodsOpen: number;
+    /** Days with collected figures, summed over every subject period. */
+    daysCovered: number;
+    /** Days the periods have, summed over every subject period. */
+    daysExpected: number;
+  };
+  /** One row per period, summed across `subjects` by the same rules as `listMetricTotals`: figures that add are in `values`, and the keys of figures that cannot add are in `unaddable`, never summed. */
+  totals: {
+    /** Length of the period. A week starts on Monday; quarters and years are calendar. */
+    grain: "week" | "month" | "quarter" | "year";
+    /** First day of the period. */
+    periodStart: string;
+    /** Subjects that have a `computed` rollup for the period and so contributed to the row. */
+    subjects: number;
+    /** The figures that add, keyed by the catalog's `key`, each summed over the subjects that reported it. A figure no subject reported is absent, never zero. */
+    values: {
+      [key: string]: number;
+    };
+    /** Catalog keys of kind `window` that contributing rollups carry and the sum leaves out, because a distinct count, a rate or a platform-measured total is not the sum of its parts. Empty when none was left out. */
+    unaddable: string[];
+    /** Days with collected figures, summed over the contributing subjects. */
+    daysCovered: number;
+    /** Days the period has, summed over the contributing subjects; 0 when no subject contributed. */
+    daysExpected: number;
+    /** True when every contributing rollup revision is closed; false while any is open. A closed rollup can still receive a new revision, so a closed total can change. */
+    closed: boolean;
+  }[];
+  /** What the plan let this report show; no period starting before `historyWindow.earliestShown` is in it. Omitted in a snapshot, which keeps what it froze whatever the plan has since become. */
+  historyWindow?: {
+    /** The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited. */
+    days: number;
+    /** The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned. */
+    earliestShown: string;
+    /** The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window. */
+    earliestKept: string | null;
+    /** True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+    narrowed: boolean;
+    /** The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one. */
+    followersAtStart: number | null;
+  };
+};
+export type GetAnalyticsReportApiArg = {
+  /** Length of each period in the report. */
+  grain: "month" | "quarter" | "year";
+  /** `workspace` reports every subject of the organization; `profile` reports the subjects of one profile and needs `profileId`. */
+  scope: "profile" | "workspace";
+  /** The profile to report when `scope` is `profile`; refused with `scope=workspace`. */
+  profileId?: string;
+  /** Only periods starting on or after this day (inclusive). */
+  since: string;
+  /** Only periods starting on or before this day (inclusive). */
+  until: string;
+  /** How the report is answered. Absent means `json`. The `Accept` header does not choose the format. */
+  format?: "json" | "csv" | "pdf";
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type ListAnalyticsSnapshotsApiResponse = /** status 200 A page of snapshots */ {
+  /** The snapshots on this page, without their report documents. */
+  analyticsSnapshots: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** Length of the frozen period. */
+    grain: "month" | "quarter";
+    /** First day of the frozen period. */
+    periodStart: string;
+    /** Last day of the frozen period. */
+    periodEnd: string;
+    /** What the snapshot covers. */
+    scope: {
+      /** Whether the report covers one profile or the whole workspace. */
+      kind: "profile" | "workspace";
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      profileId?: string;
+      /** The profile's name when the report was made; present when `kind` is `profile`. */
+      profileName?: string;
+    };
+    /** How complete the frozen report is. */
+    coverage: {
+      /** Subjects with at least one stored period in the report. */
+      subjects: number;
+      /** Stored subject periods in the report. */
+      periods: number;
+      /** Of `periods`, those whose cited revision was closed. */
+      periodsClosed: number;
+      /** Of `periods`, those whose cited revision was still open. */
+      periodsOpen: number;
+      /** Days with collected figures, summed over every subject period. */
+      daysCovered: number;
+      /** Days the periods have, summed over every subject period. */
+      daysExpected: number;
+    };
+    /** When the service took the snapshot. */
+    takenAt: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListAnalyticsSnapshotsApiArg = {
+  /** Only snapshots of this length. */
+  grain?: "month" | "quarter";
+  /** Only snapshots of this scope kind. */
+  scope?: "profile" | "workspace";
+  /** Only the snapshots of this profile; implies `scope=profile`. */
+  profileId?: string;
+  /** Only snapshots whose period starts on or after this day (inclusive). */
+  since?: string;
+  /** Only snapshots whose period starts on or before this day (inclusive). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type GetAnalyticsSnapshotApiResponse = /** status 200 The snapshot, in the requested format */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  id: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  organizationId: string;
+  /** Length of the frozen period. Only a month or a quarter is snapshotted; Solo keeps months and Team keeps months and quarters. */
+  grain: "month" | "quarter";
+  /** First day of the frozen period. */
+  periodStart: string;
+  /** Last day of the frozen period. */
+  periodEnd: string;
+  /** What the snapshot covers. The service takes a `workspace` snapshot only where the plan's `BlowhornAnalyticsRollup` quantity is above 0, and one per profile. Stored as one JSON column; the profile name inside it can change, so the key is `kind` and `profileId`, never the name. */
+  scope: {
+    /** Whether the report covers one profile or the whole workspace. */
+    kind: "profile" | "workspace";
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    profileId?: string;
+    /** The profile's name when the report was made; present when `kind` is `profile`. */
+    profileName?: string;
+  };
+  /** The frozen report document. Every period in it was closed when the snapshot was taken, and it carries no `historyWindow`. Stored as one JSON column. */
+  report: {
+    /** Length of each period in the report. Calendar months, quarters and years; a week is not offered because a report is read by months and longer. */
+    grain: "month" | "quarter" | "year";
+    /** First day of the first period in the report. */
+    periodStart: string;
+    /** Last day of the last period in the report. */
+    periodEnd: string;
+    /** What the report covers: one profile, or the whole workspace. */
+    scope: {
+      /** Whether the report covers one profile or the whole workspace. */
+      kind: "profile" | "workspace";
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      profileId?: string;
+      /** The profile's name when the report was made; present when `kind` is `profile`. */
+      profileName?: string;
+    };
+    /** When the server read the stored periods into this document. */
+    generatedAt: string;
+    /** One row per subject of the scope that has a stored period in the range, ordered by `platform`, then `displayName`. */
+    subjects: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      subjectId: string;
+      /** The platform of the subject. */
+      platform:
+        | "linkedin"
+        | "x"
+        | "reddit"
+        | "hn"
+        | "slack"
+        | "bluesky"
+        | "github"
+        | "blog"
+        | "youtube"
+        | "tiktok"
+        | "instagram"
+        | "facebook"
+        | "whatsapp"
+        | "layer5"
+        | "meshery";
+      /** Whether the subject is a page or a profile. */
+      kind: "page" | "profile";
+      /** The subject's name when the report was made. */
+      displayName: string;
+      /** The stored periods of the range for this subject, oldest first. */
+      periods: {
+        /** First day of the period. */
+        periodStart: string;
+        /** The revision of the stored `computed` rollup this row was read from. A later revision of the period does not change a snapshot that cites this one. */
+        revision: number;
+        /** True when that revision was closed (its `closedAt` was set) when the report was made; false while it could still change. */
+        closed: boolean;
+        /** Days of the period with collected figures. */
+        daysCovered: number;
+        /** Days the period has. */
+        daysExpected: number;
+        /** The figures of the revision, keyed by the catalog's `key`. A figure that was not reported is absent, never zero. */
+        values: {
+          [key: string]: number;
+        };
+      }[];
+      /** The subject's most active posts of the range, largest `value` first; empty when the platform reports none. A snapshot share shows these and nothing of a post beyond them. */
+      topActivities?: {
+        /** The post's identifier on its platform (`activity.platformRef`). */
+        platformRef: string;
+        /** The post's title or first line, when the platform gives one. */
+        title?: string;
+        /** The post's public link, when it has one. */
+        link?: string;
+        /** The catalog `activity` key the post is ranked by. */
+        key: string;
+        /** The post's latest value of `key`. */
+        value: number;
+      }[];
+    }[];
+    /** How much of the requested range the stored periods cover. */
+    coverage: {
+      /** Subjects with at least one stored period in the report. */
+      subjects: number;
+      /** Stored subject periods in the report. */
+      periods: number;
+      /** Of `periods`, those whose cited revision was closed. */
+      periodsClosed: number;
+      /** Of `periods`, those whose cited revision was still open. */
+      periodsOpen: number;
+      /** Days with collected figures, summed over every subject period. */
+      daysCovered: number;
+      /** Days the periods have, summed over every subject period. */
+      daysExpected: number;
+    };
+    /** One row per period, summed across `subjects` by the same rules as `listMetricTotals`: figures that add are in `values`, and the keys of figures that cannot add are in `unaddable`, never summed. */
+    totals: {
+      /** Length of the period. A week starts on Monday; quarters and years are calendar. */
+      grain: "week" | "month" | "quarter" | "year";
+      /** First day of the period. */
+      periodStart: string;
+      /** Subjects that have a `computed` rollup for the period and so contributed to the row. */
+      subjects: number;
+      /** The figures that add, keyed by the catalog's `key`, each summed over the subjects that reported it. A figure no subject reported is absent, never zero. */
+      values: {
+        [key: string]: number;
+      };
+      /** Catalog keys of kind `window` that contributing rollups carry and the sum leaves out, because a distinct count, a rate or a platform-measured total is not the sum of its parts. Empty when none was left out. */
+      unaddable: string[];
+      /** Days with collected figures, summed over the contributing subjects. */
+      daysCovered: number;
+      /** Days the period has, summed over the contributing subjects; 0 when no subject contributed. */
+      daysExpected: number;
+      /** True when every contributing rollup revision is closed; false while any is open. A closed rollup can still receive a new revision, so a closed total can change. */
+      closed: boolean;
+    }[];
+    /** What the plan let this report show; no period starting before `historyWindow.earliestShown` is in it. Omitted in a snapshot, which keeps what it froze whatever the plan has since become. */
+    historyWindow?: {
+      /** The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited. */
+      days: number;
+      /** The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned. */
+      earliestShown: string;
+      /** The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window. */
+      earliestKept: string | null;
+      /** True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+      narrowed: boolean;
+      /** The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one. */
+      followersAtStart: number | null;
+    };
+  };
+  /** The stored period each subject contributed, by the revision frozen: one entry per subject, as in `report.subjects[].periods[]`, kept as a list so a reader can check the citation without opening the document. Derived from `report` when the row is read, never a column of its own. */
+  revisions: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** First day of the stored period. */
+    periodStart: string;
+    /** The stored revision the snapshot cites; it was closed when cited. */
+    revision: number;
+  }[];
+  /** When the service took the snapshot, in the pass that closed the period. */
+  takenAt: string;
+  /** Timestamp of row creation. */
+  createdAt: string;
+  /** Timestamp of the last write to the row. */
+  updatedAt: string;
+};
+export type GetAnalyticsSnapshotApiArg = {
+  /** Snapshot ID */
+  snapshotId: string;
+  /** How the snapshot is answered. Absent means `json`. The `Accept` header does not choose the format. */
+  format?: "json" | "csv" | "pdf";
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
@@ -27461,6 +28014,8 @@ export type ListMetricDefinitionsApiResponse = /** status 200 A page of catalog 
     description: string;
     /** What a figure's value is. Omitted means `number`, a figure kept in `values`; `topList` is a ranked list of a window, kept in `topLists`. */
     shape?: "number" | "topList";
+    /** How many days back the platform still serves the figure, so how long a day that was not collected can be filled in from the platform. `0` means the platform keeps no past value: the figure is read as it stands, and a day nobody read leaves a gap that no later read fills. `3650` (ten years) is the catalog's value for a platform that states no limit. GitHub's traffic figures are `14`; an Instagram daily figure is `30`; a figure of a post whose reading the platform withholds after a month is `30`. The value is the catalog's reading of the platform, changed by a catalog release when the platform changes. It lets a server warn an account before a profile left unread loses figures. See docs/analytics-history-contract.md. */
+    lookbackDays: number;
   }[];
   /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
   nextCursor: string | null;
@@ -29999,6 +30554,265 @@ export type GetCommunityGuideCandidatesApiResponse = /** status 200 Community Gu
 export type GetCommunityGuideCandidatesApiArg = {
   /** UTC calendar month to count, formatted `YYYY-MM`. Defaults to the previous month. */
   month?: string;
+};
+export type ListReportSchedulesApiResponse = /** status 200 A page of report schedules */ {
+  /** The schedules on this page. */
+  reportSchedules: {
+    /** Server-generated schedule ID. */
+    id: string;
+    /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+    organizationId: string;
+    /** How often the schedule sends, monthly or quarterly. */
+    cadence: "monthly" | "quarterly";
+    /** The day of the month the mail goes out, 1 to 28. */
+    sendDay: number;
+    /** What the mail attaches: the PDF report, the CSV report or both. */
+    format: "pdf" | "csv" | "both";
+    /** What each report covers: one profile or the whole workspace. Stored as one JSON column. */
+    scope: {
+      /** Whether the report covers one profile or the whole workspace. */
+      kind: "profile" | "workspace";
+      /** The profile reported; present when `kind` is `profile`. */
+      profileId?: string;
+      /** The profile's name when the report was made; present when `kind` is `profile`. */
+      profileName?: string;
+    };
+    /** The addresses the report is mailed to, at most 10. */
+    recipients: string[];
+    /** False while the schedule is paused; nothing is sent and `nextSendAt` is null. */
+    enabled: boolean;
+    /** The addresses that followed the unsubscribe link in a report mail. They receive nothing, and stay here for the life of the schedule even when an update drops them from `recipients`, so adding one back does not mail it again. An address is matched ignoring case. While in `recipients` they count toward the limit of 10. Server-owned and never client-settable. */
+    unsubscribed: string[];
+    /** When the next send is due; null while the schedule is paused. */
+    nextSendAt?: string | null;
+    /** The latest send and whether it succeeded; absent before the first send. */
+    lastSend?: {
+      /** When the send was tried. */
+      at: string;
+      /** First day of the period the report covered. */
+      period?: string;
+      /** Whether the mail was handed to the mail path. */
+      status: "sent" | "failed";
+      /** Why the send failed; present when `status` is `failed`. */
+      failureReason?: string;
+    };
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListReportSchedulesApiArg = {
+  /** Only schedules that are on (`true`) or paused (`false`). */
+  enabled?: boolean;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type CreateReportScheduleApiResponse = /** status 201 The created schedule */ {
+  /** Server-generated schedule ID. */
+  id: string;
+  /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+  organizationId: string;
+  /** How often the schedule sends, monthly or quarterly. */
+  cadence: "monthly" | "quarterly";
+  /** The day of the month the mail goes out, 1 to 28. */
+  sendDay: number;
+  /** What the mail attaches: the PDF report, the CSV report or both. */
+  format: "pdf" | "csv" | "both";
+  /** What each report covers: one profile or the whole workspace. Stored as one JSON column. */
+  scope: {
+    /** Whether the report covers one profile or the whole workspace. */
+    kind: "profile" | "workspace";
+    /** The profile reported; present when `kind` is `profile`. */
+    profileId?: string;
+    /** The profile's name when the report was made; present when `kind` is `profile`. */
+    profileName?: string;
+  };
+  /** The addresses the report is mailed to, at most 10. */
+  recipients: string[];
+  /** False while the schedule is paused; nothing is sent and `nextSendAt` is null. */
+  enabled: boolean;
+  /** The addresses that followed the unsubscribe link in a report mail. They receive nothing, and stay here for the life of the schedule even when an update drops them from `recipients`, so adding one back does not mail it again. An address is matched ignoring case. While in `recipients` they count toward the limit of 10. Server-owned and never client-settable. */
+  unsubscribed: string[];
+  /** When the next send is due; null while the schedule is paused. */
+  nextSendAt?: string | null;
+  /** The latest send and whether it succeeded; absent before the first send. */
+  lastSend?: {
+    /** When the send was tried. */
+    at: string;
+    /** First day of the period the report covered. */
+    period?: string;
+    /** Whether the mail was handed to the mail path. */
+    status: "sent" | "failed";
+    /** Why the send failed; present when `status` is `failed`. */
+    failureReason?: string;
+  };
+  /** Timestamp of row creation. */
+  createdAt: string;
+  /** Timestamp of the last write to the row. */
+  updatedAt: string;
+};
+export type CreateReportScheduleApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** How often a report is sent. `monthly` sends the report of the month that ended before the send day; `quarterly` sends the report of the calendar quarter that ended before it, on the send day of the quarter's following month. */
+    cadence: "monthly" | "quarterly";
+    /** Day of the month (UTC) from which the send is due. Capped at 28 so every month has it. The service sends at the first hourly check that falls on or after that day. */
+    sendDay: number;
+    /** What the mail attaches: the PDF report, the CSV report or both. */
+    format: "pdf" | "csv" | "both";
+    /** What a schedule covers, as a client sets it. It carries no profile name: the server derives that. */
+    scope: {
+      /** Whether the schedule covers one profile or the whole workspace. */
+      kind: "profile" | "workspace";
+      /** The profile covered; present when `kind` is `profile`. */
+      profileId?: string;
+    };
+    /** The addresses a report is mailed to, at most 10 and each once, compared ignoring case. */
+    recipients: string[];
+    /** Whether the schedule sends. Absent means on for a new schedule and keeps the stored value on an update. */
+    enabled?: boolean;
+  };
+};
+export type GetReportScheduleApiResponse = /** status 200 The schedule */ {
+  /** Server-generated schedule ID. */
+  id: string;
+  /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+  organizationId: string;
+  /** How often the schedule sends, monthly or quarterly. */
+  cadence: "monthly" | "quarterly";
+  /** The day of the month the mail goes out, 1 to 28. */
+  sendDay: number;
+  /** What the mail attaches: the PDF report, the CSV report or both. */
+  format: "pdf" | "csv" | "both";
+  /** What each report covers: one profile or the whole workspace. Stored as one JSON column. */
+  scope: {
+    /** Whether the report covers one profile or the whole workspace. */
+    kind: "profile" | "workspace";
+    /** The profile reported; present when `kind` is `profile`. */
+    profileId?: string;
+    /** The profile's name when the report was made; present when `kind` is `profile`. */
+    profileName?: string;
+  };
+  /** The addresses the report is mailed to, at most 10. */
+  recipients: string[];
+  /** False while the schedule is paused; nothing is sent and `nextSendAt` is null. */
+  enabled: boolean;
+  /** The addresses that followed the unsubscribe link in a report mail. They receive nothing, and stay here for the life of the schedule even when an update drops them from `recipients`, so adding one back does not mail it again. An address is matched ignoring case. While in `recipients` they count toward the limit of 10. Server-owned and never client-settable. */
+  unsubscribed: string[];
+  /** When the next send is due; null while the schedule is paused. */
+  nextSendAt?: string | null;
+  /** The latest send and whether it succeeded; absent before the first send. */
+  lastSend?: {
+    /** When the send was tried. */
+    at: string;
+    /** First day of the period the report covered. */
+    period?: string;
+    /** Whether the mail was handed to the mail path. */
+    status: "sent" | "failed";
+    /** Why the send failed; present when `status` is `failed`. */
+    failureReason?: string;
+  };
+  /** Timestamp of row creation. */
+  createdAt: string;
+  /** Timestamp of the last write to the row. */
+  updatedAt: string;
+};
+export type GetReportScheduleApiArg = {
+  /** Report schedule ID */
+  reportScheduleId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpdateReportScheduleApiResponse = /** status 200 The updated schedule */ {
+  /** Server-generated schedule ID. */
+  id: string;
+  /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+  organizationId: string;
+  /** How often the schedule sends, monthly or quarterly. */
+  cadence: "monthly" | "quarterly";
+  /** The day of the month the mail goes out, 1 to 28. */
+  sendDay: number;
+  /** What the mail attaches: the PDF report, the CSV report or both. */
+  format: "pdf" | "csv" | "both";
+  /** What each report covers: one profile or the whole workspace. Stored as one JSON column. */
+  scope: {
+    /** Whether the report covers one profile or the whole workspace. */
+    kind: "profile" | "workspace";
+    /** The profile reported; present when `kind` is `profile`. */
+    profileId?: string;
+    /** The profile's name when the report was made; present when `kind` is `profile`. */
+    profileName?: string;
+  };
+  /** The addresses the report is mailed to, at most 10. */
+  recipients: string[];
+  /** False while the schedule is paused; nothing is sent and `nextSendAt` is null. */
+  enabled: boolean;
+  /** The addresses that followed the unsubscribe link in a report mail. They receive nothing, and stay here for the life of the schedule even when an update drops them from `recipients`, so adding one back does not mail it again. An address is matched ignoring case. While in `recipients` they count toward the limit of 10. Server-owned and never client-settable. */
+  unsubscribed: string[];
+  /** When the next send is due; null while the schedule is paused. */
+  nextSendAt?: string | null;
+  /** The latest send and whether it succeeded; absent before the first send. */
+  lastSend?: {
+    /** When the send was tried. */
+    at: string;
+    /** First day of the period the report covered. */
+    period?: string;
+    /** Whether the mail was handed to the mail path. */
+    status: "sent" | "failed";
+    /** Why the send failed; present when `status` is `failed`. */
+    failureReason?: string;
+  };
+  /** Timestamp of row creation. */
+  createdAt: string;
+  /** Timestamp of the last write to the row. */
+  updatedAt: string;
+};
+export type UpdateReportScheduleApiArg = {
+  /** Report schedule ID */
+  reportScheduleId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** How often a report is sent. `monthly` sends the report of the month that ended before the send day; `quarterly` sends the report of the calendar quarter that ended before it, on the send day of the quarter's following month. */
+    cadence: "monthly" | "quarterly";
+    /** Day of the month (UTC) from which the send is due. Capped at 28 so every month has it. The service sends at the first hourly check that falls on or after that day. */
+    sendDay: number;
+    /** What the mail attaches: the PDF report, the CSV report or both. */
+    format: "pdf" | "csv" | "both";
+    /** What a schedule covers, as a client sets it. It carries no profile name: the server derives that. */
+    scope: {
+      /** Whether the schedule covers one profile or the whole workspace. */
+      kind: "profile" | "workspace";
+      /** The profile covered; present when `kind` is `profile`. */
+      profileId?: string;
+    };
+    /** The addresses a report is mailed to, at most 10 and each once, compared ignoring case. */
+    recipients: string[];
+    /** Whether the schedule sends. Absent means on for a new schedule and keeps the stored value on an update. */
+    enabled?: boolean;
+  };
+};
+export type DeleteReportScheduleApiResponse = unknown;
+export type DeleteReportScheduleApiArg = {
+  /** Report schedule ID */
+  reportScheduleId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UnsubscribeReportScheduleApiResponse = unknown;
+export type UnsubscribeReportScheduleApiArg = {
+  /** Report schedule ID */
+  reportScheduleId: string;
+  /** The secret of the unsubscribe link in a report mail, bound to one schedule and one recipient. */
+  "X-Report-Unsubscribe-Token": string;
 };
 export type ListRequestsApiResponse = /** status 200 Requests page */ {
   /** Current page number of the result set. */
@@ -33199,6 +34013,193 @@ export type UpdateOrgScheduleStopApiArg = {
     reason?: string;
   };
 };
+export type ListSnapshotSharesApiResponse = /** status 200 A page of snapshot shares */ {
+  /** The shares on this page. */
+  snapshotShares: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    snapshotId: string;
+    /** The address the link was mailed to, stored lowercased. Only a person who holds the mailed link opens the share; the address is never asked of them. */
+    recipientEmail: string;
+    /** When the share stops opening the snapshot: always 30 days after `createdAt`, set by the server. */
+    expiresAt: string;
+    /** True once an organization member revoked the share. A revoked share never opens again and cannot be un-revoked; share the snapshot again instead. */
+    revoked: boolean;
+    /** When the share was revoked; null while it is not. */
+    revokedAt?: string | null;
+    /** When the recipient last opened the snapshot; null until it was opened. */
+    lastOpenedAt?: string | null;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListSnapshotSharesApiArg = {
+  /** Only the shares of this snapshot. */
+  snapshotId?: string;
+  /** Only shares that are revoked (`true`) or not (`false`). */
+  revoked?: boolean;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type CreateSnapshotShareApiResponse = /** status 201 The created share */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  id: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  organizationId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  snapshotId: string;
+  /** The address the link was mailed to, stored lowercased. Only a person who holds the mailed link opens the share; the address is never asked of them. */
+  recipientEmail: string;
+  /** When the share stops opening the snapshot: always 30 days after `createdAt`, set by the server. */
+  expiresAt: string;
+  /** True once an organization member revoked the share. A revoked share never opens again and cannot be un-revoked; share the snapshot again instead. */
+  revoked: boolean;
+  /** When the share was revoked; null while it is not. */
+  revokedAt?: string | null;
+  /** When the recipient last opened the snapshot; null until it was opened. */
+  lastOpenedAt?: string | null;
+  /** Timestamp of row creation. */
+  createdAt: string;
+  /** Timestamp of the last write to the row. */
+  updatedAt: string;
+};
+export type CreateSnapshotShareApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    snapshotId: string;
+    /** The address to mail the link to. */
+    recipientEmail: string;
+  };
+};
+export type RevokeSnapshotShareApiResponse = /** status 200 The revoked share */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  id: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  organizationId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  snapshotId: string;
+  /** The address the link was mailed to, stored lowercased. Only a person who holds the mailed link opens the share; the address is never asked of them. */
+  recipientEmail: string;
+  /** When the share stops opening the snapshot: always 30 days after `createdAt`, set by the server. */
+  expiresAt: string;
+  /** True once an organization member revoked the share. A revoked share never opens again and cannot be un-revoked; share the snapshot again instead. */
+  revoked: boolean;
+  /** When the share was revoked; null while it is not. */
+  revokedAt?: string | null;
+  /** When the recipient last opened the snapshot; null until it was opened. */
+  lastOpenedAt?: string | null;
+  /** Timestamp of row creation. */
+  createdAt: string;
+  /** Timestamp of the last write to the row. */
+  updatedAt: string;
+};
+export type RevokeSnapshotShareApiArg = {
+  /** Snapshot share ID */
+  snapshotShareId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** Must be true; a share is never un-revoked. */
+    revoked: true;
+  };
+};
+export type OpenSharedSnapshotApiResponse = /** status 200 The shared snapshot */ {
+  /** Length of the shared period. */
+  grain: "month" | "quarter";
+  /** First day of the shared period. */
+  periodStart: string;
+  /** Last day of the shared period. */
+  periodEnd: string;
+  /** When the link stops working. */
+  expiresAt: string;
+  /** The profile's name when the snapshot covers one profile; omitted for the workspace. */
+  profileName?: string;
+  /** One row per subject, ordered by `platform`, then `displayName`. */
+  subjects: {
+    /** The platform of the subject. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
+    /** Whether the subject is a page or a profile. */
+    kind: "page" | "profile";
+    /** The subject's name when the snapshot was taken. */
+    displayName: string;
+    /** Days of the period with collected figures. */
+    daysCovered: number;
+    /** Days the period has. */
+    daysExpected: number;
+    /** The frozen figures, keyed by the catalog's `key`. A figure not reported is absent, never zero. */
+    values: {
+      [key: string]: number;
+    };
+    /** The subject's most active posts of the period, largest `value` first. */
+    topActivities?: {
+      /** The post's identifier on its platform (`activity.platformRef`). */
+      platformRef: string;
+      /** The post's title or first line, when the platform gives one. */
+      title?: string;
+      /** The post's public link, when it has one. */
+      link?: string;
+      /** The catalog `activity` key the post is ranked by. */
+      key: string;
+      /** The post's latest value of `key`. */
+      value: number;
+    }[];
+  }[];
+  /** The period's figures summed across `subjects`, by the rules of `listMetricTotals`; empty when no subject contributed. */
+  totals: {
+    /** Length of the period. A week starts on Monday; quarters and years are calendar. */
+    grain: "week" | "month" | "quarter" | "year";
+    /** First day of the period. */
+    periodStart: string;
+    /** Subjects that have a `computed` rollup for the period and so contributed to the row. */
+    subjects: number;
+    /** The figures that add, keyed by the catalog's `key`, each summed over the subjects that reported it. A figure no subject reported is absent, never zero. */
+    values: {
+      [key: string]: number;
+    };
+    /** Catalog keys of kind `window` that contributing rollups carry and the sum leaves out, because a distinct count, a rate or a platform-measured total is not the sum of its parts. Empty when none was left out. */
+    unaddable: string[];
+    /** Days with collected figures, summed over the contributing subjects. */
+    daysCovered: number;
+    /** Days the period has, summed over the contributing subjects; 0 when no subject contributed. */
+    daysExpected: number;
+    /** True when every contributing rollup revision is closed; false while any is open. A closed rollup can still receive a new revision, so a closed total can change. */
+    closed: boolean;
+  }[];
+};
+export type OpenSharedSnapshotApiArg = {
+  /** Snapshot share ID */
+  snapshotShareId: string;
+  /** The secret of the mailed link. It is a credential: send it in this header, never in a path or query, so it stays out of access logs. */
+  "X-Snapshot-Share-Token": string;
+};
 export type GetSubscriptionsApiResponse = /** status 200 Subscriptions response */ {
   /** Current page number of the result set. */
   page: number;
@@ -36047,6 +37048,12 @@ export const {
   useLazyGetActivityResultQuery,
   useListFollowerHistoryQuery,
   useLazyListFollowerHistoryQuery,
+  useGetAnalyticsReportQuery,
+  useLazyGetAnalyticsReportQuery,
+  useListAnalyticsSnapshotsQuery,
+  useLazyListAnalyticsSnapshotsQuery,
+  useGetAnalyticsSnapshotQuery,
+  useLazyGetAnalyticsSnapshotQuery,
   useListAnalyticsTakeOutQuery,
   useLazyListAnalyticsTakeOutQuery,
   useGetBlowhornDesktopShellQuery,
@@ -36345,6 +37352,14 @@ export const {
   useLazyGetProviderCapabilitiesQuery,
   useGetCommunityGuideCandidatesQuery,
   useLazyGetCommunityGuideCandidatesQuery,
+  useListReportSchedulesQuery,
+  useLazyListReportSchedulesQuery,
+  useCreateReportScheduleMutation,
+  useGetReportScheduleQuery,
+  useLazyGetReportScheduleQuery,
+  useUpdateReportScheduleMutation,
+  useDeleteReportScheduleMutation,
+  useUnsubscribeReportScheduleMutation,
   useListRequestsQuery,
   useLazyListRequestsQuery,
   useGetRequestQuery,
@@ -36374,6 +37389,12 @@ export const {
   useGetOrgScheduleStopQuery,
   useLazyGetOrgScheduleStopQuery,
   useUpdateOrgScheduleStopMutation,
+  useListSnapshotSharesQuery,
+  useLazyListSnapshotSharesQuery,
+  useCreateSnapshotShareMutation,
+  useRevokeSnapshotShareMutation,
+  useOpenSharedSnapshotQuery,
+  useLazyOpenSharedSnapshotQuery,
   useGetSubscriptionsQuery,
   useLazyGetSubscriptionsQuery,
   useUpsertSubscriptionMutation,

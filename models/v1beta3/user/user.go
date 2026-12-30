@@ -142,6 +142,9 @@ type Preference struct {
 	// ShareActivityPublicly Account-wide switch for whether events the user marked public appear on GET /api/events/feed. If absent, the preference is on. Cloud reads it at feed time; turning it off hides all of the user's past public events from the next response, and events are never rewritten.
 	ShareActivityPublicly *bool `json:"shareActivityPublicly,omitempty" yaml:"shareActivityPublicly,omitempty"`
 
+	// UnreadProfileEmail Account-wide switch for the email that warns the account owner when a profile has gone unread and its figures are about to leave the platform's lookback (`lookbackDays` of the figure catalog). If absent, the preference is on, on every plan. Cloud reads it when the daily check runs; turning it off sends no further warning, and nothing already sent is recalled. See docs/analytics-reports-contract.md.
+	UnreadProfileEmail *bool `json:"unreadProfileEmail,omitempty" yaml:"unreadProfileEmail,omitempty"`
+
 	// UpdatedAt Timestamp of when the resource was last updated.
 	UpdatedAt time.Time `json:"updatedAt" yaml:"updatedAt"`
 
@@ -180,6 +183,9 @@ type PreferencePayload struct {
 
 	// ShareActivityPublicly Account-wide switch for whether events the user marked public appear on GET /api/events/feed. If absent, the preference is on. Cloud reads it at feed time; turning it off hides all of the user's past public events from the next response, and events are never rewritten.
 	ShareActivityPublicly *bool `json:"shareActivityPublicly,omitempty" yaml:"shareActivityPublicly,omitempty"`
+
+	// UnreadProfileEmail Account-wide switch for the email that warns the account owner when a profile has gone unread and its figures are about to leave the platform's lookback (`lookbackDays` of the figure catalog). If absent, the preference is on, on every plan. Cloud reads it when the daily check runs; turning it off sends no further warning, and nothing already sent is recalled. See docs/analytics-reports-contract.md.
+	UnreadProfileEmail *bool `json:"unreadProfileEmail,omitempty" yaml:"unreadProfileEmail,omitempty"`
 
 	// UsersExtensionPreferences The users extension preferences of the preference.
 	UsersExtensionPreferences *map[string]interface{} `json:"usersExtensionPreferences,omitempty" yaml:"usersExtensionPreferences,omitempty"`

@@ -1,0 +1,113 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Snapshot Share Schema
+description: |
+  Server-returned snapshot share: one named email address that may open one
+  analytics snapshot. Stored in `snapshot_shares`, keyed by
+  (`organizationId`, `id`). The server mails the recipient a link that carries
+  a secret; the secret is never returned by any read and is stored only as a
+  digest. A share ends when `expiresAt` passes or `revoked` is true. Writes use
+  `SnapshotSharePayload`. See docs/analytics-reports-contract.md.
+type: object
+additionalProperties: false
+required:
+  - id
+  - organizationId
+  - snapshotId
+  - recipientEmail
+  - expiresAt
+  - revoked
+  - createdAt
+  - updatedAt
+properties:
+  id:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >-
+      Server-generated share ID.
+    x-go-name: ID
+    x-oapi-codegen-extra-tags:
+      db: id
+    x-order: 1
+  organizationId:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >-
+      Owning organization, the first column of every key. Derived from the
+      session, never client-settable.
+    x-go-name: OrganizationID
+    x-oapi-codegen-extra-tags:
+      db: organization_id
+    x-order: 2
+  snapshotId:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >-
+      The snapshot the share opens (`analytics_snapshots.id`). A share opens that
+      one snapshot and no other.
+    x-go-name: SnapshotID
+    x-oapi-codegen-extra-tags:
+      db: snapshot_id
+    x-order: 3
+  recipientEmail:
+    type: string
+    format: email
+    maxLength: 254
+    description: >-
+      The address the link was mailed to, stored lowercased. Only a person who
+      holds the mailed link opens the share; the address is never asked of them.
+    x-oapi-codegen-extra-tags:
+      db: recipient_email
+    x-order: 4
+  expiresAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: >-
+      When the share stops opening the snapshot: always 30 days after
+      `createdAt`, set by the server.
+    x-oapi-codegen-extra-tags:
+      db: expires_at
+    x-order: 5
+  revoked:
+    type: boolean
+    description: >-
+      True once an organization member revoked the share. A revoked share never
+      opens again and cannot be un-revoked; share the snapshot again instead.
+    x-oapi-codegen-extra-tags:
+      db: revoked
+    x-order: 6
+  revokedAt:
+    type: string
+    format: date-time
+    x-go-type: core.NullTime
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    nullable: true
+    description: >-
+      When the share was revoked; null while it is not.
+    x-oapi-codegen-extra-tags:
+      db: revoked_at
+    x-order: 7
+  lastOpenedAt:
+    type: string
+    format: date-time
+    x-go-type: core.NullTime
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    nullable: true
+    description: >-
+      When the recipient last opened the snapshot; null until it was opened.
+    x-oapi-codegen-extra-tags:
+      db: last_opened_at
+    x-order: 8
+  createdAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: >-
+      Timestamp of row creation.
+    x-oapi-codegen-extra-tags:
+      db: created_at
+    x-order: 9
+  updatedAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: >-
+      Timestamp of the last write to the row.
+    x-oapi-codegen-extra-tags:
+      db: updated_at
+    x-order: 10
