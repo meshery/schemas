@@ -94,6 +94,9 @@ jobs:
       - name: Run no-mistakes worktree wrapper tests
         run: make test-no-mistakes-worktree
 
+      - name: Run workflow tests
+        run: make test-workflows
+
       - name: Generate Go models
         run: make generate-golang
 

@@ -152,7 +152,7 @@ golang-generate: generate-golang
 #-----------------------------------------------------------------------------
 # Permissions
 #-----------------------------------------------------------------------------
-.PHONY: generate-permissions generate-permissions-go generate-permissions-ts test-oauth-scopes test-oauth-verified-clients test-no-mistakes-worktree test-golang
+.PHONY: generate-permissions generate-permissions-go generate-permissions-ts test-permissions-source test-workflows test-oauth-scopes test-oauth-verified-clients test-no-mistakes-worktree test-golang
 
 ## Generate Go permission key constants from permissions.csv
 generate-permissions-go:
@@ -166,6 +166,15 @@ generate-permissions-ts:
 generate-permissions: generate-permissions-go generate-permissions-ts
 	$(MAKE) --no-print-directory test-oauth-scopes
 	$(MAKE) --no-print-directory test-oauth-verified-clients
+
+## Check that build/permissions.csv and its generated constants satisfy the Go code and tests that read them
+test-permissions-source:
+	go build ./...
+	go test ./validation/... ./models/...
+
+## Run the GitHub Actions workflow tests (job order, triggers, the refresh's check before its commit)
+test-workflows:
+	node --test tests/publish-openapi-docs.workflow.test.js tests/publish-schemas.workflow.test.js tests/refresh-permissions.workflow.test.js
 
 ## Run OAuth scope map regression tests (scope -> keychain -> permission keys)
 test-oauth-scopes:
