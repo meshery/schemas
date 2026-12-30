@@ -178,8 +178,9 @@ paths:
         schema; an explicit `account` is kept as set, the client never sets it
         on an action the registry does not allow, and the runner, as the guard
         for a registry that differs, drops a taken run its registry refuses without releasing it:
-        the lease expires, a take skips the schedule until then, and a client
-        computer covers it once the lease has ended. The claim is taken inside this operation with no
+        the lease expires, a take skips the schedule until then, and once the
+        lease has ended only a client computer takes it: a hosted take never
+        takes again a run whose hosted lease ended unreleased. The claim is taken inside this operation with no
         member session, for the owner's runner connection; `createClaim`
         never takes a claim for a runner connection. Taking is safe to repeat. The lease lasts `leaseSeconds`
         (at most 1800). While a lease taken by `holder` holds, taking again

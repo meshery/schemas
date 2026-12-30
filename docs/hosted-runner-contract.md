@@ -38,8 +38,9 @@ creation and holds no list in the schema; the runner and the client enforce it.
 An explicit `account` is kept as set, the client never sets it on an action the
 registry does not allow, and the runner, as the guard for a registry that
 differs, drops a taken run its registry refuses without releasing it: the
-lease expires, a take skips the schedule until then, and a computer covers it
-once the lease has ended.
+lease expires, a take skips the schedule until then, and once the lease has
+ended only a computer takes it: a hosted take never takes again a run whose
+hosted lease ended unreleased.
 
 ## The runner connection
 
