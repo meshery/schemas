@@ -225,10 +225,12 @@ queue and keep it, retract it instead.
 ids (`media_asset`, see `docs/media-asset-contract.md`): the files the item
 posts, in posting order. An item refers to an asset by id, never by URL.
 
-- Each id must name a media asset of the session organization, else `400`.
-  A missing, another organization's and a deleted asset get the same `400`.
-- Each id must also name a live `ready` asset, on insert and update and for
-  any other writer: a `pending`, `rejected` or `expired` asset answers `400`
+- Each id a write adds must name a media asset of the session organization,
+  else `400`. A missing, another organization's and a deleted asset get the
+  same `400`. Ids the item already listed are not rechecked.
+- Each id a write adds must also name a live `ready` asset, on insert and update and for
+  any other writer (ids the item already listed are not rechecked, so a posted
+  item whose asset has since expired stays editable): a `pending`, `rejected` or `expired` asset answers `400`
   too. This keeps approval honest: a `ready` asset's bytes never change, so an
   approver always reviews media whose bytes are final, and an AI app cannot
   get text approved over a file it uploads afterwards. Deleting an asset does
@@ -237,6 +239,18 @@ posts, in posting order. An item refers to an asset by id, never by URL.
 - On update an omitted `mediaAssetIds` keeps the stored list and `[]` clears
   it: old clients send the whole item without it, and omission must never
   clear it.
+- A write files the item's assets. A `gdrive` asset still in
+  `Blowhorn/drafts/` that the list names moves under
+  `Blowhorn/activity/<item id>/media/` in the same call; one already filed
+  under another item answers `400` naming the asset (`copyMediaAsset` makes
+  the copy this item needs). An asset the list drops is deleted at once when
+  the caller holds Delete Content Item, and otherwise unfiled (its copy moving
+  back to `Blowhorn/drafts/`) so it lapses `defaultRetentionDays` later (a
+  hosted tool never holds that key); either way nothing is removed while
+  another unposted, unretracted item still names it: no versions are kept.
+  Once the item is written back as posted, the organization's
+  `removeMediaAfterPosting` setting applies to its assets
+  (see `docs/media-asset-contract.md`).
 - The fingerprint covers it when set; an item without it hashes as before.
 - The generated Go payload omits an empty `mediaAssetIds`, so a Go client cannot clear the list through it, while TypeScript clients can send `[]`.
 
