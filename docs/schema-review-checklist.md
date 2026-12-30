@@ -85,6 +85,7 @@ These patterns are deliberate. Do not suggest changes during code review:
 - [ ] (New property) Numeric properties have `minimum`, `maximum`, or `const`
 - [ ] (Any property) Every behaviour a `description` asserts is behaviour some consumer actually implements today. A planned mechanism is described as planned, with the issue tracking it - see Common Mistake 33
 - [ ] (New property) ID properties have `format: uuid` (or `$ref` to UUID type), OR `x-id-format: external` if they hold non-UUID external identifiers
+- [ ] (New or changed property) Every name under `required` is defined under `properties` of the same schema (a schema with no `properties` is skipped only when it is composed or is a branch of `allOf`, `anyOf`, `oneOf`, `if`, `then` or `else`). The generated types have no field for an undefined one; `TestRequiredPropertiesAreDefined` in `validation/required_properties_contract_test.go` fails otherwise
 - [ ] (New property) Page-size properties have `minimum: 1`
 - [ ] (New endpoint) Operation has at least one `tags` entry matching the construct's top-level tag definition
 - [ ] (New or changed endpoint) The success response schema matches the bytes the handler serving that endpoint actually writes - verified by reading the handler, not assumed. If it marshals a slice, the schema is `type: array` with `items` `$ref`-ing the canonical entity schema; a `{ message: string }` envelope is only correct when the handler really writes one
