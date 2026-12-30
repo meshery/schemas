@@ -62,6 +62,7 @@ func TestUpsertActivitiesConflictIsDeclaredAndAliasesAccumulate(t *testing.T) {
 		"`latestValues` and `latestReadingDate` are recomputed",
 		"A write answers `409` when it names a `platformRef` among its own `platformRefAliases`",
 		"more than 8 aliases answers 400 and writes nothing",
+		"two rows of one `subjectId` that share a `platformRef` or an address in `platformRefAliases`",
 		"`title` without both `titleSource` and `titleReadAt`, or either of them without `title`, answers 400 and nothing is written",
 		"keeps the stored `title`, `titleSource` and `titleReadAt`",
 		"moves `title`, `titleSource` and `titleReadAt` together",
@@ -123,13 +124,16 @@ func TestActivityTitleRecordsItsSourceAndReadTime(t *testing.T) {
 // and a report or snapshot carries none of what a limit covers.
 func TestStorageLimitsReachMergedDaysReportsAndSnapshots(t *testing.T) {
 	root := filepath.Join(repoRootDir(t), analyticsHistoryRoot)
-	for file, want := range map[string]string{
-		"metric_daily/metric_daily.yaml":         "keeps that source (the one with the shortest limit when several have one)",
-		"activity_reading/activity_reading.yaml": "keeps that source (the one with the shortest limit when several have one)",
-	} {
+	for _, file := range []string{"metric_daily/metric_daily.yaml", "activity_reading/activity_reading.yaml"} {
 		doc := loadOpenAPIDocument(t, filepath.Join(root, file))
-		if got := flatDescription(doc); !strings.Contains(got, want) {
-			t.Errorf("%s description lacks %q", file, want)
+		got := flatDescription(doc)
+		for _, want := range []string{
+			"keeps that source (the one with the shortest limit when several have one)",
+			"only adds the keys the row lacks and moves none of `collector`, `readAt` or `runId`",
+		} {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s description lacks %q", file, want)
+			}
 		}
 	}
 	metric := loadOpenAPIDocument(t, filepath.Join(root, "metric_definition/api.yml"))

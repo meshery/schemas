@@ -1553,7 +1553,10 @@ paths:
         never the email, and no read returns it. Every successful sign-in
         records it; a stored credential without one is not replaced by the
         other application until a sign-in through its own application records
-        one. A connection with no credential is filled. When the callback replaces a
+        one. A connection that never held a sign-in is filled. A connection with no credential that
+        still records `userId` and `app` (after `disconnectLinkedIn`) takes a sign-in through the
+        same application only for that member and refuses a sign-in through the other
+        application with `account-identity` until its own application stores a credential. When the callback replaces a
         credential, the server then asks the replaced credential's LinkedIn
         application to revoke its access token, as `disconnectLinkedIn` does,
         without waiting on LinkedIn. The
@@ -4182,7 +4185,9 @@ components:
         given and no permission outside them. `posting`: `w_member_social`
         (post as the member). `ownFigures`: `r_member_postAnalytics` and
         `r_member_profileAnalytics` (the member's own post and profile
-        figures). `pages`: `r_organization_admin`, `r_organization_social` and
+        figures). `pages`: `rw_organization_admin` (the permission the Community Management
+        API grants for page statistics; Blowhorn only reads with it),
+        `r_organization_social` and
         `r_organization_followers` (the figures, posts and followers of the
         pages the member administers). `openid`, `profile` and `email` are always
         requested and belong to no grant.

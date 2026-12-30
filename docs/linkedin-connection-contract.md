@@ -32,7 +32,7 @@ grants. `openid`, `profile` and `email` are always requested and belong to none.
 | --- | --- | --- |
 | `posting` | `w_member_social` | Post as the member |
 | `ownFigures` | `r_member_postAnalytics`, `r_member_profileAnalytics` | Read the member's own post and profile figures |
-| `pages` | `r_organization_admin`, `r_organization_social`, `r_organization_followers` | Read the figures, posts and followers of the pages the member administers |
+| `pages` | `rw_organization_admin`, `r_organization_social`, `r_organization_followers` | Read the figures, posts and followers of the pages the member administers |
 
 `startLinkedInAuthorization` takes `grants`, a comma separated list
 (`grants=posting,ownFigures`), and asks LinkedIn for the union of their
@@ -156,7 +156,7 @@ single-use state bound to user, organization and host; sealed same-site
   server secret, over the lower-cased email, hex) in the credential's
   `memberEmailDigest`, never the email, and no read returns it. Every successful
   sign-in records it, and a stored credential without one is not replaced by the
-  other application until a sign-in through its own application records one. A connection with none is filled. The server asks the replaced
+  other application until a sign-in through its own application records one. A connection that never held a sign-in is filled. A connection with no credential that still records `userId` and `app` (after `disconnectLinkedIn`) takes a sign-in through the same application only for that member and refuses a sign-in through the other application with `account-identity` until its own application stores a credential. The server asks the replaced
   credential's application to revoke its access token, without waiting on LinkedIn.
   `registerConnection` refuses (`409`) a registration naming `linkedin` with
   sub-type `oauth` unless it is the `registered` placeholder above, and `updateConnection` refuses (`409`) an edit that would

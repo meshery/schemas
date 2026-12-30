@@ -548,6 +548,8 @@ func TestLinkedInCallbackKeepsOneConnectionPerProfile(t *testing.T) {
 		"both sign-ins carry a verified email (`email_verified` true)",
 		"equal when lower-cased",
 		"`memberEmailDigest`",
+		"A connection that never held a sign-in is filled",
+		"refuses a sign-in through the other application with `account-identity` until its own application stores a credential",
 	} {
 		if !strings.Contains(callback, sentence) {
 			t.Errorf("handleLinkedInCallback description lacks %q", sentence)

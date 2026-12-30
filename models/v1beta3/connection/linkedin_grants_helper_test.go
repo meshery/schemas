@@ -19,7 +19,7 @@ func TestLinkedInPermissionsForIsTheUnionOfTheGrants(t *testing.T) {
 		{"own figures alone adds no posting permission", []LinkedInGrant{LinkedInGrantOwnFigures},
 			[]string{"openid", "profile", "email", "r_member_postAnalytics", "r_member_profileAnalytics"}},
 		{"pages alone", []LinkedInGrant{LinkedInGrantPages},
-			[]string{"openid", "profile", "email", "r_organization_admin", "r_organization_followers", "r_organization_social"}},
+			[]string{"openid", "profile", "email", "r_organization_followers", "r_organization_social", "rw_organization_admin"}},
 		{"posting and own figures", []LinkedInGrant{LinkedInGrantOwnFigures, LinkedInGrantPosting},
 			[]string{"openid", "profile", "email", "r_member_postAnalytics", "r_member_profileAnalytics", "w_member_social"}},
 	} {
@@ -66,5 +66,19 @@ func TestLinkedInGrantsShareNoPermission(t *testing.T) {
 	}
 	if LinkedInGrant("admin").Permissions() != nil {
 		t.Error("a value that is not a grant must own no permission")
+	}
+}
+
+// Intent (review comment on the helper): a caller that edits the base
+// permissions it was given must not change what every later sign-in requests.
+func TestLinkedInBasePermissionsAreACopy(t *testing.T) {
+	base := LinkedInBasePermissions()
+	base[0] = "w_member_social"
+	got, err := LinkedInPermissionsFor([]LinkedInGrant{LinkedInGrantOwnFigures})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[0] != "openid" {
+		t.Errorf("first permission = %q after a caller edited its copy, want openid", got[0])
 	}
 }

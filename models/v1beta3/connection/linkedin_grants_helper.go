@@ -7,9 +7,15 @@ import (
 	"sort"
 )
 
-// LinkedInBasePermissions are requested with every grant set and belong to no
-// grant.
-var LinkedInBasePermissions = []string{"openid", "profile", "email"}
+// linkedInBasePermissions are requested with every grant set and belong to no
+// grant. They stay unexported so no importer can change what every sign-in asks.
+var linkedInBasePermissions = []string{"openid", "profile", "email"}
+
+// LinkedInBasePermissions returns a copy of the permissions requested with
+// every grant set, which belong to no grant.
+func LinkedInBasePermissions() []string {
+	return append([]string(nil), linkedInBasePermissions...)
+}
 
 // linkedInGrantPermissions is the one place the permissions of each grant are
 // stated in code. No permission belongs to two grants, so a union never has to
@@ -17,7 +23,7 @@ var LinkedInBasePermissions = []string{"openid", "profile", "email"}
 var linkedInGrantPermissions = map[LinkedInGrant][]string{
 	LinkedInGrantPosting:    {"w_member_social"},
 	LinkedInGrantOwnFigures: {"r_member_postAnalytics", "r_member_profileAnalytics"},
-	LinkedInGrantPages:      {"r_organization_admin", "r_organization_social", "r_organization_followers"},
+	LinkedInGrantPages:      {"rw_organization_admin", "r_organization_social", "r_organization_followers"},
 }
 
 // Permissions returns the LinkedIn permissions the grant owns, or nil for a
@@ -27,7 +33,7 @@ func (g LinkedInGrant) Permissions() []string {
 }
 
 // LinkedInPermissionsFor returns the permissions startLinkedInAuthorization
-// requests for grants: LinkedInBasePermissions followed by the sorted union of
+// requests for grants: the base permissions followed by the sorted union of
 // the grants' permissions, nothing more. It refuses the lists the operation
 // reports as grants-invalid: an empty list, a repeated grant and a value that
 // is not a LinkedInGrant.
@@ -49,5 +55,5 @@ func LinkedInPermissionsFor(grants []LinkedInGrant) ([]string, error) {
 		union = append(union, permissions...)
 	}
 	sort.Strings(union)
-	return append(append([]string(nil), LinkedInBasePermissions...), union...), nil
+	return append(LinkedInBasePermissions(), union...), nil
 }
