@@ -5,7 +5,9 @@ import (
 	"testing"
 )
 
-// Intent (the LinkedIn schemas goal): startLinkedInAuthorization requests the
+// Intent (the LinkedIn schemas goal, and review finding 1 on LinkedIn's rule
+// that the Community Management application is the only product on its
+// application, so it cannot request openid, profile or email): startLinkedInAuthorization requests the
 // union of the grants a profile turned on, never more. The permission sets are
 // typed here from LinkedIn's names, not read from the helper.
 func TestLinkedInPermissionsForIsTheUnionOfTheGrants(t *testing.T) {
@@ -17,11 +19,11 @@ func TestLinkedInPermissionsForIsTheUnionOfTheGrants(t *testing.T) {
 		{"posting alone", []LinkedInGrant{LinkedInGrantPosting},
 			[]string{"openid", "profile", "email", "w_member_social"}},
 		{"own figures alone adds no posting permission", []LinkedInGrant{LinkedInGrantOwnFigures},
-			[]string{"openid", "profile", "email", "r_member_postAnalytics", "r_member_profileAnalytics"}},
+			[]string{"r_member_postAnalytics", "r_member_profileAnalytics"}},
 		{"pages alone", []LinkedInGrant{LinkedInGrantPages},
-			[]string{"openid", "profile", "email", "r_organization_followers", "r_organization_social", "rw_organization_admin"}},
+			[]string{"r_organization_followers", "r_organization_social", "rw_organization_admin"}},
 		{"posting and own figures", []LinkedInGrant{LinkedInGrantOwnFigures, LinkedInGrantPosting},
-			[]string{"openid", "profile", "email", "r_member_postAnalytics", "r_member_profileAnalytics", "w_member_social"}},
+			[]string{"r_member_postAnalytics", "r_member_profileAnalytics", "w_member_social"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			got, err := LinkedInPermissionsFor(c.grants)
@@ -74,7 +76,7 @@ func TestLinkedInGrantsShareNoPermission(t *testing.T) {
 func TestLinkedInBasePermissionsAreACopy(t *testing.T) {
 	base := LinkedInBasePermissions()
 	base[0] = "w_member_social"
-	got, err := LinkedInPermissionsFor([]LinkedInGrant{LinkedInGrantOwnFigures})
+	got, err := LinkedInPermissionsFor([]LinkedInGrant{LinkedInGrantPosting})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -19,7 +19,7 @@ func TestLinkedInFiguresRulesArePinned(t *testing.T) {
 	}{
 		"start defaults to held grants": {
 			[]string{"paths", "/api/integrations/linkedin/authorize", "get"},
-			[]string{"names the grants the connection named by `connectionId` holds", "`posting` when it holds none"},
+			[]string{"names the grants the connection named by `connectionId` holds", "uses the application the connection records (`metadata.app`)", "`ownFigures` for the Community Management application", "cannot request them"},
 		},
 		"callback revokes the replaced token and flags a lost grant": {
 			[]string{"paths", "/api/integrations/linkedin/callback", "get"},

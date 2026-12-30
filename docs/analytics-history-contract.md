@@ -183,7 +183,7 @@ The organization always comes from the session.
   any write of which came from a source with a storage limit for the subject's
   platform and kind keeps that source (the shortest limit when several have one),
   so an API day later extended by an export is still deleted at its limit and left
-  out of the take-out. A write of another source only adds the keys such a row lacks and moves none of its
+  out of the take-out. A write of another source to such a row only adds the keys such a row lacks and moves none of its
   `collector`, `readAt` or `runId`, so the limited figures are deleted at their own limit and the other
   source never overwrites them.
 - **Activities** upsert by (`subjectId`, `platformRef`). The server maintains

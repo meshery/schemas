@@ -1441,14 +1441,22 @@ paths:
         (see `LinkedInCredential`).
 
 
-        The server always requests `openid`, `profile` and `email`, and adds the
-        permissions of each grant in `grants` (`LinkedInGrant`): the union of
-        the named grants' permissions, never more. A call with no `grants`
-        names the grants the connection named by `connectionId` holds
-        (`metadata.grants`), and `posting` when it holds none: a disconnected
-        connection and a registered placeholder hold no grants, so a caller
-        that reconnects one names the grants it wants. With no connection
-        named it is `posting`, what this operation requested before grants
+        The server requests the permissions of each grant in `grants`
+        (`LinkedInGrant`): the union of the named grants' permissions, never
+        more. For `posting` alone, which the posting application serves, it
+        adds `openid`, `profile` and `email`. LinkedIn requires the Community
+        Management application to be the only product on its developer
+        application, so it cannot request them: a sign-in through it requests
+        only the permissions of the grants and carries no member email. A call
+        with no `grants` names the grants the connection named by
+        `connectionId` holds (`metadata.grants`). When it holds none, as a
+        disconnected connection or a registered placeholder, the server uses
+        the application the connection records (`metadata.app`) and requests
+        that application's grants: `posting` for the posting application,
+        `ownFigures` for the Community Management application, so the
+        reconnect is never refused with `account-identity` for crossing
+        applications. A connection that records no application, and a call
+        naming no connection, get `posting`, what this operation requested before grants
         existed. A `grants` value that is empty or names anything but a
         `LinkedInGrant` is reported as `linkedinError=grants-invalid` and
         nothing is requested. The server picks the LinkedIn application whose
@@ -1465,11 +1473,15 @@ paths:
         `connectionId` names the caller's own `linkedin` connection of
         sub-type `oauth` that this authorization is for: a reconnect, or a
         widening of its grants. The server seals it in the state, and the
-        callback stores the new credential on that connection when it was
-        issued by the other LinkedIn application, which names the member
-        differently, or when the connection holds no credential; a sign-in
-        through the same application as the stored credential under another
-        LinkedIn member is refused (see `handleLinkedInCallback`). A
+        callback stores the new credential on that connection when the
+        connection holds no credential or a credential from the same
+        application for the same member, or when the credential came from the
+        other LinkedIn application, which names the member differently, and
+        the two sign-ins carry equal verified emails (a sign-in through the
+        Community Management application, which carries no email, is stored
+        on the named connection and keeps its email digest). Any other
+        sign-in is refused with `account-identity` (see
+        `handleLinkedInCallback`). A
         `connectionId` that is not the caller's own
         `oauth` `linkedin` connection is reported as
         `linkedinError=connection-failed`.
@@ -1498,8 +1510,8 @@ paths:
                 On success, LinkedIn's authorization URL
                 (`https://www.linkedin.com/oauth/v2/authorization`) whose query
                 includes `response_type=code`, `client_id`, `redirect_uri` (as
-                described), `state` and `scope` (`openid profile email` and the
-                permissions of the named grants, each once). On failure, the return path, with the
+                described), `state` and `scope` (the permissions of the named
+                grants, each once, and `openid profile email` for `posting` alone). On failure, the return path, with the
                 LinkedInCallbackLanding keys added to its query.
               schema:
                 type: string
@@ -1548,7 +1560,14 @@ paths:
         so a credential from the other application is replaced only when both
         sign-ins carry a verified email (`email_verified` true) and the two
         emails are equal when lower-cased; otherwise nothing is stored and the
-        reason is `account-identity`. The server keeps only a keyed one-way
+        reason is `account-identity`. The Community Management application
+        carries no email (see `startLinkedInAuthorization`): a sign-in through
+        it is stored only on the connection the state names, which keeps the
+        `memberEmailDigest` of the credential it replaces so the posting
+        application's next sign-in can still be compared, and a sign-in
+        through it that names no connection is refused with `account-identity`
+        when the caller already has a `linkedin` connection of sub-type `oauth`
+        in the organization. The server keeps only a keyed one-way
         digest of the verified email in the credential's `memberEmailDigest`,
         never the email, and no read returns it. Every successful sign-in
         records it; a stored credential without one is not replaced by the
@@ -4189,8 +4208,8 @@ components:
         API grants for page statistics; Blowhorn only reads with it),
         `r_organization_social` and
         `r_organization_followers` (the figures, posts and followers of the
-        pages the member administers). `openid`, `profile` and `email` are always
-        requested and belong to no grant.
+        pages the member administers). `openid`, `profile` and `email` belong to no
+        grant; the posting application requests them with `posting` alone.
       enum:
         - posting
         - ownFigures
