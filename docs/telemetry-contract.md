@@ -14,6 +14,10 @@ These names are already served or already come from Grafana, so changing them wo
 - `statCalculation` has the value `lastNotNull`.
 - List responses are plain arrays without pagination.
 
+## Limits
+
+Saved panel fields, pinned boards and grid positions have no length or number limits, because the server does not check them. The matching findings are in `build/validate-schemas.advisory-baseline.txt`. Adding limits is a deliberate follow-up, tracked in [meshery/schemas#1659](https://github.com/meshery/schemas/issues/1659). It needs the server to enforce them and has to account for items that are already saved.
+
 ## Tags
 
 The batch query routes are POSTs that only read, so they have their own tags. This keeps a batch from invalidating the cached reads or the saved lists in generated clients.

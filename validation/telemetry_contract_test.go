@@ -1,6 +1,7 @@
 package validation
 
 import (
+	"encoding/json"
 	"net/http"
 	"slices"
 	"strconv"
@@ -91,6 +92,10 @@ func telemetryProperty(t *testing.T, spec *openapi3.T, schema, property string) 
 	return ref.Value.Properties[property].Value
 }
 
+// Intent: the server does not check saved items, so these permissive cases are
+// valid today and the missing bounds are listed in the advisory baseline.
+// meshery/schemas#1659 tracks what the limits should be. Adding them is a
+// planned contract change, so update these cases along with it.
 func TestTelemetrySavedItemsContract(t *testing.T) {
 	spec := mustLoadAPISpec(t, telemetrySpec)
 	long := strings.Repeat("a", 17000)
@@ -122,9 +127,35 @@ func TestTelemetrySavedItemsContract(t *testing.T) {
 			t.Errorf("%s response rejected: %v", name, err)
 		}
 	}
-	for _, name := range []string{"GrafanaPinnedBoard", "PrometheusMetricPanel", "GridPos"} {
-		if len(spec.Components.Schemas[name].Value.Required) == 0 {
-			t.Errorf("%s response keys must remain required", name)
+	for name, want := range map[string][]string{
+		"GrafanaPinnedBoard":    {"uid", "title"},
+		"PrometheusMetricPanel": {"id", "title", "expr", "type", "gridPos"},
+		"GridPos":               {"x", "y", "w", "h"},
+	} {
+		if got := spec.Components.Schemas[name].Value.Required; !slices.Equal(got, want) {
+			t.Errorf("%s required = %v, want %v", name, got, want)
+		}
+	}
+}
+
+// Intent: these bodies were captured from Meshery Server after saving a full
+// item and an almost empty one. The server fills in every key on the way back.
+func TestTelemetryCapturedSavedResponses(t *testing.T) {
+	spec := mustLoadAPISpec(t, telemetrySpec)
+	for path, body := range map[string]string{
+		"/api/telemetry/grafana/{connectionId}/pinned":    `[{"uid":"cluster-overview","title":"Cluster overview"},{"uid":"minimal","title":""}]`,
+		"/api/telemetry/prometheus/{connectionId}/panels": `[{"id":"cpu","title":"CPU","expr":"rate(process_cpu_seconds_total[5m])","type":"timeseries","unit":"s","gridPos":{"x":0,"y":0,"w":12,"h":8}},{"id":"","title":"","expr":"","type":"","gridPos":{"x":0,"y":0,"w":0,"h":0}}]`,
+	} {
+		var value any
+		if err := json.Unmarshal([]byte(body), &value); err != nil {
+			t.Fatalf("%s captured body: %v", path, err)
+		}
+		item := spec.Paths.Value(path)
+		for method, operation := range item.Operations() {
+			schema := operation.Responses.Status(http.StatusOK).Value.Content.Get("application/json").Schema.Value
+			if err := schema.VisitJSON(value); err != nil {
+				t.Errorf("%s %s rejects the captured response: %v", method, path, err)
+			}
 		}
 	}
 }
