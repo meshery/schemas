@@ -88,7 +88,7 @@ case, like the limit on `recipients`. A new schedule starts with an empty list. 
 `ReportSchedulePayload`, which carries none of the server-owned fields; its scope
 is `ReportScheduleScopePayload` (`kind` and `profileId` only), so the server derives
 `profileName`. An
-organization keeps at most 20 schedules (409 past that). Scheduled delivery needs
+organization keeps at most 20 schedules (409 past that). `nextSendAt` is null while the schedule is paused (`enabled` false). Both create operations also answer 409 with `organization_selection_required` and `choices[]` when no organization is named and more than one qualifies. Scheduled delivery needs
 `BlowhornAnalyticsReports` of 2.
 
 ## Snapshot shares
