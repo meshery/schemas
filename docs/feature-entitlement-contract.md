@@ -130,7 +130,9 @@ carry them are in [analytics-history-contract.md](analytics-history-contract.md#
 the plan grants `HostedSending` and the organization is under
 `HostedSendsPerDay`; it may collect analytics readings when the plan grants
 `HostedReadings`, and readings never count against the daily sending amount,
-nor does a run the runner drops without performing. The seed grants both capabilities on every plan. A
+nor does a take that ended without a recorded send attempt
+(no `pending-send` ledger entry for its schedule recorded during the take).
+The seed grants both capabilities on every plan. A
 plan that has not decided an amount lists `HostedSendsPerDay` and
 `HostedRunsAtOnce` with the sentinel `999999999999`; unlisted reads as `0`,
 like every cap. See

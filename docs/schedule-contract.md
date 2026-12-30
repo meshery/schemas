@@ -124,9 +124,12 @@ runs the schedule, and `fallbackWaitMinutes` (default 5) how long past due an
 `account` schedule waits before a client computer may claim it. The wait is one
 way: a hosted runner never takes a `computer` schedule, and a computer's claim
 on an `account` schedule before the wait is refused with `409`, unless the organization's `hostedRuns` switch is off, the owner has no live runner connection, the plan does not grant the feature for the action, or a daily or at-once cap is spent, when a computer claims it at its due time. Both are
-settable and kept on update when omitted, except that an update that changes
-`action` or `params.platform` and sends no `placement` resolves a defaulted
-placement again, as at creation; an explicit placement is kept as set. The schedule carries no list of
+settable and kept on update when omitted, with one exception. Only a stored
+`account` that was defaulted at creation is resolved again, on an update that
+changes `action` or `params.platform` and sends no `placement`. A stored
+`computer` counts as explicit and is never resolved again, including on a
+schedule stored before the hosted runner shipped and one `createScheduleClaim`
+stored with no `placement`. The schedule carries no list of
 platforms a hosted runner may take: the Blowhorn routes registry decides. A schedule created without `placement` reads `account` (through `createScheduleClaim` it is stored as `computer`, since a computer claims it at creation, and an explicit `account` there answers `409` as in `createClaim`), resolved to `computer` when the registry does not allow the account for the action.
 See [hosted-runner-contract.md](hosted-runner-contract.md).
 
