@@ -26,7 +26,7 @@ records its own form of the account id, so never match the two by `userId`.
 
 A profile turns on what it wants from LinkedIn, and each choice is a named
 grant, the set of LinkedIn permissions it owns. No permission belongs to two
-grants. `openid`, `profile` and `email` belong to none; the posting application requests them with `posting` alone, because LinkedIn requires the Community Management application to be the only product on its developer application (LinkedIn API Partner Support Guide, "Why is the Community Management API request button grayed out?").
+grants. `openid`, `profile` and `email` belong to none; the posting application requests them with `posting` alone and the Community Management application requests `r_basicprofile` for the member's id and name, because LinkedIn requires the Community Management application to be the only product on its developer application (LinkedIn API Partner Support Guide, "Why is the Community Management API request button grayed out?").
 
 | Grant | LinkedIn permissions | What it allows |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ tells them apart by comparing its request with `grants`.
 ## The credential
 
 `LinkedInCredential` is the secret of the credential: `accessToken`, `expiresAt`,
-`scopes` (what LinkedIn granted), `memberId` (the OpenID `sub`, the part of the
+`scopes` (what LinkedIn granted), `memberId` (the OpenID `sub`, or the basic profile id for the Community Management application, the part of the
 member URN after `urn:li:person:`), `memberName` and `app`, the Blowhorn LinkedIn
 application that issued the token (`posting` or `community`; none on a
 credential stored before the field existed, which means `posting`). A
@@ -122,7 +122,7 @@ single-use state bound to user, organization and host; sealed same-site
 `returnTo` (default `/spaces/integrations`); a `302` carrying
 `LinkedInCallbackLanding`. Differences:
 
-- Cloud requests the permissions of the requested grants, and `openid profile email` with `posting` alone,
+- Cloud requests the permissions of the requested grants, `openid profile email` with `posting` alone, and `r_basicprofile` (the member's id and name) with any other grant set,
   and holds the client secret of each of its two LinkedIn applications.
 - Failure reasons are those of `LinkedInCallbackError`. `posting-access-not-granted`
   replaces Drive's `drive-access-not-granted`: LinkedIn did not grant
@@ -133,7 +133,7 @@ single-use state bound to user, organization and host; sealed same-site
   credential, and the `201` carries `metadata.connectUrl` (single-use, about
   60 seconds, never stored or returned by a read). The placeholder may carry
   `metadata.requestedGrants`, which the connect address requests exactly (else the grants the named connection
-  holds, else `posting`), and `metadata.connectionId`, the caller's own `oauth` connection
+  holds, else the default grant of the application the connection records, else `posting`), and `metadata.connectionId`, the caller's own `oauth` connection
   that the sign-in is for: a client with no browser session widens grants on
   the connection it has instead of making a second. A `connectionId` that is not
   the caller's own such connection is refused with `409`, and an empty, repeated or unknown `requestedGrants` value with
@@ -157,9 +157,12 @@ single-use state bound to user, organization and host; sealed same-site
   someone else cannot put that account's token on the connection. The server
   keeps only a keyed one-way digest of the verified email (HMAC-SHA-256 with a
   server secret, over the lower-cased email, hex) in the credential's
-  `memberEmailDigest`, never the email, and no read returns it. Every successful
-  sign-in records it, and a stored credential without one is not replaced by the
-  other application until a sign-in through its own application records one. The Community Management application carries no email, so a sign-in through it is stored only on the connection the state names, which keeps the `memberEmailDigest` of the credential it replaces; a sign-in through it that names no connection is refused with `account-identity` when the caller already has an `oauth` `linkedin` connection in the organization. A connection that never held a sign-in is filled. A connection with no credential that still records `userId` and `app` (after `disconnectLinkedIn`) takes a sign-in through the same application only for that member and refuses a sign-in through the other application with `account-identity` until its own application stores a credential. The server asks the replaced
+  `memberEmailDigest`, never the email, and no read returns it. A posting sign-in
+  records it; a Community Management sign-in keeps the one it replaces, or stores
+  none. A stored credential without one is not replaced by the posting application,
+  so a connection first filled through the Community Management application refuses a
+  posting sign-in with `account-identity` until the person removes it and connects
+  again through the posting application. The Community Management application carries no email, so a sign-in through it is stored only on the connection the state names, which keeps the `memberEmailDigest` of the credential it replaces; a sign-in through it that names no connection is refused with `account-identity` when the caller already has an `oauth` `linkedin` connection in the organization. A connection that never held a sign-in is filled. A connection with no credential that still records `userId` and `app` (after `disconnectLinkedIn`) takes a sign-in through the same application only for that member and refuses a sign-in through the other application with `account-identity` until its own application stores a credential. The server asks the replaced
   credential's application to revoke its access token, without waiting on LinkedIn.
   `registerConnection` refuses (`409`) a registration naming `linkedin` with
   sub-type `oauth` unless it is the `registered` placeholder above, and `updateConnection` refuses (`409`) an edit that would

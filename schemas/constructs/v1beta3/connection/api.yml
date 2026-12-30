@@ -132,8 +132,8 @@ paths:
         returns it from a read. The registration may carry
         `metadata.requestedGrants` (`LinkedInGrant` values), which the connect
         address requests exactly, or, when it carries none, the grants the connection
-        `metadata.connectionId` names holds (`posting` when it holds none or names
-        no connection), and
+        `metadata.connectionId` names holds (when it holds none, the default grant of the application it records, as
+        `startLinkedInAuthorization` does, else `posting`), and
         `metadata.connectionId`, the caller's own `oauth` `linkedin`
         connection that the sign-in is for, which the connect address seals as
         `startLinkedInAuthorization`'s `connectionId` does, so a client with no
@@ -1447,7 +1447,9 @@ paths:
         adds `openid`, `profile` and `email`. LinkedIn requires the Community
         Management application to be the only product on its developer
         application, so it cannot request them: a sign-in through it requests
-        only the permissions of the grants and carries no member email. A call
+        the permissions of the grants and `r_basicprofile`, which gives the
+        member's id and name (one read-only profile line on the consent
+        screen), and carries no member email. A call
         with no `grants` names the grants the connection named by
         `connectionId` holds (`metadata.grants`). When it holds none, as a
         disconnected connection or a registered placeholder, the server uses
@@ -1511,7 +1513,7 @@ paths:
                 (`https://www.linkedin.com/oauth/v2/authorization`) whose query
                 includes `response_type=code`, `client_id`, `redirect_uri` (as
                 described), `state` and `scope` (the permissions of the named
-                grants, each once, and `openid profile email` for `posting` alone). On failure, the return path, with the
+                grants, each once, then `openid profile email` for `posting` alone or `r_basicprofile` otherwise). On failure, the return path, with the
                 LinkedInCallbackLanding keys added to its query.
               schema:
                 type: string
@@ -1545,7 +1547,8 @@ paths:
 
         The server then exchanges the code, using the same `redirect_uri` rule
         as `startLinkedInAuthorization`, reads the member's id and name from
-        LinkedIn, and stores a `LinkedInCredential` on a `linkedin` connection
+        LinkedIn (the OpenID userinfo for the posting application, the basic
+        profile read for the Community Management application), and stores a `LinkedInCredential` on a `linkedin` connection
         of sub-type `oauth`: the one `startLinkedInAuthorization` sealed as
         `connectionId`, else the caller's existing one for that LinkedIn
         member in the organization, else a new one. LinkedIn names a member
@@ -1569,10 +1572,13 @@ paths:
         when the caller already has a `linkedin` connection of sub-type `oauth`
         in the organization. The server keeps only a keyed one-way
         digest of the verified email in the credential's `memberEmailDigest`,
-        never the email, and no read returns it. Every successful sign-in
-        records it; a stored credential without one is not replaced by the
-        other application until a sign-in through its own application records
-        one. A connection that never held a sign-in is filled. A connection with no credential that
+        never the email, and no read returns it. A posting sign-in records it
+        and a Community Management sign-in keeps the one it replaces, or stores
+        none; a stored credential without one is not replaced by the posting
+        application, so a connection first filled through the Community
+        Management application refuses a posting sign-in with
+        `account-identity` until the person removes it and connects again
+        through the posting application. A connection that never held a sign-in is filled. A connection with no credential that
         still records `userId` and `app` (after `disconnectLinkedIn`) takes a sign-in through the
         same application only for that member and refuses a sign-in through the other
         application with `account-identity` until its own application stores a credential. When the callback replaces a
@@ -2161,7 +2167,7 @@ components:
         The grants to request, a comma separated list of `LinkedInGrant`
         values, each at most once (`grants=posting,ownFigures`). The request
         asks LinkedIn for the union of their permissions and nothing else.
-        When absent it is the grants the connection named by `connectionId` holds, else `posting` (a connection that holds none, such as a disconnected one, falls to `posting`). An empty list, a repeated value or an
+        When absent it is the grants the connection named by `connectionId` holds, else the default grant of the application the connection records (`posting`, or `ownFigures` for the Community Management application), else `posting`. An empty list, a repeated value or an
         unknown value is reported as `linkedinError=grants-invalid`.
       style: form
       explode: false
@@ -4311,7 +4317,7 @@ components:
           minLength: 1
           maxLength: 498
           x-id-format: external
-          description: LinkedIn's durable identifier for the member (the OpenID `sub`), the part of the member URN after `urn:li:person:`.
+          description: LinkedIn's durable identifier for the member (the OpenID `sub`, or the basic profile id for the Community Management application), the part of the member URN after `urn:li:person:`.
           x-order: 4
         memberName:
           type: string
@@ -4347,12 +4353,14 @@ components:
           description: >-
             A keyed one-way digest (HMAC-SHA-256, hex, with a server secret, of
             the lower-cased verified email) that LinkedIn returned with this
-            token, never the email. Every successful sign-in records it. The
+            token, never the email. A posting sign-in records it and a Community
+            Management sign-in keeps the one it replaces, or stores none. The
             callback compares it with the new sign-in's digest to decide whether
             the other application's credential may be replaced. No read
-            returns it. A stored credential without one is replaced by the other
-            application only after a sign-in through its own application records
-            one; until then the callback reports `account-identity`.
+            returns it. A stored credential without one is not replaced by the posting
+            application: the callback reports `account-identity` until the person
+            removes the connection and connects again through the posting
+            application.
           minLength: 64
           maxLength: 64
           pattern: "^[0-9a-f]{64}$"

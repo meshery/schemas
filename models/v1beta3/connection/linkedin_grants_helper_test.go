@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Intent (the LinkedIn schemas goal, and review finding 1 on LinkedIn's rule
+// Intent (the LinkedIn schemas goal, and LinkedIn's rule
 // that the Community Management application is the only product on its
 // application, so it cannot request openid, profile or email): startLinkedInAuthorization requests the
 // union of the grants a profile turned on, never more. The permission sets are
@@ -19,11 +19,11 @@ func TestLinkedInPermissionsForIsTheUnionOfTheGrants(t *testing.T) {
 		{"posting alone", []LinkedInGrant{LinkedInGrantPosting},
 			[]string{"openid", "profile", "email", "w_member_social"}},
 		{"own figures alone adds no posting permission", []LinkedInGrant{LinkedInGrantOwnFigures},
-			[]string{"r_member_postAnalytics", "r_member_profileAnalytics"}},
+			[]string{"r_member_postAnalytics", "r_member_profileAnalytics", "r_basicprofile"}},
 		{"pages alone", []LinkedInGrant{LinkedInGrantPages},
-			[]string{"r_organization_followers", "r_organization_social", "rw_organization_admin"}},
+			[]string{"r_organization_followers", "r_organization_social", "rw_organization_admin", "r_basicprofile"}},
 		{"posting and own figures", []LinkedInGrant{LinkedInGrantOwnFigures, LinkedInGrantPosting},
-			[]string{"r_member_postAnalytics", "r_member_profileAnalytics", "w_member_social"}},
+			[]string{"r_member_postAnalytics", "r_member_profileAnalytics", "w_member_social", "r_basicprofile"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			got, err := LinkedInPermissionsFor(c.grants)

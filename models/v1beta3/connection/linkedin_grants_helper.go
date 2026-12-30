@@ -36,7 +36,8 @@ func (g LinkedInGrant) Permissions() []string {
 // requests for grants: the sorted union of the grants' permissions, nothing
 // more, preceded by the base permissions for posting alone. The Community
 // Management application is the only product on its LinkedIn application, so
-// it cannot request the base permissions. It refuses the lists the operation
+// it cannot request the base permissions and reads the member's id and name
+// through r_basicprofile, which ends every other grant set. It refuses the lists the operation
 // reports as grants-invalid: an empty list, a repeated grant and a value that
 // is not a LinkedInGrant.
 func LinkedInPermissionsFor(grants []LinkedInGrant) ([]string, error) {
@@ -60,5 +61,5 @@ func LinkedInPermissionsFor(grants []LinkedInGrant) ([]string, error) {
 	if len(grants) == 1 && grants[0] == LinkedInGrantPosting {
 		return append(LinkedInBasePermissions(), union...), nil
 	}
-	return union, nil
+	return append(union, "r_basicprofile"), nil
 }

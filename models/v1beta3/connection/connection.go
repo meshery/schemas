@@ -1064,7 +1064,7 @@ type LinkedInCredential struct {
 	// Scopes The scopes LinkedIn granted, which may be fewer than were requested. Posting needs `w_member_social`.
 	Scopes []string `json:"scopes" yaml:"scopes"`
 
-	// MemberId LinkedIn's durable identifier for the member (the OpenID `sub`), the part of the member URN after `urn:li:person:`.
+	// MemberId LinkedIn's durable identifier for the member (the OpenID `sub`, or the basic profile id for the Community Management application), the part of the member URN after `urn:li:person:`.
 	MemberId string `json:"memberId" yaml:"memberId"`
 
 	// MemberName The member's name as LinkedIn gave it at connection time.
@@ -1079,7 +1079,7 @@ type LinkedInCredential struct {
 	// RefreshTokenExpiresAt When `refreshToken` stops working, present only with it. No read returns it.
 	RefreshTokenExpiresAt *time.Time `json:"refreshTokenExpiresAt,omitempty" yaml:"refreshTokenExpiresAt,omitempty"`
 
-	// MemberEmailDigest A keyed one-way digest (HMAC-SHA-256, hex, with a server secret, of the lower-cased verified email) that LinkedIn returned with this token, never the email. Every successful sign-in records it. The callback compares it with the new sign-in's digest to decide whether the other application's credential may be replaced. No read returns it. A stored credential without one is replaced by the other application only after a sign-in through its own application records one; until then the callback reports `account-identity`.
+	// MemberEmailDigest A keyed one-way digest (HMAC-SHA-256, hex, with a server secret, of the lower-cased verified email) that LinkedIn returned with this token, never the email. A posting sign-in records it and a Community Management sign-in keeps the one it replaces, or stores none. The callback compares it with the new sign-in's digest to decide whether the other application's credential may be replaced. No read returns it. A stored credential without one is not replaced by the posting application: the callback reports `account-identity` until the person removes the connection and connects again through the posting application.
 	MemberEmailDigest *string `json:"memberEmailDigest,omitempty" yaml:"memberEmailDigest,omitempty"`
 }
 
