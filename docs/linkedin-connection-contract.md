@@ -26,7 +26,7 @@ records its own form of the account id, so never match the two by `userId`.
 
 A profile turns on what it wants from LinkedIn, and each choice is a named
 grant, the set of LinkedIn permissions it owns. No permission belongs to two
-grants. `openid`, `profile` and `email` belong to none; the posting application requests them with `posting` alone and the Community Management application requests `r_basicprofile` for the member's id and name, because LinkedIn requires the Community Management application to be the only product on its developer application (LinkedIn API Partner Support Guide, "Why is the Community Management API request button grayed out?").
+grants. `openid`, `profile` and `email` belong to none; the posting application requests them with `posting` alone and the Community Management application requests `r_basicprofile` for the member's id and name, because LinkedIn requires the Community Management application to be the only product on its developer application (LinkedIn API Partner Support Guide, "Why is the Community Management API request button grayed out?"). LinkedIn's permission table (Increasing Access, learn.microsoft.com/linkedin/marketing/increasing-access) lists `r_basicprofile` for the Community Management API and no `openid`, `profile` or `email`, and `GET /v2/me` accepts `r_liteprofile`, `r_basicprofile` or `r_compliance` (Profile API, "Retrieve Current Member's Profile"), so `r_basicprofile` is the scope that identifies the member there.
 
 | Grant | LinkedIn permissions | What it allows |
 | --- | --- | --- |
