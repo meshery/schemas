@@ -146,9 +146,19 @@ If the secret is ever removed or becomes under-scoped, `actions/checkout@v7` rec
 `build/permissions.csv` is a copy of the published Features & Permissions sheet.
 The Refresh Permissions workflow (`.github/workflows/refresh-permissions.yml`)
 downloads the sheet's published CSV over the file once a day, runs
-`make generate-permissions` and commits the file, `models/permissions/permissions.go`,
-`typescript/permissions.ts` and the `permissions_history/` index straight to
-`master`. It runs no test first, so the sheet decides what the file holds.
+`make generate-permissions`, then `make test-permissions-source`, and commits the
+file, `models/permissions/permissions.go`, `typescript/permissions.ts` and the
+`permissions_history/` index straight to `master`.
+
+`make test-permissions-source` builds the Go packages and runs the tests under
+`validation/` and `models/` against the refreshed file. When one fails, the run
+stops before the commit: `master` keeps the file it had, and the workflow stays
+red each day until the sheet holds the rows the tests name. No other sheet
+change lands while it is red.
+
+Removing a key works the other way round: remove the code and tests that name
+it first, then its row from the sheet. A row removed from the sheet while a
+test still pins it stops the refresh the same way.
 
 A key or keychain a change needs is therefore added in this order:
 
@@ -164,10 +174,12 @@ A key or keychain a change needs is therefore added in this order:
 3. Commit the file and the regenerated constants with the change that uses the key.
 
 A row added only to the file passes every check on its pull request and is
-dropped by the next refresh. Any test that pins the key, such as
-`TestReportWritesNeedTheirOwnKeys`, then fails on `master`, and with it
-`make build` and `go test ./...` on every branch. The repair is the same three
-steps: the row goes into the sheet, never back into the file by hand.
+missing from the next refresh. When a test pins the key, as
+`TestReportWritesNeedTheirOwnKeys` and `TestTenantEmailPermissionRows` do, that
+refresh fails and commits nothing. A key no test pins is dropped from the file
+without a failure, so pin each key a change depends on in a test under
+`validation/`. The repair is the same three steps: the row goes into the sheet,
+never back into the file by hand.
 
 ## Running no-mistakes from a worktree
 

@@ -5,11 +5,16 @@ name: Refresh Permissions
 # commits the result. Replaces the manual hand-edit of build/permissions.csv.
 #
 # The sheet is the source of truth: added / renamed / removed permissions all
-# flow through to master without gating. The generator skips any row whose Key
-# ID is not a valid UUID, so a typo'd cell can't break generation — that row is
-# simply omitted, the same as any other content change. The one safety check is
-# on the fetch itself (below): if the download isn't the expected CSV, the run
-# stops rather than overwrite permissions.csv with a redirect/error page.
+# flow through to master. The generator skips any row whose Key ID is not a
+# valid UUID, so a typo'd cell can't break generation - that row is simply
+# omitted, the same as any other content change.
+#
+# Two checks stand between the sheet and master. The fetch stops the run if the
+# download isn't the expected CSV, rather than overwrite permissions.csv with a
+# redirect/error page. The source check then stops the run before the commit
+# when the refreshed file no longer satisfies the Go code and tests that read
+# it: a row a merged change depends on that is missing from the sheet would
+# otherwise leave master failing on every branch until the sheet is repaired.
 
 on:
   workflow_dispatch:
@@ -45,6 +50,11 @@ jobs:
           ref: master
           token: ${{ secrets.MESHERY_CI }}
 
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
@@ -64,6 +74,11 @@ jobs:
 
       - name: Regenerate Go + TS permission constants
         run: make generate-permissions
+
+      - name: Check the refreshed permissions against the code that reads them
+        run: |
+          make test-permissions-source \
+            || { echo "::error::The refreshed permissions fail the checks that read them, so nothing was committed. Add the missing rows to the Features & Permissions sheet (docs/schema-tooling.md#permission-keys-start-in-the-sheet)."; exit 1; }
 
       - name: Auto-commit refreshed permissions
         uses: stefanzweifel/git-auto-commit-action@v7
