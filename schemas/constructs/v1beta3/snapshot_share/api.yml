@@ -213,8 +213,11 @@ components:
     404:
       $ref: "../../v1beta2/core/api.yml#/components/responses/404"
     ShareConflict:
-      description: Conflict - a live share of this snapshot to this address already exists. Nothing is created.
+      description: Conflict - either a live share of this snapshot to this address already exists (a plain-text body), or no organization was named and more than one qualifies (a JSON body whose `code` is `organization_selection_required`, with `choices[]`; pass one `choices[].id` as `X-Current-Orgid`). Nothing is created.
       content:
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/OrganizationSelectionRequiredError"
         text/plain:
           schema:
             type: string
