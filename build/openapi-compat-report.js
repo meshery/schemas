@@ -321,7 +321,7 @@ function createReport({ baseRef, baseBundle, revisionBundle, repoRoot = paths.ge
 function describeBase(base) {
   if (base.ref) {
     const short = base.sha ? ` (\`${base.sha.slice(0, 12)}\`)` : "";
-    return `base revision \`${base.ref}\`${short}`;
+    return `Meshery OpenAPI bundle (\`${config.paths.mesheryOpenapi}\`) of the base revision \`${base.ref}\`${short}`;
   }
   return `baseline bundle \`${base.bundle}\``;
 }
@@ -368,7 +368,7 @@ function renderReport(result) {
     lines.push(
       `**${headline(result)}**`,
       "",
-      `The Meshery OpenAPI bundle of the ${describeBase(result.base)} could not be compared with the proposed bundle. ` +
+      `The ${describeBase(result.base)} could not be compared with the proposed bundle. ` +
         "This is not a clean result: breaking changes, if any, were not looked for.",
       "",
       "```text",
@@ -380,8 +380,7 @@ function renderReport(result) {
   }
 
   lines.push(
-    `Compared the Meshery OpenAPI bundle (\`${config.paths.mesheryOpenapi}\`) of the ${describeBase(result.base)} ` +
-      `with the proposed bundle, using oasdiff ${version}.`,
+    `Compared the ${describeBase(result.base)} with the proposed bundle, using oasdiff ${version}.`,
     "",
     `**${headline(result)}**`,
     "",

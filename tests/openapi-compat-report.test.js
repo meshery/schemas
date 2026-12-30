@@ -168,7 +168,7 @@ test("unchanged bundles produce a clean report that says a comparison ran", { sk
 
   assert.equal(result.status, STATUS.clean);
   const report = renderReport(result);
-  assert.match(report, /Compared the Meshery OpenAPI bundle/);
+  assert.match(report, /Compared the baseline bundle `[^`]+base\.yml` with the proposed bundle, using oasdiff v/);
   assert.match(report, /\*\*No breaking changes found\.\*\*/);
   assert.match(githubAnnotation(result), /^::notice /);
 });
@@ -275,7 +275,10 @@ test("the baseline is bundled from the base revision, not from the working tree"
       result.findings.map((finding) => finding.path),
       ["/api/gadgets"],
     );
-    assert.match(renderReport(result), new RegExp(`\\(\`${baseSha.slice(0, 12)}\`\\)`));
+    assert.match(
+      renderReport(result),
+      new RegExp(`Compared the Meshery OpenAPI bundle .* of the base revision \`${baseSha}\` \\(\`${baseSha.slice(0, 12)}\`\\)`),
+    );
   });
 });
 
