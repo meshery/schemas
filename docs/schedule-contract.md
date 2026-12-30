@@ -146,9 +146,9 @@ set), so every schedule it returns carries its `rowNumber`.
 ## One-time, recurring and run-now
 
 - One-time: `recurrence` empty (or `once`, `none`) and a `runAt`.
-- Run now: a one-time schedule whose `runAt` is now or past. A worker of the
-  organization that is online picks it up at its next scan, at most about a
-  minute later, unless the organization is paused or stopped, the schedule is
+- Run now: a one-time schedule whose `runAt` is now or past. A client
+  computer of the organization, or a hosted runner for an `account` schedule,
+  picks it up at its next scan, usually within about a minute, unless the organization is paused or stopped, the schedule is
   paused, or a worker-side hold (quiet hours, caps) applies.
 - Recurring: `recurrence` `hourly`, `daily`, `weekly`, `monthly` or
   `every:<minutes>`, with `timezone`.

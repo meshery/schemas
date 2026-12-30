@@ -247,7 +247,9 @@ paths:
         connection only: `connectionId` must be the caller's own live
         connection and the one that holds the claim. A claim that is not
         active (released, or past `expiresAt`), or that another connection
-        holds, answers `409` and is never taken back.
+        holds, answers `409` and is never taken back. A claim held by a
+        `runner` connection is never extended: renewing it answers `409`.
+        A computer's claim keeps the 1440-minute cap.
       parameters:
         - $ref: "#/components/parameters/claimId"
       requestBody:

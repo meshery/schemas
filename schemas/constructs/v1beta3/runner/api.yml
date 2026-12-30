@@ -191,7 +191,10 @@ paths:
         still taken in the same call, up to `limit`. Taking again
         never extends the lease or the token's `expiresAt`: the answer keeps the
         original `leaseExpiresAt`, whatever `leaseSeconds` the repeat asks for,
-        so a run cannot be kept past its first lease by re-taking it. A
+        so a run cannot be kept past its first lease by re-taking it. Turning
+        the organization's `hostedRuns` switch off ends its live hosted claims
+        and refuses their run tokens at once, so a repeat take does not return
+        those runs. A
         different `holder` is never given a schedule whose lease holds. An
         empty `runs` means nothing is due. The answer never carries a
         credential.

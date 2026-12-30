@@ -29,7 +29,9 @@ the organization's `hostedRuns` switch off, no live runner connection of the
 owner, a plan that does not grant the feature for the action, or a spent daily
 or at-once cap, a computer claims it at its due time. A
 hosted runner's claim is taken only inside `takeRunnerRuns`, with no member
-session; `createClaim` never takes one for a `runner` connection.
+session; `createClaim` never takes one for a `runner` connection, and
+`renewClaim` refuses to extend one with `409`. A computer's claim keeps the
+1440-minute cap.
 
 The contract carries **no list of platforms** a hosted runner may take. The
 Blowhorn routes registry is the one source of which actions and platforms may
@@ -108,6 +110,7 @@ call the token makes; the runner never decides whose data a run may read.
 `run_record.source` documents the value `hosted` (a hosted runner started the
 run) and `run_record.host` and the activity result's delivery `computer`
 carry the hosted runner's name when it ran, not a computer's host name.
+`listRuns`, `getRunSummary` and `listRunKinds` include hosted runs.
 
 ## The organization preference
 
@@ -115,7 +118,8 @@ carry the hosted runner's name when it ran, not a computer's host name.
 turns hosted runs off for the whole organization when `false`. Unset reads as
 `true`. Only organization admins may change it, through `updateOrg` or
 `patchOrgPreferences`. Turning it off returns hosted schedules to computers at
-once; the plan still decides whether hosted runs are available at all.
+once, ends live hosted claims and refuses their run tokens at once; the plan
+still decides whether hosted runs are available at all.
 
 ## Features
 
