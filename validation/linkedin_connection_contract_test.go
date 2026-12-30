@@ -472,7 +472,7 @@ func TestLinkedInRefreshTokenAppearsOnlyInTheCredential(t *testing.T) {
 			if !ok {
 				continue
 			}
-			for _, secret := range []string{"refreshToken", "refreshTokenExpiresAt"} {
+			for _, secret := range []string{"refreshToken", "refreshTokenExpiresAt", "memberEmailDigest"} {
 				if _, found := mappingValue(props, secret); found {
 					t.Errorf("%s schema %s declares %s; only LinkedInCredential may", spec, name, secret)
 				}
@@ -481,7 +481,7 @@ func TestLinkedInRefreshTokenAppearsOnlyInTheCredential(t *testing.T) {
 	}
 
 	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
-	for _, field := range []string{"refreshToken", "refreshTokenExpiresAt"} {
+	for _, field := range []string{"refreshToken", "refreshTokenExpiresAt", "memberEmailDigest"} {
 		if got := mustLookup(t, doc, "components", "schemas", "LinkedInCredential", "properties", field, "writeOnly"); got != true {
 			t.Errorf("%s writeOnly = %v, want true", field, got)
 		}
@@ -493,7 +493,7 @@ func TestLinkedInRefreshTokenAppearsOnlyInTheCredential(t *testing.T) {
 		t.Errorf("ManagedCredentialType = %v, want it to list linkedin-oauth, the type of the LinkedIn credential", managed)
 	}
 	read := strings.Join(strings.Fields(fmt.Sprint(mustLookup(t, creds, "paths", "/api/integrations/credentials/{credentialId}", "get", "description"))), " ")
-	if !strings.Contains(read, "A `linkedin-oauth` credential is read without `refreshToken` and `refreshTokenExpiresAt`") {
+	if !strings.Contains(read, "A `linkedin-oauth` credential is read without `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest`") {
 		t.Errorf("getCredentialById description does not say the refresh fields are not read: %q", read)
 	}
 }

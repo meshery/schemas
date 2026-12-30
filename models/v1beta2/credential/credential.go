@@ -33,7 +33,11 @@ type Credential struct {
 	// Type Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential.
 	Type string `db:"type" json:"type" yaml:"type"`
 
+<<<<<<< HEAD
 	// Secret Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.
+=======
+	// Secret Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.
+>>>>>>> 64a7fd2c (fix(credential): name the email digest among the fields no credential read returns)
 	Secret core.Map `db:"secret" json:"secret,omitempty" yaml:"secret,omitempty"`
 
 	// CreatedAt Timestamp when the credential was created.
@@ -88,7 +92,11 @@ type CredentialPayload struct {
 	ExpectedFingerprint *string `json:"expectedFingerprint,omitempty" yaml:"expectedFingerprint,omitempty"`
 }
 
+<<<<<<< HEAD
 // ManagedCredentialType The credential types Meshery Cloud reserves for credentials it writes itself through a connection kind's sign-in flow. A credential of one of these types is a managed credential: `saveUserCredential`, `updateUserCredential` and `deleteUserCredential` refuse it with a 409. Planned and not yet served (layer5io/meshery-cloud#6856): `transferCredentialOwnership` refuses it with a 409 and `getUserCredentials` returns it without its `secret`. `gdrive-oauth` holds the Google Drive tokens of a `gdrive` connection. `linkedin-oauth` holds the `LinkedInCredential` of a `linkedin` connection of sub-type `oauth` (v1beta3 `connection`). Meshery Cloud refuses only `gdrive-oauth` on save, update and delete today; refusing `linkedin-oauth` and `youtube-oauth` there is planned and not yet served (layer5io/meshery-cloud#6856). `youtube-oauth` holds the account-held YouTube sign-in of a `youtube` connection of sub-type `oauth` (`HeldSignInCredential` in `v1beta3/connection`): no YouTube operation returns its refresh token. Planned and not yet served (layer5io/meshery-cloud#6856): `getCredentialById` answers `404` for it. `handleYouTubeCallback` ships after or with the save, update and delete refusals, that `404`, the list omission and the transfer refusal, never before. A connection kind whose sign-in flow stores a credential adds its type here.
+=======
+// ManagedCredentialType The credential types Meshery Cloud reserves for credentials it writes itself through a connection kind's sign-in flow. A credential of one of these types is a managed credential: `saveUserCredential`, `updateUserCredential` and `deleteUserCredential` refuse it with a 409. Planned and not yet served (layer5io/meshery-cloud#6856): `transferCredentialOwnership` refuses it with a 409 and `getUserCredentials` returns it without its `secret`. `gdrive-oauth` holds the Google Drive tokens of a `gdrive` connection. `linkedin-oauth` holds the `LinkedInCredential` of a `linkedin` connection of sub-type `oauth`; its `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are kept for the server and no read of `getCredentialById` or `getUserCredentials` returns them. A connection kind whose sign-in flow stores a credential adds its type here.
+>>>>>>> 64a7fd2c (fix(credential): name the email digest among the fields no credential read returns)
 type ManagedCredentialType string
 
 // CredentialId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.

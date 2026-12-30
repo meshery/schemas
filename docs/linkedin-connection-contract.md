@@ -81,8 +81,8 @@ Meshery Cloud does not apply those rules to `linkedin-oauth` yet
 
 
 LinkedIn offers no PKCE. When it issues a refresh token the credential also
-keeps `refreshToken` and `refreshTokenExpiresAt`; the server alone uses them
-and no read returns either, `getCredentialById` included, and no other schema
+keeps `refreshToken` and `refreshTokenExpiresAt`; the server alone uses them, as it does `memberEmailDigest`
+and no read returns them, `getCredentialById` included, and no other schema
 declares them. A refresh rewrites the credential, so its `fingerprint` changes and the
 server writes the new value to `metadata.credentialFingerprint` in the same step. The access token lasts about 60 days. After `expiresAt` the
 server refreshes it when it holds a usable refresh token; otherwise, or when
@@ -212,7 +212,7 @@ Meshery Cloud does not serve the scoped call yet (tracking: meshery/schemas#1607
 - Never log or store the access token outside the credential.
 - Treat `metadata.expiresAt` in the past as disconnected for posting, unless
   the server holds a refresh token it can use.
-- Never return, log or copy `refreshToken` or `refreshTokenExpiresAt`.
+- Never return, log or copy `refreshToken`, `refreshTokenExpiresAt` or `memberEmailDigest`.
 - Request only the permissions of the grants a profile turned on.
 - Pick a stored connection by `subType`, then match a member only within one
   `app`.
