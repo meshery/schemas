@@ -93,7 +93,7 @@ const ActivityReadingSchema: Record<string, unknown> = {
             "name": "limit",
             "in": "query",
             "required": false,
-            "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list.",
+            "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list.",
             "schema": {
               "type": "integer",
               "minimum": 1,
@@ -724,7 +724,7 @@ const ActivityReadingSchema: Record<string, unknown> = {
         ],
         "summary": "Write activity readings",
         "operationId": "upsertActivityReadings",
-        "description": "Upserts each reading by (`activityId`, `readingDate`), merging by figure as\ndaily rows do, and updates the activity's `latestValues` and\n`latestReadingDate`. A key the catalog does not list for the subject's\nplatform and kind, at scope `activity`, answers 400; an activity that is not\nthe organization's answers 404. All rows are written or none; a row named\ntwice in one batch answers 400. Authorization: a live member of the session\norganization, the rule of the ledger writes these replace.\n",
+        "description": "Upserts each reading by (`activityId`, `readingDate`), merging by figure as\ndaily rows do, and updates the activity's `latestValues` and\n`latestReadingDate`. A key the catalog does not list for the subject's\nplatform and kind, at scope `activity`, answers 400, and the 400 names each\nrefused key; an activity that is not\nthe organization's answers 404. All rows are written or none; a row named\ntwice in one batch answers 400. Authorization: a live member of the session\norganization, the rule of the ledger writes these replace.\n",
         "parameters": [
           {
             "name": "X-Current-Orgid",
@@ -1814,7 +1814,7 @@ const ActivityReadingSchema: Record<string, unknown> = {
         "name": "limit",
         "in": "query",
         "required": false,
-        "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list.",
+        "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list.",
         "schema": {
           "type": "integer",
           "minimum": 1,

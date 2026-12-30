@@ -76,6 +76,13 @@ export interface components {
             platformName: string;
             /** @description What the figure counts. */
             description: string;
+            /**
+             * @description What a figure's value is. Omitted means `number`, a figure kept in `values`; `topList` is a ranked list of a window, kept in `topLists`.
+             * @enum {string}
+             */
+            shape?: "number" | "topList";
+            /** @description How many days back the platform still serves the figure, so how long a day that was not collected can be filled in from the platform. `0` means the platform keeps no past value: the figure is read as it stands, and a day nobody read leaves a gap that no later read fills. `3650` (ten years) is the catalog's value for a platform that states no limit. GitHub's traffic figures are `14`; an Instagram daily figure is `30`; a figure of a post whose reading the platform withholds after a month is `30`. The value is the catalog's reading of the platform, changed by a catalog release when the platform changes. It lets a server warn an account before a profile left unread loses figures. See docs/analytics-history-contract.md. */
+            lookbackDays: number;
         };
         /** @description One cursor page of catalog rows. */
         MetricDefinitionPage: {
@@ -113,6 +120,13 @@ export interface components {
                 platformName: string;
                 /** @description What the figure counts. */
                 description: string;
+                /**
+                 * @description What a figure's value is. Omitted means `number`, a figure kept in `values`; `topList` is a ranked list of a window, kept in `topLists`.
+                 * @enum {string}
+                 */
+                shape?: "number" | "topList";
+                /** @description How many days back the platform still serves the figure, so how long a day that was not collected can be filled in from the platform. `0` means the platform keeps no past value: the figure is read as it stands, and a day nobody read leaves a gap that no later read fills. `3650` (ten years) is the catalog's value for a platform that states no limit. GitHub's traffic figures are `14`; an Instagram daily figure is `30`; a figure of a post whose reading the platform withholds after a month is `30`. The value is the catalog's reading of the platform, changed by a catalog release when the platform changes. It lets a server warn an account before a profile left unread loses figures. See docs/analytics-history-contract.md. */
+                lookbackDays: number;
             }[];
             /** @description Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
             nextCursor: string | null;
@@ -122,6 +136,54 @@ export interface components {
          * @enum {string}
          */
         MetricSubjectKind: "page" | "profile";
+        /**
+         * @description What a figure's value is: a `number` kept in a row's `values`, or a `topList` kept in its `topLists`.
+         * @enum {string}
+         */
+        MetricShape: "number" | "topList";
+        /** @description A platform's ranked list for a window, such as the sites that sent the most visitors. It is a window figure: it never adds across days or readings, and a write that carries a key replaces the whole list, subject to the row's `readAt` rule. See docs/analytics-history-contract.md. */
+        MetricTopList: {
+            /**
+             * Format: date
+             * @description The first day the list covers.
+             */
+            windowStart: string;
+            /**
+             * Format: date
+             * @description The last day the list covers.
+             */
+            windowEnd: string;
+            /** @description The ranked entries, the largest `count` first; at most 10. */
+            entries: {
+                /** @description What is ranked, as the platform names it, such as a site or a path. */
+                name: string;
+                /**
+                 * Format: double
+                 * @description The entry's total over the window.
+                 */
+                count: number;
+                /**
+                 * Format: double
+                 * @description The entry's distinct count over the window, omitted when the platform reports none.
+                 */
+                uniqueCount?: number;
+            }[];
+        };
+        /** @description One ranked entry of a top list. */
+        MetricTopListEntry: {
+            /** @description What is ranked, as the platform names it, such as a site or a path. */
+            name: string;
+            /**
+             * Format: double
+             * @description The entry's total over the window.
+             */
+            count: number;
+            /**
+             * Format: double
+             * @description The entry's distinct count over the window, omitted when the platform reports none.
+             */
+            uniqueCount?: number;
+        };
         /**
          * @description How figures were obtained: an export file, the platform's API, or the platform's page in a browser.
          * @enum {string}
@@ -315,7 +377,7 @@ export interface components {
         platform: "linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog" | "youtube" | "tiktok" | "instagram" | "facebook" | "whatsapp" | "layer5" | "meshery";
         /** @description Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
         cursor: string;
-        /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+        /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
         limit: number;
         /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
         currentOrgId: string;
@@ -341,7 +403,7 @@ export interface operations {
                 scope?: "account" | "activity";
                 /** @description Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
                 cursor?: string;
-                /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+                /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
                 limit?: number;
             };
             header?: {
@@ -394,6 +456,13 @@ export interface operations {
                             platformName: string;
                             /** @description What the figure counts. */
                             description: string;
+                            /**
+                             * @description What a figure's value is. Omitted means `number`, a figure kept in `values`; `topList` is a ranked list of a window, kept in `topLists`.
+                             * @enum {string}
+                             */
+                            shape?: "number" | "topList";
+                            /** @description How many days back the platform still serves the figure, so how long a day that was not collected can be filled in from the platform. `0` means the platform keeps no past value: the figure is read as it stands, and a day nobody read leaves a gap that no later read fills. `3650` (ten years) is the catalog's value for a platform that states no limit. GitHub's traffic figures are `14`; an Instagram daily figure is `30`; a figure of a post whose reading the platform withholds after a month is `30`. The value is the catalog's reading of the platform, changed by a catalog release when the platform changes. It lets a server warn an account before a profile left unread loses figures. See docs/analytics-history-contract.md. */
+                            lookbackDays: number;
                         }[];
                         /** @description Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
                         nextCursor: string | null;

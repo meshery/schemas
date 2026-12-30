@@ -107,6 +107,59 @@ test("renderConstructFile emits a frozen const plus a type derived from it", () 
   );
 });
 
+test("x-enumTitles on an opted-in enum is emitted as <TypeName>Titles", () => {
+  const enums = collectEnumsFromSpec(
+    specWith({
+      SomeKind: {
+        type: "string",
+        "x-ts-const": "SomeKinds",
+        enum: ["xai", "openai-compatible"],
+        "x-enumTitles": { xai: "xAI (Grok, Cursor)", "openai-compatible": "Compatible" },
+      },
+    }),
+    "v1beta3/some",
+  );
+  const output = renderConstructFile("v1beta3/some", enums);
+  assert.match(output, /^export const SomeKindTitles: Readonly<Record<SomeKind, string>> = \{$/m);
+  assert.match(output, /^ {2}xai: "xAI \(Grok, Cursor\)",$/m);
+  assert.match(output, /^ {2}"openai-compatible": "Compatible",$/m);
+
+  const untitled = collectEnumsFromSpec(
+    specWith({ Plain: { type: "string", "x-ts-const": "Plains", enum: ["a"] } }),
+    "v1beta3/some",
+  );
+  assert.doesNotMatch(renderConstructFile("v1beta3/some", untitled), /Titles/);
+});
+
+test("x-enumTitles must name every enum value and nothing else", () => {
+  const collect = (titles) => () =>
+    collectEnumsFromSpec(
+      specWith({
+        SomeKind: { type: "string", "x-ts-const": "SomeKinds", enum: ["a"], "x-enumTitles": titles },
+      }),
+      "v1beta3/some",
+    );
+  assert.throws(collect({}), /has no title for "a"/);
+  assert.throws(collect({ a: " " }), /has no title for "a"/);
+  assert.throws(collect({ a: "A", b: "B" }), /names "b", which is not an enum value/);
+  assert.throws(collect(["A"]), /is not a map/);
+});
+
+test("the ModelProviderKind schema emits a title for xAI that also finds Grok and Cursor", () => {
+  const yaml = require("js-yaml");
+  const spec = yaml.load(
+    fs.readFileSync(
+      path.join(__dirname, "../schemas/constructs/v1beta3/model_provider/api.yml"),
+      "utf8",
+    ),
+  );
+  const output = renderConstructFile(
+    "v1beta3/model_provider",
+    collectEnumsFromSpec(spec, "v1beta3/model_provider"),
+  );
+  assert.match(output, /^ {2}xai: "xAI \(Grok, Cursor\)",$/m);
+});
+
 test("toCamelCaseKey camelCases multi-word enum values", () => {
   assert.equal(toCamelCaseKey("kubernetes"), "kubernetes");
   assert.equal(toCamelCaseKey("not found"), "notFound");

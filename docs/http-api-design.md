@@ -413,6 +413,90 @@ connection. This is Meshery Cloud behavior.
   account in the organization, Cloud stores the tokens there and removes the
   unfinished one.
 
+## LinkedIn account connections
+
+`v1beta3/connection` declares the same shape of Cloud browser flow for LinkedIn
+(`startLinkedInAuthorization`, `handleLinkedInCallback`) plus
+`disconnectLinkedIn`. The authorize and callback operations behave as the Drive
+ones do: a single-use state bound to the user, organization and host, a sealed
+same-site `returnTo`, and a `302` to the return path with the
+`LinkedInCallbackLanding` keys. LinkedIn issues no refresh token and no PKCE to
+this application, so Cloud holds the client secret and exchanges the code
+itself. A client with no browser session uses a connect address, as below.
+`disconnectLinkedIn` takes an optional `expectedFingerprint` so a retried call
+cannot end a sign-in made after it. See
+[`linkedin-connection-contract.md`](linkedin-connection-contract.md#disconnecting-one-sign-in).
+
+### Connecting LinkedIn from a client with no browser session
+
+A client that signs in with an API token, such as a desktop app, cannot open
+`startLinkedInAuthorization` in a browser that holds no Cloud session. As for
+[Drive](#connecting-from-a-client-with-no-browser-session), the connect address
+travels in the free-form `metadata` of a `linkedin` connection of sub-type
+`oauth`. This is Meshery Cloud behavior.
+
+- The client calls `registerConnection` with kind `linkedin`, sub-type `oauth`,
+  type `platform` and status `registered`, with no credential. The `201`
+  connection carries `metadata.connectUrl`: a single-use Cloud address, valid
+  for about 60 seconds, bound to the user and the organization. The token never
+  goes into it. Cloud returns it only in that answer and never stores it or
+  returns it from a read.
+- The address opens Cloud's confirm page, which needs no session and names the
+  account and organization that will receive the LinkedIn account, with a
+  Continue button. Nothing goes to LinkedIn before Continue.
+- LinkedIn's return needs no session for such an attempt. Cloud stores the
+  credential on the registered connection, or on the user's existing `oauth`
+  connection for that LinkedIn member (removing the unfinished one), and shows its
+  own result page instead of redirecting to a return path. A client must not
+  assume the registered connection ends up holding the credential.
+- A user has at most one unfinished connection of this kind in an organization.
+  A new call removes the earlier one, so its address stops working. Cloud also
+  removes it when the attempt fails or is abandoned.
+- A registration of this kind and sub-type with another status, or with a
+  credential, is a `409`.
+
+## Account-held sign-in connections (YouTube)
+
+A YouTube connection signs in once through one Google application Blowhorn
+owns, and Meshery Cloud (the account service) holds the refresh token and the
+application's client secret. A client never receives either: it asks for a
+short-lived access token when it needs one. The shapes are named
+`HeldSignIn...` and the scope enum `YouTubeReadOnlyScope`, so the next platform
+that signs in this way adds its own paths and scope enum and reuses the rest.
+The contract is [`youtube-connection-contract.md`](youtube-connection-contract.md).
+
+- `startYouTubeAuthorization` (`GET /api/integrations/youtube/authorize`) and
+  `handleYouTubeCallback` (`GET /api/integrations/youtube/callback`) are browser
+  navigations answering `302`, with the Drive flow's state, sealed `returnTo`
+  and landing keys, except that the landing keys are `kind`, `connectionId`,
+  `signInConnected` and `signInError` (`HeldSignInCallbackLanding`).
+- `getYouTubeSignIn` (`GET /api/integrations/youtube/{connectionId}`) reads the
+  state, `issueYouTubeAccessToken` (`POST .../access-token`) mints the token
+  and `revokeYouTubeSignIn` (`POST .../revoke`) ends the sign-in, asking Google to revoke the grant only when no other live YouTube connection of any person holds the channel.
+- No response carries the refresh token or the client secret.
+
+### Connecting YouTube from a client with no browser session
+
+A desktop app or command line signed in with an API token has no Cloud browser
+session to run `startYouTubeAuthorization`. It uses the connect address, as for
+[LinkedIn](#connecting-linkedin-from-a-client-with-no-browser-session):
+
+- The client calls `registerConnection` with kind `youtube`, sub-type `oauth`
+  and status `registered`, with no credential. The `201` carries
+  `metadata.connectUrl`, a single-use Cloud address valid for about 60 seconds,
+  bound to the user and the organization. Cloud returns it only in that answer
+  and never stores it or returns it from a read.
+- The address opens Cloud's confirm page, which needs no session and names the
+  account and organization that will receive the YouTube channel, with a
+  Continue button. Nothing goes to Google before Continue.
+- Google's return needs no session for such an attempt. Cloud stores the
+  sign-in on the registered connection, or on the user's existing `oauth`
+  connection for that channel (removing the unfinished one), and shows its own
+  result page instead of redirecting to a return path.
+- A user has at most one unfinished connection of this kind in an organization;
+  a new call removes the earlier one. A registration of this kind and sub-type
+  with another status, or with a credential, is a `409`.
+
 ## Native client sign-in (loopback + PKCE)
 
 Local native clients (CLIs, desktop agents) sign in with the RFC 8252 loopback
@@ -679,9 +763,12 @@ Limits are read from `getMediaAssetQuota` (`GET /api/media-assets/quota`).
 A file the person picked in Google Drive becomes a `ready` asset with no
 upload: `createMediaAssetPickerSession` and `getMediaAssetPickerSession`
 (`POST` and `GET .../picker-sessions`) run the Picker, and `importMediaAsset`
-(`POST /api/media-assets/import`) copies the picked file into the provider's
-own folder for the content item. None of the
-three is a hosted tool.
+(`POST /api/media-assets/import`) copies the picked file, or a file the
+connection can already read, into the person's My Drive: `Blowhorn/activity/<item>/media/`
+for the content item, or `Blowhorn/drafts/` with no item. `copyMediaAsset`
+(`POST .../{mediaAssetId}/copy`) copies it again for another activity, and
+`getMediaAssetSettings` and `updateMediaAssetSettings` (`/api/media-assets/settings`)
+say when copies are removed after posting. None of these is a hosted tool.
 Full contract: [`media-asset-contract.md`](media-asset-contract.md).
 
 ## Mention aliases
@@ -749,6 +836,16 @@ through them by keyset without breaking offset-paged callers:
   `pagesize`, or `order` answers `400`. An out-of-range `limit`, a cursor
   the server did not issue (or issued for another route), or a cursor sent
   with different filter parameters answers `400`.
+- **Generated Go**: each of the seven page schemas declares
+  `x-omitempty: true` on `nextCursor`, so the generated field is
+  `json:"nextCursor,omitempty"` and a server that encodes the page with a nil
+  `NextCursor` sends no member. oapi-codegen leaves `omitempty` off a
+  nullable property without that extension, which answers
+  `"nextCursor": null` in offset mode. A new page schema with an optional
+  `nextCursor` declares the extension too. A cursor-only page, which requires
+  `nextCursor`, never declares it: its last page sends `null`.
+  `TestNextCursorOmitemptyFollowsRequired` holds both rules across every
+  construct.
 
 ## Ledgers
 
@@ -804,3 +901,12 @@ cursor-paged reads under `/api/analytics/` that filter by subject and day;
 the ledger reads carry no `x-mcp`, because their free `ledger` argument
 would also reach ledgers holding other people's contact details
 ([analytics-contract.md](analytics-contract.md)).
+
+## Design saves
+
+`POST /api/pattern` (`saveDesign`, Meshery Server) creates or updates a design.
+The optional `expectedUpdatedAt` makes an update conditional, as it does on a
+ledger entry: echo the `updatedAt` last read, and a stored design that changed
+since answers `412` and is left as it is. Without it the save is unconditional,
+so existing clients keep working. Meshery Server checks it for designs kept by
+its built-in provider. It does not pass it on to a remote provider.

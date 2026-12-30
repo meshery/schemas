@@ -22,8 +22,7 @@ info:
     with a 400 like any other unknown field (docs/content-item-contract.md).
     An item's approval is resolved at insert and again at each content edit
     from its `approvalPolicy` (explicit `required` or `not_required` wins;
-    `inherit` or absent inherits from higher-level settings, hierarchy defined
-    in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until
+    `inherit` or absent inherits from higher-level settings). Interim: until
     the upstream policies exist, `inherit` or absent resolves by the
     organization's plan: to `required` when the plan has publish approval and
     the writer lacks Decide Content Item Approvals (read in the session
@@ -176,15 +175,25 @@ paths:
         `promotion_link` or `extra["Approved by"]` is refused with a 400
         and nothing is inserted. A person's write and the posting client's
         may set them.
-        Each `mediaAssetIds` entry must name a media asset of the session
-        organization, else 400 (the same 400 for a missing, another
-        organization's and a deleted asset), on insert and on update alike.
-        Each must also be a `ready` asset: a `pending`, `rejected` or
+        Each `mediaAssetIds` entry a write adds must name a media asset of the
+        session organization, else 400 (the same 400 for a missing, another
+        organization's and a deleted asset), on insert and on update alike;
+        ids the item already listed are not rechecked, so a posted item whose
+        asset has since expired or been removed stays editable.
+        Each added entry must also be a `ready` asset: a `pending`, `rejected` or
         `expired` asset answers 400 too, so an approver always reviews media
         whose bytes are final (a `ready` asset's bytes never change).
         Deleting an asset afterwards does not check content item
         references, so the posting client still checks readiness when the
         item posts.
+        Filing: a `gdrive` asset still in `Blowhorn/drafts/` that the
+        write names is filed under `Blowhorn/activity/<item id>/media/` in
+        the same call. An asset already filed under another item answers
+        400 naming the asset: `copyMediaAsset` makes the copy this item
+        needs. An asset dropped from `mediaAssetIds` on update: a caller who holds Delete Content Item sees the asset deleted at once (no versions), its Drive copy moving to the Drive trash; for any other caller, including a hosted tool, the asset is unfiled (its `contentItemId` is cleared and its Drive copy moves back to `Blowhorn/drafts/`) and lapses `defaultRetentionDays` after it stopped being named. Either way nothing is removed while another unposted, unretracted item of the organization still names it (an `r2` asset can be named by several items of one order). The
+        organization's `removeMediaAfterPosting` setting applies to the
+        item's assets once it is written back as posted (see
+        `docs/media-asset-contract.md`).
         The organization's plan limits how many content items may be
         created per UTC day (the `ContentItemsPerDay` quantity). Every
         create since 00:00 UTC counts, deleted items included, whoever made
@@ -325,7 +334,11 @@ paths:
         onto a `rowNumber` another live content item of the organization
         holds. An omitted `rowNumber` keeps the stored one.
         An omitted `mediaAssetIds` keeps the stored list and `[]`
-        clears it. A sent `data` replaces the stored blob whole; an omitted
+        clears it. Assets the sent list drops follow the rule of `insertContentItem` (deleted
+        at once only for a caller who holds Delete Content Item and when no other
+        unposted, unretracted item names them; otherwise unfiled into `Blowhorn/drafts/` and lapsing), and a drafts
+        asset it names is filed under this item and one filed under another
+        item is refused with 400 naming it, exactly as on insert. A sent `data` replaces the stored blob whole; an omitted
         `data` keeps it (`updateContentItemFields` merges keys instead).
         The body is closed, as on insert: an undeclared field, including
         `rulesOfEngagement`, `threadId`, `replyToId` and `threadIndex`, is
@@ -494,7 +507,11 @@ paths:
         `null` is removed (every key may be `null` except `platform`). `data.extra` is
         merged the same way one level down. A merge never touches the
         server-owned `Approved?` mirror. `mediaAssetIds` sent replaces the
-        stored list and `[]` clears it.
+        stored list and `[]` clears it; the assets it drops are deleted at once only for a caller who holds
+        Delete Content Item and when no other unposted, unretracted item names
+        them; otherwise they are unfiled into `Blowhorn/drafts/` and lapse, a
+        drafts asset it names is filed under this item and one filed under
+        another item is refused with 400 naming it.
         Concurrency: `expectedFingerprint` is required. A value that no
         longer matches the stored fingerprint refuses the write with a 409
         and nothing changes, so two merges never interleave. A body that
@@ -816,8 +833,9 @@ components:
             The media assets the item posts, in posting order. Omitted on
             insert means none; omitted on update keeps the stored list (old
             clients send the whole item without it); an empty array clears it.
-            Every id must name a live `ready` media asset of the session
-            organization, else 400.
+            Every id the write adds must name a live `ready` media asset of the
+            session organization, else 400; ids the item already listed are
+            not rechecked.
           x-oapi-codegen-extra-tags:
             json: "mediaAssetIds,omitempty"
         approvalPolicy:
@@ -905,8 +923,10 @@ components:
             description: ID of a media_asset in the same organization.
           description: |
             Replaces the stored list when sent, in posting order; an empty
-            array clears it; omitted keeps it. Every id must name a live
-            `ready` media asset of the session organization, else 400.
+            array clears it; omitted keeps it. Every id the write
+            adds must name a live `ready` media asset of the session
+            organization, else 400; ids the item already listed are not
+            rechecked.
           x-oapi-codegen-extra-tags:
             json: "mediaAssetIds,omitempty"
         approvalPolicy:
@@ -1191,10 +1211,8 @@ components:
         Whether an item needs a person's approval before it runs. `required`
         and `not_required` are explicit and win over every higher-level
         setting. `inherit`, and an absent value, inherit from higher-level
-        settings (platform, workspace, profile), hierarchy defined in
-        https://github.com/layer5io/meshery-cloud/issues/6365. When no level
-        sets a value, approval is required (fail closed); this fallback is
-        still open for confirmation in that issue. The effective result is
+        settings (platform, workspace, profile). When no level
+        sets a value, approval is required (fail closed). The effective result is
         resolved at insert, again at each content edit, and again when the
         stored value changes. AI apps can never set
         `approved`; this value only says whether approval is needed.
@@ -1260,8 +1278,564 @@ components:
         nextCursor:
           type: string
           nullable: true
+          x-omitempty: true
           maxLength: 512
           description: >-
             Opaque keyset cursor for the next page when paged with `cursor` or
             `limit`. Send it back unchanged as `cursor` with the same filters;
             null or omitted on the last cursor page, and omitted in offset mode.
+
+    # Activity Preview (decided 7 Dec 2026): preview shapes are components of
+    # the existing content_item construct, not a new construct. They are API
+    # shapes computed per dialog session and never stored, so they add no
+    # table, no column and no endpoint.
+
+    ContentItemPreviewSurface:
+      type: string
+      description: |
+        The surface of one destination: `post` for a new post, `reply` for a
+        comment on a target (`comment_on`), or `engagement` for a promotional
+        action on a target (`amplify`).
+      enum:
+        - post
+        - reply
+        - engagement
+      x-enum-varnames:
+        - ContentItemPreviewSurfacePost
+        - ContentItemPreviewSurfaceReply
+        - ContentItemPreviewSurfaceEngagement
+
+    ContentItemPreviewSegment:
+      type: object
+      additionalProperties: false
+      description: |
+        One text segment of a Rendition, after the posting module's own
+        split. A post that the platform splits into a thread has one segment
+        per thread post, in posting order.
+      required:
+        - index
+        - text
+      properties:
+        index:
+          type: integer
+          minimum: 0
+          description: Zero-based position of this segment in posting order.
+          x-order: 1
+        text:
+          type: string
+          maxLength: 40000
+          description: The text Blowhorn will put in this segment, exactly as the posting module splits it.
+          x-order: 2
+
+    ContentItemPreviewMediaItem:
+      type: object
+      additionalProperties: false
+      description: |
+        One file a Rendition attaches. A file from `mediaAssetIds` is named
+        by `assetId`; a file from `image_url`, `video_url` or `gdrive_link`
+        is given by `url`.
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          description: |
+            Whether this file is an image or a video. `unknown` when media is
+            present but its type was not determined offline (for example an
+            uploaded asset id or a Google Drive link with no type hint).
+          enum:
+            - image
+            - video
+            - unknown
+          x-enum-varnames:
+            - ContentItemPreviewMediaItemKindImage
+            - ContentItemPreviewMediaItemKindVideo
+            - ContentItemPreviewMediaItemKindUnknown
+          x-order: 1
+        assetId:
+          nullable: true
+          allOf:
+            - $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: ID of the media asset, when the file comes from `mediaAssetIds`.
+          x-order: 2
+        url:
+          type: string
+          nullable: true
+          maxLength: 2048
+          description: The media link the posting module will attach, when the file comes from `image_url`, `video_url` or `gdrive_link`.
+          x-order: 3
+
+    ContentItemPreviewMedia:
+      type: object
+      additionalProperties: false
+      description: |
+        The media a Rendition carries for its destination, taken from the
+        item's `mediaAssetIds`, `image_url`, `video_url` or `gdrive_link`.
+        `items` lists every file in posting order; `kind` and `url` describe
+        the first one.
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          description: |
+            Which media the destination attaches. `none` when it attaches none.
+            `unknown` when media is present but its type was not determined
+            offline (for example an uploaded asset id or a Google Drive link
+            with no type hint).
+          enum:
+            - none
+            - image
+            - video
+            - unknown
+          x-enum-varnames:
+            - ContentItemPreviewMediaKindNone
+            - ContentItemPreviewMediaKindImage
+            - ContentItemPreviewMediaKindVideo
+            - ContentItemPreviewMediaKindUnknown
+          x-order: 1
+        url:
+          type: string
+          nullable: true
+          maxLength: 2048
+          description: The media link the posting module will attach. Absent or `null` when `kind` is `none` or the first file is a media asset.
+          x-order: 2
+        items:
+          type: array
+          maxItems: 20
+          description: The files the destination attaches, in posting order. Absent or empty when `kind` is `none`.
+          items:
+            $ref: "#/components/schemas/ContentItemPreviewMediaItem"
+          x-order: 3
+
+    ContentItemLinkCardType:
+      type: string
+      description: |
+        The layout of a link card: `summary` (small thumbnail),
+        `summary_large_image` (large image above or beside the text),
+        `thumbnail` (a link post's small thumbnail, as on Reddit),
+        `unfurl` (an unfurled attachment, as in Slack), or `none` when no
+        card is drawn.
+      enum:
+        - none
+        - summary
+        - summary_large_image
+        - thumbnail
+        - unfurl
+      x-enum-varnames:
+        - ContentItemLinkCardTypeNone
+        - ContentItemLinkCardTypeSummary
+        - ContentItemLinkCardTypeSummaryLargeImage
+        - ContentItemLinkCardTypeThumbnail
+        - ContentItemLinkCardTypeUnfurl
+
+    ContentItemLinkImage:
+      type: object
+      additionalProperties: false
+      description: |
+        The image of a link preview. Width, height, type and byte size are
+        the probed values of the image itself, not the sizes the page
+        declares. An image is carried inline as a `data:` URL when the
+        consumer must not widen its content security policy.
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          maxLength: 2097152
+          description: The image location, an http or https URL or a `data:` URL.
+          x-order: 1
+        width:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: Probed width in pixels. `null` when the image could not be probed.
+          x-order: 2
+        height:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: Probed height in pixels. `null` when the image could not be probed.
+          x-order: 3
+        contentType:
+          type: string
+          nullable: true
+          maxLength: 255
+          description: Probed media type, for example `image/png`.
+          x-order: 4
+        bytes:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: Size of the image in bytes.
+          x-order: 5
+        alt:
+          type: string
+          nullable: true
+          maxLength: 2048
+          description: Alternative text the page gives for the image.
+          x-order: 6
+
+    ContentItemPreviewIssue:
+      type: object
+      additionalProperties: false
+      description: |
+        One problem found in a link preview, such as a missing image or a
+        title the page does not give.
+      required:
+        - code
+        - severity
+      properties:
+        code:
+          type: string
+          description: What is wrong with the link preview.
+          enum:
+            - missing_image
+            - http_image
+            - image_too_small
+            - wrong_ratio
+            - missing_title
+            - missing_description
+            - fetch_failed
+          x-enum-varnames:
+            - ContentItemPreviewIssueCodeMissingImage
+            - ContentItemPreviewIssueCodeHttpImage
+            - ContentItemPreviewIssueCodeImageTooSmall
+            - ContentItemPreviewIssueCodeWrongRatio
+            - ContentItemPreviewIssueCodeMissingTitle
+            - ContentItemPreviewIssueCodeMissingDescription
+            - ContentItemPreviewIssueCodeFetchFailed
+          x-order: 1
+        severity:
+          type: string
+          description: How much the issue changes what the platform shows.
+          enum:
+            - error
+            - warning
+            - info
+          x-enum-varnames:
+            - ContentItemPreviewIssueSeverityError
+            - ContentItemPreviewIssueSeverityWarning
+            - ContentItemPreviewIssueSeverityInfo
+          x-order: 2
+        message:
+          type: string
+          maxLength: 2048
+          description: A short human-readable statement of the issue.
+          x-order: 3
+        platforms:
+          type: array
+          description: The platforms the issue affects. Empty or absent means every platform.
+          items:
+            $ref: "#/components/schemas/ContentItemPlatform"
+          x-order: 4
+        fixSnippet:
+          type: string
+          nullable: true
+          maxLength: 4096
+          description: An optional markup snippet that fixes the issue, for example the missing meta tag.
+          x-order: 5
+
+    ContentItemResolvedCard:
+      type: object
+      additionalProperties: false
+      description: |
+        The link card as one platform resolves it from the fetched
+        metadata: the card type, and the title, description, image and
+        domain that platform will show after its own fallbacks and
+        truncation.
+      required:
+        - platform
+        - cardType
+      properties:
+        platform:
+          $ref: "#/components/schemas/ContentItemPlatform"
+          x-order: 1
+        cardType:
+          $ref: "#/components/schemas/ContentItemLinkCardType"
+          x-order: 2
+        title:
+          type: string
+          nullable: true
+          maxLength: 40000
+          description: The title as this platform shows it, after truncation.
+          x-order: 3
+        description:
+          type: string
+          nullable: true
+          maxLength: 40000
+          description: The description as this platform shows it, after truncation.
+          x-order: 4
+        image:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/ContentItemLinkImage"
+          description: The image this platform shows on the card. Absent or `null` when it shows none.
+          x-order: 5
+        domain:
+          type: string
+          nullable: true
+          maxLength: 255
+          description: The domain this platform shows on the card.
+          x-order: 6
+        usedFallbacks:
+          type: array
+          description: The fallbacks applied to fill the card, for example `og:title from <title>`.
+          items:
+            type: string
+            maxLength: 512
+          x-order: 7
+        truncated:
+          type: boolean
+          description: Whether this platform cuts the title or the description.
+          x-order: 8
+
+    ContentItemLinkPreview:
+      type: object
+      additionalProperties: false
+      description: |
+        The fetched and parsed metadata of one link that appears in a
+        content item: a link in `message_text`, the `comment_on` or
+        `amplify` target, or the link a Hacker News submission points at
+        (`destination`). This is the unfurl result for that URL. It is an
+        API shape computed per dialog session and never stored, so it has no
+        table and no endpoint in this contract.
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          maxLength: 2048
+          description: The link that was unfurled, as it appears in the item.
+          x-order: 1
+        finalUrl:
+          type: string
+          nullable: true
+          maxLength: 2048
+          description: The URL reached after redirects.
+          x-order: 2
+        title:
+          type: string
+          nullable: true
+          maxLength: 40000
+          description: The link title, from the page metadata.
+          x-order: 3
+        description:
+          type: string
+          nullable: true
+          maxLength: 40000
+          description: The link description, from the page metadata.
+          x-order: 4
+        domain:
+          type: string
+          nullable: true
+          maxLength: 255
+          description: The domain shown on the card.
+          x-order: 5
+        siteName:
+          type: string
+          nullable: true
+          maxLength: 255
+          description: The site name the page gives (`og:site_name`).
+          x-order: 6
+        cardType:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/ContentItemLinkCardType"
+          description: The layout of the link card. Absent or `null` when the page gives no card type.
+          x-order: 7
+        image:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/ContentItemLinkImage"
+          description: The probed image of the link preview. Absent or `null` when the link has no image.
+          x-order: 8
+        usedFallbacks:
+          type: array
+          description: The fallbacks applied while parsing, for example `og:title from <title>`.
+          items:
+            type: string
+            maxLength: 512
+          x-order: 9
+        issues:
+          type: array
+          description: Problems found in the link preview.
+          items:
+            $ref: "#/components/schemas/ContentItemPreviewIssue"
+          x-order: 10
+        cards:
+          type: array
+          description: The card as each platform resolves it, when the caller asks per platform.
+          items:
+            $ref: "#/components/schemas/ContentItemResolvedCard"
+          x-order: 11
+
+    ContentItemPreviewLinkCard:
+      type: object
+      additionalProperties: false
+      description: |
+        Whether a destination shows a link card, and the fields that card
+        carries. A Mockup may draw a card only when `appears` is true. For
+        example, Bluesky shows the link as plain text until the engine
+        attaches a link card.
+      required:
+        - appears
+      properties:
+        appears:
+          type: boolean
+          description: Whether Blowhorn will attach or the platform will show a link card on this destination.
+          x-order: 1
+        url:
+          type: string
+          nullable: true
+          maxLength: 2048
+          description: The link the card points at.
+          x-order: 2
+        card:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/ContentItemResolvedCard"
+          description: The card fields as this destination shows them. Absent or `null` when `appears` is false.
+          x-order: 3
+
+    ContentItemPreviewTarget:
+      type: object
+      additionalProperties: false
+      description: |
+        The target post of a reply or engagement destination, as the
+        Rendition names it. When the target's content cannot be read, only
+        `url` and a label parsed from it are set.
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          maxLength: 2048
+          description: The target link, the item's `comment_on` or `amplify`.
+          x-order: 1
+        label:
+          type: string
+          nullable: true
+          maxLength: 2048
+          description: A label naming the target from its URL, for example the handle or the subreddit and post slug.
+          x-order: 2
+        author:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: The target author's display name, when read.
+          x-order: 3
+        text:
+          type: string
+          nullable: true
+          maxLength: 40000
+          description: The target post's text, when read.
+          x-order: 4
+
+    ContentItemPreview:
+      type: object
+      additionalProperties: false
+      description: |
+        The Rendition of a content item for one destination (one platform,
+        one surface and one desk): what Blowhorn will actually put there.
+        It holds the text segments after the posting module's own split,
+        the title, the fold point, the media, and whether a link card
+        appears and which fields it carries. The engine computes it from
+        its own posting rules; a Mockup may only draw what the Rendition
+        holds. It is derived from `ContentItemData`, computed per dialog
+        session and never stored, so it has no table and no endpoint in
+        this contract.
+      required:
+        - platform
+        - surface
+        - segments
+        - media
+        - linkCard
+      properties:
+        platform:
+          $ref: "#/components/schemas/ContentItemPlatform"
+          description: The platform of this destination.
+          x-order: 1
+        surface:
+          $ref: "#/components/schemas/ContentItemPreviewSurface"
+          x-order: 2
+        profile:
+          type: string
+          nullable: true
+          maxLength: 255
+          description: The desk this destination posts from, the item's `profile`.
+          x-order: 3
+        destination:
+          type: string
+          nullable: true
+          maxLength: 2048
+          description: Where the post goes on that platform, the item's `destination`.
+          x-order: 4
+        segments:
+          type: array
+          description: The text segments after the posting module's own split, in posting order.
+          items:
+            $ref: "#/components/schemas/ContentItemPreviewSegment"
+          x-order: 5
+        title:
+          type: string
+          nullable: true
+          maxLength: 300
+          description: The title as it will be posted, after the posting module's title split. Used where the platform takes a title.
+          x-order: 6
+        foldOffset:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: |
+            Offset in the first segment where the platform folds the text (for
+            example behind "see more"), counted in Unicode code points (scalar
+            values, as Rust `chars`), so it falls on a code point boundary. A
+            JavaScript consumer counts with `Array.from(text)`, not with the
+            UTF-16 code units of `slice` or `length`. `null` when this text is
+            not folded.
+          x-order: 7
+        textLimit:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: |
+            The text limit the posting module applies to this destination,
+            counted in Unicode code points (scalar values, as Rust `chars`). A
+            JavaScript consumer counts with `Array.from(text).length`, not with
+            the UTF-16 code units of `length`.
+          x-order: 8
+        media:
+          $ref: "#/components/schemas/ContentItemPreviewMedia"
+          x-order: 9
+        linkCard:
+          $ref: "#/components/schemas/ContentItemPreviewLinkCard"
+          x-order: 10
+        target:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/ContentItemPreviewTarget"
+          description: The target of a reply or engagement destination. Absent on a post.
+          x-order: 11
+        engagementAction:
+          type: string
+          nullable: true
+          maxLength: 255
+          description: The promotional action Blowhorn will press on an engagement destination. `null` on a post or reply.
+          x-order: 12
+
+    ContentItemPreviewResponse:
+      type: object
+      additionalProperties: false
+      description: |
+        The response of the engine's preview command: one Rendition
+        (`ContentItemPreview`) per destination of the unsaved content item.
+      required:
+        - renditions
+      properties:
+        renditions:
+          type: array
+          description: One Rendition per destination, in the order the destinations were given.
+          items:
+            $ref: "#/components/schemas/ContentItemPreview"
+          x-order: 1

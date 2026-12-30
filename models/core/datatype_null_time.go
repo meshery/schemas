@@ -143,7 +143,7 @@ func (nt NullTime) MarshalYAML() (any, error) {
 	if !nt.Valid {
 		return nil, nil // YAML null
 	}
-	return nt.Time.Format(time.RFC3339), nil
+	return nt.Time.Format(time.RFC3339Nano), nil
 }
 
 // UnmarshalYAML decodes a YAML scalar node into NullTime, resetting any prior

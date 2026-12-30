@@ -13,6 +13,7 @@ import (
 	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	modelv1beta1 "github.com/meshery/schemas/models/v1beta1/model"
 	environmentv1beta3 "github.com/meshery/schemas/models/v1beta3/environment"
+	platformv1beta3 "github.com/meshery/schemas/models/v1beta3/platform"
 )
 
 // Defines values for ChromeProfileMappingReportState.
@@ -101,6 +102,55 @@ const (
 	N1 GDriveCallbackLandingGdriveConnected = "1"
 )
 
+// Defines values for HeldSignInCallbackError.
+const (
+	HeldSignInCallbackErrorAccountIdentity          HeldSignInCallbackError = "account-identity"
+	HeldSignInCallbackErrorAuthorizationFailed      HeldSignInCallbackError = "authorization-failed"
+	HeldSignInCallbackErrorAuthorizationStale       HeldSignInCallbackError = "authorization-stale"
+	HeldSignInCallbackErrorAuthorizationUnavailable HeldSignInCallbackError = "authorization-unavailable"
+	HeldSignInCallbackErrorConnectionFailed         HeldSignInCallbackError = "connection-failed"
+	HeldSignInCallbackErrorOrganizationUnresolved   HeldSignInCallbackError = "organization-unresolved"
+	HeldSignInCallbackErrorScopesNotGranted         HeldSignInCallbackError = "scopes-not-granted"
+)
+
+// Defines values for HeldSignInCallbackLandingSignInConnected.
+const (
+	HeldSignInCallbackLandingConnectedTrue HeldSignInCallbackLandingSignInConnected = "1"
+)
+
+// Defines values for HeldSignInDisconnectedReason.
+const (
+	HeldSignInDisconnectedReasonConsentLapsed HeldSignInDisconnectedReason = "consent-lapsed"
+	HeldSignInDisconnectedReasonRevoked       HeldSignInDisconnectedReason = "revoked"
+)
+
+// Defines values for HeldSignInStateStatus.
+const (
+	HeldSignInStateStatusConnected    HeldSignInStateStatus = "connected"
+	HeldSignInStateStatusDisconnected HeldSignInStateStatus = "disconnected"
+)
+
+// Defines values for LinkedInCallbackError.
+const (
+	LinkedInCallbackErrorAccountIdentity          LinkedInCallbackError = "account-identity"
+	LinkedInCallbackErrorAuthorizationFailed      LinkedInCallbackError = "authorization-failed"
+	LinkedInCallbackErrorAuthorizationStale       LinkedInCallbackError = "authorization-stale"
+	LinkedInCallbackErrorAuthorizationUnavailable LinkedInCallbackError = "authorization-unavailable"
+	LinkedInCallbackErrorConnectionFailed         LinkedInCallbackError = "connection-failed"
+	LinkedInCallbackErrorOrganizationUnresolved   LinkedInCallbackError = "organization-unresolved"
+	LinkedInCallbackErrorPostingAccessNotGranted  LinkedInCallbackError = "posting-access-not-granted"
+)
+
+// Defines values for LinkedInCallbackLandingKind.
+const (
+	Linkedin LinkedInCallbackLandingKind = "linkedin"
+)
+
+// Defines values for LinkedInCallbackLandingLinkedinConnected.
+const (
+	LinkedInCallbackLandingConnectedTrue LinkedInCallbackLandingLinkedinConnected = "1"
+)
+
 // Defines values for PlatformSessionIdentity.
 const (
 	PlatformSessionIdentityDrift   PlatformSessionIdentity = "drift"
@@ -114,6 +164,12 @@ const (
 	PlatformSessionStateSignedIn  PlatformSessionState = "signed_in"
 	PlatformSessionStateSignedOut PlatformSessionState = "signed_out"
 	PlatformSessionStateUnknown   PlatformSessionState = "unknown"
+)
+
+// Defines values for YouTubeReadOnlyScope.
+const (
+	YouTubeReadOnlyScopeYouTubeReadonly     YouTubeReadOnlyScope = "https://www.googleapis.com/auth/youtube.readonly"
+	YouTubeReadOnlyScopeYtAnalyticsReadonly YouTubeReadOnlyScope = "https://www.googleapis.com/auth/yt-analytics.readonly"
 )
 
 // ChromeProfileDirectory Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.
@@ -407,7 +463,7 @@ type ConnectionPage struct {
 	StatusSummary *map[ConnectionStatusValue]int `json:"statusSummary,omitempty" yaml:"statusSummary,omitempty"`
 
 	// NextCursor Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode.
-	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
+	NextCursor *string `json:"nextCursor,omitempty" yaml:"nextCursor,omitempty"`
 }
 
 // ConnectionPayload Payload for creating or updating a connection. `organizationId` is not a client field. The server assigns it from the session organization.
@@ -711,6 +767,147 @@ type GDriveCallbackLandingKind string
 // GDriveCallbackLandingGdriveConnected Set to `1` when a Google Drive connection was stored.
 type GDriveCallbackLandingGdriveConnected string
 
+// HeldSignInAccessToken A short-lived access token for one profile's account, handed to the caller by the platform's access-token operation (`issueYouTubeAccessToken` for YouTube). It is not the refresh token and no response carries the refresh token. Keep it in memory only and never log it.
+type HeldSignInAccessToken struct {
+	// AccessToken The bearer access token. A secret; never log, show or store it.
+	AccessToken string `json:"accessToken" yaml:"accessToken"`
+
+	// ExpiresAt When `accessToken` stops working, at most one hour after it was issued.
+	ExpiresAt time.Time `json:"expiresAt" yaml:"expiresAt"`
+
+	// Scopes The scopes the token carries, never more than the sign-in was granted.
+	Scopes []string `json:"scopes" yaml:"scopes"`
+
+	// Account The provider account a held sign-in covers (for YouTube, the channel the person chose at consent).
+	Account HeldSignInAccount `json:"account" yaml:"account"`
+}
+
+// HeldSignInAccessTokenPayload The body of an account-held sign-in's access-token operation (`issueYouTubeAccessToken` for YouTube).
+type HeldSignInAccessTokenPayload struct {
+	// ProfileID The profile whose account the token is for. It must be a live profile of the acting organization linked to the connection.
+	ProfileID uuid.UUID `json:"profileId" yaml:"profileId"`
+}
+
+// HeldSignInAccount The provider account a held sign-in covers (for YouTube, the channel the person chose at consent).
+type HeldSignInAccount struct {
+	// ID The provider's durable identifier for the account (a YouTube channel id).
+	ID string `json:"id" yaml:"id"`
+
+	// Name The account's name as the provider gave it at connection time (a channel title).
+	Name string `json:"name" yaml:"name"`
+}
+
+// HeldSignInCallbackError The `signInError` reason on the return path when an account-held sign-in attempt does not store a connection.
+type HeldSignInCallbackError string
+
+// HeldSignInCallbackLanding Query keys that `startYouTubeAuthorization` and `handleYouTubeCallback` add to the return path. The path keeps its own query, except that these outcome keys are replaced. Every outcome sets `kind`, the connection kind the outcome belongs to. Success also sets `connectionId` and `signInConnected=1`. Failure also sets `signInError`.
+type HeldSignInCallbackLanding struct {
+	// Kind The canonical name of a platform that content is published to, read
+	// from or scheduled on, lower case, spelled one way. The
+	// destination connection kind, the entitlement platforms and the mention alias
+	// platform are this value itself. Every
+	// other platform list names a subset of these values plus only the extras
+	// its own description names: `twitter` on a content item is read as `x`,
+	// `hacker-news` on an event is `hn`, a schedule's `all`
+	// means every platform, and a social link's `company` and `personal` are
+	// websites, not platforms. validation/platform_contract_test.go fails when
+	// any of those lists gains a value that is neither a Platform value nor a
+	// listed extra, so a new platform is added here first.
+	Kind *platformv1beta3.Platform `json:"kind,omitempty" yaml:"kind,omitempty"`
+
+	// ConnectionID The stored connection id. Present only with `signInConnected=1`.
+	ConnectionID *uuid.UUID `json:"connectionId,omitempty" yaml:"connectionId,omitempty"`
+
+	// SignInConnected Set to `1` when the sign-in was stored.
+	SignInConnected *HeldSignInCallbackLandingSignInConnected `json:"signInConnected,omitempty" yaml:"signInConnected,omitempty"`
+
+	// SignInError The `signInError` reason on the return path when an account-held sign-in attempt does not store a connection.
+	SignInError *HeldSignInCallbackError `json:"signInError,omitempty" yaml:"signInError,omitempty"`
+}
+
+// HeldSignInCallbackLandingSignInConnected Set to `1` when the sign-in was stored.
+type HeldSignInCallbackLandingSignInConnected string
+
+// HeldSignInConnectionMetadata The known keys of `metadata` on a `youtube` connection of sub-type `oauth`, as Meshery Cloud writes them: the part of the sign-in a client may read without any token. `accountId`, `accountName`, `scopes`, `consentCheckedAt` and `disconnectedReason` are server-written: a connection edit can neither set nor erase them (see `updateConnection`). `revokeYouTubeSignIn` and a lapsed consent delete the credential, remove `scopes` and `consentCheckedAt`, set `disconnectedReason`, and keep `accountId` and `accountName`, so connecting again finds the same connection for that account. `handleYouTubeCallback` removes `disconnectedReason` and writes the other keys. Never carries the refresh token, an access token, the client secret or the connect address (`connectUrl`), which only `registerConnection` returns and nothing stores.
+type HeldSignInConnectionMetadata struct {
+	// AccountId The credential's `account.id`, the provider's account identifier (a YouTube channel id).
+	AccountId *string `json:"accountId,omitempty" yaml:"accountId,omitempty"`
+
+	// AccountName The credential's `account.name`, the account's name (a YouTube channel title).
+	AccountName *string `json:"accountName,omitempty" yaml:"accountName,omitempty"`
+
+	// ConsentCheckedAt When the server last checked with the provider that the consent still holds. Absent while `disconnected`.
+	ConsentCheckedAt *time.Time `json:"consentCheckedAt,omitempty" yaml:"consentCheckedAt,omitempty"`
+
+	// DisconnectedReason Why an account-held sign-in is `disconnected`: `revoked` when the person revoked it, `consent-lapsed` when a consent check or a token request found the provider no longer honors it.
+	DisconnectedReason *HeldSignInDisconnectedReason `json:"disconnectedReason,omitempty" yaml:"disconnectedReason,omitempty"`
+
+	// Scopes The scopes the provider granted.
+	Scopes               *[]string              `json:"scopes,omitempty" yaml:"scopes,omitempty"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
+}
+
+// HeldSignInCredential The secret of the credential an account-held sign-in stores, of a managed credential type (`youtube-oauth` for YouTube, `ManagedCredentialType`). Only the account service reads or writes it. No operation of this construct returns it. Planned and not yet served (layer5io/meshery-cloud#6856): `saveUserCredential`, `updateUserCredential` and `deleteUserCredential` refuse it, `getCredentialById` answers `404` for it, the credential list omits its `secret` and `transferCredentialOwnership` refuses it. `handleYouTubeCallback` must not be served before that, or the generic credential operations reach the refresh token. The client secret of the Blowhorn-owned application is configuration of the account service and is not stored here either.
+type HeldSignInCredential struct {
+	// RefreshToken The provider's refresh token. A secret; the account service never returns it from an operation of its own.
+	RefreshToken string `json:"refreshToken" yaml:"refreshToken"`
+
+	// Scopes The scopes the provider granted. A sign-in that lacks a scope its platform requires is not stored.
+	Scopes []string `json:"scopes" yaml:"scopes"`
+
+	// Account The provider account a held sign-in covers (for YouTube, the channel the person chose at consent).
+	Account HeldSignInAccount `json:"account" yaml:"account"`
+
+	// GrantedAt When the person gave consent.
+	GrantedAt time.Time `json:"grantedAt" yaml:"grantedAt"`
+
+	// ConsentCheckedAt When the server last checked with the provider that the consent still holds.
+	ConsentCheckedAt time.Time `json:"consentCheckedAt" yaml:"consentCheckedAt"`
+}
+
+// HeldSignInDisconnectedReason Why an account-held sign-in is `disconnected`: `revoked` when the person revoked it, `consent-lapsed` when a consent check or a token request found the provider no longer honors it.
+type HeldSignInDisconnectedReason string
+
+// HeldSignInState The state of an account-held sign-in as the platform's state read (`getYouTubeSignIn` for YouTube) returns it. It carries no token and no secret of any kind.
+type HeldSignInState struct {
+	// ConnectionID The connection the sign-in belongs to.
+	ConnectionID uuid.UUID `json:"connectionId" yaml:"connectionId"`
+
+	// Kind The canonical name of a platform that content is published to, read
+	// from or scheduled on, lower case, spelled one way. The
+	// destination connection kind, the entitlement platforms and the mention alias
+	// platform are this value itself. Every
+	// other platform list names a subset of these values plus only the extras
+	// its own description names: `twitter` on a content item is read as `x`,
+	// `hacker-news` on an event is `hn`, a schedule's `all`
+	// means every platform, and a social link's `company` and `personal` are
+	// websites, not platforms. validation/platform_contract_test.go fails when
+	// any of those lists gains a value that is neither a Platform value nor a
+	// listed extra, so a new platform is added here first.
+	Kind platformv1beta3.Platform `json:"kind" yaml:"kind"`
+
+	// Status The connection's status, `connected` or `disconnected`.
+	Status HeldSignInStateStatus `json:"status" yaml:"status"`
+
+	// DisconnectedReason Why an account-held sign-in is `disconnected`: `revoked` when the person revoked it, `consent-lapsed` when a consent check or a token request found the provider no longer honors it.
+	DisconnectedReason *HeldSignInDisconnectedReason `json:"disconnectedReason,omitempty" yaml:"disconnectedReason,omitempty"`
+
+	// Account The provider account a held sign-in covers (for YouTube, the channel the person chose at consent).
+	Account *HeldSignInAccount `json:"account,omitempty" yaml:"account,omitempty"`
+
+	// Scopes The scopes the provider granted. Empty once the sign-in is `disconnected`.
+	Scopes []string `json:"scopes,omitempty" yaml:"scopes,omitempty"`
+
+	// GrantedAt When the person gave consent. Absent once the sign-in is `disconnected`.
+	GrantedAt *time.Time `json:"grantedAt,omitempty" yaml:"grantedAt,omitempty"`
+
+	// ConsentCheckedAt When the server last checked with the provider that the consent still holds. Absent once the sign-in is `disconnected`.
+	ConsentCheckedAt *time.Time `json:"consentCheckedAt,omitempty" yaml:"consentCheckedAt,omitempty"`
+}
+
+// HeldSignInStateStatus The connection's status, `connected` or `disconnected`.
+type HeldSignInStateStatus string
+
 // K8sContext Kubernetes-specific authentication context projected from a kubernetes connection and its credential. Connection metadata supplies the context identity (id, name, server, version, deployment type, instance and server IDs); the credential secret supplies the auth and cluster material. This is a response projection, not a stored table row.
 type K8sContext struct {
 	// Auth Authentication material for the context (token or kubeconfig reference), sourced from the connection's credential secret.
@@ -772,6 +969,73 @@ type K8sContextPage struct {
 
 	// TotalCount Total number of items across all pages.
 	TotalCount int `json:"totalCount" yaml:"totalCount"`
+}
+
+// LinkedInCallbackError The `linkedinError` reason on the return path when a LinkedIn authorization attempt does not store a connection.
+type LinkedInCallbackError string
+
+// LinkedInCallbackLanding Query keys that `startLinkedInAuthorization` and `handleLinkedInCallback` add to the return path. The path keeps its own query, except that these outcome keys are replaced. Every outcome sets `kind`. Success also sets `connectionId` and `linkedinConnected=1`. Failure also sets `linkedinError`.
+type LinkedInCallbackLanding struct {
+	// Kind Always `linkedin`, the connection kind the outcome belongs to.
+	Kind *LinkedInCallbackLandingKind `json:"kind,omitempty" yaml:"kind,omitempty"`
+
+	// ConnectionID The stored connection id. Present only with `linkedinConnected=1`.
+	ConnectionID *uuid.UUID `json:"connectionId,omitempty" yaml:"connectionId,omitempty"`
+
+	// LinkedinConnected Set to `1` when a LinkedIn connection was stored.
+	LinkedinConnected *LinkedInCallbackLandingLinkedinConnected `json:"linkedinConnected,omitempty" yaml:"linkedinConnected,omitempty"`
+
+	// LinkedinError The `linkedinError` reason on the return path when a LinkedIn authorization attempt does not store a connection.
+	LinkedinError *LinkedInCallbackError `json:"linkedinError,omitempty" yaml:"linkedinError,omitempty"`
+}
+
+// LinkedInCallbackLandingKind Always `linkedin`, the connection kind the outcome belongs to.
+type LinkedInCallbackLandingKind string
+
+// LinkedInCallbackLandingLinkedinConnected Set to `1` when a LinkedIn connection was stored.
+type LinkedInCallbackLandingLinkedinConnected string
+
+// LinkedInConnectionMetadata The known keys of `metadata` on a `linkedin` connection of sub-type `oauth`, as Meshery Cloud writes them: the part of the credential a client may read without the token, so it can name the account and warn before the token lapses. `userId`, `memberName`, `expiresAt` and `scopes` are server-written: `userId` is the URN of the credential's `memberId`, the others equal the credential's; a connection edit can neither set nor erase them (see `updateConnection`). `credentialFingerprint` is server-written too and names the sign-in the connection holds. `disconnectLinkedIn` removes `expiresAt`, `scopes` and `credentialFingerprint`. Never carries the access token.
+type LinkedInConnectionMetadata struct {
+	// CredentialFingerprint The `fingerprint` of the stored credential (see `Credential.fingerprint`): an opaque marker of the sign-in the connection holds, changed every time `handleLinkedInCallback` stores a token and absent while the connection is `disconnected`. Send it back as `expectedFingerprint` on `disconnectLinkedIn` so the call ends this sign-in and no later one. Clients compare it for equality only and never interpret it. Not a secret: it gives no access to the token.
+	CredentialFingerprint *string `json:"credentialFingerprint,omitempty" yaml:"credentialFingerprint,omitempty"`
+
+	// ExpiresAt When the sign-in a connection holds ends, as the client that recorded it last read it. For an OAuth sign-in it is the access token's expiry; for a browser session it is the earliest expiry among the login cookies in the Chrome profile that holds the session. A property of this type is absent when the expiry is unknown. A time in the past means the sign-in has ended and the account is signed out; a reader that needs the current state reads the sign-in again.
+	ExpiresAt *SignInExpiresAt `json:"expiresAt,omitempty" yaml:"expiresAt,omitempty"`
+
+	// MemberName The member's name as LinkedIn gave it.
+	MemberName *string `json:"memberName,omitempty" yaml:"memberName,omitempty"`
+
+	// Scopes The scopes LinkedIn granted.
+	Scopes *[]string `json:"scopes,omitempty" yaml:"scopes,omitempty"`
+
+	// UserId The member URN, `urn:li:person:` followed by the credential's `memberId`, the form `DestinationConnectionMetadata.userId` takes for LinkedIn. The browser-session `linkedin` connection records its own form of the account id, so a consumer must not match the two connections by `userId`.
+	UserId               *string                `json:"userId,omitempty" yaml:"userId,omitempty"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
+}
+
+// LinkedInCredential The secret of the credential a `linkedin` connection of sub-type `oauth` references through `credentialId`: what `handleLinkedInCallback` stores and what a signed-in client reads with `getCredentialById` under that route's own rules. LinkedIn issues no refresh token to this application, so the token lasts until `expiresAt` (about 60 days) and the person connects again after it. `disconnectLinkedIn` deletes the credential. The token never appears in the connection's `metadata` (see `LinkedInConnectionMetadata`) or in any other response. The credential's `type` is `linkedin-oauth`, a v1beta2 `ManagedCredentialType`, so the generic credential operations are to leave it to this connection's own operations (see "Managed credentials" in `docs/credential-contract.md`). Planned and not yet served (layer5io/meshery-cloud#6856): Meshery Cloud does not refuse `linkedin-oauth` on those operations yet.
+type LinkedInCredential struct {
+	// AccessToken LinkedIn's bearer access token for the member. A secret; never log, show or store it outside the credential.
+	AccessToken string `json:"accessToken" yaml:"accessToken"`
+
+	// ExpiresAt When `accessToken` stops working, LinkedIn's `expires_in` added to the time it was issued.
+	ExpiresAt time.Time `json:"expiresAt" yaml:"expiresAt"`
+
+	// Scopes The scopes LinkedIn granted, which may be fewer than were requested. Posting needs `w_member_social`.
+	Scopes []string `json:"scopes" yaml:"scopes"`
+
+	// MemberId LinkedIn's durable identifier for the member (the OpenID `sub`), the part of the member URN after `urn:li:person:`.
+	MemberId string `json:"memberId" yaml:"memberId"`
+
+	// MemberName The member's name as LinkedIn gave it at connection time.
+	MemberName string `json:"memberName" yaml:"memberName"`
+}
+
+// LinkedInDisconnectPayload The optional body of `disconnectLinkedIn`. It names the sign-in the caller means to end, so a call that arrives late, such as a retry after a lost reply, cannot end a sign-in the person made since.
+type LinkedInDisconnectPayload struct {
+	// ExpectedFingerprint The `metadata.credentialFingerprint` of the connection as the caller last read it. When supplied, the disconnect applies only while the stored credential's fingerprint still matches; a `connected` connection whose fingerprint differs is refused with a 409 and nothing changes. A connection that is already `disconnected` answers `200` whatever the value. Omit it to end whatever sign-in the connection holds.
+	ExpectedFingerprint *string `json:"expectedFingerprint,omitempty" yaml:"expectedFingerprint,omitempty"`
 }
 
 // MesheryCompatibility Meshery version compatibility check
@@ -935,6 +1199,9 @@ type PlatformSessionsReport struct {
 // SignInExpiresAt When the sign-in a connection holds ends, as the client that recorded it last read it. For an OAuth sign-in it is the access token's expiry; for a browser session it is the earliest expiry among the login cookies in the Chrome profile that holds the session. A property of this type is absent when the expiry is unknown. A time in the past means the sign-in has ended and the account is signed out; a reader that needs the current state reads the sign-in again.
 type SignInExpiresAt = time.Time
 
+// YouTubeReadOnlyScope The only Google scopes the Blowhorn-owned application requests: `youtube.readonly` (channel and video figures) and `yt-analytics.readonly` (YouTube Analytics reports). Neither lets the application change anything on the channel, so uploads stay on a Google client the person registered themselves.
+type YouTubeReadOnlyScope string
+
 // ConnectionDefinitionId defines model for connectionDefinitionId.
 type ConnectionDefinitionId = uuid.UUID
 
@@ -974,6 +1241,18 @@ type InstallationId = DesktopInstallationId
 // Limit defines model for limit.
 type Limit = int
 
+// LinkedinCode defines model for linkedinCode.
+type LinkedinCode = string
+
+// LinkedinProviderError defines model for linkedinProviderError.
+type LinkedinProviderError = string
+
+// LinkedinReturnTo defines model for linkedinReturnTo.
+type LinkedinReturnTo = string
+
+// LinkedinState defines model for linkedinState.
+type LinkedinState = string
+
 // MesheryServerId defines model for mesheryServerId.
 type MesheryServerId = uuid.UUID
 
@@ -992,6 +1271,18 @@ type PageSize = int
 // Search defines model for search.
 type Search = string
 
+// SignInCode defines model for signInCode.
+type SignInCode = string
+
+// SignInProviderError defines model for signInProviderError.
+type SignInProviderError = string
+
+// SignInReturnTo defines model for signInReturnTo.
+type SignInReturnTo = string
+
+// SignInState defines model for signInState.
+type SignInState = string
+
 // CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError401 = core.MeshkitError
 
@@ -1003,6 +1294,9 @@ type CoreMeshkitError409 = core.MeshkitError
 
 // CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError429 = core.MeshkitError
+
+// CoreMeshkitError502 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError502 = core.MeshkitError
 
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
 type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError
@@ -1105,8 +1399,276 @@ func (a DestinationConnectionMetadata) MarshalJSON() ([]byte, error) {
 	return json.Marshal(object)
 }
 
+// Getter for additional properties for HeldSignInConnectionMetadata. Returns the specified
+// element and whether it was found
+func (a HeldSignInConnectionMetadata) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for HeldSignInConnectionMetadata
+func (a *HeldSignInConnectionMetadata) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for HeldSignInConnectionMetadata to handle AdditionalProperties
+func (a *HeldSignInConnectionMetadata) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["accountId"]; found {
+		err = json.Unmarshal(raw, &a.AccountId)
+		if err != nil {
+			return fmt.Errorf("error reading 'accountId': %w", err)
+		}
+		delete(object, "accountId")
+	}
+
+	if raw, found := object["accountName"]; found {
+		err = json.Unmarshal(raw, &a.AccountName)
+		if err != nil {
+			return fmt.Errorf("error reading 'accountName': %w", err)
+		}
+		delete(object, "accountName")
+	}
+
+	if raw, found := object["consentCheckedAt"]; found {
+		err = json.Unmarshal(raw, &a.ConsentCheckedAt)
+		if err != nil {
+			return fmt.Errorf("error reading 'consentCheckedAt': %w", err)
+		}
+		delete(object, "consentCheckedAt")
+	}
+
+	if raw, found := object["disconnectedReason"]; found {
+		err = json.Unmarshal(raw, &a.DisconnectedReason)
+		if err != nil {
+			return fmt.Errorf("error reading 'disconnectedReason': %w", err)
+		}
+		delete(object, "disconnectedReason")
+	}
+
+	if raw, found := object["scopes"]; found {
+		err = json.Unmarshal(raw, &a.Scopes)
+		if err != nil {
+			return fmt.Errorf("error reading 'scopes': %w", err)
+		}
+		delete(object, "scopes")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for HeldSignInConnectionMetadata to handle AdditionalProperties
+func (a HeldSignInConnectionMetadata) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.AccountId != nil {
+		object["accountId"], err = json.Marshal(a.AccountId)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'accountId': %w", err)
+		}
+	}
+
+	if a.AccountName != nil {
+		object["accountName"], err = json.Marshal(a.AccountName)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'accountName': %w", err)
+		}
+	}
+
+	if a.ConsentCheckedAt != nil {
+		object["consentCheckedAt"], err = json.Marshal(a.ConsentCheckedAt)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'consentCheckedAt': %w", err)
+		}
+	}
+
+	if a.DisconnectedReason != nil {
+		object["disconnectedReason"], err = json.Marshal(a.DisconnectedReason)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'disconnectedReason': %w", err)
+		}
+	}
+
+	if a.Scopes != nil {
+		object["scopes"], err = json.Marshal(a.Scopes)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'scopes': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
+// Getter for additional properties for LinkedInConnectionMetadata. Returns the specified
+// element and whether it was found
+func (a LinkedInConnectionMetadata) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for LinkedInConnectionMetadata
+func (a *LinkedInConnectionMetadata) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for LinkedInConnectionMetadata to handle AdditionalProperties
+func (a *LinkedInConnectionMetadata) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["credentialFingerprint"]; found {
+		err = json.Unmarshal(raw, &a.CredentialFingerprint)
+		if err != nil {
+			return fmt.Errorf("error reading 'credentialFingerprint': %w", err)
+		}
+		delete(object, "credentialFingerprint")
+	}
+
+	if raw, found := object["expiresAt"]; found {
+		err = json.Unmarshal(raw, &a.ExpiresAt)
+		if err != nil {
+			return fmt.Errorf("error reading 'expiresAt': %w", err)
+		}
+		delete(object, "expiresAt")
+	}
+
+	if raw, found := object["memberName"]; found {
+		err = json.Unmarshal(raw, &a.MemberName)
+		if err != nil {
+			return fmt.Errorf("error reading 'memberName': %w", err)
+		}
+		delete(object, "memberName")
+	}
+
+	if raw, found := object["scopes"]; found {
+		err = json.Unmarshal(raw, &a.Scopes)
+		if err != nil {
+			return fmt.Errorf("error reading 'scopes': %w", err)
+		}
+		delete(object, "scopes")
+	}
+
+	if raw, found := object["userId"]; found {
+		err = json.Unmarshal(raw, &a.UserId)
+		if err != nil {
+			return fmt.Errorf("error reading 'userId': %w", err)
+		}
+		delete(object, "userId")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for LinkedInConnectionMetadata to handle AdditionalProperties
+func (a LinkedInConnectionMetadata) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.CredentialFingerprint != nil {
+		object["credentialFingerprint"], err = json.Marshal(a.CredentialFingerprint)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'credentialFingerprint': %w", err)
+		}
+	}
+
+	if a.ExpiresAt != nil {
+		object["expiresAt"], err = json.Marshal(a.ExpiresAt)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'expiresAt': %w", err)
+		}
+	}
+
+	if a.MemberName != nil {
+		object["memberName"], err = json.Marshal(a.MemberName)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'memberName': %w", err)
+		}
+	}
+
+	if a.Scopes != nil {
+		object["scopes"], err = json.Marshal(a.Scopes)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'scopes': %w", err)
+		}
+	}
+
+	if a.UserId != nil {
+		object["userId"], err = json.Marshal(a.UserId)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'userId': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a DestinationConnectionMetadata) MarshalYAML() (interface{}, error) {
 	type yamlFields DestinationConnectionMetadata
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a HeldSignInConnectionMetadata) MarshalYAML() (interface{}, error) {
+	type yamlFields HeldSignInConnectionMetadata
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a LinkedInConnectionMetadata) MarshalYAML() (interface{}, error) {
+	type yamlFields LinkedInConnectionMetadata
 	return additionalprops.MarshalYAML(yamlFields(a))
 }

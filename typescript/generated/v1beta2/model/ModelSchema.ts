@@ -1248,14 +1248,16 @@ const ModelSchema: Record<string, unknown> = {
                                     },
                                     "purpose": {
                                       "type": "string",
-                                      "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
+                                      "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
                                       "enum": [
                                         "user",
-                                        "administrative"
+                                        "administrative",
+                                        "model-provider"
                                       ],
                                       "x-enum-varnames": [
                                         "EnvironmentPurposeUser",
-                                        "EnvironmentPurposeAdministrative"
+                                        "EnvironmentPurposeAdministrative",
+                                        "EnvironmentPurposeModelProvider"
                                       ],
                                       "x-go-type-skip-optional-pointer": true,
                                       "x-oapi-codegen-extra-tags": {
@@ -3019,14 +3021,16 @@ const ModelSchema: Record<string, unknown> = {
                     },
                     "purpose": {
                       "type": "string",
-                      "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
+                      "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
                       "enum": [
                         "user",
-                        "administrative"
+                        "administrative",
+                        "model-provider"
                       ],
                       "x-enum-varnames": [
                         "EnvironmentPurposeUser",
-                        "EnvironmentPurposeAdministrative"
+                        "EnvironmentPurposeAdministrative",
+                        "EnvironmentPurposeModelProvider"
                       ],
                       "x-go-type-skip-optional-pointer": true,
                       "x-oapi-codegen-extra-tags": {
@@ -3770,6 +3774,79 @@ const ModelSchema: Record<string, unknown> = {
                   "url"
                 ],
                 "properties": {
+                  "model": {
+                    "type": "object",
+                    "description": "The model to create from the source at url.",
+                    "required": [
+                      "model"
+                    ],
+                    "properties": {
+                      "model": {
+                        "type": "string",
+                        "description": "Name of the model to create, in lowercase.",
+                        "minLength": 1,
+                        "maxLength": 255
+                      },
+                      "modelDisplayName": {
+                        "type": "string",
+                        "description": "Name of the model as shown in the UI.",
+                        "maxLength": 255
+                      },
+                      "registrant": {
+                        "type": "string",
+                        "description": "Source the model is generated from, for example \"github\" or \"artifacthub\".",
+                        "maxLength": 255
+                      },
+                      "category": {
+                        "type": "string",
+                        "description": "Category the model belongs to.",
+                        "maxLength": 255
+                      },
+                      "subCategory": {
+                        "type": "string",
+                        "description": "Subcategory the model belongs to.",
+                        "maxLength": 255
+                      },
+                      "primaryColor": {
+                        "type": "string",
+                        "description": "Primary color of the model's components, as a hex value.",
+                        "maxLength": 255
+                      },
+                      "secondaryColor": {
+                        "type": "string",
+                        "description": "Secondary color of the model's components, as a hex value.",
+                        "maxLength": 255
+                      },
+                      "shape": {
+                        "type": "string",
+                        "description": "Shape of the model's components on the canvas.",
+                        "maxLength": 255
+                      },
+                      "svgColor": {
+                        "type": "string",
+                        "description": "Colored SVG icon of the model, as inline SVG markup or a path to an SVG file.",
+                        "maxLength": 1048576
+                      },
+                      "svgWhite": {
+                        "type": "string",
+                        "description": "White SVG icon of the model, as inline SVG markup or a path to an SVG file.",
+                        "maxLength": 1048576
+                      },
+                      "svgComplete": {
+                        "type": "string",
+                        "description": "Complete SVG icon of the model, as inline SVG markup or a path to an SVG file.",
+                        "maxLength": 1048576
+                      },
+                      "isAnnotation": {
+                        "type": "boolean",
+                        "description": "Whether the model's components are annotations only and are never deployed."
+                      },
+                      "publishToRegistry": {
+                        "type": "boolean",
+                        "description": "Whether the model is published to the registry."
+                      }
+                    }
+                  },
                   "url": {
                     "type": "string",
                     "description": "URI to the source code or package of the model.",
@@ -3896,6 +3973,79 @@ const ModelSchema: Record<string, unknown> = {
               "url"
             ],
             "properties": {
+              "model": {
+                "type": "object",
+                "description": "The model to create from the source at url.",
+                "required": [
+                  "model"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "description": "Name of the model to create, in lowercase.",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "modelDisplayName": {
+                    "type": "string",
+                    "description": "Name of the model as shown in the UI.",
+                    "maxLength": 255
+                  },
+                  "registrant": {
+                    "type": "string",
+                    "description": "Source the model is generated from, for example \"github\" or \"artifacthub\".",
+                    "maxLength": 255
+                  },
+                  "category": {
+                    "type": "string",
+                    "description": "Category the model belongs to.",
+                    "maxLength": 255
+                  },
+                  "subCategory": {
+                    "type": "string",
+                    "description": "Subcategory the model belongs to.",
+                    "maxLength": 255
+                  },
+                  "primaryColor": {
+                    "type": "string",
+                    "description": "Primary color of the model's components, as a hex value.",
+                    "maxLength": 255
+                  },
+                  "secondaryColor": {
+                    "type": "string",
+                    "description": "Secondary color of the model's components, as a hex value.",
+                    "maxLength": 255
+                  },
+                  "shape": {
+                    "type": "string",
+                    "description": "Shape of the model's components on the canvas.",
+                    "maxLength": 255
+                  },
+                  "svgColor": {
+                    "type": "string",
+                    "description": "Colored SVG icon of the model, as inline SVG markup or a path to an SVG file.",
+                    "maxLength": 1048576
+                  },
+                  "svgWhite": {
+                    "type": "string",
+                    "description": "White SVG icon of the model, as inline SVG markup or a path to an SVG file.",
+                    "maxLength": 1048576
+                  },
+                  "svgComplete": {
+                    "type": "string",
+                    "description": "Complete SVG icon of the model, as inline SVG markup or a path to an SVG file.",
+                    "maxLength": 1048576
+                  },
+                  "isAnnotation": {
+                    "type": "boolean",
+                    "description": "Whether the model's components are annotations only and are never deployed."
+                  },
+                  "publishToRegistry": {
+                    "type": "boolean",
+                    "description": "Whether the model is published to the registry."
+                  }
+                }
+              },
               "url": {
                 "type": "string",
                 "description": "URI to the source code or package of the model.",
@@ -5089,14 +5239,16 @@ const ModelSchema: Record<string, unknown> = {
                           },
                           "purpose": {
                             "type": "string",
-                            "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
+                            "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
                             "enum": [
                               "user",
-                              "administrative"
+                              "administrative",
+                              "model-provider"
                             ],
                             "x-enum-varnames": [
                               "EnvironmentPurposeUser",
-                              "EnvironmentPurposeAdministrative"
+                              "EnvironmentPurposeAdministrative",
+                              "EnvironmentPurposeModelProvider"
                             ],
                             "x-go-type-skip-optional-pointer": true,
                             "x-oapi-codegen-extra-tags": {

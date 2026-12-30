@@ -1,0 +1,470 @@
+openapi: 3.0.0
+info:
+  title: Report Schedule
+  description: |
+    Scheduled delivery of analytics reports by email. A schedule names a cadence
+    (monthly or quarterly), a send day, a format (pdf, csv or both), a scope and
+    at most 10 recipients. The account service checks schedules hourly and sends
+    over the product mail path; each send is recorded as sent or failed with its
+    reason. Every route is Cloud-only and, except `unsubscribeReportSchedule`, which
+    carries no session, acts only in the organization of the session
+    (X-Current-Orgid, then the selected organization). See
+    docs/analytics-reports-contract.md.
+  version: v1beta3
+  contact:
+    name: Meshery Maintainers
+    email: maintainers@meshery.io
+    url: https://meshery.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+security:
+  - jwt: []
+tags:
+  - name: analytics
+    description: The organization's analytics history.
+
+paths:
+  /api/analytics/report-schedules:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: List report schedules
+      operationId: listReportSchedules
+      description: |
+        Returns the organization's report schedules, oldest first by
+        `createdAt`, then `id`. Narrow them with `enabled`. Paging is by cursor
+        (docs/http-api-design.md, cursor paging). Needs `BlowhornAnalyticsReports`
+        of 2 on the organization's plan, else 403 with `planRequirement`.
+        Authorization: Manage report schedules (Workflow Management / Schedules)
+        in the session organization, because a schedule lists outside addresses.
+      parameters:
+        - $ref: "#/components/parameters/enabled"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: A page of report schedules
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSchedulePage"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: Create a report schedule
+      operationId: createReportSchedule
+      description: |
+        Creates a schedule in the session organization and answers it with 201.
+        `nextSendAt` is computed from `cadence` and `sendDay`. The organization
+        keeps at most 20 schedules, and a request past that answers 409. A
+        `recipients` list of more than 10 addresses, a repeated address (compared
+        ignoring case), a `profileId` that names no profile of the organization or
+        a `profileId` on a `workspace` scope answers 400 and creates nothing.
+        Needs `BlowhornAnalyticsReports` of 2, else 403 with `planRequirement`; a
+        `workspace` scope also needs `BlowhornAnalyticsRollup` above 0.
+        Authorization: Manage report schedules (Workflow Management / Schedules)
+        in the session organization, a key View Ledger Entries does not imply, so
+        a token scoped only to read analytics cannot send figures outside it.
+      parameters:
+        - $ref: "#/components/parameters/currentOrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportSchedulePayload"
+      responses:
+        "201":
+          description: The created schedule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSchedule"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/ScheduleLimitReached"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/analytics/report-schedules/{reportScheduleId}:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: Read a report schedule
+      operationId: getReportSchedule
+      description: |
+        Returns one schedule of the organization. An id that names no schedule of
+        the session organization is 404, the same answer whether it never existed
+        or belongs to another organization. Needs `BlowhornAnalyticsReports` of 2,
+        else 403 with `planRequirement`. Authorization: Manage report schedules
+        (Workflow Management / Schedules) in the session organization, because a
+        schedule lists outside addresses.
+      parameters:
+        - $ref: "#/components/parameters/reportScheduleId"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: The schedule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSchedule"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+    put:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: Update a report schedule
+      operationId: updateReportSchedule
+      description: |
+        Replaces the client-settable fields of the schedule and recomputes
+        `nextSendAt`. `enabled` false pauses it. An address in `unsubscribed`
+        stays there for the life of the schedule, even when a changed `recipients`
+        list drops it, so adding it back does not mail it again. An address is matched
+        against `unsubscribed` ignoring case. The same limits and refusals as
+        `createReportSchedule` apply. An id that names no schedule of the session organization is 404.
+        Authorization as `createReportSchedule`.
+      parameters:
+        - $ref: "#/components/parameters/reportScheduleId"
+        - $ref: "#/components/parameters/currentOrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportSchedulePayload"
+      responses:
+        "200":
+          description: The updated schedule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSchedule"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+    delete:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: Delete a report schedule
+      operationId: deleteReportSchedule
+      description: |
+        Removes the schedule; nothing more is sent from it. The row is removed,
+        not soft-deleted, and mail already sent is not recalled. An id that names
+        no schedule of the session organization is 404. Authorization as
+        `createReportSchedule`.
+      parameters:
+        - $ref: "#/components/parameters/reportScheduleId"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "204":
+          description: Report schedule deleted
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/analytics/report-schedules/{reportScheduleId}/unsubscribe:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: Unsubscribe a recipient from a report schedule
+      operationId: unsubscribeReportSchedule
+      security: []
+      description: |
+        The unsubscribe link of a report mail lands on a page of the app, which
+        calls this operation. It needs no session: the secret of the mail's
+        link, sent in the `X-Report-Unsubscribe-Token` header, names the
+        schedule and the one recipient it was mailed to. The recipient is added
+        to `unsubscribed`, stays in `recipients` and receives nothing more from
+        the schedule; the token is single-purpose and never expires, so a repeat
+        answers 204 too. A token that does not match the schedule and an unknown
+        schedule answer the same 404. The route is rate limited by caller address
+        and answers 429 past the limit. The token is a credential: it travels in
+        the header, never in a path or query, so it stays out of access logs.
+      parameters:
+        - $ref: "#/components/parameters/reportScheduleId"
+        - $ref: "#/components/parameters/unsubscribeToken"
+      responses:
+        "204":
+          description: The recipient is unsubscribed
+        "400":
+          $ref: "#/components/responses/400"
+        "404":
+          $ref: "#/components/responses/404"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/400"
+    MeshkitError401:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError401"
+    403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
+    404:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    ScheduleLimitReached:
+      description: Conflict - either the organization already keeps 20 report schedules (a plain-text body), or no organization was named and more than one qualifies (a JSON body whose `code` is `organization_selection_required`, with `choices[]`; pass one `choices[].id` as `X-Current-Orgid`). Nothing is created.
+      content:
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/OrganizationSelectionRequiredError"
+        text/plain:
+          schema:
+            type: string
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
+    MeshkitError429:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
+    500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/500"
+
+  parameters:
+    reportScheduleId:
+      name: reportScheduleId
+      in: path
+      required: true
+      description: Report schedule ID
+      schema:
+        $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+    unsubscribeToken:
+      name: X-Report-Unsubscribe-Token
+      in: header
+      required: true
+      description: >-
+        The secret of the unsubscribe link in a report mail, bound to one
+        schedule and one recipient.
+      schema:
+        type: string
+        minLength: 32
+        maxLength: 256
+    enabled:
+      name: enabled
+      in: query
+      required: false
+      description: Only schedules that are on (`true`) or paused (`false`).
+      schema:
+        type: boolean
+    cursor:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/cursor"
+    limit:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/limit"
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
+
+  schemas:
+    ReportSchedule:
+      $ref: "./report_schedule.yaml"
+
+    ReportScheduleCadence:
+      type: string
+      enum: [monthly, quarterly]
+      x-enum-varnames: [ReportScheduleCadenceMonthly, ReportScheduleCadenceQuarterly]
+      description: >-
+        How often a report is sent. `monthly` sends the report of the month that
+        ended before the send day; `quarterly` sends the report of the calendar
+        quarter that ended before it, on the send day of the quarter's following
+        month.
+
+    ReportScheduleSendDay:
+      type: integer
+      minimum: 1
+      maximum: 28
+      description: >-
+        Day of the month (UTC) from which the send is due. Capped at 28 so every
+        month has it. The service sends at the first hourly check that falls on
+        or after that day.
+
+    ReportScheduleFormat:
+      type: string
+      enum: [pdf, csv, both]
+      x-enum-varnames: [ReportScheduleFormatPdf, ReportScheduleFormatCsv, ReportScheduleFormatBoth]
+      description: >-
+        What the mail attaches: the PDF report, the CSV report or both.
+
+    ReportScheduleRecipients:
+      type: array
+      minItems: 1
+      maxItems: 10
+      description: >-
+        The addresses a report is mailed to, at most 10 and each once, compared
+        ignoring case.
+      items:
+        type: string
+        format: email
+        maxLength: 254
+
+    ReportScheduleSend:
+      x-generate-db-helpers: true
+      type: object
+      additionalProperties: false
+      description: >-
+        The outcome of the latest send of a schedule. Omitted until one has been
+        tried.
+      required:
+        - at
+        - status
+      properties:
+        at:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Time"
+          description: When the send was tried.
+        period:
+          type: string
+          format: date
+          x-go-type: core.Date
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          description: First day of the period the report covered.
+        status:
+          type: string
+          enum: [sent, failed]
+          x-enum-varnames: [ReportScheduleSendStatusSent, ReportScheduleSendStatusFailed]
+          description: Whether the mail was handed to the mail path.
+        failureReason:
+          type: string
+          maxLength: 500
+          description: Why the send failed; present when `status` is `failed`.
+
+    ReportScheduleScopePayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        What a schedule covers, as a client sets it. It carries no profile name:
+        the server derives that.
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          enum: [profile, workspace]
+          description: Whether the schedule covers one profile or the whole workspace.
+        profileId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: The profile covered; present when `kind` is `profile`.
+          x-go-name: ProfileID
+
+    ReportSchedulePayload:
+      type: object
+      description: >-
+        The client-settable fields of a report schedule. Contains no `id`,
+        `organizationId`, `unsubscribed`, `nextSendAt`, `lastSend` or timestamps:
+        the server owns them.
+      additionalProperties: false
+      required:
+        - cadence
+        - sendDay
+        - format
+        - scope
+        - recipients
+      properties:
+        cadence:
+          $ref: "#/components/schemas/ReportScheduleCadence"
+        sendDay:
+          $ref: "#/components/schemas/ReportScheduleSendDay"
+        format:
+          $ref: "#/components/schemas/ReportScheduleFormat"
+        scope:
+          $ref: "#/components/schemas/ReportScheduleScopePayload"
+        recipients:
+          $ref: "#/components/schemas/ReportScheduleRecipients"
+        enabled:
+          type: boolean
+          description: >-
+            Whether the schedule sends. Absent means on for a new schedule and
+            keeps the stored value on an update.
+
+    ReportSchedulePage:
+      type: object
+      description: One cursor page of report schedules.
+      additionalProperties: false
+      required:
+        - reportSchedules
+        - nextCursor
+      properties:
+        reportSchedules:
+          type: array
+          description: The schedules on this page.
+          items:
+            $ref: "#/components/schemas/ReportSchedule"
+            x-go-type: ReportSchedule
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: Send it back as `cursor`, with the same filters, for the next page; null on the last page.

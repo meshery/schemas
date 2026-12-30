@@ -27,6 +27,10 @@ make baseline-consumer-graph  MESHERY_REPO=../meshery CLOUD_REPO=../meshery-clou
 
 ## Advisory baseline
 
+Each finding names its rule after the file path, as in `[Rule 37]`. To work through one rule at a time, pass `--rule` with one number or a comma-separated list, for example `go run ./cmd/validate-schemas --warn --no-baseline --rule 37,38`. Only those rules are reported, and the exit status reflects only them.
+
+Rule numbers must be positive whole numbers. Unknown numbers are accepted and match no findings; a success message names the selected rules. Omit `--rule` to report all enabled rules.
+
 `make audit-schemas` suppresses violations listed in `build/validate-schemas.advisory-baseline.txt` (one `file\tmessage` per line, `#` comments allowed) and always exits 0. This file holds the *pre-canonical* backlog, so a `make audit-schemas` run reports only what is not in it. The `advisory-audit` CI job runs `make audit-schemas-full`, which ignores the baseline.
 
 `make audit-schemas-gate` runs the same audit with `--warn-fail` and is the enforcing gate: it exits 1 on any blocking violation or any design/contract advisory not listed in the baseline. **New design/contract advisories introduced after the baseline was last refreshed block CI** - the baseline is subtractive, not additive. Style-tier checks (such as a new `json:"snake_case"` tag or a missing `orgIdQuery` ref on a list endpoint) are not gated; they are reported by `make audit-schemas-style-full`.
@@ -136,6 +140,34 @@ The secret is **provisioned** on `meshery/schemas` and authorises all three sibl
 - `layer5labs/meshery-extensions` (private - PAT must be a member of the `layer5labs` org with `contents: read`)
 
 If the secret is ever removed or becomes under-scoped, `actions/checkout@v7` receives an empty `token:` input and falls back to unauthenticated access. The public `meshery/meshery` checkout still succeeds; both private siblings will fail and - thanks to `continue-on-error: true` - be skipped cleanly. The job remains green, the comment surfaces only the public column, and the "Skipped consumer checkouts" note lists which consumers were omitted. When the PAT nears expiry it must be rotated in the repo secrets; the workflow itself needs no change.
+
+## Permission keys start in the sheet
+
+`build/permissions.csv` is a copy of the published Features & Permissions sheet.
+The Refresh Permissions workflow (`.github/workflows/refresh-permissions.yml`)
+downloads the sheet's published CSV over the file once a day, runs
+`make generate-permissions` and commits the file, `models/permissions/permissions.go`,
+`typescript/permissions.ts` and the `permissions_history/` index straight to
+`master`. It runs no test first, so the sheet decides what the file holds.
+
+A key or keychain a change needs is therefore added in this order:
+
+1. Add the row to the sheet, with its key ID, keychain and role columns filled.
+2. Bring the file up to date the way the workflow does, so the next refresh
+   changes nothing:
+
+   ```bash
+   curl -fsSL "<the csv_url default in refresh-permissions.yml>" -o build/permissions.csv
+   make generate-permissions
+   ```
+
+3. Commit the file and the regenerated constants with the change that uses the key.
+
+A row added only to the file passes every check on its pull request and is
+dropped by the next refresh. Any test that pins the key, such as
+`TestReportWritesNeedTheirOwnKeys`, then fails on `master`, and with it
+`make build` and `go test ./...` on every branch. The repair is the same three
+steps: the row goes into the sheet, never back into the file by hand.
 
 ## Running no-mistakes from a worktree
 

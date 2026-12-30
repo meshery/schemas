@@ -48,9 +48,16 @@ step 2 only narrows the window for a wasted exchange; it does not remove it.
 
 A managed credential is one Meshery Cloud writes itself when a person signs in
 to a provider through a connection kind's own flow. Its `type` is a value of
-`ManagedCredentialType`. Today that is `gdrive-oauth`, the Google Drive tokens
-of a `gdrive` connection. A connection kind whose sign-in flow stores a
-credential adds its type to that enum in the change that declares the flow.
+`ManagedCredentialType`:
+
+| Type | Credential | Connection | Cloud refuses it on save, update and delete |
+| --- | --- | --- | --- |
+| `gdrive-oauth` | The Google Drive tokens | `gdrive` | Yes |
+| `youtube-oauth` | `HeldSignInCredential` ([YouTube connection contract](youtube-connection-contract.md)) | `youtube`, sub-type `oauth` | Not yet (layer5io/meshery-cloud#6856) |
+| `linkedin-oauth` | `LinkedInCredential` ([LinkedIn connection contract](linkedin-connection-contract.md)) | `linkedin`, sub-type `oauth` | Not yet (layer5io/meshery-cloud#6856) |
+
+A connection kind whose sign-in flow stores a credential adds its type to that
+enum in the change that declares the flow.
 
 The connection's operations keep the connection, its account details and its
 `credentialId` in step with the provider. The generic credential operations
@@ -59,18 +66,39 @@ alone:
 
 | Operation | What it does with a managed credential | Served by Cloud |
 | --- | --- | --- |
-| `saveUserCredential` | `409` (`ManagedCredentialConflict`) when the submitted `type` is managed; nothing is stored. | Yes |
-| `updateUserCredential` | `409` (`CredentialUpdateConflict`, MeshKit error body) when the stored or the submitted `type` is managed, with or without `expectedFingerprint`; nothing changes, so the secret cannot be replaced in place and no credential can be turned into a managed one. | Yes |
-| `deleteUserCredential` | `409` (`ManagedCredentialConflict`); the credential stays. Disconnecting the connection removes it, ends the grant at the provider and settles the connection's status. | Yes |
+| `saveUserCredential` | `409` (`ManagedCredentialConflict`) when the submitted `type` is managed; nothing is stored. | For `gdrive-oauth` |
+| `updateUserCredential` | `409` (`CredentialUpdateConflict`, MeshKit error body) when the stored or the submitted `type` is managed, with or without `expectedFingerprint`; nothing changes, so the secret cannot be replaced in place and no credential can be turned into a managed one. | For `gdrive-oauth` |
+| `deleteUserCredential` | `409` (`ManagedCredentialConflict`); the credential stays. Disconnecting the connection removes it, ends the grant at the provider and settles the connection's status. | For `gdrive-oauth` |
 | `getUserCredentials` | Lists the credential without its `secret`. | Not yet (layer5io/meshery-cloud#6856) |
 | `transferCredentialOwnership` | `409` (`ManagedCredentialConflict`); the owner stays the owner of the connection. | Not yet: Cloud does not serve this operation (layer5io/meshery-cloud#6856) |
+
+The generic connection delete keeps the same promise from the other side.
+`deleteConnection` (`v1beta3/connection`) never deletes a connection from under
+the sign-in that stored its credential: it ends the sign-in first, then removes
+the connection and the credential together.
+
+| Connection | What `deleteConnection` does | Served by Cloud |
+| --- | --- | --- |
+| `gdrive` holding a `gdrive-oauth` credential | Asks Google to revoke the grant when no other live connection holds that Google account, then deletes the connection and the credential. This is how a Drive connection is disconnected. When Google cannot be reached or refuses, `502` (MeshKit error body) and both stay. | Yes |
+| `linkedin` of sub-type `oauth`, `connected` | Does what `disconnectLinkedIn` does (asks LinkedIn to revoke, deletes the credential without waiting on LinkedIn), then deletes the connection: `204`. | Not yet: Cloud does not serve the LinkedIn sign-in operations (layer5io/meshery-cloud#6862) |
+| `youtube` of sub-type `oauth`, `connected` | Does what `revokeYouTubeSignIn` does (asks Google to revoke when no other live `youtube` `oauth` connection of any person holds the channel, deletes the `youtube-oauth` credential without waiting on Google), then deletes the connection: `204`. | Not yet: Cloud does not serve the YouTube sign-in operations |
+| Any other connection | Deleted as before. A credential that is not managed stays, as it may serve other connections. | Yes |
+
+A connection kind whose sign-in flow stores a credential states its own row in
+`deleteConnection` in the change that declares the flow.
 
 One more rule is planned with the transfer: its `200` carries no `secret` for
 any credential, managed or not, so the right to transfer a credential never
 reads it.
 
-`getCredentialById` is unchanged: it returns the secret to a caller who may
-read the credential, managed or not.
+`getCredentialById` returns the secret to a caller who may read the credential,
+managed or not, with one planned exception: a credential of type
+`youtube-oauth` (the [YouTube connection](youtube-connection-contract.md))
+holds a refresh token no YouTube operation returns, so the call is to answer
+`404` for it. Cloud does not serve that `404` yet, nor the `youtube-oauth`
+refusals on save, update and delete, the list omission or the transfer refusal
+(layer5io/meshery-cloud#6856). `handleYouTubeCallback` must not be served
+before all of them are.
 
 A credential that is not managed is unchanged by all of this: it is saved,
 updated, listed with its secret and deleted as before, whether or not a
@@ -97,8 +125,19 @@ None of the consumers lives in this repository.
   one. It does not yet: its save, update and delete handlers answer `500` for
   any refusal from the provider other than a `404`, so a managed refusal
   through Meshery server reads as a `500` until it does.
-- **Cloud server** refuses a managed credential on save, update and delete
-  with a MeshKit `409`, and owes the list omission and the transfer rules
-  above (layer5io/meshery-cloud#6856).
+- **Cloud server** refuses a `gdrive-oauth` credential on save, update and
+  delete with a MeshKit `409`, and owes the same refusals for `linkedin-oauth`
+  and `youtube-oauth`, the `getCredentialById` `404` for `youtube-oauth`, the
+  list omission and the transfer rules above (layer5io/meshery-cloud#6856). It
+  must not serve `handleYouTubeCallback` before the `youtube-oauth` rules. Its
+  LinkedIn sign-in, not yet built, must store the credential under type
+  `linkedin-oauth`.
+- **Cloud server** ends the sign-in on `deleteConnection` as the table above
+  says: it does so for Drive today and owes it for LinkedIn when it serves the
+  LinkedIn sign-in operations (layer5io/meshery-cloud#6862).
+- **Meshery server** also serves `deleteConnection` and must relay Cloud's
+  `502` for a Drive delete Google did not confirm. It does not yet: its delete
+  handler answers `500` for any provider refusal other than a `404`
+  (meshery/meshery#27043).
 - **Clients** read `ManagedCredentialType` to hide edit, delete and transfer
   for a managed credential and send the person to the connection instead.

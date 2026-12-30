@@ -331,7 +331,7 @@ const PlanSchema: Record<string, unknown> = {
           "expose": true,
           "title": "Read what the plan allows",
           "scope": "account:read",
-          "description": "Read-only. Returns what the organization's plan allows and how much of it is in use, so you can plan work that will not be refused. `plan` is the plan's `name` and `status` (`active` or `trialing`), or null when no subscription entitles the organization. `platforms` lists the platforms its plan lets it publish to; `browserAutomation` and `scheduler` say whether publishing through a browser and scheduled publishing are granted. `publishApprovalRequired` is a plan fact, the same for every caller: true means the plan has publish approval, so an item written by a caller without the Decide Content Item Approvals permission lands held until a person approves it in the app, while a caller holding it is not held when the item inherits the organization's approval policy (an explicit `approvalPolicy: required` still holds it); false means a ready item posts at the next posting run. `profiles` is the posting profile cap and how many exist; `devicesPerSeat` the computers each seat may publish from. `contentItemsPerDay` is how many content items the organization may create per UTC day, how many it created today (whoever made them) and when the count resets. `mediaPendingPerMember` is the plan's cap on unfinished media uploads per member and how many the caller has, whichever caller started them. A null `limit` means no cap. A caller without the View Plans permission gets 403. An `X-Current-Orgid` that is not a UUID answers 400."
+          "description": "Read-only. Returns what the organization's plan allows and how much of it is in use, so you can plan work that will not be refused. `plan` is the plan's `name` and `status` (`active` or `trialing`), or null when no subscription entitles the organization. `platforms` lists the platforms its plan lets it publish to; `browserAutomation` and `scheduler` say whether publishing through a browser and scheduled publishing are granted. `publishApprovalRequired` is a plan fact, the same for every caller: true means the plan has publish approval, so an item written by a caller without the Decide Content Item Approvals permission lands held until a person approves it in the app, while a caller holding it is not held when the item inherits the organization's approval policy (an explicit `approvalPolicy: required` still holds it); false means a ready item posts at the next posting run. `voices` is how many voices (profiles) the plan includes (`included`, null for no cap), how many the organization has (`counted`) and the ids of the profiles that sit out because they are past the included count and that the caller can see (`sittingOutProfileIds`); on a plan that grants voices, `voices` is the limit, so do not read `profiles` or `devicesPerSeat` as limits there, whatever they read (0 when the plan does not list those features). `profiles` is the posting profile cap and how many exist; `devicesPerSeat` the computers each seat may publish from. `contentItemsPerDay` is how many content items the organization may create per UTC day, how many it created today (whoever made them) and when the count resets. `mediaPendingPerMember` is the plan's cap on unfinished media uploads per member and how many the caller has, whichever caller started them. A null `limit` means no cap. A caller without the View Plans permission gets 403. An `X-Current-Orgid` that is not a UUID answers 400."
         },
         "description": "Returns the entitlement summary of the session organization. The\nplan features are read as `getFeaturesByOrganization` reads them:\nonly subscriptions with status `active` or `trialing` entitle, a\nfeature that is not listed is not granted (a cap of 0, never\nunlimited), two subscriptions granting the same feature keep the\nlarger quantity, and a cap quantity of 999999999999 means no cap\n(`limit` null). `publishApprovalRequired` is the answer the content\nitem writes use under an inherited approval policy for a writer\nwithout Decide Content Item Approvals (docs/content-item-contract.md,\ntwo gates): true exactly when the plan has publish approval, whatever\nthe caller's key (it is not computed per caller). A caller holding\nthat key is not held under an inherited policy, but an explicit\n`approvalPolicy` of `required` still holds it. The\ndaily content item limit and the pending media limit are plan\nquantities (`ContentItemsPerDay`, `PendingMediaUploadsPerMember`),\nthe same values the writes enforce, and are answered with the\ncaller's current usage: `contentItemsPerDay.used` counts every\ncontent item the organization created since 00:00 UTC (deleted ones\nincluded, whoever made them), and `mediaPendingPerMember.used` the\ncalling member's `pending` media assets in the organization,\nwhichever caller started them.\nAn `X-Current-Orgid` that is not a UUID answers 400.\n",
         "parameters": [
@@ -367,7 +367,8 @@ const PlanSchema: Record<string, unknown> = {
                     "profiles",
                     "devicesPerSeat",
                     "contentItemsPerDay",
-                    "mediaPendingPerMember"
+                    "mediaPendingPerMember",
+                    "voices"
                   ],
                   "properties": {
                     "organizationId": {
@@ -478,35 +479,40 @@ const PlanSchema: Record<string, unknown> = {
                     },
                     "publishApprovalRequired": {
                       "type": "boolean",
-                      "description": "Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy, while an explicit approvalPolicy of required still holds it. False until a plan grants publish approval."
+                      "description": "Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy, while an explicit approvalPolicy of required still holds it. True when the plan grants `BlowhornPublishApproval` (quantity above 0); false until a plan does."
                     },
                     "profiles": {
-                      "type": "object",
-                      "description": "A cap and how much of it is in use.",
-                      "additionalProperties": false,
-                      "required": [
-                        "limit",
-                        "used"
-                      ],
-                      "properties": {
-                        "limit": {
-                          "type": "integer",
-                          "nullable": true,
-                          "minimum": 0,
-                          "description": "The cap; null when there is no cap, 0 when nothing is granted."
-                        },
-                        "used": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "description": "How much is in use now. It can exceed `limit` when the cap was lowered."
+                      "allOf": [
+                        {
+                          "type": "object",
+                          "description": "A cap and how much of it is in use.",
+                          "additionalProperties": false,
+                          "required": [
+                            "limit",
+                            "used"
+                          ],
+                          "properties": {
+                            "limit": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 0,
+                              "description": "The cap; null when there is no cap, 0 when nothing is granted."
+                            },
+                            "used": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "description": "How much is in use now. It can exceed `limit` when the cap was lowered."
+                            }
+                          }
                         }
-                      }
+                      ],
+                      "description": "The plan's `BlowhornProfiles` quantity and how many profiles the organization holds. Not a limit on a plan that grants `BlowhornVoices`; `voices` is the count a client enforces there."
                     },
                     "devicesPerSeat": {
                       "type": "integer",
                       "nullable": true,
                       "minimum": 0,
-                      "description": "Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none."
+                      "description": "Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none. Not a limit on a plan that grants `BlowhornVoices`, which does not count computers."
                     },
                     "contentItemsPerDay": {
                       "allOf": [
@@ -567,6 +573,42 @@ const PlanSchema: Record<string, unknown> = {
                         }
                       ],
                       "description": "The plan's `PendingMediaUploadsPerMember` quantity, and how many unfinished (`pending`) media uploads the calling member holds in the organization, whichever caller started them."
+                    },
+                    "voices": {
+                      "type": "object",
+                      "description": "The voices the plan includes and how many the organization uses. A voice is a v1beta3 profile. Profiles past the included count sit out, the ones added last first.",
+                      "additionalProperties": false,
+                      "required": [
+                        "included",
+                        "counted",
+                        "sittingOutProfileIds"
+                      ],
+                      "properties": {
+                        "included": {
+                          "type": "integer",
+                          "nullable": true,
+                          "minimum": 0,
+                          "description": "The plan's `BlowhornVoices` quantity; the unlimited sentinel quantity (999999999999) is served as null, never as the number, and 0 means none is granted."
+                        },
+                        "counted": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "How many voices the organization has, one per v1beta3 profile."
+                        },
+                        "sittingOutProfileIds": {
+                          "type": "array",
+                          "description": "The ids of the profiles that sit out because they are past `included`, limited to profiles the caller can see (the ones `getProfiles` returns to them), so a hidden profile's id is never listed. `counted` is still the organization's total. Empty when every voice fits.",
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            }
+                          }
+                        }
+                      }
                     }
                   }
                 }
@@ -1598,7 +1640,8 @@ const PlanSchema: Record<string, unknown> = {
           "profiles",
           "devicesPerSeat",
           "contentItemsPerDay",
-          "mediaPendingPerMember"
+          "mediaPendingPerMember",
+          "voices"
         ],
         "properties": {
           "organizationId": {
@@ -1709,35 +1752,40 @@ const PlanSchema: Record<string, unknown> = {
           },
           "publishApprovalRequired": {
             "type": "boolean",
-            "description": "Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy, while an explicit approvalPolicy of required still holds it. False until a plan grants publish approval."
+            "description": "Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy, while an explicit approvalPolicy of required still holds it. True when the plan grants `BlowhornPublishApproval` (quantity above 0); false until a plan does."
           },
           "profiles": {
-            "type": "object",
-            "description": "A cap and how much of it is in use.",
-            "additionalProperties": false,
-            "required": [
-              "limit",
-              "used"
-            ],
-            "properties": {
-              "limit": {
-                "type": "integer",
-                "nullable": true,
-                "minimum": 0,
-                "description": "The cap; null when there is no cap, 0 when nothing is granted."
-              },
-              "used": {
-                "type": "integer",
-                "minimum": 0,
-                "description": "How much is in use now. It can exceed `limit` when the cap was lowered."
+            "allOf": [
+              {
+                "type": "object",
+                "description": "A cap and how much of it is in use.",
+                "additionalProperties": false,
+                "required": [
+                  "limit",
+                  "used"
+                ],
+                "properties": {
+                  "limit": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0,
+                    "description": "The cap; null when there is no cap, 0 when nothing is granted."
+                  },
+                  "used": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "How much is in use now. It can exceed `limit` when the cap was lowered."
+                  }
+                }
               }
-            }
+            ],
+            "description": "The plan's `BlowhornProfiles` quantity and how many profiles the organization holds. Not a limit on a plan that grants `BlowhornVoices`; `voices` is the count a client enforces there."
           },
           "devicesPerSeat": {
             "type": "integer",
             "nullable": true,
             "minimum": 0,
-            "description": "Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none."
+            "description": "Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none. Not a limit on a plan that grants `BlowhornVoices`, which does not count computers."
           },
           "contentItemsPerDay": {
             "allOf": [
@@ -1798,6 +1846,78 @@ const PlanSchema: Record<string, unknown> = {
               }
             ],
             "description": "The plan's `PendingMediaUploadsPerMember` quantity, and how many unfinished (`pending`) media uploads the calling member holds in the organization, whichever caller started them."
+          },
+          "voices": {
+            "type": "object",
+            "description": "The voices the plan includes and how many the organization uses. A voice is a v1beta3 profile. Profiles past the included count sit out, the ones added last first.",
+            "additionalProperties": false,
+            "required": [
+              "included",
+              "counted",
+              "sittingOutProfileIds"
+            ],
+            "properties": {
+              "included": {
+                "type": "integer",
+                "nullable": true,
+                "minimum": 0,
+                "description": "The plan's `BlowhornVoices` quantity; the unlimited sentinel quantity (999999999999) is served as null, never as the number, and 0 means none is granted."
+              },
+              "counted": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "How many voices the organization has, one per v1beta3 profile."
+              },
+              "sittingOutProfileIds": {
+                "type": "array",
+                "description": "The ids of the profiles that sit out because they are past `included`, limited to profiles the caller can see (the ones `getProfiles` returns to them), so a hidden profile's id is never listed. `counted` is still the organization's total. Empty when every voice fits.",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "format": "uuid",
+                  "x-go-type": "uuid.UUID",
+                  "x-go-type-import": {
+                    "path": "github.com/gofrs/uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "EntitlementVoices": {
+        "type": "object",
+        "description": "The voices the plan includes and how many the organization uses. A voice is a v1beta3 profile. Profiles past the included count sit out, the ones added last first.",
+        "additionalProperties": false,
+        "required": [
+          "included",
+          "counted",
+          "sittingOutProfileIds"
+        ],
+        "properties": {
+          "included": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "description": "The plan's `BlowhornVoices` quantity; the unlimited sentinel quantity (999999999999) is served as null, never as the number, and 0 means none is granted."
+          },
+          "counted": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many voices the organization has, one per v1beta3 profile."
+          },
+          "sittingOutProfileIds": {
+            "type": "array",
+            "description": "The ids of the profiles that sit out because they are past `included`, limited to profiles the caller can see (the ones `getProfiles` returns to them), so a hidden profile's id is never listed. `counted` is still the organization's total. Empty when every voice fits.",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "x-go-type": "uuid.UUID",
+              "x-go-type-import": {
+                "path": "github.com/gofrs/uuid"
+              }
+            }
           }
         }
       },

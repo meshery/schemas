@@ -1,0 +1,259 @@
+openapi: 3.0.0
+info:
+  title: KubernetesResource
+  description: |
+    Canonical OpenAPI schema for MeshSync's persisted Kubernetes resource model
+    (`KubernetesResource`, `KubernetesKeyValue`, `KubernetesResourceObjectMeta`,
+    `KubernetesResourceSpec`, and `KubernetesResourceStatus`). Shared single
+    source of truth for `meshery/meshsync` and `meshery/meshery`
+    (meshery/meshsync#584).
+
+    Wire JSON uses `camelCase` everywhere (`clusterId`, `uniqueId`,
+    `patternResource`, `componentMetadata`). Existing database column names stay
+    `snake_case` via explicit `gorm:"column:..."` tags so existing SQLite and
+    Postgres tables require no column renames.
+
+    This is a definition construct with no HTTP endpoints (`paths: {}`);
+    lifecycle hooks (`BeforeCreate`, `BeforeSave`, `BeforeDelete`) remain in a
+    local wrapper struct inside `meshery/meshsync/pkg/model`. See
+    `docs/kubernetes-resource-contract.md`.
+  version: v1beta3
+  contact:
+    name: Meshery Maintainers
+    email: maintainers@meshery.io
+    url: https://meshery.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+paths: {}
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    KubernetesResource:
+      $ref: "./kubernetes_resource.yaml"
+
+    KubernetesKeyValue:
+      type: object
+      description: |
+        Key-value pair representing a single Kubernetes label or annotation
+        persisted for a discovered resource.
+      additionalProperties: false
+      required:
+        - id
+        - uniqueId
+        - kind
+      properties:
+        id:
+          type: string
+          description: Owning resource identifier.
+          x-id-format: external
+          maxLength: 2048
+          x-oapi-codegen-extra-tags:
+            gorm: primarykey
+        uniqueId:
+          type: string
+          x-go-name: UniqueID
+          description: Unique identifier for the label or annotation entry.
+          x-id-format: external
+          maxLength: 2048
+          x-oapi-codegen-extra-tags:
+            gorm: column:unique_id;index
+            json: uniqueId
+        kind:
+          type: string
+          description: Entry kind discriminator (for example `label` or `annotation`).
+          maxLength: 64
+          x-oapi-codegen-extra-tags:
+            gorm: primarykey
+        key:
+          type: string
+          description: Label or annotation key.
+          maxLength: 1024
+          x-go-type-skip-optional-pointer: true
+          x-oapi-codegen-extra-tags:
+            gorm: primarykey
+            json: key,omitempty
+        value:
+          type: string
+          description: Label or annotation value.
+          maxLength: 65535
+          x-go-type-skip-optional-pointer: true
+          x-oapi-codegen-extra-tags:
+            gorm: primarykey
+            json: value,omitempty
+
+    KubernetesResourceObjectMeta:
+      type: object
+      description: |
+        Object metadata extracted from a discovered Kubernetes resource.
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          description: Owning resource identifier.
+          x-id-format: external
+          maxLength: 2048
+          x-oapi-codegen-extra-tags:
+            gorm: primarykey
+        name:
+          type: string
+          description: Kubernetes resource name.
+          maxLength: 255
+          x-go-type-skip-optional-pointer: true
+          x-oapi-codegen-extra-tags:
+            gorm: index
+        generateName:
+          type: string
+          description: Prefix used by Kubernetes to generate a unique name.
+          maxLength: 255
+          x-go-type-skip-optional-pointer: true
+        namespace:
+          type: string
+          description: Kubernetes namespace containing the resource.
+          maxLength: 255
+          x-go-type-skip-optional-pointer: true
+        selfLink:
+          type: string
+          description: Legacy self-link URL for the resource.
+          maxLength: 2048
+          x-go-type-skip-optional-pointer: true
+        uid:
+          type: string
+          description: Kubernetes-assigned unique identifier (UID) of the object.
+          x-id-format: external
+          maxLength: 255
+          x-go-type-skip-optional-pointer: true
+        resourceVersion:
+          type: string
+          description: Opaque Kubernetes resource version string.
+          maxLength: 255
+          x-go-type-skip-optional-pointer: true
+        generation:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Sequence number representing a specific generation of desired state.
+          x-go-type-skip-optional-pointer: true
+        creationTimestamp:
+          type: string
+          description: RFC 3339 timestamp when the object was created in Kubernetes.
+          maxLength: 64
+          x-go-type-skip-optional-pointer: true
+        deletionTimestamp:
+          type: string
+          description: RFC 3339 timestamp after which the object will be deleted.
+          maxLength: 64
+          x-go-type-skip-optional-pointer: true
+        deletionGracePeriodSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+          nullable: true
+          description: Seconds allowed for graceful termination before forced deletion.
+        labels:
+          type: array
+          description: Kubernetes labels attached to the resource.
+          items:
+            $ref: "#/components/schemas/KubernetesKeyValue"
+          x-go-type: "[]*KubernetesKeyValue"
+          x-oapi-codegen-extra-tags:
+            gorm: foreignkey:ID;references:id;constraint:OnUpdate:CASCADE,OnDelete:SET NULL;
+        annotations:
+          type: array
+          description: Kubernetes annotations attached to the resource.
+          items:
+            $ref: "#/components/schemas/KubernetesKeyValue"
+          x-go-type: "[]*KubernetesKeyValue"
+          x-oapi-codegen-extra-tags:
+            gorm: foreignkey:ID;references:id;constraint:OnUpdate:CASCADE,OnDelete:SET NULL;
+        ownerReferences:
+          type: string
+          nullable: true
+          description: |
+            Serialized owner references for the resource. Null means ownership is
+            not known yet, and an empty string means the resource has no owner.
+          maxLength: 65535
+          x-oapi-codegen-extra-tags:
+            gorm: column:owner_references
+        finalizers:
+          type: string
+          description: Serialized list of finalizers on the resource.
+          maxLength: 65535
+          x-go-type-skip-optional-pointer: true
+          x-oapi-codegen-extra-tags:
+            gorm: "-"
+        clusterName:
+          type: string
+          description: Legacy Kubernetes cluster name field.
+          maxLength: 255
+          x-go-type-skip-optional-pointer: true
+        managedFields:
+          type: string
+          description: Serialized server-side apply managed fields.
+          maxLength: 1048576
+          x-go-type-skip-optional-pointer: true
+          x-oapi-codegen-extra-tags:
+            gorm: "-"
+        clusterId:
+          type: string
+          x-go-name: ClusterID
+          description: Meshery cluster identifier for the owning Kubernetes cluster.
+          x-id-format: external
+          maxLength: 255
+          x-go-type-skip-optional-pointer: true
+          x-oapi-codegen-extra-tags:
+            gorm: column:cluster_id
+            json: clusterId
+
+    KubernetesResourceSpec:
+      type: object
+      description: Serialized specification section of a discovered Kubernetes resource.
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          description: Owning resource identifier.
+          x-id-format: external
+          maxLength: 2048
+          x-oapi-codegen-extra-tags:
+            gorm: primarykey
+        attribute:
+          type: string
+          description: Serialized resource spec payload.
+          maxLength: 1048576
+          x-go-type-skip-optional-pointer: true
+          x-oapi-codegen-extra-tags:
+            json: attribute,omitempty
+
+    KubernetesResourceStatus:
+      type: object
+      description: Serialized status section of a discovered Kubernetes resource.
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          description: Owning resource identifier.
+          x-id-format: external
+          maxLength: 2048
+          x-oapi-codegen-extra-tags:
+            gorm: primarykey
+        attribute:
+          type: string
+          description: Serialized resource status payload.
+          maxLength: 1048576
+          x-go-type-skip-optional-pointer: true
+          x-oapi-codegen-extra-tags:
+            json: attribute,omitempty

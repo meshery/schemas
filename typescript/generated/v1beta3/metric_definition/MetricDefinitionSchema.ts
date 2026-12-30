@@ -7,7 +7,7 @@ const MetricDefinitionSchema: Record<string, unknown> = {
   "openapi": "3.0.0",
   "info": {
     "title": "Metric Definition",
-    "description": "The catalog of figures a platform can report, the same for every\norganization and seeded from catalog.json in this construct. It also\ndefines the value types the analytics history constructs share. See\ndocs/analytics-history-contract.md.\n",
+    "description": "The catalog of figures a platform can report, the same for every\norganization and seeded from catalog.json in this construct. It also\ndefines the value types the analytics history constructs share, and\nwrite_examples.json in this construct holds worked writes of the figures.\nSee docs/analytics-history-contract.md.\n",
     "version": "v1beta3",
     "contact": {
       "name": "Meshery Maintainers",
@@ -147,7 +147,7 @@ const MetricDefinitionSchema: Record<string, unknown> = {
             "name": "limit",
             "in": "query",
             "required": false,
-            "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list.",
+            "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list.",
             "schema": {
               "type": "integer",
               "minimum": 1,
@@ -200,7 +200,8 @@ const MetricDefinitionSchema: Record<string, unknown> = {
                           "kind",
                           "unit",
                           "platformName",
-                          "description"
+                          "description",
+                          "lookbackDays"
                         ],
                         "properties": {
                           "platform": {
@@ -349,6 +350,33 @@ const MetricDefinitionSchema: Record<string, unknown> = {
                               "db": "description"
                             },
                             "x-order": 8
+                          },
+                          "shape": {
+                            "description": "What a figure's value is. Omitted means `number`, a figure kept in `values`; `topList` is a ranked list of a window, kept in `topLists`.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "shape",
+                              "json": "shape,omitempty"
+                            },
+                            "x-order": 9,
+                            "type": "string",
+                            "enum": [
+                              "number",
+                              "topList"
+                            ],
+                            "x-enum-varnames": [
+                              "MetricShapeNumber",
+                              "MetricShapeTopList"
+                            ]
+                          },
+                          "lookbackDays": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 3650,
+                            "description": "How many days back the platform still serves the figure, so how long a day that was not collected can be filled in from the platform. `0` means the platform keeps no past value: the figure is read as it stands, and a day nobody read leaves a gap that no later read fills. `3650` (ten years) is the catalog's value for a platform that states no limit. GitHub's traffic figures are `14`; an Instagram daily figure is `30`; a figure of a post whose reading the platform withholds after a month is `30`. The value is the catalog's reading of the platform, changed by a catalog release when the platform changes. It lets a server warn an account before a profile left unread loses figures. See docs/analytics-history-contract.md.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "lookback_days"
+                            },
+                            "x-order": 10
                           }
                         }
                       }
@@ -1114,7 +1142,7 @@ const MetricDefinitionSchema: Record<string, unknown> = {
         "name": "limit",
         "in": "query",
         "required": false,
-        "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list.",
+        "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list.",
         "schema": {
           "type": "integer",
           "minimum": 1,
@@ -1181,7 +1209,8 @@ const MetricDefinitionSchema: Record<string, unknown> = {
           "kind",
           "unit",
           "platformName",
-          "description"
+          "description",
+          "lookbackDays"
         ],
         "properties": {
           "platform": {
@@ -1330,6 +1359,33 @@ const MetricDefinitionSchema: Record<string, unknown> = {
               "db": "description"
             },
             "x-order": 8
+          },
+          "shape": {
+            "description": "What a figure's value is. Omitted means `number`, a figure kept in `values`; `topList` is a ranked list of a window, kept in `topLists`.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "shape",
+              "json": "shape,omitempty"
+            },
+            "x-order": 9,
+            "type": "string",
+            "enum": [
+              "number",
+              "topList"
+            ],
+            "x-enum-varnames": [
+              "MetricShapeNumber",
+              "MetricShapeTopList"
+            ]
+          },
+          "lookbackDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650,
+            "description": "How many days back the platform still serves the figure, so how long a day that was not collected can be filled in from the platform. `0` means the platform keeps no past value: the figure is read as it stands, and a day nobody read leaves a gap that no later read fills. `3650` (ten years) is the catalog's value for a platform that states no limit. GitHub's traffic figures are `14`; an Instagram daily figure is `30`; a figure of a post whose reading the platform withholds after a month is `30`. The value is the catalog's reading of the platform, changed by a catalog release when the platform changes. It lets a server warn an account before a profile left unread loses figures. See docs/analytics-history-contract.md.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "lookback_days"
+            },
+            "x-order": 10
           }
         }
       },
@@ -1360,7 +1416,8 @@ const MetricDefinitionSchema: Record<string, unknown> = {
                 "kind",
                 "unit",
                 "platformName",
-                "description"
+                "description",
+                "lookbackDays"
               ],
               "properties": {
                 "platform": {
@@ -1509,6 +1566,33 @@ const MetricDefinitionSchema: Record<string, unknown> = {
                     "db": "description"
                   },
                   "x-order": 8
+                },
+                "shape": {
+                  "description": "What a figure's value is. Omitted means `number`, a figure kept in `values`; `topList` is a ranked list of a window, kept in `topLists`.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "shape",
+                    "json": "shape,omitempty"
+                  },
+                  "x-order": 9,
+                  "type": "string",
+                  "enum": [
+                    "number",
+                    "topList"
+                  ],
+                  "x-enum-varnames": [
+                    "MetricShapeNumber",
+                    "MetricShapeTopList"
+                  ]
+                },
+                "lookbackDays": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 3650,
+                  "description": "How many days back the platform still serves the figure, so how long a day that was not collected can be filled in from the platform. `0` means the platform keeps no past value: the figure is read as it stands, and a day nobody read leaves a gap that no later read fills. `3650` (ten years) is the catalog's value for a platform that states no limit. GitHub's traffic figures are `14`; an Instagram daily figure is `30`; a figure of a post whose reading the platform withholds after a month is `30`. The value is the catalog's reading of the platform, changed by a catalog release when the platform changes. It lets a server warn an account before a profile left unread loses figures. See docs/analytics-history-contract.md.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "lookback_days"
+                  },
+                  "x-order": 10
                 }
               }
             }
@@ -1532,6 +1616,114 @@ const MetricDefinitionSchema: Record<string, unknown> = {
           "MetricSubjectKindPage",
           "MetricSubjectKindProfile"
         ]
+      },
+      "MetricShape": {
+        "type": "string",
+        "description": "What a figure's value is: a `number` kept in a row's `values`, or a `topList` kept in its `topLists`.",
+        "enum": [
+          "number",
+          "topList"
+        ],
+        "x-enum-varnames": [
+          "MetricShapeNumber",
+          "MetricShapeTopList"
+        ]
+      },
+      "MetricTopList": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A platform's ranked list for a window, such as the sites that sent the most visitors. It is a window figure: it never adds across days or readings, and a write that carries a key replaces the whole list, subject to the row's `readAt` rule. See docs/analytics-history-contract.md.",
+        "required": [
+          "windowStart",
+          "windowEnd",
+          "entries"
+        ],
+        "properties": {
+          "windowStart": {
+            "type": "string",
+            "format": "date",
+            "x-go-type": "core.Date",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/core",
+              "name": "core"
+            },
+            "description": "The first day the list covers."
+          },
+          "windowEnd": {
+            "type": "string",
+            "format": "date",
+            "x-go-type": "core.Date",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/core",
+              "name": "core"
+            },
+            "description": "The last day the list covers."
+          },
+          "entries": {
+            "type": "array",
+            "maxItems": 10,
+            "description": "The ranked entries, the largest `count` first; at most 10.",
+            "items": {
+              "x-go-type": "MetricTopListEntry",
+              "type": "object",
+              "additionalProperties": false,
+              "description": "One ranked entry of a top list.",
+              "required": [
+                "name",
+                "count"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512,
+                  "description": "What is ranked, as the platform names it, such as a site or a path."
+                },
+                "count": {
+                  "type": "number",
+                  "format": "double",
+                  "minimum": 0,
+                  "description": "The entry's total over the window."
+                },
+                "uniqueCount": {
+                  "type": "number",
+                  "format": "double",
+                  "minimum": 0,
+                  "description": "The entry's distinct count over the window, omitted when the platform reports none."
+                }
+              }
+            }
+          }
+        }
+      },
+      "MetricTopListEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One ranked entry of a top list.",
+        "required": [
+          "name",
+          "count"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "What is ranked, as the platform names it, such as a site or a path."
+          },
+          "count": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "description": "The entry's total over the window."
+          },
+          "uniqueCount": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "description": "The entry's distinct count over the window, omitted when the platform reports none."
+          }
+        }
       },
       "MetricSource": {
         "type": "string",

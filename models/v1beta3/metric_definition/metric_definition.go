@@ -36,6 +36,12 @@ const (
 	MetricUnitSeconds MetricDefinitionUnit = "seconds"
 )
 
+// Defines values for MetricShape.
+const (
+	MetricShapeNumber  MetricShape = "number"
+	MetricShapeTopList MetricShape = "topList"
+)
+
 // Defines values for MetricSource.
 const (
 	MetricSourceApi    MetricSource = "api"
@@ -115,6 +121,12 @@ type MetricDefinition struct {
 
 	// Description What the figure counts.
 	Description string `db:"description" json:"description" yaml:"description"`
+
+	// Shape What a figure's value is: a `number` kept in a row's `values`, or a `topList` kept in its `topLists`.
+	Shape *MetricShape `db:"shape" json:"shape,omitempty" yaml:"shape,omitempty"`
+
+	// LookbackDays How many days back the platform still serves the figure, so how long a day that was not collected can be filled in from the platform. `0` means the platform keeps no past value: the figure is read as it stands, and a day nobody read leaves a gap that no later read fills. `3650` (ten years) is the catalog's value for a platform that states no limit. GitHub's traffic figures are `14`; an Instagram daily figure is `30`; a figure of a post whose reading the platform withholds after a month is `30`. The value is the catalog's reading of the platform, changed by a catalog release when the platform changes. It lets a server warn an account before a profile left unread loses figures. See docs/analytics-history-contract.md.
+	LookbackDays int `db:"lookback_days" json:"lookbackDays" yaml:"lookbackDays"`
 }
 
 // MetricDefinitionScope `account` for a figure of the subject itself (`metric_daily`, `metric_rollups`), `activity` for a figure of one post (`activity_readings`).
@@ -135,11 +147,38 @@ type MetricDefinitionPage struct {
 	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
 }
 
+// MetricShape What a figure's value is: a `number` kept in a row's `values`, or a `topList` kept in its `topLists`.
+type MetricShape string
+
 // MetricSource How figures were obtained: an export file, the platform's API, or the platform's page in a browser.
 type MetricSource string
 
 // MetricSubjectKind Whether a subject is a page (a page, channel, workspace or repository) or a person's profile.
 type MetricSubjectKind string
+
+// MetricTopList A platform's ranked list for a window, such as the sites that sent the most visitors. It is a window figure: it never adds across days or readings, and a write that carries a key replaces the whole list, subject to the row's `readAt` rule. See docs/analytics-history-contract.md.
+type MetricTopList struct {
+	// Entries The ranked entries, the largest `count` first; at most 10.
+	Entries []MetricTopListEntry `json:"entries" yaml:"entries"`
+
+	// WindowEnd The last day the list covers.
+	WindowEnd core.Date `json:"windowEnd" yaml:"windowEnd"`
+
+	// WindowStart The first day the list covers.
+	WindowStart core.Date `json:"windowStart" yaml:"windowStart"`
+}
+
+// MetricTopListEntry One ranked entry of a top list.
+type MetricTopListEntry struct {
+	// Count The entry's total over the window.
+	Count float64 `json:"count" yaml:"count"`
+
+	// Name What is ranked, as the platform names it, such as a site or a path.
+	Name string `json:"name" yaml:"name"`
+
+	// UniqueCount The entry's distinct count over the window, omitted when the platform reports none.
+	UniqueCount *float64 `json:"uniqueCount,omitempty" yaml:"uniqueCount,omitempty"`
+}
 
 // CurrentOrgId defines model for currentOrgId.
 type CurrentOrgId = string

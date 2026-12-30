@@ -50,6 +50,20 @@
     "extension": true
   },
   {
+    "construct": "analytics_report",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/analytics_report/analytics_report.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "analytics_snapshot",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/analytics_snapshot/analytics_snapshot.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "analytics_takeout",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/analytics_takeout/analytics_takeout.yaml",
@@ -272,6 +286,13 @@
     "extension": true
   },
   {
+    "construct": "kubernetes_resource",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/kubernetes_resource/kubernetes_resource.yaml",
+    "core": false,
+    "extension": false
+  },
+  {
     "construct": "ledger",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/ledger/ledger_entry.yaml",
@@ -332,6 +353,13 @@
     "version": "v1beta2",
     "href": "/schemas/constructs/v1beta2/model/model.yaml",
     "docs_href": "https://docs.meshery.io/concepts/logical/models",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "model_provider",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/model_provider/model_provider.yaml",
     "core": false,
     "extension": true
   },
@@ -436,6 +464,13 @@
     "extension": false
   },
   {
+    "construct": "report_schedule",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/report_schedule/report_schedule.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "request",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/request/request.yaml",
@@ -467,6 +502,13 @@
     "construct": "schedule_stop",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/schedule_stop/schedule_stop.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "snapshot_share",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/snapshot_share/snapshot_share.yaml",
     "core": false,
     "extension": true
   },
@@ -504,6 +546,13 @@
     "href": "/schemas/constructs/v1beta2/team/team.yaml",
     "core": false,
     "extension": true
+  },
+  {
+    "construct": "telemetry",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/telemetry/api.yml",
+    "core": true,
+    "extension": false
   },
   {
     "construct": "tenant_email_message",

@@ -495,6 +495,9 @@ type RegisterToAcademyContentRequest struct {
 	// ContentId ID of the academy content to register for
 	ContentId   string       `json:"contentId" yaml:"contentId"`
 	ContentType *ContentType `json:"contentType,omitempty" yaml:"contentType,omitempty"`
+
+	// UserId ID of the user registering for the content.
+	UserId uuid.UUID `json:"user_id" yaml:"user_id"`
 }
 
 // SingleAcademyCurriculaResponse defines model for SingleAcademyCurriculaResponse.

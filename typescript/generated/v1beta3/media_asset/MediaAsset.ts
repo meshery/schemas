@@ -43,10 +43,11 @@ export interface paths {
          *     lies beyond `maxRetentionDays` from now. Refused with 409 when the
          *     asset would take the organization past `bytesLimit`.
          *     With `gdrive`, `contentItemId` names the content item the file is
-         *     for and so the folder `Blowhorn/activity/<contentItemId>/` in the
-         *     person's My Drive that stores it; omitted, the file goes in the
-         *     provider's Blowhorn folder outside any activity folder. With `r2`
-         *     it is refused with 400.
+         *     for and so the folder `Blowhorn/activity/<contentItemId>/media/` in
+         *     the person's My Drive that stores it; omitted, the file goes in
+         *     `Blowhorn/drafts/`, and a later content item write that names the
+         *     asset files it under that item's media folder. With `r2` it is
+         *     refused with 400.
          *     With `gdrive` and no `connectionId`, the server uses the caller's
          *     single live Google Drive connection in the session organization,
          *     and answers 404 when the caller has none. A `connectionId` that is
@@ -92,7 +93,8 @@ export interface paths {
          *     picked and no other), checks its type against
          *     `MediaAssetQuota.contentTypes` and its size against
          *     `maxImageBytes` or `maxVideoBytes`, and copies it into the
-         *     person's My Drive under `Blowhorn/activity/<contentItemId>/`, even
+         *     person's My Drive under `Blowhorn/activity/<contentItemId>/media/`
+         *     (`Blowhorn/drafts/` when `contentItemId` is omitted), even
          *     when the picked file is already in that Drive. The asset names the
          *     copy by `externalId`, and `sha256` is the hash of the copied bytes.
          *     The copy is the provider's own, kept like an uploaded `gdrive`
@@ -105,15 +107,30 @@ export interface paths {
          *     pickable file imports. Files in shared drives import the
          *     same way as files in My Drive. A different version of the same
          *     media is a new import, which makes a new copy: no versions are kept.
+         *     With no `pickerSessionId` the server reads `driveFileId` through
+         *     the caller's Google Drive connection (`connectionId`, or the single
+         *     live one), which works when that connection can already read the
+         *     file: one the person picked earlier, one Blowhorn created, or one a
+         *     Picker opened with `fileIds` just let it read. When it cannot, the
+         *     call is refused with 422 and a `MediaAssetImportRefusal` whose `code`
+         *     names why: `notShared` (the file is not shared with Blowhorn: open
+         *     the Picker on it with `createMediaAssetPickerSession` and its
+         *     `fileIds`), `copyDisabled` (the file's owner turned off copying for
+         *     readers, so Blowhorn cannot copy it) or `notMedia` (the file is not
+         *     an image or a video: a folder, a Google Docs file, a PDF). A session
+         *     import that meets one of them answers the same 422.
          *     Refused with 400 when `driveFileId` is not among the files the
-         *     session picked, when the file's type is not accepted, when it is
-         *     larger than the limit of its kind, when it is not a regular file
-         *     (a folder, a Google Docs file), when `contentItemId` does not name a
+         *     session picked (with a session), when it is an image or video of a
+         *     type the provider does not accept, when it is larger than the limit
+         *     of its kind, when `connectionId` differs from the session's
+         *     connection, when `contentItemId` does not name a
          *     live content item of the session organization, and when
          *     `retainUntil` is not in
          *     the future or lies beyond `maxRetentionDays` from now. Refused with
          *     404 when the session is not the caller's own in the session
-         *     organization or its connection is gone. Refused with 409 when the
+         *     organization, or when the connection (the session's, or
+         *     `connectionId`) is not the caller's own live Google Drive
+         *     connection. Refused with 409 when the
          *     session is not `picked` (it is still `pending`, canceled or
          *     expired) or when the asset would take the organization past
          *     `bytesLimit`. Answered 502 when Google Drive could not be read.
@@ -150,7 +167,10 @@ export interface paths {
          *     and the app reads them back with `getMediaAssetPickerSession`
          *     before it calls `importMediaAsset` for each. `includeSharedDrives`
          *     (default `true`) lets the person pick from shared drives as well
-         *     as My Drive. The session is the caller's own, lapses at
+         *     as My Drive. `fileIds` makes the Picker open on those Drive files
+         *     (Google's `DocsView.setFileIds`), so one click on a file Blowhorn
+         *     cannot read yet gives its connection access to it; the pick is not
+         *     limited to them. The session is the caller's own, lapses at
          *     `expiresAt` and is `pending` until the person confirms or cancels
          *     the pick.
          *     With no `connectionId` the server uses the caller's single live
@@ -194,6 +214,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/media-assets/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get when the organization's media copies are removed
+         * @description Answers the organization's media setting: `removeMediaAfterPosting`,
+         *     when Blowhorn's copy of a post's media is removed once the post is
+         *     written back as posted (`rightAfter`, `after30Days` or `never`). An
+         *     organization that never set it reads `after30Days`. The setting
+         *     covers the media copies only: `Blowhorn/activity/<content item
+         *     id>/diagnostics/` is never removed. Takes the View Content Items
+         *     key. Not a hosted MCP tool.
+         */
+        get: operations["getMediaAssetSettings"];
+        /**
+         * Set when the organization's media copies are removed
+         * @description Sets `removeMediaAfterPosting` and answers the stored setting. It
+         *     applies to a post written back as posted from then on; a copy
+         *     already scheduled to be removed keeps the time it was given.
+         *     Because `rightAfter` deletes media, the call takes the Edit Content
+         *     Item key and an organization admin: a member who is not one answers
+         *     403 and nothing is written. Not a hosted MCP tool: it can delete
+         *     files, so it is a de facto delete (Rule 48).
+         */
+        put: operations["updateMediaAssetSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/media-assets/quota": {
         parameters: {
             query?: never;
@@ -230,9 +286,15 @@ export interface paths {
          * Change how long a media asset is kept
          * @description Sets `retainUntil`, the only field of an asset that changes after
          *     create, for example when the post that uses it is rescheduled. On a
-         *     `ready` asset `expiresAt` becomes `retainUntil`, so retention can be
-         *     shortened as well as extended; on a `pending` asset it is recorded
-         *     and applied when the asset is completed. Refused with 400 when
+         *     `ready` asset that no item ever named, `expiresAt` becomes `retainUntil`,
+         *     so retention can be shortened as well as extended (for an asset an
+         *     item named and released it can only lengthen the stay); on a `pending` asset it is recorded
+         *     and applied when the asset is completed. While an unposted,
+         *     unretracted content item names the asset, it does not expire:
+         *     `retainUntil` is recorded and read back but moves nothing until the
+         *     asset is no longer named by one, then the asset expires at the later of
+         *     `retainUntil` and `defaultRetentionDays` after it stopped being named
+         *     (see `expiresAt`). Refused with 400 when
          *     `retainUntil` is not in the future or lies beyond
          *     `maxRetentionDays` from now, and with 409 when the asset is
          *     `rejected` or `expired`.
@@ -243,10 +305,12 @@ export interface paths {
          * Delete a media asset
          * @description Deletes the asset, whatever its status: from then on it answers 404
          *     and no download is minted for it. The stored bytes of an `r2` asset
-         *     are removed. The file of a `gdrive` asset is the person's and stays
-         *     in their Drive. Deleting does not check whether a content item
-         *     still refers to the asset; a content item that does is refused by
-         *     name when it is posted.
+         *     are removed. For a `gdrive` asset Blowhorn's copy moves to the
+         *     Drive trash of the person who owns the connection; the original the
+         *     copy was made from is never touched, and nothing in the activity's
+         *     `diagnostics/` folder is. Deleting does not check whether a content
+         *     item still refers to the asset; a content item that does is refused
+         *     by name when it is posted.
          */
         delete: operations["deleteMediaAsset"];
         options?: never;
@@ -283,6 +347,47 @@ export interface paths {
          *     refused with 409.
          */
         post: operations["completeMediaAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/media-assets/{mediaAssetId}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a media asset for another activity
+         * @description Makes a new `ready` `gdrive` asset that is a Drive copy of a `ready`
+         *     `gdrive` asset, filed under `contentItemId`: the file is copied
+         *     inside the person's My Drive, by Google, to
+         *     `Blowhorn/activity/<contentItemId>/media/`, with no bytes passing
+         *     through the client. The copy is made through the source asset's
+         *     Google Drive connection, into that connection owner's My Drive:
+         *     refused with 404 when that connection is not the caller's own live
+         *     Google Drive connection in the session organization, a deleted
+         *     connection included. An order that posts to several platforms makes
+         *     one activity, and one copy, per content item, so each further
+         *     activity calls this on the asset the first one used. The copy has its
+         *     own `id`, `externalId` and retention; its type, size, `sha256`,
+         *     `name` and `locationStripped` are the source's. The source is
+         *     untouched, whether it is a draft or filed under another item.
+         *     Refused with 400 when `contentItemId` does not name a live content
+         *     item of the session organization, and when the source is `r2`.
+         *     Refused with 404 when the source is not a live asset of the
+         *     organization. Refused with 409 when the source is not `ready`, when
+         *     its Drive file is gone, or when the copy would take the organization
+         *     past `bytesLimit`. Answered 502 when Google Drive could not copy the
+         *     file. Takes the Create Content Item key. Not a hosted MCP tool: it
+         *     writes into the person's Drive.
+         */
+        post: operations["copyMediaAsset"];
         delete?: never;
         options?: never;
         head?: never;
@@ -368,6 +473,20 @@ export interface components {
          *     whose retention ended, read as `expired` from `expiresAt` on: expiry is
          *     evaluated when the asset is read, so an asset never reads `pending` or
          *     `ready` past its `expiresAt`.
+         *     A `gdrive` asset is a copy Blowhorn owns in the Drive connection owner's
+         *     My Drive, in `Blowhorn/drafts/` while no content item names it, and in
+         *     `Blowhorn/activity/<content item id>/media/` once one does: at once when
+         *     the create, import or copy names it, or when a later content item write
+         *     does. While an unposted,
+         *     unretracted content item names it, the asset does not expire
+         *     (`expiresAt` is null). Once the item is written back as posted, the
+         *     organization's `removeMediaAfterPosting` setting applies. An asset that
+         *     no unposted, unretracted item names lapses `defaultRetentionDays` after it stopped being named; an asset no item ever named lapses at its `retainUntil` when set, otherwise `defaultRetentionDays` after `completedAt`; for an asset an item named and released, `retainUntil` can only lengthen the stay. An
+         *     asset dropped from an item's `mediaAssetIds` by a caller who holds Delete
+         *     Content Item is deleted at once: no versions are kept; for any other
+         *     caller it is unfiled, its copy moving back to `Blowhorn/drafts/`, and lapses on the clock above. A drop, or a post under `rightAfter`, removes an asset only when no
+         *     other unposted, unretracted item still names it. Deleting or expiring a `gdrive` asset moves Blowhorn's copy to Drive
+         *     trash; the person's original is never touched.
          *     No field carries a storage credential, a bucket name, an object key or a
          *     signed URL. The bytes live in the backend `backend` names, under a
          *     location only the server knows.
@@ -398,7 +517,7 @@ export interface components {
              * @description ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
              */
             connectionId?: string;
-            /** @description Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`. */
+            /** @description Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`. */
             externalId?: string;
             /**
              * @description Image or video, derived by the server from `contentType`.
@@ -443,9 +562,9 @@ export interface components {
             completedAt?: string | null;
             /**
              * Format: date-time
-             * @description Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+             * @description Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
              */
-            expiresAt: string;
+            expiresAt: string | null;
             /**
              * Format: date-time
              * @description Timestamp of media asset creation.
@@ -463,6 +582,11 @@ export interface components {
             deletedAt?: string | null;
             /** @description OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit. */
             createdByClient?: string;
+            /**
+             * Format: uuid
+             * @description The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+             */
+            contentItemId?: string;
         };
         /**
          * @description Where the asset's bytes are stored. `r2` is the provider's own private object storage; `gdrive` is the uploading person's Google Drive, reached through their Google Drive connection. Neither is a default: a provider states the ones it serves in `MediaAssetQuota.backends`, and a create names one of them. A reader never branches on it: `getMediaAssetDownload` answers the same shape for both.
@@ -525,7 +649,7 @@ export interface components {
             connectionId?: string;
             /**
              * Format: uuid
-             * @description The content item (the post, comment or repost) the file is for. With `backend` `gdrive` the file is stored in `Blowhorn/activity/<contentItemId>/` in the person's My Drive, beside the files imported for the same item; omitted, it goes in the provider's Blowhorn folder outside any activity folder. Refused with 400 when `backend` is `r2`, and when it does not name a live content item of the session organization (the check `mediaAssetIds` gets); no folder is made for it.
+             * @description The content item (the post, comment or repost) the file is for. With `backend` `gdrive` the file is stored in `Blowhorn/activity/<contentItemId>/media/` in the person's My Drive, beside the files imported for the same item; omitted, it goes in `Blowhorn/drafts/` until a content item write names it. Refused with 400 when `backend` is `r2`, and when it does not name a live content item of the session organization (the check `mediaAssetIds` gets); no folder is made for it.
              */
             contentItemId?: string;
             /**
@@ -536,21 +660,26 @@ export interface components {
         };
         /**
          * @description Payload for making a `ready` asset from a Google Drive file the
-         *     person picked. Contains only client-settable fields: the type,
-         *     size, hash and name are read from the file by the server, and the
-         *     connection is the Picker session's.
+         *     person picked, or one the Google Drive connection can already read.
+         *     Contains only client-settable fields: the type, size, hash and name
+         *     are read from the file by the server.
          */
         MediaAssetImportPayload: {
             /**
              * Format: uuid
-             * @description The Picker session in which the person picked the file. Its status must be `picked`.
+             * @description The Picker session in which the person picked the file. Its status must be `picked`. Omitted, the server reads the file through the caller's Google Drive connection and refuses by name (422) one it cannot read or copy.
              */
-            pickerSessionId: string;
-            /** @description Google Drive file ID of one of the session's `pickedFiles`. */
+            pickerSessionId?: string;
+            /** @description Google Drive file ID: one of the session's `pickedFiles` when `pickerSessionId` is sent, otherwise any file the connection can read. */
             driveFileId: string;
             /**
              * Format: uuid
-             * @description The content item (the post, comment or repost) the media is for. The server copies the file into `Blowhorn/activity/<contentItemId>/` in the person's My Drive; omitted, the copy goes in the provider's Blowhorn folder outside any activity folder. Refused with 400 when it does not name a live content item of the session organization (the check `mediaAssetIds` gets); no folder is made for it.
+             * @description The caller's own live Google Drive connection in the session organization. With no `pickerSessionId` it selects the connection the server reads through: omitted, the server uses the caller's single live Google Drive connection (404 when there is none, 400 asking for `connectionId` when there is more than one). With a session it must be the session's connection, else 400.
+             */
+            connectionId?: string;
+            /**
+             * Format: uuid
+             * @description The content item (the post, comment or repost) the media is for. The server copies the file into `Blowhorn/activity/<contentItemId>/media/` in the person's My Drive; omitted, the copy goes in `Blowhorn/drafts/` until a content item write names it. Refused with 400 when it does not name a live content item of the session organization (the check `mediaAssetIds` gets); no folder is made for it.
              */
             contentItemId?: string;
             /**
@@ -561,6 +690,50 @@ export interface components {
         };
         /** @description Identifier of a file in Google Drive, as Google Picker returns it. */
         MediaAssetDriveFileId: string;
+        /**
+         * @description Why `importMediaAsset` cannot copy a file: `notShared` (the file is not shared with Blowhorn: open the Picker on it with `createMediaAssetPickerSession` and its `fileIds`), `copyDisabled` (the file's owner turned off copying for readers) or `notMedia` (the file is not an image or a video).
+         * @enum {string}
+         */
+        MediaAssetImportRefusalCode: "notShared" | "copyDisabled" | "notMedia";
+        /** @description Body of the 422 `importMediaAsset` answers when it refuses a file by name. */
+        MediaAssetImportRefusal: {
+            /**
+             * @description Why `importMediaAsset` cannot copy a file: `notShared` (the file is not shared with Blowhorn: open the Picker on it with `createMediaAssetPickerSession` and its `fileIds`), `copyDisabled` (the file's owner turned off copying for readers) or `notMedia` (the file is not an image or a video).
+             * @enum {string}
+             */
+            code: "notShared" | "copyDisabled" | "notMedia";
+            /** @description A sentence a person can read, naming the file's problem and what to do about it. */
+            message: string;
+        };
+        /** @description Payload for copying a media asset for another activity. Contains only client-settable fields. */
+        MediaAssetCopyPayload: {
+            /**
+             * Format: uuid
+             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+             */
+            contentItemId: string;
+        };
+        /**
+         * @description When Blowhorn removes its copy of a post's media once the content item is written back as posted: `rightAfter` removes it at once, `after30Days` sets `expiresAt` to the posting time plus 30 days and `never` keeps it with no expiry. Removal moves a `gdrive` copy to Drive trash.
+         * @enum {string}
+         */
+        MediaAssetRemoval: "rightAfter" | "after30Days" | "never";
+        /** @description The organization's media settings. An organization that never set `removeMediaAfterPosting` reads `after30Days`. */
+        MediaAssetSettings: {
+            /**
+             * @description When Blowhorn removes its copy of a post's media once the content item is written back as posted: `rightAfter` removes it at once, `after30Days` sets `expiresAt` to the posting time plus 30 days and `never` keeps it with no expiry. Removal moves a `gdrive` copy to Drive trash.
+             * @enum {string}
+             */
+            removeMediaAfterPosting: "rightAfter" | "after30Days" | "never";
+        };
+        /** @description Payload for changing the organization's media settings. Contains only client-settable fields. */
+        MediaAssetSettingsPayload: {
+            /**
+             * @description When Blowhorn removes its copy of a post's media once the content item is written back as posted: `rightAfter` removes it at once, `after30Days` sets `expiresAt` to the posting time plus 30 days and `never` keeps it with no expiry. Removal moves a `gdrive` copy to Drive trash.
+             * @enum {string}
+             */
+            removeMediaAfterPosting: "rightAfter" | "after30Days" | "never";
+        };
         /**
          * @description Lifecycle of a Picker session. `pending` until the person confirms or cancels the pick; `picked` once they confirmed and `pickedFiles` holds their files; `canceled` when they closed the Picker; `expired` once `expiresAt` passed. Evaluated when the session is read.
          * @enum {string}
@@ -578,6 +751,8 @@ export interface components {
              * @default true
              */
             includeSharedDrives?: boolean;
+            /** @description Drive files the Picker opens on (Google's `DocsView.setFileIds`), so the person finds and picks them with one click: the way to let the connection read a file `importMediaAsset` refused as `notShared`. The pick is not limited to them. Omitted or empty, the Picker opens on the person's Drive as before. */
+            fileIds?: string[];
         };
         /** @description One file the person picked in a Picker session, as Google Picker described it. */
         MediaAssetPickedFile: {
@@ -676,6 +851,20 @@ export interface components {
              *     whose retention ended, read as `expired` from `expiresAt` on: expiry is
              *     evaluated when the asset is read, so an asset never reads `pending` or
              *     `ready` past its `expiresAt`.
+             *     A `gdrive` asset is a copy Blowhorn owns in the Drive connection owner's
+             *     My Drive, in `Blowhorn/drafts/` while no content item names it, and in
+             *     `Blowhorn/activity/<content item id>/media/` once one does: at once when
+             *     the create, import or copy names it, or when a later content item write
+             *     does. While an unposted,
+             *     unretracted content item names it, the asset does not expire
+             *     (`expiresAt` is null). Once the item is written back as posted, the
+             *     organization's `removeMediaAfterPosting` setting applies. An asset that
+             *     no unposted, unretracted item names lapses `defaultRetentionDays` after it stopped being named; an asset no item ever named lapses at its `retainUntil` when set, otherwise `defaultRetentionDays` after `completedAt`; for an asset an item named and released, `retainUntil` can only lengthen the stay. An
+             *     asset dropped from an item's `mediaAssetIds` by a caller who holds Delete
+             *     Content Item is deleted at once: no versions are kept; for any other
+             *     caller it is unfiled, its copy moving back to `Blowhorn/drafts/`, and lapses on the clock above. A drop, or a post under `rightAfter`, removes an asset only when no
+             *     other unposted, unretracted item still names it. Deleting or expiring a `gdrive` asset moves Blowhorn's copy to Drive
+             *     trash; the person's original is never touched.
              *     No field carries a storage credential, a bucket name, an object key or a
              *     signed URL. The bytes live in the backend `backend` names, under a
              *     location only the server knows.
@@ -706,7 +895,7 @@ export interface components {
                  * @description ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
                  */
                 connectionId?: string;
-                /** @description Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`. */
+                /** @description Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`. */
                 externalId?: string;
                 /**
                  * @description Image or video, derived by the server from `contentType`.
@@ -751,9 +940,9 @@ export interface components {
                 completedAt?: string | null;
                 /**
                  * Format: date-time
-                 * @description Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+                 * @description Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
                  */
-                expiresAt: string;
+                expiresAt: string | null;
                 /**
                  * Format: date-time
                  * @description Timestamp of media asset creation.
@@ -771,6 +960,11 @@ export interface components {
                 deletedAt?: string | null;
                 /** @description OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit. */
                 createdByClient?: string;
+                /**
+                 * Format: uuid
+                 * @description The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+                 */
+                contentItemId?: string;
             };
             /** @description A short-lived grant to move one file's bytes: send one request with `method` to `url` carrying exactly `headers`, before `expiresAt`. The URL is the only credential, it covers this one file, and it must be treated as a secret: never store it, log it or put it in a content item. */
             upload: {
@@ -813,7 +1007,7 @@ export interface components {
             maxVideoBytes: number;
             /** @description How long a `pending` asset waits for its upload and completion before it expires, in seconds. */
             uploadWindowSeconds: number;
-            /** @description Days a `ready` asset is kept after completion when no `retainUntil` was set. */
+            /** @description Days a `ready` asset is kept when no `retainUntil` was set, or when `retainUntil` is earlier than this clock for an asset an item named and released, and no unposted, unretracted content item names it, counted from the time it stopped being named (from `completedAt` for an asset never named, such as a drafts asset). An asset named by an unposted, unretracted content item is not on this clock. */
             defaultRetentionDays: number;
             /** @description Furthest `retainUntil` may lie from now, in days. */
             maxRetentionDays: number;
@@ -873,7 +1067,7 @@ export interface components {
                  * @description ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
                  */
                 connectionId?: string;
-                /** @description Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`. */
+                /** @description Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`. */
                 externalId?: string;
                 /**
                  * @description Image or video, derived by the server from `contentType`.
@@ -918,9 +1112,9 @@ export interface components {
                 completedAt?: string | null;
                 /**
                  * Format: date-time
-                 * @description Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+                 * @description Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
                  */
-                expiresAt: string;
+                expiresAt: string | null;
                 /**
                  * Format: date-time
                  * @description Timestamp of media asset creation.
@@ -938,6 +1132,11 @@ export interface components {
                 deletedAt?: string | null;
                 /** @description OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit. */
                 createdByClient?: string;
+                /**
+                 * Format: uuid
+                 * @description The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+                 */
+                contentItemId?: string;
             }[];
         };
     };
@@ -1006,6 +1205,23 @@ export interface components {
             };
             content: {
                 "text/plain": string;
+            };
+        };
+        /** @description Unprocessable - the file cannot be imported, and `code` says why (`MediaAssetImportRefusal`). Nothing is copied or recorded. */
+        MediaAssetImportRefused: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /**
+                     * @description Why `importMediaAsset` cannot copy a file: `notShared` (the file is not shared with Blowhorn: open the Picker on it with `createMediaAssetPickerSession` and its `fileIds`), `copyDisabled` (the file's owner turned off copying for readers) or `notMedia` (the file is not an image or a video).
+                     * @enum {string}
+                     */
+                    code: "notShared" | "copyDisabled" | "notMedia";
+                    /** @description A sentence a person can read, naming the file's problem and what to do about it. */
+                    message: string;
+                };
             };
         };
         /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
@@ -1263,7 +1479,7 @@ export interface operations {
                              * @description ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
                              */
                             connectionId?: string;
-                            /** @description Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`. */
+                            /** @description Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`. */
                             externalId?: string;
                             /**
                              * @description Image or video, derived by the server from `contentType`.
@@ -1308,9 +1524,9 @@ export interface operations {
                             completedAt?: string | null;
                             /**
                              * Format: date-time
-                             * @description Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+                             * @description Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
                              */
-                            expiresAt: string;
+                            expiresAt: string | null;
                             /**
                              * Format: date-time
                              * @description Timestamp of media asset creation.
@@ -1328,6 +1544,11 @@ export interface operations {
                             deletedAt?: string | null;
                             /** @description OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit. */
                             createdByClient?: string;
+                            /**
+                             * Format: uuid
+                             * @description The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+                             */
+                            contentItemId?: string;
                         }[];
                     };
                 };
@@ -1534,7 +1755,7 @@ export interface operations {
                     connectionId?: string;
                     /**
                      * Format: uuid
-                     * @description The content item (the post, comment or repost) the file is for. With `backend` `gdrive` the file is stored in `Blowhorn/activity/<contentItemId>/` in the person's My Drive, beside the files imported for the same item; omitted, it goes in the provider's Blowhorn folder outside any activity folder. Refused with 400 when `backend` is `r2`, and when it does not name a live content item of the session organization (the check `mediaAssetIds` gets); no folder is made for it.
+                     * @description The content item (the post, comment or repost) the file is for. With `backend` `gdrive` the file is stored in `Blowhorn/activity/<contentItemId>/media/` in the person's My Drive, beside the files imported for the same item; omitted, it goes in `Blowhorn/drafts/` until a content item write names it. Refused with 400 when `backend` is `r2`, and when it does not name a live content item of the session organization (the check `mediaAssetIds` gets); no folder is made for it.
                      */
                     contentItemId?: string;
                     /**
@@ -1570,6 +1791,20 @@ export interface operations {
                          *     whose retention ended, read as `expired` from `expiresAt` on: expiry is
                          *     evaluated when the asset is read, so an asset never reads `pending` or
                          *     `ready` past its `expiresAt`.
+                         *     A `gdrive` asset is a copy Blowhorn owns in the Drive connection owner's
+                         *     My Drive, in `Blowhorn/drafts/` while no content item names it, and in
+                         *     `Blowhorn/activity/<content item id>/media/` once one does: at once when
+                         *     the create, import or copy names it, or when a later content item write
+                         *     does. While an unposted,
+                         *     unretracted content item names it, the asset does not expire
+                         *     (`expiresAt` is null). Once the item is written back as posted, the
+                         *     organization's `removeMediaAfterPosting` setting applies. An asset that
+                         *     no unposted, unretracted item names lapses `defaultRetentionDays` after it stopped being named; an asset no item ever named lapses at its `retainUntil` when set, otherwise `defaultRetentionDays` after `completedAt`; for an asset an item named and released, `retainUntil` can only lengthen the stay. An
+                         *     asset dropped from an item's `mediaAssetIds` by a caller who holds Delete
+                         *     Content Item is deleted at once: no versions are kept; for any other
+                         *     caller it is unfiled, its copy moving back to `Blowhorn/drafts/`, and lapses on the clock above. A drop, or a post under `rightAfter`, removes an asset only when no
+                         *     other unposted, unretracted item still names it. Deleting or expiring a `gdrive` asset moves Blowhorn's copy to Drive
+                         *     trash; the person's original is never touched.
                          *     No field carries a storage credential, a bucket name, an object key or a
                          *     signed URL. The bytes live in the backend `backend` names, under a
                          *     location only the server knows.
@@ -1600,7 +1835,7 @@ export interface operations {
                              * @description ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
                              */
                             connectionId?: string;
-                            /** @description Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`. */
+                            /** @description Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`. */
                             externalId?: string;
                             /**
                              * @description Image or video, derived by the server from `contentType`.
@@ -1645,9 +1880,9 @@ export interface operations {
                             completedAt?: string | null;
                             /**
                              * Format: date-time
-                             * @description Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+                             * @description Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
                              */
-                            expiresAt: string;
+                            expiresAt: string | null;
                             /**
                              * Format: date-time
                              * @description Timestamp of media asset creation.
@@ -1665,6 +1900,11 @@ export interface operations {
                             deletedAt?: string | null;
                             /** @description OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit. */
                             createdByClient?: string;
+                            /**
+                             * Format: uuid
+                             * @description The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+                             */
+                            contentItemId?: string;
                         };
                         /** @description A short-lived grant to move one file's bytes: send one request with `method` to `url` carrying exactly `headers`, before `expiresAt`. The URL is the only credential, it covers this one file, and it must be treated as a secret: never store it, log it or put it in a content item. */
                         upload: {
@@ -1952,14 +2192,19 @@ export interface operations {
                 "application/json": {
                     /**
                      * Format: uuid
-                     * @description The Picker session in which the person picked the file. Its status must be `picked`.
+                     * @description The Picker session in which the person picked the file. Its status must be `picked`. Omitted, the server reads the file through the caller's Google Drive connection and refuses by name (422) one it cannot read or copy.
                      */
-                    pickerSessionId: string;
-                    /** @description Google Drive file ID of one of the session's `pickedFiles`. */
+                    pickerSessionId?: string;
+                    /** @description Google Drive file ID: one of the session's `pickedFiles` when `pickerSessionId` is sent, otherwise any file the connection can read. */
                     driveFileId: string;
                     /**
                      * Format: uuid
-                     * @description The content item (the post, comment or repost) the media is for. The server copies the file into `Blowhorn/activity/<contentItemId>/` in the person's My Drive; omitted, the copy goes in the provider's Blowhorn folder outside any activity folder. Refused with 400 when it does not name a live content item of the session organization (the check `mediaAssetIds` gets); no folder is made for it.
+                     * @description The caller's own live Google Drive connection in the session organization. With no `pickerSessionId` it selects the connection the server reads through: omitted, the server uses the caller's single live Google Drive connection (404 when there is none, 400 asking for `connectionId` when there is more than one). With a session it must be the session's connection, else 400.
+                     */
+                    connectionId?: string;
+                    /**
+                     * Format: uuid
+                     * @description The content item (the post, comment or repost) the media is for. The server copies the file into `Blowhorn/activity/<contentItemId>/media/` in the person's My Drive; omitted, the copy goes in `Blowhorn/drafts/` until a content item write names it. Refused with 400 when it does not name a live content item of the session organization (the check `mediaAssetIds` gets); no folder is made for it.
                      */
                     contentItemId?: string;
                     /**
@@ -2003,7 +2248,7 @@ export interface operations {
                          * @description ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
                          */
                         connectionId?: string;
-                        /** @description Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`. */
+                        /** @description Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`. */
                         externalId?: string;
                         /**
                          * @description Image or video, derived by the server from `contentType`.
@@ -2048,9 +2293,9 @@ export interface operations {
                         completedAt?: string | null;
                         /**
                          * Format: date-time
-                         * @description Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+                         * @description Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
                          */
-                        expiresAt: string;
+                        expiresAt: string | null;
                         /**
                          * Format: date-time
                          * @description Timestamp of media asset creation.
@@ -2068,6 +2313,11 @@ export interface operations {
                         deletedAt?: string | null;
                         /** @description OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit. */
                         createdByClient?: string;
+                        /**
+                         * Format: uuid
+                         * @description The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+                         */
+                        contentItemId?: string;
                     };
                 };
             };
@@ -2171,6 +2421,23 @@ export interface operations {
                             /** @description Description of the organization. */
                             description: string;
                         }[];
+                    };
+                };
+            };
+            /** @description Unprocessable - the file cannot be imported, and `code` says why (`MediaAssetImportRefusal`). Nothing is copied or recorded. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Why `importMediaAsset` cannot copy a file: `notShared` (the file is not shared with Blowhorn: open the Picker on it with `createMediaAssetPickerSession` and its `fileIds`), `copyDisabled` (the file's owner turned off copying for readers) or `notMedia` (the file is not an image or a video).
+                         * @enum {string}
+                         */
+                        code: "notShared" | "copyDisabled" | "notMedia";
+                        /** @description A sentence a person can read, naming the file's problem and what to do about it. */
+                        message: string;
                     };
                 };
             };
@@ -2302,6 +2569,8 @@ export interface operations {
                      * @default true
                      */
                     includeSharedDrives?: boolean;
+                    /** @description Drive files the Picker opens on (Google's `DocsView.setFileIds`), so the person finds and picks them with one click: the way to let the connection read a file `importMediaAsset` refused as `notShared`. The pick is not limited to them. Omitted or empty, the Picker opens on the person's Drive as before. */
+                    fileIds?: string[];
                 };
             };
         };
@@ -2781,6 +3050,392 @@ export interface operations {
             };
         };
     };
+    getMediaAssetSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                "X-Current-Orgid"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Media settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description When Blowhorn removes its copy of a post's media once the content item is written back as posted: `rightAfter` removes it at once, `after30Days` sets `expiresAt` to the posting time plus 30 days and `never` keeps it with no expiry. Removal moves a `gdrive` copy to Drive trash.
+                         * @enum {string}
+                         */
+                        removeMediaAfterPosting: "rightAfter" | "after30Days" | "never";
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired or missing session, or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                         * @enum {string}
+                         */
+                        code: "organization_selection_required";
+                        /** @description The sentence the caller is shown. */
+                        message: string;
+                        /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                        choices: {
+                            /**
+                             * Format: uuid
+                             * @description Organization ID.
+                             */
+                            id: string;
+                            /** @description Name of the organization. */
+                            name: string;
+                            /** @description Description of the organization. */
+                            description: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
+            429: {
+                headers: {
+                    /** @description Number of seconds the caller must wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    updateMediaAssetSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                "X-Current-Orgid"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description When Blowhorn removes its copy of a post's media once the content item is written back as posted: `rightAfter` removes it at once, `after30Days` sets `expiresAt` to the posting time plus 30 days and `never` keeps it with no expiry. Removal moves a `gdrive` copy to Drive trash.
+                     * @enum {string}
+                     */
+                    removeMediaAfterPosting: "rightAfter" | "after30Days" | "never";
+                };
+            };
+        };
+        responses: {
+            /** @description Media settings updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description When Blowhorn removes its copy of a post's media once the content item is written back as posted: `rightAfter` removes it at once, `after30Days` sets `expiresAt` to the posting time plus 30 days and `never` keeps it with no expiry. Removal moves a `gdrive` copy to Drive trash.
+                         * @enum {string}
+                         */
+                        removeMediaAfterPosting: "rightAfter" | "after30Days" | "never";
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired or missing session, or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                         * @enum {string}
+                         */
+                        code: "organization_selection_required";
+                        /** @description The sentence the caller is shown. */
+                        message: string;
+                        /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                        choices: {
+                            /**
+                             * Format: uuid
+                             * @description Organization ID.
+                             */
+                            id: string;
+                            /** @description Name of the organization. */
+                            name: string;
+                            /** @description Description of the organization. */
+                            description: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
+            429: {
+                headers: {
+                    /** @description Number of seconds the caller must wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
     getMediaAssetQuota: {
         parameters: {
             query?: never;
@@ -2816,7 +3471,7 @@ export interface operations {
                         maxVideoBytes: number;
                         /** @description How long a `pending` asset waits for its upload and completion before it expires, in seconds. */
                         uploadWindowSeconds: number;
-                        /** @description Days a `ready` asset is kept after completion when no `retainUntil` was set. */
+                        /** @description Days a `ready` asset is kept when no `retainUntil` was set, or when `retainUntil` is earlier than this clock for an asset an item named and released, and no unposted, unretracted content item names it, counted from the time it stopped being named (from `completedAt` for an asset never named, such as a drafts asset). An asset named by an unposted, unretracted content item is not on this clock. */
                         defaultRetentionDays: number;
                         /** @description Furthest `retainUntil` may lie from now, in days. */
                         maxRetentionDays: number;
@@ -3051,7 +3706,7 @@ export interface operations {
                          * @description ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
                          */
                         connectionId?: string;
-                        /** @description Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`. */
+                        /** @description Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`. */
                         externalId?: string;
                         /**
                          * @description Image or video, derived by the server from `contentType`.
@@ -3096,9 +3751,9 @@ export interface operations {
                         completedAt?: string | null;
                         /**
                          * Format: date-time
-                         * @description Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+                         * @description Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
                          */
-                        expiresAt: string;
+                        expiresAt: string | null;
                         /**
                          * Format: date-time
                          * @description Timestamp of media asset creation.
@@ -3116,6 +3771,11 @@ export interface operations {
                         deletedAt?: string | null;
                         /** @description OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit. */
                         createdByClient?: string;
+                        /**
+                         * Format: uuid
+                         * @description The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+                         */
+                        contentItemId?: string;
                     };
                 };
             };
@@ -3337,7 +3997,7 @@ export interface operations {
                          * @description ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
                          */
                         connectionId?: string;
-                        /** @description Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`. */
+                        /** @description Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`. */
                         externalId?: string;
                         /**
                          * @description Image or video, derived by the server from `contentType`.
@@ -3382,9 +4042,9 @@ export interface operations {
                         completedAt?: string | null;
                         /**
                          * Format: date-time
-                         * @description Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+                         * @description Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
                          */
-                        expiresAt: string;
+                        expiresAt: string | null;
                         /**
                          * Format: date-time
                          * @description Timestamp of media asset creation.
@@ -3402,6 +4062,11 @@ export interface operations {
                         deletedAt?: string | null;
                         /** @description OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit. */
                         createdByClient?: string;
+                        /**
+                         * Format: uuid
+                         * @description The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+                         */
+                        contentItemId?: string;
                     };
                 };
             };
@@ -3797,7 +4462,7 @@ export interface operations {
                          * @description ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
                          */
                         connectionId?: string;
-                        /** @description Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`. */
+                        /** @description Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`. */
                         externalId?: string;
                         /**
                          * @description Image or video, derived by the server from `contentType`.
@@ -3842,9 +4507,9 @@ export interface operations {
                         completedAt?: string | null;
                         /**
                          * Format: date-time
-                         * @description Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+                         * @description Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
                          */
-                        expiresAt: string;
+                        expiresAt: string | null;
                         /**
                          * Format: date-time
                          * @description Timestamp of media asset creation.
@@ -3862,6 +4527,349 @@ export interface operations {
                         deletedAt?: string | null;
                         /** @description OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit. */
                         createdByClient?: string;
+                        /**
+                         * Format: uuid
+                         * @description The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+                         */
+                        contentItemId?: string;
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired or missing session, or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Conflict - the asset is not in a status the operation accepts, the uploaded bytes did not match the declared size, type or SHA-256 (or nothing was uploaded), or the asset would take the organization past its storage limit. A JSON body whose `code` is `organization_selection_required` means the call needs an organization, none was named, and more than one of the caller's organizations qualifies: repeat the call with one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). Nothing changes in either case. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                    "application/json": {
+                        /**
+                         * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                         * @enum {string}
+                         */
+                        code: "organization_selection_required";
+                        /** @description The sentence the caller is shown. */
+                        message: string;
+                        /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                        choices: {
+                            /**
+                             * Format: uuid
+                             * @description Organization ID.
+                             */
+                            id: string;
+                            /** @description Name of the organization. */
+                            name: string;
+                            /** @description Description of the organization. */
+                            description: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
+            429: {
+                headers: {
+                    /** @description Number of seconds the caller must wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Bad gateway - an upstream service the operation depends on could not be reached or rejected the request */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    copyMediaAsset: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                "X-Current-Orgid"?: string;
+            };
+            path: {
+                /** @description Media asset ID */
+                mediaAssetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                     */
+                    contentItemId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Media asset copied */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description Server-generated media asset ID. Reveals nothing about the file or where it is stored.
+                         */
+                        id: string;
+                        /**
+                         * Format: uuid
+                         * @description Owning organization ID. Derived from the authenticated session, never client-settable.
+                         */
+                        organizationId: string;
+                        /**
+                         * Format: uuid
+                         * @description ID of the user whose session created the asset. Derived from the authenticated session, never client-settable. Omitted when that user was later purged.
+                         */
+                        createdBy?: string;
+                        /**
+                         * @description Where the bytes are stored (`r2` or `gdrive`).
+                         * @enum {string}
+                         */
+                        backend: "r2" | "gdrive";
+                        /**
+                         * Format: uuid
+                         * @description ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
+                         */
+                        connectionId?: string;
+                        /** @description Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`. */
+                        externalId?: string;
+                        /**
+                         * @description Image or video, derived by the server from `contentType`.
+                         * @enum {string}
+                         */
+                        kind: "image" | "video";
+                        /**
+                         * @description Media type of the file, from the closed allowlist; checked against the sniffed bytes on completion.
+                         * @enum {string}
+                         */
+                        contentType: "image/png" | "image/jpeg" | "image/gif" | "image/webp" | "image/heic" | "video/mp4" | "video/quicktime" | "video/webm";
+                        /**
+                         * Format: int64
+                         * @description Size of the file in bytes, as declared at create or, for an import, read from the Drive file. `completeMediaAsset` refuses an upload whose stored size differs.
+                         */
+                        bytes: number;
+                        /** @description Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create or, for an import, computed over the bytes the server copied. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them. */
+                        sha256: string;
+                        /** @description Display name of the file, typically its original file name. Shown to people only; the type is never inferred from it. */
+                        name?: string;
+                        /** @description Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. Always `false` on an imported asset, whose file is copied as it is. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove. */
+                        locationStripped: boolean;
+                        /**
+                         * @description Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
+                         * @enum {string}
+                         */
+                        status: "pending" | "ready" | "rejected" | "expired";
+                        /**
+                         * @description Why the upload was rejected. Set only on a `rejected` asset.
+                         * @enum {string}
+                         */
+                        rejectionReason?: "missing" | "size" | "type" | "checksum";
+                        /**
+                         * Format: date-time
+                         * @description Time the client asked the asset to stay downloadable until, from the create or import payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
+                         */
+                        retainUntil?: string | null;
+                        /**
+                         * Format: date-time
+                         * @description Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset.
+                         */
+                        completedAt?: string | null;
+                        /**
+                         * Format: date-time
+                         * @description Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
+                         */
+                        expiresAt: string | null;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp of media asset creation.
+                         */
+                        createdAt: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp of last media asset modification.
+                         */
+                        updatedAt: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp when the media asset was deleted. A deleted asset is never returned by the API.
+                         */
+                        deletedAt?: string | null;
+                        /** @description OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit. */
+                        createdByClient?: string;
+                        /**
+                         * Format: uuid
+                         * @description The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+                         */
+                        contentItemId?: string;
                     };
                 };
             };

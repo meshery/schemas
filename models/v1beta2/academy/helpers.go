@@ -94,7 +94,8 @@ func (value *hugoQuizInt) UnmarshalJSON(data []byte) error {
 
 	normalized := html.UnescapeString(strings.TrimSpace(stringValue))
 	normalized = strings.Trim(normalized, `"`)
-	if normalized == "" {
+	// "infinite" is how published quizzes spell "no time limit".
+	if normalized == "" || normalized == "infinite" {
 		*value = 0
 		return nil
 	}
@@ -111,20 +112,29 @@ func (value *hugoQuizInt) UnmarshalJSON(data []byte) error {
 func (quiz *Quiz) UnmarshalJSON(data []byte) error {
 	type canonicalQuiz Quiz
 	var alias canonicalQuiz
-	if err := json.Unmarshal(data, &alias); err == nil {
-		*quiz = Quiz(alias)
-		return nil
+	var canonicalErr error
+
+	// A legacy payload can decode as canonical without error, because
+	// encoding/json ignores its snake_case keys, so it has to be detected first.
+	isLegacy := looksLikeHugoQuiz(data)
+	if !isLegacy {
+		if canonicalErr = json.Unmarshal(data, &alias); canonicalErr == nil {
+			*quiz = Quiz(alias)
+			return nil
+		}
 	}
-	canonicalErr := json.Unmarshal(data, &alias)
 
 	var legacy HugoQuiz
 	if err := json.Unmarshal(data, &legacy); err != nil {
+		if isLegacy {
+			return err
+		}
 		return canonicalErr
 	}
 
 	canonical, err := legacy.ToCanonical()
 	if err != nil {
-		if looksLikeHugoQuiz(data) {
+		if isLegacy {
 			return err
 		}
 		return fmt.Errorf("unmarshal canonical academy quiz: %w; legacy fallback: %v", canonicalErr, err)
