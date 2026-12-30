@@ -61,7 +61,9 @@ func TestUndefinedRequired(t *testing.T) {
 		"example data":             {map[string]any{"example": object("model")}, ""},
 		"default data":             {map[string]any{"default": object("model")}, ""},
 		"extension data":           {map[string]any{"x-sample": object("model")}, ""},
-		"no properties of its own": {map[string]any{"required": []any{"model"}}, ""},
+		"no properties at all":     {map[string]any{"required": []any{"model"}}, "/model"},
+		"properties from allOf":    {map[string]any{"required": []any{"model"}, "allOf": []any{map[string]any{}}}, ""},
+		"branch of a oneOf":        {map[string]any{"oneOf": []any{map[string]any{"required": []any{"model"}}}}, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got := strings.Join(undefinedRequired(tc.node, ""), " "); got != tc.want {
@@ -72,8 +74,8 @@ func TestUndefinedRequired(t *testing.T) {
 }
 
 // undefinedRequired returns the path of every required name that the same
-// schema does not define. A schema without properties of its own is skipped,
-// since it may take them from allOf.
+// schema does not define. A schema without properties that is composed, or is
+// itself a branch of a composition, takes them from there and is skipped.
 func undefinedRequired(node any, path string) []string {
 	var missing []string
 	if list, ok := node.([]any); ok {
@@ -85,7 +87,7 @@ func undefinedRequired(node any, path string) []string {
 
 	required, _ := mappingValue(node, "required")
 	properties, _ := mappingValue(node, "properties")
-	if names, ok := required.([]any); ok && isMapping(properties) {
+	if names, ok := required.([]any); ok && (isMapping(properties) || !composed(node, path)) {
 		for _, name := range names {
 			key, ok := name.(string)
 			if !ok {
@@ -112,6 +114,22 @@ func undefinedRequired(node any, path string) []string {
 		}
 	}
 	return missing
+}
+
+// composed reports whether node can take its properties from another schema:
+// it combines schemas, refers to one, or is a branch of a schema that does.
+func composed(node any, path string) bool {
+	for _, key := range []string{"allOf", "anyOf", "oneOf", "$ref"} {
+		if _, ok := mappingValue(node, key); ok {
+			return true
+		}
+	}
+	parts := strings.Split(path, "/")
+	switch parts[len(parts)-1] {
+	case "allOf", "anyOf", "oneOf", "if", "then", "else":
+		return true
+	}
+	return false
 }
 
 // namedEntries are the keywords whose value maps free names to schemas or to
