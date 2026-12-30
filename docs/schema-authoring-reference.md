@@ -421,33 +421,51 @@ type: object
 externalDocs:
   description: Authorization keys
   url: https://docs.meshery.io/reference/extensibility/authorization/#authorization-keys
-  x-doc-link:
-    cloud: https://cloud.example.org/guides/authorization-keys
 ```
 
 ### Proposed bundle resolution
 
-The default URL works with standard OpenAPI readers. The optional
-`x-doc-link` map above illustrates a Cloud override with an example domain.
-The bundler does not yet select overrides. Omit the map when all audiences
-share a guide.
+**Do not add `x-doc-link` to schemas until the bundler validates and resolves
+overrides.** Today the map would pass through unchecked to the merged spec
+and every output that includes the schema. You can use `externalDocs.url`
+now, as shown above.
 
-1. Keep the default and the map in the source and merged specifications.
-   Require an absolute HTTPS URL for the default and each override. Reject
-   unknown target names or invalid URLs during bundling.
+The following example illustrates a future override for Cloud. The default
+URL is the fallback for any target without an override. A `meshery` entry
+is allowed and takes precedence over the default for Meshery Server, just
+as `cloud` does for Cloud. Omit entries that repeat the default.
+
+```yaml
+externalDocs:
+  description: Authorization keys
+  url: https://docs.meshery.io/reference/extensibility/authorization/#authorization-keys
+  x-doc-link:
+    cloud: https://cloud.example.org/guides/authorization-keys
+```
+
+1. Use the target tags passed to `filterByTag` in
+   [`build/bundle-openapi.js`](../build/bundle-openapi.js) as the source of
+   truth. When implementing the resolver, define those tags once and use
+   the same list to generate the bundles and validate override keys. Reject
+   unknown targets and require absolute HTTPS URLs for the default and
+   each override. Keep the source and merged specifications unchanged.
 2. After [filtering operations](../build/filterOpenapiByTag.js) by
-   [`x-internal`](#x-internal-annotation), resolve links on a separate copy
-   of each output. Visit inline schemas as well as retained components.
-   For example, a Key can appear under `KeyPage.properties.keys.items` after
-   dereferencing.
-3. Use the entry for the output target (`meshery` or `cloud`) when present.
-   Otherwise keep the default. Write the result to `externalDocs.url`, keep
-   the description, and remove the override map from that output. Leave
-   schemas without documentation links unchanged.
+   [`x-internal`](#x-internal-annotation), make an independent, cycle-safe
+   copy of each output. Walk every `externalDocs` recursively, including
+   retained components and inline schemas nested at any depth under
+   `allOf`, `oneOf`, `anyOf`, `items`, and `properties`. Track visited
+   objects by identity within each output so shared nodes are resolved
+   once and cycles terminate.
+3. For each override map, copy the matching URL into `externalDocs.url`
+   if present. Preserve the description and remove the map from that
+   output. Leave entries without overrides unchanged.
 
-For the example, `meshery_openapi.yml` keeps the Meshery authorization guide
-and `cloud_openapi.yml` gets the Cloud guide. Generating the two outputs in
-either order must give the same URLs. Neither output adds a field to a Key.
+Test with a dereferenced Key shared by `KeyPage.properties.keys.items` and
+another response, and with a schema that refers back to itself. Generate
+both targets in either order. Both references must see the same resolved
+URL within each output, traversal must terminate, and the merged input
+must retain its original map. In this example, `meshery_openapi.yml` keeps
+the Meshery guide and `cloud_openapi.yml` gets the Cloud guide.
 
 ## Reference Integrity
 
