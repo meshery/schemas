@@ -387,6 +387,22 @@ test("the command fails when the proposed bundle was never built", { skip }, () 
   });
 });
 
+test("an oasdiff that cannot be fetched fails the command instead of blaming the baseline", { skip }, () => {
+  withTempDir((dir) => {
+    const emptyModuleCache = path.join(dir, "modcache");
+    fs.mkdirSync(emptyModuleCache);
+
+    const result = runCli(
+      ["--base-bundle", writeSpec(dir, "base.yml", baseSpec()), "--revision-bundle", writeSpec(dir, "revision.yml", baseSpec())],
+      { GOMODCACHE: emptyModuleCache, GOPROXY: "off", GOFLAGS: "-modcacherw" },
+    );
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Could not install oasdiff v/);
+    assert.equal(result.stdout, "");
+  });
+});
+
 test("--help documents the options with sample invocations", () => {
   const result = runCli(["--help"]);
   assert.equal(result.status, 0);

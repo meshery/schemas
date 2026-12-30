@@ -109,7 +109,7 @@ const rust = {
 /**
  * OpenAPI compatibility report settings (build/openapi-compat-report.js).
  *
- * oasdiff is run with `go run <module>@<version>`, so this exact version is
+ * oasdiff is installed with `go install <module>@<version>`, so this exact version is
  * the pin: it is not a go.mod dependency, which keeps its kin-openapi
  * requirement from moving the version the schema validator builds against.
  * A new oasdiff release can add or reclassify breaking-change rules, so

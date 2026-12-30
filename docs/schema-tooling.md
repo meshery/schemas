@@ -163,7 +163,7 @@ A description-only edit and a new optional request property are not reported.
 
 The command exits 0 whether or not it finds breaking changes, so an intentional change or a migration is never blocked by it. Treat a finding as a prompt to confirm the change is intended and to plan its migration: a new API version, or coordinated consumer updates (see [Source of Truth](../AGENTS.md#source-of-truth)).
 
-It exits 1 only for a usage error or when the tooling itself fails, such as Go missing from the `PATH` or the proposed bundle not having been built.
+It exits 1 only for a usage error or when the tooling itself fails, such as Go missing from the `PATH`, oasdiff failing to download or build, or the proposed bundle not having been built.
 
 ### When no comparison is made
 
@@ -177,7 +177,7 @@ The report never presents a comparison it could not make as a clean result. Its 
 
 ### CI behavior (advisory)
 
-The `openapi-compatibility` job in `.github/workflows/schema-audit.yml` runs the same make target on every pull request, with the pull request's base commit as `BASE_REF`, and writes the report to the check summary of **OpenAPI compatibility report (advisory)**. It also raises one annotation on the run: a warning when breaking changes were found or no comparison was made, a notice when the report is clean. The job needs no write permission, so it behaves the same for pull requests from forks.
+The `openapi-compatibility` job in `.github/workflows/schema-audit.yml` runs the same make target on each pull request that touches a path in that workflow's `paths` filter (`schemas/`, `build/`, `Makefile`, `tests/` and the others listed there), with the pull request's base commit as `BASE_REF`, and writes the report to the check summary of **OpenAPI compatibility report (advisory)**. It also raises one annotation on the run: a warning when breaking changes were found or no comparison was made, a notice when the report is clean. The job needs no write permission, so it behaves the same for pull requests from forks.
 
 ### How the baseline is built
 
@@ -185,7 +185,7 @@ Only the base revision's `build/` and `schemas/` trees are extracted, and the ba
 
 ### The oasdiff pin
 
-The version is pinned as `openapiCompat` in `build/lib/config.js` and run with `go run <module>@<version>`. It is deliberately not a `go.mod` dependency: oasdiff requires its own kin-openapi version, which would move the one `validation/` builds against. A newer oasdiff can add or reclassify rules, so bump the pin on purpose and run `make test-openapi-compat`, which exercises the real tool.
+The version is pinned as `openapiCompat` in `build/lib/config.js` and installed into a temporary folder with `go install <module>@<version>` on each run. It is deliberately not a `go.mod` dependency: oasdiff requires its own kin-openapi version, which would move the one `validation/` builds against. A newer oasdiff can add or reclassify rules, so bump the pin on purpose and run `make test-openapi-compat`, which exercises the real tool.
 
 ## Permission keys start in the sheet
 

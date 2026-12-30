@@ -390,7 +390,7 @@ Install via `npm install`:
 go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest
 ```
 
-`openapi-compat-report.js` runs [oasdiff](https://github.com/oasdiff/oasdiff) with `go run` at the version pinned as `openapiCompat` in `lib/config.js`; it needs Go on the `PATH` and no install step.
+`openapi-compat-report.js` installs [oasdiff](https://github.com/oasdiff/oasdiff) into a temporary folder with `go install` at the version pinned as `openapiCompat` in `lib/config.js`; it needs Go on the `PATH` and no install step of your own.
 
 ---
 

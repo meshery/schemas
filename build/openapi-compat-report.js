@@ -141,14 +141,40 @@ function run(command, args, options = {}) {
   return result;
 }
 
+let oasdiffBinaryPath;
+
 /**
- * Run the pinned oasdiff. `go run <module>@<version>` resolves the exact
- * version through the Go checksum database and leaves go.mod untouched, so
- * the pin cannot move the kin-openapi version the validator builds against.
+ * Install the pinned oasdiff into a temporary folder, once per process.
+ *
+ * `go install <module>@<version>` resolves the exact version through the Go
+ * checksum database and leaves go.mod untouched, so the pin cannot move the
+ * kin-openapi version the validator builds against.
+ *
+ * Installing before any comparison keeps a tool that cannot be fetched or
+ * built (no network, a blocked module proxy) a failure of this command: run
+ * through `go run`, that failure would be indistinguishable from oasdiff
+ * refusing a bundle and would be reported as an invalid baseline.
  */
-function runOasdiff(args) {
+function oasdiffBinary() {
+  if (oasdiffBinaryPath) {
+    return oasdiffBinaryPath;
+  }
   const { module: toolModule, version } = config.openapiCompat;
-  return run("go", ["run", `${toolModule}@${version}`, ...args]);
+  const binDir = fs.mkdtempSync(path.join(os.tmpdir(), "openapi-compat-oasdiff-"));
+  process.on("exit", () => fs.rmSync(binDir, { recursive: true, force: true }));
+
+  const installed = run("go", ["install", `${toolModule}@${version}`], {
+    env: { ...process.env, GOBIN: binDir },
+  });
+  if (installed.status !== 0) {
+    throw new Error(`Could not install oasdiff ${version} with "go install":\n${tail(installed.stderr)}`);
+  }
+  oasdiffBinaryPath = path.join(binDir, process.platform === "win32" ? "oasdiff.exe" : "oasdiff");
+  return oasdiffBinaryPath;
+}
+
+function runOasdiff(args) {
+  return run(oasdiffBinary(), args);
 }
 
 function oasdiffBreaking(baseBundle, revisionBundle) {

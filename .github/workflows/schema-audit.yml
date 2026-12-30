@@ -97,7 +97,7 @@ jobs:
       - name: Run workflow tests
         run: make test-workflows
 
-      # Runs the pinned oasdiff through `go run`, so it needs the Go setup above.
+      # Installs the pinned oasdiff with `go install`, so it needs the Go setup above.
       - name: Run OpenAPI compatibility report tests
         run: make test-openapi-compat
 
