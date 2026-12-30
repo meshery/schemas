@@ -126,7 +126,7 @@ The pending entry is a ledger entry (`v1beta3/ledger`) in the ledger
 `pending-send`, written and read through the existing ledger operations. Whoever
 sends, a hosted runner or a computer, writes it with `claimLedgerEntry`, naming
 its own live connection, before every send, and sends only when
-`claimLedgerEntry` answers `201` for its key; a `200` means an entry another run wrote, pending or finished, so it sends nothing. Its `entryKey` identifies the send, so every taker derives the same
+`claimLedgerEntry` answers `201` for its key; a `200`, or a `409` because another live connection already holds the key, means an entry another run wrote, pending or finished, so it sends nothing. Its `entryKey` identifies the send, so every taker derives the same
 one: the schedule, the due time the attempt was taken at, the profile, platform and target, and, when the send is one queue item among several in the occurrence, that item's immutable ID, so two items sent to the same target never share a key and a repeat of the same attempt (a taker's own retry after a lost `201`, or a computer covering it after a lease expiry) derives the same key. Its `value` records those and the time written; the writer is the entry's `claimedByConnectionId`, which the server checks is the caller's own connection.
 
 Each attempt keys on the due time it was taken at (the schedule's `nextRunAt` when claimed, which a lease expiry does not move, so a computer covering the same attempt derives the same key). When the platform refused the send, the writer records that outcome on its entry and releases `failed`, and a retry with retries left, due again at its new `nextRunAt`, sends under its own new key; when the answer was lost, the run releases `completed`, with `outcomeEventId` naming its run event that reports `send not confirmed`, so nothing retries and that send waits for the next occurrence.
@@ -137,7 +137,7 @@ Only the connection that wrote a `pending-send` entry may update it:
 `updateLedgerEntry` takes an optional `connectionId`, required for this ledger,
 and answers `409` unless it equals the entry's `claimedByConnectionId`. No one
 may delete it while its attempt is open, that is until the schedule's
-`nextRunAt` is past the due time the entry's key records, nor before the UTC day
+`nextRunAt` is past the due time the entry's key records (or the schedule has ended and has no `nextRunAt`), nor before the UTC day
 it was written ends, so the daily count keeps it; `deleteLedgerEntry` answers
 `409` otherwise. A member therefore cannot reopen a
 send already begun or remove the evidence the daily count reads.
