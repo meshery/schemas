@@ -4326,6 +4326,9 @@ components:
             returns it. A stored credential without one is replaced by the other
             application only after a sign-in through its own application records
             one; until then the callback reports `account-identity`.
+          minLength: 64
+          maxLength: 64
+          pattern: "^[0-9a-f]{64}$"
           writeOnly: true
           x-order: 9
     LinkedInConnectionMetadata:
