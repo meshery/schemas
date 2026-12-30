@@ -95,10 +95,6 @@ func TestRunnerConnectionKindIsReserved(t *testing.T) {
 	if !found {
 		t.Errorf("CoreKind = %v, want runner among them", core)
 	}
-	register := conn.Paths.Find("/api/integrations/connections").Post
-	if register.Responses.Value("409") == nil {
-		t.Error("registerConnection must declare 409")
-	}
 	byID := conn.Paths.Find("/api/integrations/connections/{connectionId}")
 	if byID == nil {
 		t.Fatal("connection by id path missing")

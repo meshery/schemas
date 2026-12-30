@@ -1009,9 +1009,7 @@ components:
         refused the runner stops at its next call. A computer may claim the
         occurrence at once, with no wait for the lease end. A send
         already begun is covered by the pending entry whoever sends writes before
-        every send: any taker, a hosted runner included, reads it before sending,
-        and a later run that finds it sends nothing and reports
-        `sent, outcome not read`. Unset reads as enabled. The plan
+        every send: any taker, a hosted runner included, reads it before sending and sends only when `recordLedgerEntry` answers `201` for its key; a `200` means an entry another run wrote, pending or finished, so it sends nothing and, for a pending entry, reports `sent, outcome not read`. Unset reads as enabled. The plan
         still decides whether the organization may use hosted runs at all
         (the `HostedSending` and `HostedReadings` features); this switch only
         turns them off. Only organization admins may change it. Carries no

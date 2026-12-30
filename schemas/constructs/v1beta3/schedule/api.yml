@@ -392,7 +392,7 @@ paths:
         scope: schedule:write
         destructive: true
         description: >-
-          Changes the schedule with the given ID. Send `name` and `action` on every call; omitted fields keep their stored values, but changing `action` or `params.platform` resolves a defaulted `account` `placement` again. Send `expectedUpdatedAt` with the `updatedAt` of your latest read: a stale value answers 412 and changes nothing. `params`, when sent, replaces the stored params as a whole, so send `profile`, `platform` and `args` together; never send `params.rowNumber`, which the server keeps (sending it answers 400). Pause or resume the schedule with `paused` (and an optional `pauseReason`). Cancel it with `status` `cancelled`: it is never claimed again, a run already in progress finishes, and stays readable; cancelling needs the Cancel schedule permission. Run a schedule again now with `status` `scheduled`, `nextRunAt` now and `retryCount` 0; a client computer of the organization, or a hosted runner for an `account` schedule, usually picks it up within about a minute. Set `dryRun` to rehearse runs without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. When the organization's plan has publish approval, a change that leaves an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 unless the caller holds Decide Content Item Approvals (a token's scopes narrow it) when the write adds or re-arms engagement (it changes `action`, `params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status` scheduled or pending, `paused` false or `enabled` true); a write that only cancels, pauses or disables is never refused for approval. A change that adds or re-arms a `watch` on `reddit`, `all` or no platform (the same writes) also needs the Read Reddit permission (scope `platforms:read`) and answers 403 without it. An `X-Current-Orgid` that is not a UUID answers 400.
+          Changes the schedule with the given ID. Send `name` and `action` on every call; omitted fields keep their stored values, but changing `action` or `params.platform` resolves a stored `account` `placement` again. Send `expectedUpdatedAt` with the `updatedAt` of your latest read: a stale value answers 412 and changes nothing. `params`, when sent, replaces the stored params as a whole, so send `profile`, `platform` and `args` together; never send `params.rowNumber`, which the server keeps (sending it answers 400). Pause or resume the schedule with `paused` (and an optional `pauseReason`). Cancel it with `status` `cancelled`: it is never claimed again, a run already in progress finishes, and stays readable; cancelling needs the Cancel schedule permission. Run a schedule again now with `status` `scheduled`, `nextRunAt` now and `retryCount` 0; a client computer of the organization, or a hosted runner for an `account` schedule, usually picks it up within about a minute. Set `dryRun` to rehearse runs without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. When the organization's plan has publish approval, a change that leaves an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 unless the caller holds Decide Content Item Approvals (a token's scopes narrow it) when the write adds or re-arms engagement (it changes `action`, `params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status` scheduled or pending, `paused` false or `enabled` true); a write that only cancels, pauses or disables is never refused for approval. A change that adds or re-arms a `watch` on `reddit`, `all` or no platform (the same writes) also needs the Read Reddit permission (scope `platforms:read`) and answers 403 without it. An `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Updates the client-settable fields present in the payload; an
         omitted optional field keeps its stored value, and `null` clears a
@@ -913,10 +913,7 @@ components:
         runner of the account, `computer` is a client computer the person
         chose. An explicit value is kept as set. A defaulted one is resolved by
         the Blowhorn routes registry, to `computer` when the registry does not
-        allow the account for the action. Only a stored `account` that was
-        defaulted at creation is resolved again, on an update that changes
-        `action` or `params.platform` and sends no `placement`; a stored
-        `computer` counts as explicit and is never resolved again. A
+        allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. A
         hosted runner takes only an `account` schedule and never a `computer`
         one, and drops without performing it a run its registry refuses (an
         explicit `account` on a refused action, or a registry that differs from
@@ -1623,8 +1620,7 @@ components:
             when the Blowhorn routes registry does not allow the account for
             the action; an explicit value is kept as set. Omitted on update,
             the stored value is kept, except that an update changing `action`
-            or `params.platform` resolves a stored `account` that was defaulted at
-            creation again. A stored `computer` counts as explicit.
+            or `params.platform` resolves a stored `account` again; a stored `computer` is never resolved again.
           x-oapi-codegen-extra-tags:
             json: "placement,omitempty"
         fallbackWaitMinutes:

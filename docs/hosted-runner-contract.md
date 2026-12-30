@@ -16,10 +16,7 @@ server and read by the runner and the client.
 
 A schedule created without `placement` reads `account`, which the account
 server resolves to `computer` when the Blowhorn routes registry does not allow
-the account for the action. Only a stored `account` that was defaulted at
-creation is resolved again, on an update that changes `action` or
-`params.platform` and sends no `placement`. A stored `computer` counts as
-explicit and is never resolved again, including on a schedule stored before the
+the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action. A stored `computer` is never resolved again, including on a schedule stored before the
 hosted runner shipped and one `createScheduleClaim` stored with no `placement`.
 An explicit placement is kept as set. A schedule stored before the hosted runner
 shipped reads `computer`.
@@ -49,8 +46,7 @@ differs, drops a taken run its registry refuses without releasing it: the
 lease expires, a take skips the schedule until then, and once the lease has
 ended only a computer takes it: a hosted take never takes again a run whose
 hosted lease ended unreleased. A take that ended without a recorded send
-attempt, that is with no `pending-send` entry for its schedule recorded during
-the take, is not counted toward `HostedSendsPerDay`.
+attempt, that is with no `pending-send` entry for its schedule written during the take by that take's own runner connection, is not counted toward `HostedSendsPerDay`.
 
 ## The runner connection
 
@@ -130,14 +126,11 @@ lease end. A send already begun is covered by the
 The pending entry is a ledger entry (`v1beta3/ledger`) in the ledger
 `pending-send`, written and read through the existing ledger operations. Whoever
 sends, a hosted runner or a computer, writes it with `recordLedgerEntry` before
-every send. Its `entryKey` identifies the send, so every taker derives the same
+every send, and sends only when `recordLedgerEntry` answers `201` for its key; a `200` means an entry another run wrote, pending or finished, so it sends nothing. Its `entryKey` identifies the send, so every taker derives the same
 one: the schedule, the occurrence's due time, and the profile, platform and
 target. Its `value` records those, the writer's connection and the time written.
 
-Any taker, a hosted runner included, reads the entry before sending. The entry is
-pending until the run that wrote it records the outcome on it with
-`updateLedgerEntry`; a later run that finds the pending entry sends nothing and
-reports `sent, outcome not read`.
+Any taker, a hosted runner included, reads the entry before sending, and the `201` rule above decides who sends when two takers race. The entry is pending until the run that wrote it records the outcome on it with `updateLedgerEntry`; a run that finds a pending entry sends nothing and reports `sent, outcome not read`, and one that finds a finished entry sends nothing.
 
 ## Run records
 
@@ -164,7 +157,7 @@ Four `FeatureName` values, read the way
 | Feature | Kind | Meaning |
 | --- | --- | --- |
 | `HostedSending` | Capability | A hosted runner may run schedules that send. |
-| `HostedSendsPerDay` | Cap | Most hosted sending runs per organization per UTC day, in the pattern of `SchedulesPerDay`. Hosted readings are never counted, nor is a take that ended without a recorded send attempt (no [pending entry](#the-pending-entry)). |
+| `HostedSendsPerDay` | Cap | Most hosted sending runs per organization per UTC day, in the pattern of `SchedulesPerDay`. Hosted readings are never counted, nor is a take that ended without a recorded send attempt (no [pending entry](#the-pending-entry) written during the take by that take's own runner connection). |
 | `HostedRunsAtOnce` | Cap | Most hosted runs of any kind in progress at once per organization. |
 | `HostedReadings` | Capability | A hosted runner may collect analytics readings. Independent of `HostedSending`. |
 

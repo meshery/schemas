@@ -122,9 +122,7 @@ paths:
         token is refused the runner stops at its next call. A computer may
         claim the occurrence at once, with no wait for the lease end. A send
         already begun is covered by the pending entry whoever sends writes before
-        every send: any taker, a hosted runner included, reads it before sending,
-        and a later run that finds it sends nothing and reports
-        `sent, outcome not read`. The call is
+        every send: any taker, a hosted runner included, reads it before sending and sends only when `recordLedgerEntry` answers `201` for its key; a `200` means an entry another run wrote, pending or finished, so it sends nothing and, for a pending entry, reports `sent, outcome not read`. The call is
         idempotent: it answers `204` and changes nothing when the caller's own
         runner connection is already deleted, so deleting twice is safe. An
         ID that is unknown or is not the caller's own runner connection
@@ -180,17 +178,14 @@ paths:
         the plan does not grant the feature for the action, or a daily or
         at-once cap is spent. The
         account server reads the Blowhorn routes registry only to resolve a
-        default placement, at creation and, for a stored `account` defaulted at
-        creation, on an update that changes `action` or `params.platform` and
-        sends no `placement` (a stored `computer` counts as explicit), and holds no list of platforms in the
+        default placement, at creation and, for a stored `account`, on an update that changes `action` or `params.platform` and sends no `placement`, and holds no list of platforms in the
         schema; an explicit `account` is kept as set, the client never sets it
         on an action the registry does not allow, and the runner, as the guard
         for a registry that differs, drops a taken run its registry refuses without releasing it:
         the lease expires, a take skips the schedule until then, and once the
         lease has ended only a client computer takes it: a hosted take never
         takes again a run whose hosted lease ended unreleased. A take that ended without a recorded send
-        attempt, that is with no `pending-send` entry for its schedule recorded during
-        the take, is not counted toward `HostedSendsPerDay`. The claim is taken inside this operation with no
+        attempt, that is with no `pending-send` entry for its schedule written during the take by that take's own runner connection, is not counted toward `HostedSendsPerDay`. The claim is taken inside this operation with no
         member session, for the owner's runner connection; `createClaim`
         never takes a claim for a runner connection. Taking is safe to repeat. The lease lasts `leaseSeconds`
         (at most 1800). While a lease taken by `holder` holds, taking again
@@ -208,9 +203,7 @@ paths:
         call. A computer may claim the occurrence at once, with no wait for
         the lease end. A send
         already begun is covered by the pending entry whoever sends writes before
-        every send: any taker, a hosted runner included, reads it before sending,
-        and a later run that finds it sends nothing and reports
-        `sent, outcome not read`. A
+        every send: any taker, a hosted runner included, reads it before sending and sends only when `recordLedgerEntry` answers `201` for its key; a `200` means an entry another run wrote, pending or finished, so it sends nothing and, for a pending entry, reports `sent, outcome not read`. A
         different `holder` is never given a schedule whose lease holds. An
         empty `runs` means nothing is due. The answer never carries a
         credential.
