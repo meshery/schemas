@@ -2,6 +2,7 @@ package validation
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -78,5 +79,31 @@ func TestStorageLimitNamesTheComparedTimestamps(t *testing.T) {
 		if !strings.Contains(got, p) {
 			t.Errorf("StorageLimit description lacks %q", p)
 		}
+	}
+}
+
+// Intent (review of the post text limit): a title's age is the instant it was
+// read and its source is recorded with it, so an upsert never keeps a title past
+// the limit and an export title is never deleted by an API limit.
+func TestActivityTitleRecordsItsSourceAndReadTime(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), analyticsHistoryRoot, "activity/api.yml"))
+	payload := mustLookup(t, doc, "components", "schemas", "ActivityPayload", "properties")
+	for _, name := range []string{"titleSource", "titleReadAt"} {
+		if _, ok := mappingValue(payload, name); !ok {
+			t.Errorf("ActivityPayload lacks %s", name)
+		}
+	}
+	if ref := mustLookup(t, payload, "titleSource", "$ref"); ref != "../metric_definition/api.yml#/components/schemas/MetricSource" {
+		t.Errorf("titleSource $ref = %v, want the shared MetricSource", ref)
+	}
+	entity := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), analyticsHistoryRoot, "activity/activity.yaml"))
+	props := mustLookup(t, entity, "properties")
+	for _, name := range []string{"titleSource", "titleReadAt"} {
+		if _, ok := mappingValue(props, name); !ok {
+			t.Errorf("Activity lacks %s", name)
+		}
+	}
+	if required := sortedStrings(sequenceStrings(mustValue(entity, "required"))); slices.Contains(required, "titleSource") {
+		t.Error("titleSource must stay optional: a stored title may predate it")
 	}
 }

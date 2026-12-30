@@ -115,6 +115,12 @@ type Activity struct {
 	LatestReadingDate *core.Date `db:"latest_reading_date" json:"latestReadingDate" yaml:"latestReadingDate"`
 	CreatedAt         core.Time  `db:"created_at" json:"createdAt" yaml:"createdAt"`
 	UpdatedAt         core.Time  `db:"updated_at" json:"updatedAt" yaml:"updatedAt"`
+
+	// TitleSource How figures were obtained: an export file, the platform's API, or the platform's page in a browser.
+	TitleSource *metric_definitionv1beta3.MetricSource `db:"title_source" json:"titleSource,omitempty" yaml:"titleSource,omitempty"`
+
+	// TitleReadAt When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.
+	TitleReadAt *core.NullTime `db:"title_read_at" json:"titleReadAt,omitempty" yaml:"titleReadAt,omitempty"`
 }
 
 // ActivityKind What the activity is. A message is a `post`; a published release of a repository is a `release`.
@@ -178,6 +184,12 @@ type ActivityPayload struct {
 
 	// Title The post's title or opening text, for display; omitted when unknown.
 	Title *string `db:"title" json:"title,omitempty" yaml:"title,omitempty"`
+
+	// TitleReadAt When the `title` was read from its source. Required with `title`.
+	TitleReadAt *core.NullTime `db:"title_read_at" json:"titleReadAt,omitempty" yaml:"titleReadAt,omitempty"`
+
+	// TitleSource How figures were obtained: an export file, the platform's API, or the platform's page in a browser.
+	TitleSource *metric_definitionv1beta3.MetricSource `db:"title_source" json:"titleSource,omitempty" yaml:"titleSource,omitempty"`
 }
 
 // ActivityPayloadKind What the activity is. A message is a `post`; a published release of a repository is a `release`.

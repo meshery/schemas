@@ -465,7 +465,9 @@ func TestLinkedInRefreshTokenAppearsOnlyInTheCredential(t *testing.T) {
 		doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), spec))
 		schemas := mustLookup(t, doc, "components", "schemas")
 		for _, name := range sortedMappingKeys(schemas) {
-			if name == "LinkedInCredential" {
+			// HeldSignInCredential is the YouTube sign-in's own credential, with its own
+			// refresh token that no operation returns (youtube-connection-contract.md).
+			if name == "LinkedInCredential" || name == "HeldSignInCredential" {
 				continue
 			}
 			props, ok := mappingValue(mustValue(schemas, name), "properties")

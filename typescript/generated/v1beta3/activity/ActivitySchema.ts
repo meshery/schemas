@@ -394,6 +394,46 @@ const ActivitySchema: Record<string, unknown> = {
                             },
                             "x-order": 9
                           },
+                          "titleSource": {
+                            "x-go-type": "metric_definitionv1beta3.MetricSource",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                              "name": "metric_definitionv1beta3"
+                            },
+                            "description": "How the `title` was obtained, so a storage limit on post text covers a title read from an API and leaves one read from an export. Set with the title by the write that sets it; omitted when there is no title or its source was never recorded.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "title_source",
+                              "json": "titleSource,omitempty"
+                            },
+                            "x-order": 22,
+                            "type": "string",
+                            "enum": [
+                              "export",
+                              "api",
+                              "page"
+                            ],
+                            "x-enum-varnames": [
+                              "MetricSourceExport",
+                              "MetricSourceApi",
+                              "MetricSourcePage"
+                            ]
+                          },
+                          "titleReadAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true,
+                            "x-go-type": "core.NullTime",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/core",
+                              "name": "core"
+                            },
+                            "description": "When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "title_read_at",
+                              "json": "titleReadAt,omitempty"
+                            },
+                            "x-order": 23
+                          },
                           "link": {
                             "type": "string",
                             "maxLength": 2048,
@@ -1086,6 +1126,44 @@ const ActivitySchema: Record<string, unknown> = {
                             "json": "title,omitempty"
                           }
                         },
+                        "titleSource": {
+                          "x-go-type": "metric_definitionv1beta3.MetricSource",
+                          "x-go-type-import": {
+                            "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                            "name": "metric_definitionv1beta3"
+                          },
+                          "description": "How the `title` was obtained. Required with `title`: a write that carries `title` carries `titleSource` and `titleReadAt`, and the stored values are replaced with the title. A write with no `title` keeps all three.",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "title_source",
+                            "json": "titleSource,omitempty"
+                          },
+                          "type": "string",
+                          "enum": [
+                            "export",
+                            "api",
+                            "page"
+                          ],
+                          "x-enum-varnames": [
+                            "MetricSourceExport",
+                            "MetricSourceApi",
+                            "MetricSourcePage"
+                          ]
+                        },
+                        "titleReadAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true,
+                          "x-go-type": "core.NullTime",
+                          "x-go-type-import": {
+                            "path": "github.com/meshery/schemas/models/core",
+                            "name": "core"
+                          },
+                          "description": "When the `title` was read from its source. Required with `title`.",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "title_read_at",
+                            "json": "titleReadAt,omitempty"
+                          }
+                        },
                         "link": {
                           "type": "string",
                           "maxLength": 2048,
@@ -1335,6 +1413,46 @@ const ActivitySchema: Record<string, unknown> = {
                               "json": "title,omitempty"
                             },
                             "x-order": 9
+                          },
+                          "titleSource": {
+                            "x-go-type": "metric_definitionv1beta3.MetricSource",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                              "name": "metric_definitionv1beta3"
+                            },
+                            "description": "How the `title` was obtained, so a storage limit on post text covers a title read from an API and leaves one read from an export. Set with the title by the write that sets it; omitted when there is no title or its source was never recorded.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "title_source",
+                              "json": "titleSource,omitempty"
+                            },
+                            "x-order": 22,
+                            "type": "string",
+                            "enum": [
+                              "export",
+                              "api",
+                              "page"
+                            ],
+                            "x-enum-varnames": [
+                              "MetricSourceExport",
+                              "MetricSourceApi",
+                              "MetricSourcePage"
+                            ]
+                          },
+                          "titleReadAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true,
+                            "x-go-type": "core.NullTime",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/core",
+                              "name": "core"
+                            },
+                            "description": "When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "title_read_at",
+                              "json": "titleReadAt,omitempty"
+                            },
+                            "x-order": 23
                           },
                           "link": {
                             "type": "string",
@@ -2796,6 +2914,46 @@ const ActivitySchema: Record<string, unknown> = {
             },
             "x-order": 9
           },
+          "titleSource": {
+            "x-go-type": "metric_definitionv1beta3.MetricSource",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+              "name": "metric_definitionv1beta3"
+            },
+            "description": "How the `title` was obtained, so a storage limit on post text covers a title read from an API and leaves one read from an export. Set with the title by the write that sets it; omitted when there is no title or its source was never recorded.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "title_source",
+              "json": "titleSource,omitempty"
+            },
+            "x-order": 22,
+            "type": "string",
+            "enum": [
+              "export",
+              "api",
+              "page"
+            ],
+            "x-enum-varnames": [
+              "MetricSourceExport",
+              "MetricSourceApi",
+              "MetricSourcePage"
+            ]
+          },
+          "titleReadAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "x-go-type": "core.NullTime",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/core",
+              "name": "core"
+            },
+            "description": "When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "title_read_at",
+              "json": "titleReadAt,omitempty"
+            },
+            "x-order": 23
+          },
           "link": {
             "type": "string",
             "maxLength": 2048,
@@ -3031,6 +3189,44 @@ const ActivitySchema: Record<string, unknown> = {
               "json": "title,omitempty"
             }
           },
+          "titleSource": {
+            "x-go-type": "metric_definitionv1beta3.MetricSource",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+              "name": "metric_definitionv1beta3"
+            },
+            "description": "How the `title` was obtained. Required with `title`: a write that carries `title` carries `titleSource` and `titleReadAt`, and the stored values are replaced with the title. A write with no `title` keeps all three.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "title_source",
+              "json": "titleSource,omitempty"
+            },
+            "type": "string",
+            "enum": [
+              "export",
+              "api",
+              "page"
+            ],
+            "x-enum-varnames": [
+              "MetricSourceExport",
+              "MetricSourceApi",
+              "MetricSourcePage"
+            ]
+          },
+          "titleReadAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "x-go-type": "core.NullTime",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/core",
+              "name": "core"
+            },
+            "description": "When the `title` was read from its source. Required with `title`.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "title_read_at",
+              "json": "titleReadAt,omitempty"
+            }
+          },
           "link": {
             "type": "string",
             "maxLength": 2048,
@@ -3222,6 +3418,44 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "title",
                     "json": "title,omitempty"
+                  }
+                },
+                "titleSource": {
+                  "x-go-type": "metric_definitionv1beta3.MetricSource",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                    "name": "metric_definitionv1beta3"
+                  },
+                  "description": "How the `title` was obtained. Required with `title`: a write that carries `title` carries `titleSource` and `titleReadAt`, and the stored values are replaced with the title. A write with no `title` keeps all three.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "title_source",
+                    "json": "titleSource,omitempty"
+                  },
+                  "type": "string",
+                  "enum": [
+                    "export",
+                    "api",
+                    "page"
+                  ],
+                  "x-enum-varnames": [
+                    "MetricSourceExport",
+                    "MetricSourceApi",
+                    "MetricSourcePage"
+                  ]
+                },
+                "titleReadAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true,
+                  "x-go-type": "core.NullTime",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/core",
+                    "name": "core"
+                  },
+                  "description": "When the `title` was read from its source. Required with `title`.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "title_read_at",
+                    "json": "titleReadAt,omitempty"
                   }
                 },
                 "link": {
@@ -3465,6 +3699,46 @@ const ActivitySchema: Record<string, unknown> = {
                     "json": "title,omitempty"
                   },
                   "x-order": 9
+                },
+                "titleSource": {
+                  "x-go-type": "metric_definitionv1beta3.MetricSource",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                    "name": "metric_definitionv1beta3"
+                  },
+                  "description": "How the `title` was obtained, so a storage limit on post text covers a title read from an API and leaves one read from an export. Set with the title by the write that sets it; omitted when there is no title or its source was never recorded.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "title_source",
+                    "json": "titleSource,omitempty"
+                  },
+                  "x-order": 22,
+                  "type": "string",
+                  "enum": [
+                    "export",
+                    "api",
+                    "page"
+                  ],
+                  "x-enum-varnames": [
+                    "MetricSourceExport",
+                    "MetricSourceApi",
+                    "MetricSourcePage"
+                  ]
+                },
+                "titleReadAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true,
+                  "x-go-type": "core.NullTime",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/core",
+                    "name": "core"
+                  },
+                  "description": "When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "title_read_at",
+                    "json": "titleReadAt,omitempty"
+                  },
+                  "x-order": 23
                 },
                 "link": {
                   "type": "string",
@@ -3763,6 +4037,46 @@ const ActivitySchema: Record<string, unknown> = {
                     "json": "title,omitempty"
                   },
                   "x-order": 9
+                },
+                "titleSource": {
+                  "x-go-type": "metric_definitionv1beta3.MetricSource",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                    "name": "metric_definitionv1beta3"
+                  },
+                  "description": "How the `title` was obtained, so a storage limit on post text covers a title read from an API and leaves one read from an export. Set with the title by the write that sets it; omitted when there is no title or its source was never recorded.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "title_source",
+                    "json": "titleSource,omitempty"
+                  },
+                  "x-order": 22,
+                  "type": "string",
+                  "enum": [
+                    "export",
+                    "api",
+                    "page"
+                  ],
+                  "x-enum-varnames": [
+                    "MetricSourceExport",
+                    "MetricSourceApi",
+                    "MetricSourcePage"
+                  ]
+                },
+                "titleReadAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true,
+                  "x-go-type": "core.NullTime",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/core",
+                    "name": "core"
+                  },
+                  "description": "When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "title_read_at",
+                    "json": "titleReadAt,omitempty"
+                  },
+                  "x-order": 23
                 },
                 "link": {
                   "type": "string",

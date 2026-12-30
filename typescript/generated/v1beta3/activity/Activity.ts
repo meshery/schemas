@@ -107,6 +107,16 @@ export interface components {
             contentItemId?: string;
             /** @description The post's title or opening text, for display; omitted when unknown. */
             title?: string;
+            /**
+             * @description How the `title` was obtained, so a storage limit on post text covers a title read from an API and leaves one read from an export. Set with the title by the write that sets it; omitted when there is no title or its source was never recorded.
+             * @enum {string}
+             */
+            titleSource?: "export" | "api" | "page";
+            /**
+             * Format: date-time
+             * @description When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.
+             */
+            titleReadAt?: string | null;
             /** @description Address of the post, for display; omitted when unknown. */
             link?: string;
             /** @description The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
@@ -171,6 +181,16 @@ export interface components {
             contentItemId?: string;
             /** @description The post's title or opening text, for display; omitted when unknown. */
             title?: string;
+            /**
+             * @description How the `title` was obtained. Required with `title`: a write that carries `title` carries `titleSource` and `titleReadAt`, and the stored values are replaced with the title. A write with no `title` keeps all three.
+             * @enum {string}
+             */
+            titleSource?: "export" | "api" | "page";
+            /**
+             * Format: date-time
+             * @description When the `title` was read from its source. Required with `title`.
+             */
+            titleReadAt?: string | null;
             /** @description Address of the post, for display; omitted when unknown. */
             link?: string;
             /** @description The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value. */
@@ -218,6 +238,16 @@ export interface components {
                 contentItemId?: string;
                 /** @description The post's title or opening text, for display; omitted when unknown. */
                 title?: string;
+                /**
+                 * @description How the `title` was obtained. Required with `title`: a write that carries `title` carries `titleSource` and `titleReadAt`, and the stored values are replaced with the title. A write with no `title` keeps all three.
+                 * @enum {string}
+                 */
+                titleSource?: "export" | "api" | "page";
+                /**
+                 * Format: date-time
+                 * @description When the `title` was read from its source. Required with `title`.
+                 */
+                titleReadAt?: string | null;
                 /** @description Address of the post, for display; omitted when unknown. */
                 link?: string;
                 /** @description The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value. */
@@ -276,6 +306,16 @@ export interface components {
                 contentItemId?: string;
                 /** @description The post's title or opening text, for display; omitted when unknown. */
                 title?: string;
+                /**
+                 * @description How the `title` was obtained, so a storage limit on post text covers a title read from an API and leaves one read from an export. Set with the title by the write that sets it; omitted when there is no title or its source was never recorded.
+                 * @enum {string}
+                 */
+                titleSource?: "export" | "api" | "page";
+                /**
+                 * Format: date-time
+                 * @description When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.
+                 */
+                titleReadAt?: string | null;
                 /** @description Address of the post, for display; omitted when unknown. */
                 link?: string;
                 /** @description The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
@@ -353,6 +393,16 @@ export interface components {
                 contentItemId?: string;
                 /** @description The post's title or opening text, for display; omitted when unknown. */
                 title?: string;
+                /**
+                 * @description How the `title` was obtained, so a storage limit on post text covers a title read from an API and leaves one read from an export. Set with the title by the write that sets it; omitted when there is no title or its source was never recorded.
+                 * @enum {string}
+                 */
+                titleSource?: "export" | "api" | "page";
+                /**
+                 * Format: date-time
+                 * @description When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.
+                 */
+                titleReadAt?: string | null;
                 /** @description Address of the post, for display; omitted when unknown. */
                 link?: string;
                 /** @description The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
@@ -753,6 +803,16 @@ export interface operations {
                             contentItemId?: string;
                             /** @description The post's title or opening text, for display; omitted when unknown. */
                             title?: string;
+                            /**
+                             * @description How the `title` was obtained, so a storage limit on post text covers a title read from an API and leaves one read from an export. Set with the title by the write that sets it; omitted when there is no title or its source was never recorded.
+                             * @enum {string}
+                             */
+                            titleSource?: "export" | "api" | "page";
+                            /**
+                             * Format: date-time
+                             * @description When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.
+                             */
+                            titleReadAt?: string | null;
                             /** @description Address of the post, for display; omitted when unknown. */
                             link?: string;
                             /** @description The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
@@ -1021,6 +1081,16 @@ export interface operations {
                         contentItemId?: string;
                         /** @description The post's title or opening text, for display; omitted when unknown. */
                         title?: string;
+                        /**
+                         * @description How the `title` was obtained. Required with `title`: a write that carries `title` carries `titleSource` and `titleReadAt`, and the stored values are replaced with the title. A write with no `title` keeps all three.
+                         * @enum {string}
+                         */
+                        titleSource?: "export" | "api" | "page";
+                        /**
+                         * Format: date-time
+                         * @description When the `title` was read from its source. Required with `title`.
+                         */
+                        titleReadAt?: string | null;
                         /** @description Address of the post, for display; omitted when unknown. */
                         link?: string;
                         /** @description The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value. */
@@ -1087,6 +1157,16 @@ export interface operations {
                             contentItemId?: string;
                             /** @description The post's title or opening text, for display; omitted when unknown. */
                             title?: string;
+                            /**
+                             * @description How the `title` was obtained, so a storage limit on post text covers a title read from an API and leaves one read from an export. Set with the title by the write that sets it; omitted when there is no title or its source was never recorded.
+                             * @enum {string}
+                             */
+                            titleSource?: "export" | "api" | "page";
+                            /**
+                             * Format: date-time
+                             * @description When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.
+                             */
+                            titleReadAt?: string | null;
                             /** @description Address of the post, for display; omitted when unknown. */
                             link?: string;
                             /** @description The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
