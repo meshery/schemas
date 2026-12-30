@@ -4287,24 +4287,6 @@
       "description": "Read the ledger entries of the organization, such as recorded analytics"
     },
     {
-      "name": "WorkflowManagementManageReportSchedules",
-      "uuid": "79b6e1fb-4e09-4129-9c01-ee199ad1165f",
-      "feature": "Create, change or delete a schedule that emails analytics reports to addresses outside the organization",
-      "category": "Workflow Management",
-      "subcategory": "Schedules",
-      "function": "Manage report schedules",
-      "description": "Create, change or delete a schedule that emails analytics reports to addresses outside the organization"
-    },
-    {
-      "name": "WorkflowManagementShareAnalyticsSnapshots",
-      "uuid": "f8aa3d22-2078-4a24-a263-bf6032b28ad8",
-      "feature": "Share an analytics snapshot with a named email address outside the organization, and revoke the share",
-      "category": "Workflow Management",
-      "subcategory": "Schedules",
-      "function": "Share analytics snapshots",
-      "description": "Share an analytics snapshot with a named email address outside the organization, and revoke the share"
-    },
-    {
       "name": "WorkflowManagementReadReddit",
       "uuid": "926744e0-bbe7-4b48-bcba-b6a3dd6d4576",
       "feature": "Read Reddit through the signed-in browser of the person, for example when a keyword watch runs",
@@ -4330,6 +4312,24 @@
       "subcategory": "Model Connections",
       "function": "Use Model Connections",
       "description": "List the model-provider connections of the organization and generate text through them. Spends the usage of the connected provider account."
+    },
+    {
+      "name": "WorkflowManagementManageReportSchedules",
+      "uuid": "79b6e1fb-4e09-4129-9c01-ee199ad1165f",
+      "feature": "Create, change or delete a schedule that emails analytics reports to addresses outside the organization",
+      "category": "Workflow Management",
+      "subcategory": "Schedules",
+      "function": "Manage report schedules",
+      "description": "Create, change or delete a schedule that emails analytics reports to addresses outside the organization"
+    },
+    {
+      "name": "WorkflowManagementShareAnalyticsSnapshots",
+      "uuid": "f8aa3d22-2078-4a24-a263-bf6032b28ad8",
+      "feature": "Share an analytics snapshot with a named email address outside the organization, and revoke the share",
+      "category": "Workflow Management",
+      "subcategory": "Schedules",
+      "function": "Share analytics snapshots",
+      "description": "Share an analytics snapshot with a named email address outside the organization, and revoke the share"
     }
   ]
 }

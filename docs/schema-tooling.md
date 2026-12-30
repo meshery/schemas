@@ -141,6 +141,34 @@ The secret is **provisioned** on `meshery/schemas` and authorises all three sibl
 
 If the secret is ever removed or becomes under-scoped, `actions/checkout@v7` receives an empty `token:` input and falls back to unauthenticated access. The public `meshery/meshery` checkout still succeeds; both private siblings will fail and - thanks to `continue-on-error: true` - be skipped cleanly. The job remains green, the comment surfaces only the public column, and the "Skipped consumer checkouts" note lists which consumers were omitted. When the PAT nears expiry it must be rotated in the repo secrets; the workflow itself needs no change.
 
+## Permission keys start in the sheet
+
+`build/permissions.csv` is a copy of the published Features & Permissions sheet.
+The Refresh Permissions workflow (`.github/workflows/refresh-permissions.yml`)
+downloads the sheet's published CSV over the file once a day, runs
+`make generate-permissions` and commits the file, `models/permissions/permissions.go`,
+`typescript/permissions.ts` and the `permissions_history/` index straight to
+`master`. It runs no test first, so the sheet decides what the file holds.
+
+A key or keychain a change needs is therefore added in this order:
+
+1. Add the row to the sheet, with its key ID, keychain and role columns filled.
+2. Bring the file up to date the way the workflow does, so the next refresh
+   changes nothing:
+
+   ```bash
+   curl -fsSL "<the csv_url default in refresh-permissions.yml>" -o build/permissions.csv
+   make generate-permissions
+   ```
+
+3. Commit the file and the regenerated constants with the change that uses the key.
+
+A row added only to the file passes every check on its pull request and is
+dropped by the next refresh. Any test that pins the key, such as
+`TestReportWritesNeedTheirOwnKeys`, then fails on `master`, and with it
+`make build` and `go test ./...` on every branch. The repair is the same three
+steps: the row goes into the sheet, never back into the file by hand.
+
 ## Running no-mistakes from a worktree
 
 Run every `no-mistakes` command through the wrapper, with the same arguments:
