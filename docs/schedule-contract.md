@@ -1,8 +1,9 @@
 # Schedule contract
 
 `schemas/constructs/v1beta3/schedule` is an organization schedule: one action
-that a worker (the posting client's desktop app) runs when it is due, once or
-on a recurrence. This page is the contract a server, a worker and a hosted MCP
+that a worker (the posting client's desktop app, or a
+[hosted runner](hosted-runner-contract.md)) runs when it is due, once or on a
+recurrence. This page is the contract a server, a worker and a hosted MCP
 client hold in common. The organization-wide pause and stop are in
 [schedule-pause-contract.md](schedule-pause-contract.md); claims are in
 [claim-contract.md](claim-contract.md).
