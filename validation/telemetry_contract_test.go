@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -88,4 +89,42 @@ func telemetryProperty(t *testing.T, spec *openapi3.T, schema, property string) 
 		t.Fatalf("%s.%s is not declared", schema, property)
 	}
 	return ref.Value.Properties[property].Value
+}
+
+func TestTelemetrySavedItemsContract(t *testing.T) {
+	spec := mustLoadAPISpec(t, telemetrySpec)
+	long := strings.Repeat("a", 17000)
+	cases := []struct {
+		path  string
+		body  any
+		valid bool
+	}{
+		{"/api/telemetry/grafana/{connectionId}/pinned", []any{map[string]any{"uid": long, "title": long}}, true},
+		{"/api/telemetry/grafana/{connectionId}/pinned", []any{map[string]any{"uid": "board"}}, true},
+		{"/api/telemetry/grafana/{connectionId}/pinned", []any{map[string]any{"uid": ""}}, false},
+		{"/api/telemetry/grafana/{connectionId}/pinned", []any{map[string]any{}}, false},
+		{"/api/telemetry/prometheus/{connectionId}/panels", []any{map[string]any{}}, true},
+		{"/api/telemetry/prometheus/{connectionId}/panels", []any{map[string]any{"id": long, "title": long, "expr": long, "type": long, "unit": long, "gridPos": map[string]any{"x": -1, "y": -1, "w": -1, "h": -1}}}, true},
+		{"/api/telemetry/prometheus/{connectionId}/panels", []any{map[string]any{"gridPos": map[string]any{}}}, true},
+	}
+	for _, tc := range cases {
+		schema := spec.Paths.Value(tc.path).Post.RequestBody.Value.Content.Get("application/json").Schema.Value
+		if err := schema.VisitJSON(tc.body); (err == nil) != tc.valid {
+			t.Errorf("%s valid = %v, error: %v", tc.path, tc.valid, err)
+		}
+	}
+	for name, value := range map[string]any{
+		"GrafanaPinnedBoard":    map[string]any{"uid": long, "title": long},
+		"PrometheusMetricPanel": map[string]any{"id": long, "title": long, "expr": long, "type": long, "unit": long, "gridPos": map[string]any{"x": -1, "y": -1, "w": -1, "h": -1}},
+		"GridPos":               map[string]any{"x": -1, "y": -1, "w": -1, "h": -1},
+	} {
+		if err := spec.Components.Schemas[name].Value.VisitJSON(value); err != nil {
+			t.Errorf("%s response rejected: %v", name, err)
+		}
+	}
+	for _, name := range []string{"GrafanaPinnedBoard", "PrometheusMetricPanel", "GridPos"} {
+		if len(spec.Components.Schemas[name].Value.Required) == 0 {
+			t.Errorf("%s response keys must remain required", name)
+		}
+	}
 }

@@ -897,19 +897,15 @@ components:
         x:
           type: integer
           description: Column.
-          minimum: 0
         y:
           type: integer
           description: Row.
-          minimum: 0
         w:
           type: integer
           description: Width in columns.
-          minimum: 0
         h:
           type: integer
           description: Height in rows.
-          minimum: 0
     GrafanaPanel:
       type: object
       description: One panel of a dashboard.
@@ -1051,12 +1047,10 @@ components:
         uid:
           type: string
           description: Grafana's UID of the dashboard. It must not be blank.
-          maxLength: 500
           x-id-format: external
         title:
           type: string
           description: Dashboard title.
-          maxLength: 500
     PrometheusMetricPanel:
       type: object
       description: A metric panel saved to a connection. The server stores these fields as sent and does not validate them.
@@ -1070,36 +1064,72 @@ components:
         id:
           type: string
           description: ID the client gave the panel.
-          maxLength: 500
           x-id-format: external
         title:
           type: string
           description: Panel title.
-          maxLength: 500
         expr:
           type: string
           description: PromQL expression.
-          maxLength: 16384
         type:
           type: string
           description: How to draw it, such as timeseries, stat, gauge or bar.
-          maxLength: 100
         unit:
           type: string
           description: Unit of the values.
-          maxLength: 100
         gridPos:
           $ref: "#/components/schemas/GridPos"
     GrafanaPinnedBoardsPayload:
       type: array
       description: The full list of dashboards to pin.
       items:
-        $ref: "#/components/schemas/GrafanaPinnedBoard"
+        $ref: "#/components/schemas/GrafanaPinnedBoardInput"
     PrometheusMetricPanelsPayload:
       type: array
       description: The full list of panels to save.
       items:
-        $ref: "#/components/schemas/PrometheusMetricPanel"
+        $ref: "#/components/schemas/PrometheusMetricPanelInput"
+    GrafanaPinnedBoardInput:
+      type: object
+      description: A dashboard to pin.
+      required:
+        - uid
+      properties:
+        uid:
+          type: string
+          minLength: 1
+          x-id-format: external
+        title:
+          type: string
+    PrometheusMetricPanelInput:
+      type: object
+      description: A panel to save.
+      properties:
+        id:
+          type: string
+          x-id-format: external
+        title:
+          type: string
+        expr:
+          type: string
+        type:
+          type: string
+        unit:
+          type: string
+        gridPos:
+          $ref: "#/components/schemas/GridPosInput"
+    GridPosInput:
+      type: object
+      description: A panel's grid position.
+      properties:
+        x:
+          type: integer
+        y:
+          type: integer
+        w:
+          type: integer
+        h:
+          type: integer
     GrafanaBatchQuery:
       type: object
       description: One query of a Grafana batch.
