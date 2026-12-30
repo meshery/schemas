@@ -1097,25 +1097,32 @@ components:
       properties:
         uid:
           type: string
+          description: Grafana's UID of the dashboard. It must not be blank.
           minLength: 1
           x-id-format: external
         title:
           type: string
+          description: Dashboard title.
     PrometheusMetricPanelInput:
       type: object
       description: A panel to save.
       properties:
         id:
           type: string
+          description: ID the client gave the panel.
           x-id-format: external
         title:
           type: string
+          description: Panel title.
         expr:
           type: string
+          description: PromQL expression.
         type:
           type: string
+          description: How to draw it, such as timeseries, stat, gauge or bar.
         unit:
           type: string
+          description: Unit of the values.
         gridPos:
           $ref: "#/components/schemas/GridPosInput"
     GridPosInput:
@@ -1124,12 +1131,16 @@ components:
       properties:
         x:
           type: integer
+          description: Column.
         y:
           type: integer
+          description: Row.
         w:
           type: integer
+          description: Width in columns.
         h:
           type: integer
+          description: Height in rows.
     GrafanaBatchQuery:
       type: object
       description: One query of a Grafana batch.
