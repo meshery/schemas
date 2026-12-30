@@ -537,6 +537,8 @@ Hash a fixed list of identity fields instead. Model definitions do this through
 `core.ModelIdentityID` and store rows under `core.ModelRowID(identity, hostID)`;
 see [`model-identity-contract.md`](model-identity-contract.md).
 
+Use `x-generate-db-helpers: true` on a schema component to auto-generate `Scan`/`Value` SQL driver methods for types stored as JSON blobs in a single DB column. Do NOT use this for types mapped to full DB tables.
+
 ### A `Create` that stores nothing returns an error
 
 A helper's `Create(db, hostID)` returns the stored row's ID. When it decides not
@@ -555,8 +557,6 @@ if _, err := comp.Create(db, hostID); errors.Is(err, core.ErrComponentSkipped) {
     // Not stored and not a failure: leave it out of the registered count.
 }
 ```
-
-Use `x-generate-db-helpers: true` on a schema component to auto-generate `Scan`/`Value` SQL driver methods for types stored as JSON blobs in a single DB column. Do NOT use this for types mapped to full DB tables.
 
 ## Reading keys an earlier version spelled differently
 
