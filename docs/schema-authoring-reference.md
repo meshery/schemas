@@ -537,6 +537,25 @@ Hash a fixed list of identity fields instead. Model definitions do this through
 `core.ModelIdentityID` and store rows under `core.ModelRowID(identity, hostID)`;
 see [`model-identity-contract.md`](model-identity-contract.md).
 
+### A `Create` that stores nothing returns an error
+
+A helper's `Create(db, hostID)` returns the stored row's ID. When it decides not
+to store the entity, it must return an error the caller can recognize, never
+`(uuid.Nil, nil)`: a nil error reads as a stored entity, so a registration
+counts it and records a registry entry for a row that does not exist.
+
+`ComponentDefinition.Create` (v1beta1 and v1beta3) does not store a component
+whose `component.schema` is empty unless `metadata.isAnnotation` is true. For
+that case it returns `uuid.Nil` and an error wrapping `core.ErrComponentSkipped`
+that names the component. The value is shared by every schema version, so one
+check covers them all:
+
+```go
+if _, err := comp.Create(db, hostID); errors.Is(err, core.ErrComponentSkipped) {
+    // Not stored and not a failure: leave it out of the registered count.
+}
+```
+
 Use `x-generate-db-helpers: true` on a schema component to auto-generate `Scan`/`Value` SQL driver methods for types stored as JSON blobs in a single DB column. Do NOT use this for types mapped to full DB tables.
 
 ## Reading keys an earlier version spelled differently
