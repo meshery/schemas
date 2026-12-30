@@ -1959,7 +1959,7 @@ const BlowhornDesktopSchema: Record<string, unknown> = {
                                   "format": "uuid",
                                   "description": "ID of a media_asset in the same organization."
                                 },
-                                "description": "The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.\n",
+                                "description": "The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.\n",
                                 "x-oapi-codegen-extra-tags": {
                                   "db": "media_asset_ids",
                                   "json": "mediaAssetIds,omitempty"
@@ -6548,7 +6548,7 @@ const BlowhornDesktopSchema: Record<string, unknown> = {
                   "format": "uuid",
                   "description": "ID of a media_asset in the same organization."
                 },
-                "description": "The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.\n",
+                "description": "The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.\n",
                 "x-oapi-codegen-extra-tags": {
                   "db": "media_asset_ids",
                   "json": "mediaAssetIds,omitempty"
@@ -8239,7 +8239,7 @@ const BlowhornDesktopSchema: Record<string, unknown> = {
                         "format": "uuid",
                         "description": "ID of a media_asset in the same organization."
                       },
-                      "description": "The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.\n",
+                      "description": "The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "media_asset_ids",
                         "json": "mediaAssetIds,omitempty"

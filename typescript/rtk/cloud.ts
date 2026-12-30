@@ -2455,6 +2455,26 @@ const injectedRtkApi = api
         }),
         providesTags: ["MediaAsset_mediaAssets"],
       }),
+      getMediaAssetSettings: build.query<GetMediaAssetSettingsApiResponse, GetMediaAssetSettingsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/media-assets/settings`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        providesTags: ["MediaAsset_mediaAssets"],
+      }),
+      updateMediaAssetSettings: build.mutation<UpdateMediaAssetSettingsApiResponse, UpdateMediaAssetSettingsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/media-assets/settings`,
+          method: "PUT",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["MediaAsset_mediaAssets"],
+      }),
       getMediaAssetQuota: build.query<GetMediaAssetQuotaApiResponse, GetMediaAssetQuotaApiArg>({
         query: (queryArg) => ({
           url: `/api/media-assets/quota`,
@@ -2498,6 +2518,17 @@ const injectedRtkApi = api
         query: (queryArg) => ({
           url: `/api/media-assets/${queryArg.mediaAssetId}/complete`,
           method: "POST",
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["MediaAsset_mediaAssets"],
+      }),
+      copyMediaAsset: build.mutation<CopyMediaAssetApiResponse, CopyMediaAssetApiArg>({
+        query: (queryArg) => ({
+          url: `/api/media-assets/${queryArg.mediaAssetId}/copy`,
+          method: "POST",
+          body: queryArg.body,
           headers: {
             "X-Current-Orgid": queryArg["X-Current-Orgid"],
           },
@@ -13749,7 +13780,7 @@ export type ListBlowhornDesktopActivityApiResponse = /** status 200 A page of ac
       /** ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
        */
       createdBy?: string;
-      /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
+      /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
        */
       mediaAssetIds?: string[];
       /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -18317,7 +18348,7 @@ export type ListContentItemsApiResponse = /** status 200 Content item page */ {
     /** ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
      */
     createdBy?: string;
-    /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
+    /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
      */
     mediaAssetIds?: string[];
     /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -18517,7 +18548,7 @@ export type InsertContentItemApiResponse = /** status 201 Content item created *
   /** ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
    */
   createdBy?: string;
-  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
+  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
    */
   mediaAssetIds?: string[];
   /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -18701,8 +18732,9 @@ export type InsertContentItemApiArg = {
     /** The media assets the item posts, in posting order. Omitted on
         insert means none; omitted on update keeps the stored list (old
         clients send the whole item without it); an empty array clears it.
-        Every id must name a live `ready` media asset of the session
-        organization, else 400.
+        Every id the write adds must name a live `ready` media asset of the
+        session organization, else 400; ids the item already listed are
+        not rechecked.
          */
     mediaAssetIds?: string[];
     /** The item's own approval policy. Optional: omitted on insert, the
@@ -18871,7 +18903,7 @@ export type GetContentItemApiResponse = /** status 200 Content item response */ 
   /** ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
    */
   createdBy?: string;
-  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
+  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
    */
   mediaAssetIds?: string[];
   /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -19052,7 +19084,7 @@ export type UpdateContentItemApiResponse = /** status 200 Content item updated *
   /** ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
    */
   createdBy?: string;
-  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
+  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
    */
   mediaAssetIds?: string[];
   /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -19236,8 +19268,9 @@ export type UpdateContentItemApiArg = {
     /** The media assets the item posts, in posting order. Omitted on
         insert means none; omitted on update keeps the stored list (old
         clients send the whole item without it); an empty array clears it.
-        Every id must name a live `ready` media asset of the session
-        organization, else 400.
+        Every id the write adds must name a live `ready` media asset of the
+        session organization, else 400; ids the item already listed are
+        not rechecked.
          */
     mediaAssetIds?: string[];
     /** The item's own approval policy. Optional: omitted on insert, the
@@ -19415,7 +19448,7 @@ export type UpdateContentItemFieldsApiResponse = /** status 200 Content item upd
   /** ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
    */
   createdBy?: string;
-  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
+  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
    */
   mediaAssetIds?: string[];
   /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -19591,8 +19624,10 @@ export type UpdateContentItemFieldsApiArg = {
          */
     expectedFingerprint: string;
     /** Replaces the stored list when sent, in posting order; an empty
-        array clears it; omitted keeps it. Every id must name a live
-        `ready` media asset of the session organization, else 400.
+        array clears it; omitted keeps it. Every id the write
+        adds must name a live `ready` media asset of the session
+        organization, else 400; ids the item already listed are not
+        rechecked.
          */
     mediaAssetIds?: string[];
     /** As in `ContentItemPayload.approvalPolicy`: omitted keeps the
@@ -19748,7 +19783,7 @@ export type RetractContentItemApiResponse =
     /** ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
      */
     createdBy?: string;
-    /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
+    /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
      */
     mediaAssetIds?: string[];
     /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -26282,7 +26317,7 @@ export type ListMediaAssetsApiResponse = /** status 200 Media asset page */ {
     /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
      */
     connectionId?: string;
-    /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+    /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
      */
     externalId?: string;
     /** Image or video, derived by the server from `contentType`. */
@@ -26319,9 +26354,9 @@ export type ListMediaAssetsApiResponse = /** status 200 Media asset page */ {
     retainUntil?: string | null;
     /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
     completedAt?: string | null;
-    /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+    /** Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
      */
-    expiresAt: string;
+    expiresAt: string | null;
     /** Timestamp of media asset creation. */
     createdAt: string;
     /** Timestamp of last media asset modification. */
@@ -26331,6 +26366,9 @@ export type ListMediaAssetsApiResponse = /** status 200 Media asset page */ {
     /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
      */
     createdByClient?: string;
+    /** The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+     */
+    contentItemId?: string;
   }[];
 };
 export type ListMediaAssetsApiArg = {
@@ -26363,6 +26401,20 @@ export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ 
     whose retention ended, read as `expired` from `expiresAt` on: expiry is
     evaluated when the asset is read, so an asset never reads `pending` or
     `ready` past its `expiresAt`.
+    A `gdrive` asset is a copy Blowhorn owns in the Drive connection owner's
+    My Drive, in `Blowhorn/drafts/` while no content item names it, and in
+    `Blowhorn/activity/<content item id>/media/` once one does: at once when
+    the create, import or copy names it, or when a later content item write
+    does. While an unposted,
+    unretracted content item names it, the asset does not expire
+    (`expiresAt` is null). Once the item is written back as posted, the
+    organization's `removeMediaAfterPosting` setting applies. An asset that
+    no unposted, unretracted item names lapses `defaultRetentionDays` after it stopped being named; an asset no item ever named lapses at its `retainUntil` when set, otherwise `defaultRetentionDays` after `completedAt`; for an asset an item named and released, `retainUntil` can only lengthen the stay. An
+    asset dropped from an item's `mediaAssetIds` by a caller who holds Delete
+    Content Item is deleted at once: no versions are kept; for any other
+    caller it is unfiled, its copy moving back to `Blowhorn/drafts/`, and lapses on the clock above. A drop, or a post under `rightAfter`, removes an asset only when no
+    other unposted, unretracted item still names it. Deleting or expiring a `gdrive` asset moves Blowhorn's copy to Drive
+    trash; the person's original is never touched.
     No field carries a storage credential, a bucket name, an object key or a
     signed URL. The bytes live in the backend `backend` names, under a
     location only the server knows.
@@ -26380,7 +26432,7 @@ export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ 
     /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
      */
     connectionId?: string;
-    /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+    /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
      */
     externalId?: string;
     /** Image or video, derived by the server from `contentType`. */
@@ -26417,9 +26469,9 @@ export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ 
     retainUntil?: string | null;
     /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
     completedAt?: string | null;
-    /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+    /** Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
      */
-    expiresAt: string;
+    expiresAt: string | null;
     /** Timestamp of media asset creation. */
     createdAt: string;
     /** Timestamp of last media asset modification. */
@@ -26429,6 +26481,9 @@ export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ 
     /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
      */
     createdByClient?: string;
+    /** The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+     */
+    contentItemId?: string;
   };
   /** A short-lived grant to move one file's bytes: send one request with `method` to `url` carrying exactly `headers`, before `expiresAt`. The URL is the only credential, it covers this one file, and it must be treated as a secret: never store it, log it or put it in a content item.
    */
@@ -26476,7 +26531,7 @@ export type CreateMediaAssetApiArg = {
     /** The caller's own live Google Drive connection in the session organization. Optional with `backend` `gdrive`: omitted, the server uses the caller's single live Google Drive connection in the session organization (404 when there is none, 400 asking for `connectionId` when there is more than one). Refused with 400 when `backend` is `r2`.
      */
     connectionId?: string;
-    /** The content item (the post, comment or repost) the file is for. With `backend` `gdrive` the file is stored in `Blowhorn/activity/<contentItemId>/` in the person's My Drive, beside the files imported for the same item; omitted, it goes in the provider's Blowhorn folder outside any activity folder. Refused with 400 when `backend` is `r2`, and when it does not name a live content item of the session organization (the check `mediaAssetIds` gets); no folder is made for it.
+    /** The content item (the post, comment or repost) the file is for. With `backend` `gdrive` the file is stored in `Blowhorn/activity/<contentItemId>/media/` in the person's My Drive, beside the files imported for the same item; omitted, it goes in `Blowhorn/drafts/` until a content item write names it. Refused with 400 when `backend` is `r2`, and when it does not name a live content item of the session organization (the check `mediaAssetIds` gets); no folder is made for it.
      */
     contentItemId?: string;
     /** Time the asset must stay downloadable until, for example a little after the post that uses it is scheduled. Omitted, the organization's default retention applies from completion.
@@ -26497,7 +26552,7 @@ export type ImportMediaAssetApiResponse = /** status 201 Media asset imported */
   /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
    */
   connectionId?: string;
-  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
    */
   externalId?: string;
   /** Image or video, derived by the server from `contentType`. */
@@ -26534,9 +26589,9 @@ export type ImportMediaAssetApiResponse = /** status 201 Media asset imported */
   retainUntil?: string | null;
   /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
   completedAt?: string | null;
-  /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+  /** Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
    */
-  expiresAt: string;
+  expiresAt: string | null;
   /** Timestamp of media asset creation. */
   createdAt: string;
   /** Timestamp of last media asset modification. */
@@ -26546,16 +26601,24 @@ export type ImportMediaAssetApiResponse = /** status 201 Media asset imported */
   /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
    */
   createdByClient?: string;
+  /** The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+   */
+  contentItemId?: string;
 };
 export type ImportMediaAssetApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
   body: {
-    /** The Picker session in which the person picked the file. Its status must be `picked`. */
-    pickerSessionId: string;
-    /** Google Drive file ID of one of the session's `pickedFiles`. */
+    /** The Picker session in which the person picked the file. Its status must be `picked`. Omitted, the server reads the file through the caller's Google Drive connection and refuses by name (422) one it cannot read or copy.
+     */
+    pickerSessionId?: string;
+    /** Google Drive file ID: one of the session's `pickedFiles` when `pickerSessionId` is sent, otherwise any file the connection can read.
+     */
     driveFileId: string;
-    /** The content item (the post, comment or repost) the media is for. The server copies the file into `Blowhorn/activity/<contentItemId>/` in the person's My Drive; omitted, the copy goes in the provider's Blowhorn folder outside any activity folder. Refused with 400 when it does not name a live content item of the session organization (the check `mediaAssetIds` gets); no folder is made for it.
+    /** The caller's own live Google Drive connection in the session organization. With no `pickerSessionId` it selects the connection the server reads through: omitted, the server uses the caller's single live Google Drive connection (404 when there is none, 400 asking for `connectionId` when there is more than one). With a session it must be the session's connection, else 400.
+     */
+    connectionId?: string;
+    /** The content item (the post, comment or repost) the media is for. The server copies the file into `Blowhorn/activity/<contentItemId>/media/` in the person's My Drive; omitted, the copy goes in `Blowhorn/drafts/` until a content item write names it. Refused with 400 when it does not name a live content item of the session organization (the check `mediaAssetIds` gets); no folder is made for it.
      */
     contentItemId?: string;
     /** Time the asset must stay usable until, for example a little after the post that uses it is scheduled. Omitted, the organization's default retention applies from the import.
@@ -26597,6 +26660,9 @@ export type CreateMediaAssetPickerSessionApiArg = {
     connectionId?: string;
     /** Whether the person may also pick files from shared drives. `false` limits the Picker to My Drive. */
     includeSharedDrives?: boolean;
+    /** Drive files the Picker opens on (Google's `DocsView.setFileIds`), so the person finds and picks them with one click: the way to let the connection read a file `importMediaAsset` refused as `notShared`. The pick is not limited to them. Omitted or empty, the Picker opens on the person's Drive as before.
+     */
+    fileIds?: string[];
   };
 };
 export type GetMediaAssetPickerSessionApiResponse = /** status 200 Picker session */ {
@@ -26630,6 +26696,29 @@ export type GetMediaAssetPickerSessionApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
+export type GetMediaAssetSettingsApiResponse = /** status 200 Media settings */ {
+  /** When Blowhorn removes its copy of a post's media once the content item is written back as posted: `rightAfter` removes it at once, `after30Days` sets `expiresAt` to the posting time plus 30 days and `never` keeps it with no expiry. Removal moves a `gdrive` copy to Drive trash.
+   */
+  removeMediaAfterPosting: "rightAfter" | "after30Days" | "never";
+};
+export type GetMediaAssetSettingsApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpdateMediaAssetSettingsApiResponse = /** status 200 Media settings updated */ {
+  /** When Blowhorn removes its copy of a post's media once the content item is written back as posted: `rightAfter` removes it at once, `after30Days` sets `expiresAt` to the posting time plus 30 days and `never` keeps it with no expiry. Removal moves a `gdrive` copy to Drive trash.
+   */
+  removeMediaAfterPosting: "rightAfter" | "after30Days" | "never";
+};
+export type UpdateMediaAssetSettingsApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** When Blowhorn removes its copy of a post's media once the content item is written back as posted: `rightAfter` removes it at once, `after30Days` sets `expiresAt` to the posting time plus 30 days and `never` keeps it with no expiry. Removal moves a `gdrive` copy to Drive trash.
+     */
+    removeMediaAfterPosting: "rightAfter" | "after30Days" | "never";
+  };
+};
 export type GetMediaAssetQuotaApiResponse = /** status 200 Media asset quota */ {
   /** Backends this provider serves for the organization, and the only statement of what it serves. A create must name one of them in `backend` (there is no default); naming another is refused with 400.
    */
@@ -26651,7 +26740,8 @@ export type GetMediaAssetQuotaApiResponse = /** status 200 Media asset quota */ 
   maxVideoBytes: number;
   /** How long a `pending` asset waits for its upload and completion before it expires, in seconds. */
   uploadWindowSeconds: number;
-  /** Days a `ready` asset is kept after completion when no `retainUntil` was set. */
+  /** Days a `ready` asset is kept when no `retainUntil` was set, or when `retainUntil` is earlier than this clock for an asset an item named and released, and no unposted, unretracted content item names it, counted from the time it stopped being named (from `completedAt` for an asset never named, such as a drafts asset). An asset named by an unposted, unretracted content item is not on this clock.
+   */
   defaultRetentionDays: number;
   /** Furthest `retainUntil` may lie from now, in days. */
   maxRetentionDays: number;
@@ -26686,7 +26776,7 @@ export type GetMediaAssetApiResponse = /** status 200 Media asset response */ {
   /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
    */
   connectionId?: string;
-  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
    */
   externalId?: string;
   /** Image or video, derived by the server from `contentType`. */
@@ -26723,9 +26813,9 @@ export type GetMediaAssetApiResponse = /** status 200 Media asset response */ {
   retainUntil?: string | null;
   /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
   completedAt?: string | null;
-  /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+  /** Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
    */
-  expiresAt: string;
+  expiresAt: string | null;
   /** Timestamp of media asset creation. */
   createdAt: string;
   /** Timestamp of last media asset modification. */
@@ -26735,6 +26825,9 @@ export type GetMediaAssetApiResponse = /** status 200 Media asset response */ {
   /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
    */
   createdByClient?: string;
+  /** The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+   */
+  contentItemId?: string;
 };
 export type GetMediaAssetApiArg = {
   /** Media asset ID */
@@ -26755,7 +26848,7 @@ export type UpdateMediaAssetApiResponse = /** status 200 Media asset updated */ 
   /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
    */
   connectionId?: string;
-  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
    */
   externalId?: string;
   /** Image or video, derived by the server from `contentType`. */
@@ -26792,9 +26885,9 @@ export type UpdateMediaAssetApiResponse = /** status 200 Media asset updated */ 
   retainUntil?: string | null;
   /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
   completedAt?: string | null;
-  /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+  /** Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
    */
-  expiresAt: string;
+  expiresAt: string | null;
   /** Timestamp of media asset creation. */
   createdAt: string;
   /** Timestamp of last media asset modification. */
@@ -26804,6 +26897,9 @@ export type UpdateMediaAssetApiResponse = /** status 200 Media asset updated */ 
   /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
    */
   createdByClient?: string;
+  /** The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+   */
+  contentItemId?: string;
 };
 export type UpdateMediaAssetApiArg = {
   /** Media asset ID */
@@ -26835,7 +26931,7 @@ export type CompleteMediaAssetApiResponse = /** status 200 Media asset ready */ 
   /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
    */
   connectionId?: string;
-  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
    */
   externalId?: string;
   /** Image or video, derived by the server from `contentType`. */
@@ -26872,9 +26968,9 @@ export type CompleteMediaAssetApiResponse = /** status 200 Media asset ready */ 
   retainUntil?: string | null;
   /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
   completedAt?: string | null;
-  /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+  /** Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
    */
-  expiresAt: string;
+  expiresAt: string | null;
   /** Timestamp of media asset creation. */
   createdAt: string;
   /** Timestamp of last media asset modification. */
@@ -26884,12 +26980,91 @@ export type CompleteMediaAssetApiResponse = /** status 200 Media asset ready */ 
   /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
    */
   createdByClient?: string;
+  /** The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+   */
+  contentItemId?: string;
 };
 export type CompleteMediaAssetApiArg = {
   /** Media asset ID */
   mediaAssetId: string;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
+};
+export type CopyMediaAssetApiResponse = /** status 201 Media asset copied */ {
+  /** Server-generated media asset ID. Reveals nothing about the file or where it is stored. */
+  id: string;
+  /** Owning organization ID. Derived from the authenticated session, never client-settable. */
+  organizationId: string;
+  /** ID of the user whose session created the asset. Derived from the authenticated session, never client-settable. Omitted when that user was later purged.
+   */
+  createdBy?: string;
+  /** Where the bytes are stored (`r2` or `gdrive`). */
+  backend: "r2" | "gdrive";
+  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
+   */
+  connectionId?: string;
+  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+   */
+  externalId?: string;
+  /** Image or video, derived by the server from `contentType`. */
+  kind: "image" | "video";
+  /** Media type of the file, from the closed allowlist; checked against the sniffed bytes on completion. */
+  contentType:
+    | "image/png"
+    | "image/jpeg"
+    | "image/gif"
+    | "image/webp"
+    | "image/heic"
+    | "video/mp4"
+    | "video/quicktime"
+    | "video/webm";
+  /** Size of the file in bytes, as declared at create or, for an import, read from the Drive file. `completeMediaAsset` refuses an upload whose stored size differs.
+   */
+  bytes: number;
+  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create or, for an import, computed over the bytes the server copied. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
+   */
+  sha256: string;
+  /** Display name of the file, typically its original file name. Shown to people only; the type is never inferred from it.
+   */
+  name?: string;
+  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. Always `false` on an imported asset, whose file is copied as it is. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
+   */
+  locationStripped: boolean;
+  /** Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
+   */
+  status: "pending" | "ready" | "rejected" | "expired";
+  /** Why the upload was rejected. Set only on a `rejected` asset. */
+  rejectionReason?: "missing" | "size" | "type" | "checksum";
+  /** Time the client asked the asset to stay downloadable until, from the create or import payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
+   */
+  retainUntil?: string | null;
+  /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
+  completedAt?: string | null;
+  /** Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
+   */
+  expiresAt: string | null;
+  /** Timestamp of media asset creation. */
+  createdAt: string;
+  /** Timestamp of last media asset modification. */
+  updatedAt: string;
+  /** Timestamp when the media asset was deleted. A deleted asset is never returned by the API. */
+  deletedAt?: string | null;
+  /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
+   */
+  createdByClient?: string;
+  /** The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+   */
+  contentItemId?: string;
+};
+export type CopyMediaAssetApiArg = {
+  /** Media asset ID */
+  mediaAssetId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    contentItemId: string;
+  };
 };
 export type GetMediaAssetDownloadApiResponse = /** status 200 Media asset download */ {
   /** HTTP method to use. `PUT` for an upload, `GET` for a download. */
@@ -36075,6 +36250,9 @@ export const {
   useCreateMediaAssetPickerSessionMutation,
   useGetMediaAssetPickerSessionQuery,
   useLazyGetMediaAssetPickerSessionQuery,
+  useGetMediaAssetSettingsQuery,
+  useLazyGetMediaAssetSettingsQuery,
+  useUpdateMediaAssetSettingsMutation,
   useGetMediaAssetQuotaQuery,
   useLazyGetMediaAssetQuotaQuery,
   useGetMediaAssetQuery,
@@ -36082,6 +36260,7 @@ export const {
   useUpdateMediaAssetMutation,
   useDeleteMediaAssetMutation,
   useCompleteMediaAssetMutation,
+  useCopyMediaAssetMutation,
   useGetMediaAssetDownloadQuery,
   useLazyGetMediaAssetDownloadQuery,
   useGetMediaAssetContentQuery,
