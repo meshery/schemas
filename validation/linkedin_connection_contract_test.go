@@ -188,7 +188,7 @@ func TestLinkedInCredentialShape(t *testing.T) {
 
 	credential := mustLookup(t, schemas, "LinkedInCredential")
 	props := mustLookup(t, credential, "properties")
-	wantProps := []string{"accessToken", "app", "expiresAt", "memberId", "memberName", "refreshToken", "refreshTokenExpiresAt", "scopes"}
+	wantProps := []string{"accessToken", "app", "expiresAt", "memberEmailDigest", "memberId", "memberName", "refreshToken", "refreshTokenExpiresAt", "scopes"}
 	if got := sortedMappingKeys(props); !reflect.DeepEqual(got, wantProps) {
 		t.Errorf("LinkedInCredential properties = %v, want %v", got, wantProps)
 	}
@@ -201,6 +201,13 @@ func TestLinkedInCredentialShape(t *testing.T) {
 	}
 	if got := mustValue(credential, "additionalProperties"); got != false {
 		t.Errorf("LinkedInCredential additionalProperties = %v, want false", got)
+	}
+	// Intent (the captain chose the verified-email check across the two LinkedIn
+	// apps): the digest of that email is stored with the credential and never read.
+	for _, name := range []string{"memberEmailDigest", "refreshToken", "refreshTokenExpiresAt"} {
+		if got := mustLookup(t, props, name, "writeOnly"); got != true {
+			t.Errorf("LinkedInCredential %s writeOnly = %v, want true", name, got)
+		}
 	}
 	if got := mustLookup(t, props, "expiresAt", "format"); got != "date-time" {
 		t.Errorf("expiresAt format = %v, want date-time", got)
@@ -527,11 +534,15 @@ func TestLinkedInCallbackKeepsOneConnectionPerProfile(t *testing.T) {
 		t.Error("connectionId must be optional: a first connection has none")
 	}
 	callback, _ := mustLookup(t, doc, "paths", "/api/integrations/linkedin/callback", "get", "description").(string)
+	callback = strings.Join(strings.Fields(callback), " ")
 	for _, sentence := range []string{
 		"the one `startLinkedInAuthorization` sealed as",
 		"LinkedIn names a member",
 		"differently for each of two applications",
 		"a connection never changes member within one application",
+		"both sign-ins carry a verified email (`email_verified` true)",
+		"equal when lower-cased",
+		"`memberEmailDigest`",
 	} {
 		if !strings.Contains(callback, sentence) {
 			t.Errorf("handleLinkedInCallback description lacks %q", sentence)

@@ -253,8 +253,11 @@ collector that knows the post by any of them writes and reads the same row. The
 addresses of a post only accumulate: a write adds every address it carries other than
 the stored `platformRef`, its `platformRef` too when the row was matched through an
 alias, and removes none, and a write whose addresses match two stored activities of the
-subject joins them in the same transaction: the older row by `createdAt` is kept, the other
-row's readings and addresses move onto it and the other row is deleted. A write that names its
+subject joins them in the same transaction. Every matched row joins the oldest by `createdAt`, which is kept
+with its `id` and `platformRef`. A reading date both rows hold keeps one reading under the `readAt`
+rule above (the newer `readAt` wins); the other readings and every address move onto the kept row,
+which keeps its own fields and takes the others' only where its own are empty. Its `latestValues` and
+`latestReadingDate` are recomputed from the readings it then holds, and the other rows are deleted. A write that names its
 own `platformRef` among its aliases answers `409`. The field is generic and no platform needs it.
 
 `<repository id>`, `<release id>` and `<comment id>` are GitHub's numeric IDs, which survive a

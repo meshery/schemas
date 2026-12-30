@@ -51,6 +51,24 @@ func TestUpsertActivitiesConflictIsDeclaredAndAliasesAccumulate(t *testing.T) {
 	if !strings.Contains(flatDescription(post), "when matched through an alias, its `platformRef`") {
 		t.Error("upsertActivities must say a row matched through an alias gains the write's own platformRef")
 	}
+	// Intent (the captain chose joining over refusing): two matched rows join, so
+	// the 409 is only the own-address case and the join rules are stated.
+	flat := flatDescription(post)
+	for _, p := range []string{
+		"joins them in the same transaction",
+		"joins the oldest by `createdAt`",
+		"the newer `readAt` wins",
+		"`latestValues` and `latestReadingDate` are recomputed",
+		"A write answers `409` when it names a `platformRef` among its own `platformRefAliases`",
+	} {
+		if !strings.Contains(flat, p) {
+			t.Errorf("upsertActivities description lacks %q", p)
+		}
+	}
+	conflict := flatDescription(mustLookup(t, doc, "components", "responses", "ActivityWriteConflict"))
+	if strings.Contains(conflict, "match two stored") {
+		t.Error("ActivityWriteConflict must not name two matched rows: they are joined")
+	}
 }
 
 func TestStorageLimitNamesTheComparedTimestamps(t *testing.T) {

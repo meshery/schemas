@@ -15,13 +15,13 @@ func TestLinkedInPermissionsForIsTheUnionOfTheGrants(t *testing.T) {
 		want   []string
 	}{
 		{"posting alone", []LinkedInGrant{LinkedInGrantPosting},
-			[]string{"openid", "profile", "w_member_social"}},
+			[]string{"openid", "profile", "email", "w_member_social"}},
 		{"own figures alone adds no posting permission", []LinkedInGrant{LinkedInGrantOwnFigures},
-			[]string{"openid", "profile", "r_member_postAnalytics", "r_member_profileAnalytics"}},
+			[]string{"openid", "profile", "email", "r_member_postAnalytics", "r_member_profileAnalytics"}},
 		{"pages alone", []LinkedInGrant{LinkedInGrantPages},
-			[]string{"openid", "profile", "r_organization_admin", "r_organization_followers", "r_organization_social"}},
+			[]string{"openid", "profile", "email", "r_organization_admin", "r_organization_followers", "r_organization_social"}},
 		{"posting and own figures", []LinkedInGrant{LinkedInGrantOwnFigures, LinkedInGrantPosting},
-			[]string{"openid", "profile", "r_member_postAnalytics", "r_member_profileAnalytics", "w_member_social"}},
+			[]string{"openid", "profile", "email", "r_member_postAnalytics", "r_member_profileAnalytics", "w_member_social"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			got, err := LinkedInPermissionsFor(c.grants)

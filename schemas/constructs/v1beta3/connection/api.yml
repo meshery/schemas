@@ -1548,9 +1548,12 @@ paths:
         so a credential from the other application is replaced only when both
         sign-ins carry a verified email (`email_verified` true) and the two
         emails are equal when lower-cased; otherwise nothing is stored and the
-        reason is `account-identity`. The server keeps only a one-way digest of
-        the verified email beside the credential, never the email, and no read
-        returns it. A connection with no credential is filled; the server then asks the replaced credential's LinkedIn
+        reason is `account-identity`. The server keeps only a keyed one-way
+        digest of the verified email in the credential's `memberEmailDigest`,
+        never the email, and no read returns it. Every successful sign-in
+        records it; a stored credential without one is not replaced by the
+        other application until a sign-in through its own application records
+        one. A connection with no credential is filled; the server then asks the replaced credential's LinkedIn
         application to revoke its access token, as `disconnectLinkedIn` does,
         without waiting on LinkedIn. The
         stored credential records the application that issued it (`app`),
@@ -4312,6 +4315,19 @@ components:
             returns it.
           writeOnly: true
           x-order: 8
+        memberEmailDigest:
+          type: string
+          description: >-
+            A keyed one-way digest (HMAC-SHA-256, hex, with a server secret, of
+            the lower-cased verified email) that LinkedIn returned with this
+            token, never the email. Every successful sign-in records it. The
+            callback compares it with the new sign-in's digest to decide whether
+            the other application's credential may be replaced. No read
+            returns it. A stored credential without one is replaced by the other
+            application only after a sign-in through its own application records
+            one; until then the callback reports `account-identity`.
+          writeOnly: true
+          x-order: 9
     LinkedInConnectionMetadata:
       type: object
       additionalProperties: true

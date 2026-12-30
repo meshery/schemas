@@ -8,7 +8,7 @@ import (
 
 // LinkedInBasePermissions are requested with every grant set and belong to no
 // grant.
-var LinkedInBasePermissions = []string{"openid", "profile"}
+var LinkedInBasePermissions = []string{"openid", "profile", "email"}
 
 // linkedInGrantPermissions is the one place the permissions of each grant are
 // stated in code. No permission belongs to two grants, so a union never has to

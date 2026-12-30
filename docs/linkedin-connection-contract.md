@@ -150,8 +150,11 @@ single-use state bound to user, organization and host; sealed same-site
   true) and the two emails are equal when lower-cased; any other case stores
   nothing and reports `account-identity`, so a person signed in to LinkedIn as
   someone else cannot put that account's token on the connection. The server
-  keeps only a one-way digest of the verified email beside the credential, never
-  the email, and no read returns it. A connection with none is filled. The server asks the replaced
+  keeps only a keyed one-way digest of the verified email (HMAC-SHA-256 with a
+  server secret, over the lower-cased email, hex) in the credential's
+  `memberEmailDigest`, never the email, and no read returns it. Every successful
+  sign-in records it, and a stored credential without one is not replaced by the
+  other application until a sign-in through its own application records one. A connection with none is filled. The server asks the replaced
   credential's application to revoke its access token, without waiting on LinkedIn.
   `registerConnection` refuses (`409`) a registration naming `linkedin` with
   sub-type `oauth` unless it is the `registered` placeholder above, and `updateConnection` refuses (`409`) an edit that would
