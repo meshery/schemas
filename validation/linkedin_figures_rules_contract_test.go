@@ -78,7 +78,7 @@ func TestUpsertActivitiesConflictIsDeclaredAndAliasesAccumulate(t *testing.T) {
 func TestStorageLimitNamesTheComparedTimestamps(t *testing.T) {
 	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), analyticsHistoryRoot, "metric_definition/api.yml"))
 	got := flatDescription(mustLookup(t, doc, "components", "schemas", "StorageLimit"))
-	for _, p := range []string{"compares a row's `readAt` with `Cutoff(now)`", "`titleReadAt`", "`titleSource`", "at least once per `unit`"} {
+	for _, p := range []string{"compares a row's `readAt` with `Cutoff(now)`", "`titleReadAt`", "`titleSource`", "gone no later than one day after `Cutoff(now)` passes it"} {
 		if !strings.Contains(got, p) {
 			t.Errorf("StorageLimit description lacks %q", p)
 		}
@@ -113,5 +113,40 @@ func TestActivityTitleRecordsItsSourceAndReadTime(t *testing.T) {
 	}
 	if required := sortedStrings(sequenceStrings(mustValue(entity, "required"))); slices.Contains(required, "titleSource") {
 		t.Error("titleSource must stay optional: a stored title may predate it")
+	}
+}
+
+// Intent (review of the storage limits): a limit and the take-out exclusion pick
+// rows by source, so a day an API read set keeps that source when an export later
+// extends it; a limit is counted in months or years and deleted at least daily;
+// and a report or snapshot carries none of what a limit covers.
+func TestStorageLimitsReachMergedDaysReportsAndSnapshots(t *testing.T) {
+	root := filepath.Join(repoRootDir(t), analyticsHistoryRoot)
+	for file, want := range map[string]string{
+		"metric_daily/metric_daily.yaml":         "keeps that source (the one with the shortest limit when several have one)",
+		"activity_reading/activity_reading.yaml": "keeps that source (the one with the shortest limit when several have one)",
+	} {
+		doc := loadOpenAPIDocument(t, filepath.Join(root, file))
+		if got := flatDescription(doc); !strings.Contains(got, want) {
+			t.Errorf("%s description lacks %q", file, want)
+		}
+	}
+	metric := loadOpenAPIDocument(t, filepath.Join(root, "metric_definition/api.yml"))
+	unit := mustLookup(t, metric, "components", "schemas", "StorageLimitUnit", "enum")
+	if got := sortedStrings(sequenceStrings(unit)); !slices.Equal(got, []string{"months", "years"}) {
+		t.Errorf("StorageLimitUnit = %v, want months and years: no limit uses hours or days", got)
+	}
+	if got := flatDescription(mustLookup(t, metric, "components", "schemas", "StorageLimit")); !strings.Contains(got, "at least once a day") {
+		t.Error("StorageLimit must state the daily deletion interval")
+	}
+	for _, c := range []string{"analytics_report", "analytics_snapshot"} {
+		doc := loadOpenAPIDocument(t, filepath.Join(root, c, "api.yml"))
+		if got := flatDescription(mustLookup(t, doc, "info")); !strings.Contains(got, "`exportable`") {
+			t.Errorf("%s must say it carries nothing a limit with exportable false covers", c)
+		}
+	}
+	activity := loadOpenAPIDocument(t, filepath.Join(root, "activity/api.yml"))
+	if _, nullable := mappingValue(mustLookup(t, activity, "components", "schemas", "ActivityPayload", "properties", "titleReadAt"), "nullable"); nullable {
+		t.Error("ActivityPayload.titleReadAt is required with a title and must not be nullable")
 	}
 }

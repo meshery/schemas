@@ -53,7 +53,9 @@ nothing is stored and the reason is `posting-access-not-granted` when
 `posting` was requested, else `figures-access-not-granted`. When only some are
 held the connection is stored with those, `needsReconnect` is true and
 `reconnectReason` is `grant-missing`; so it is when a grant the connection held
-before is not among those the new token holds.
+before is not among those the new token holds. The reason is a fault when LinkedIn declined
+a grant and the person's own choice when the caller named a narrower list on purpose; a client
+tells them apart by comparing its request with `grants`.
 
 ## The credential
 
@@ -103,7 +105,7 @@ the grants can be used, and `metadata.reconnectReason` says why:
 | `token-expired` | The access token passed `expiresAt` and no refresh token could replace it |
 | `refresh-failed` | LinkedIn refused the refresh token, or it passed `refreshTokenExpiresAt` |
 | `token-revoked` | LinkedIn reports the token revoked, for example the person removed the application |
-| `grant-missing` | LinkedIn granted fewer grants than were requested |
+| `grant-missing` | The credential holds fewer grants than the connection held or the sign-in requested: a fault when LinkedIn declined one, the person's own choice when the caller named a narrower list on purpose (compare the request with `grants`) |
 
 `status` does not change with this state, so a connection that needs
 reconnecting still reads `connected`. A successful callback that holds every

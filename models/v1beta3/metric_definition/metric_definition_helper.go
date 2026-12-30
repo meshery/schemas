@@ -36,7 +36,7 @@ func Catalog() ([]MetricDefinition, error) {
 // StorageLimits returns the storage limits of this schemas release: how long a
 // platform lets what it reported be kept, by platform, subject kind, source and
 // kind of data. A server reads them to decide what a deletion removes; it runs at least once
-// per limit unit, so an hours limit is deleted hourly.
+// a day, so a row outlives its cutoff by at most a day.
 func StorageLimits() ([]StorageLimit, error) {
 	raw, err := schemas.Schemas.ReadFile(storageLimitsPath)
 	if err != nil {
@@ -56,14 +56,10 @@ func StorageLimits() ([]StorageLimit, error) {
 // month lacks rolls into the next month, as time.AddDate does.
 func (l StorageLimit) Cutoff(now time.Time) (time.Time, error) {
 	switch l.Unit {
-	case StorageLimitUnitHours:
-		return now.Add(-time.Duration(l.Amount) * time.Hour), nil
-	case StorageLimitUnitDays:
-		return now.AddDate(0, 0, -l.Amount), nil
 	case StorageLimitUnitMonths:
 		return now.AddDate(0, -l.Amount, 0), nil
 	case StorageLimitUnitYears:
 		return now.AddDate(-l.Amount, 0, 0), nil
 	}
-	return time.Time{}, fmt.Errorf("storage limit unit %q is not one of hours, days, months, years", l.Unit)
+	return time.Time{}, fmt.Errorf("storage limit unit %q is not one of months, years", l.Unit)
 }

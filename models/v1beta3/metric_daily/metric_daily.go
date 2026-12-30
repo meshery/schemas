@@ -13,7 +13,7 @@ import (
 // MetricDaily A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by
 // (`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure
 // and by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older
-// than the row's only adds keys the row lacks. `source`, `collector`, `readWith`, `readAt` and `runId` are those of the latest `readAt` written.
+// than the row's only adds keys the row lacks. `collector`, `readAt` and `runId` are those of the latest `readAt` written. `source` is that of the latest `readAt` written, except that a row any write of which came from a source with a storage limit for the subject's platform and kind keeps that source (the one with the shortest limit when several have one), so a later export or page read of the day never frees what a limited source set from its deletion or from the take-out.
 type MetricDaily struct {
 	// OrganizationId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	OrganizationID core.Uuid `db:"organization_id" json:"organizationId" yaml:"organizationId"`

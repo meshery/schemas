@@ -336,7 +336,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                         },
                         "$schema": "http://json-schema.org/draft-07/schema#",
                         "title": "Metric Daily Schema",
-                        "description": "A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by\n(`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure\nand by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older\nthan the row's only adds keys the row lacks. `source`, `collector`, `readWith`, `readAt` and `runId` are those of the latest `readAt` written.\n",
+                        "description": "A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by\n(`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure\nand by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older\nthan the row's only adds keys the row lacks. `collector`, `readAt` and `runId` are those of the latest `readAt` written. `source` is that of the latest `readAt` written, except that a row any write of which came from a source with a storage limit for the subject's platform and kind keeps that source (the one with the shortest limit when several have one), so a later export or page read of the day never frees what a limited source set from its deletion or from the take-out.\n",
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
@@ -793,7 +793,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                               "path": "github.com/meshery/schemas/models/core",
                               "name": "core"
                             },
-                            "description": "When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.",
+                            "description": "When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "title_read_at",
                               "json": "titleReadAt,omitempty"
@@ -949,7 +949,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                         },
                         "$schema": "http://json-schema.org/draft-07/schema#",
                         "title": "Activity Reading Schema",
-                        "description": "An activity's running figures as read on one day. Stored in `activity_readings`, keyed by\n(`organizationId`, `activityId`, `readingDate`) and partitioned by month on `readingDate`. A second\nreading of the same day merges into the first: the later `readAt` wins a key both carry. The figures\nare cumulative, so readings of one activity are never summed.\n",
+                        "description": "An activity's running figures as read on one day. Stored in `activity_readings`, keyed by\n(`organizationId`, `activityId`, `readingDate`) and partitioned by month on `readingDate`. A second\nreading of the same day merges into the first: the later `readAt` wins a key both carry. The figures\nare cumulative, so readings of one activity are never summed. `source` is that of the latest `readAt` written, except that a row any write of which came from a source with a storage limit for the subject's platform and kind keeps that source (the one with the shortest limit when several have one), so a later export or page read of the day never frees what a limited source set from its deletion or from the take-out.\n",
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
@@ -2319,7 +2319,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
               },
               "$schema": "http://json-schema.org/draft-07/schema#",
               "title": "Metric Daily Schema",
-              "description": "A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by\n(`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure\nand by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older\nthan the row's only adds keys the row lacks. `source`, `collector`, `readWith`, `readAt` and `runId` are those of the latest `readAt` written.\n",
+              "description": "A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by\n(`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure\nand by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older\nthan the row's only adds keys the row lacks. `collector`, `readAt` and `runId` are those of the latest `readAt` written. `source` is that of the latest `readAt` written, except that a row any write of which came from a source with a storage limit for the subject's platform and kind keeps that source (the one with the shortest limit when several have one), so a later export or page read of the day never frees what a limited source set from its deletion or from the take-out.\n",
               "type": "object",
               "additionalProperties": false,
               "required": [
@@ -2776,7 +2776,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                     "path": "github.com/meshery/schemas/models/core",
                     "name": "core"
                   },
-                  "description": "When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.",
+                  "description": "When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "title_read_at",
                     "json": "titleReadAt,omitempty"
@@ -2932,7 +2932,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
               },
               "$schema": "http://json-schema.org/draft-07/schema#",
               "title": "Activity Reading Schema",
-              "description": "An activity's running figures as read on one day. Stored in `activity_readings`, keyed by\n(`organizationId`, `activityId`, `readingDate`) and partitioned by month on `readingDate`. A second\nreading of the same day merges into the first: the later `readAt` wins a key both carry. The figures\nare cumulative, so readings of one activity are never summed.\n",
+              "description": "An activity's running figures as read on one day. Stored in `activity_readings`, keyed by\n(`organizationId`, `activityId`, `readingDate`) and partitioned by month on `readingDate`. A second\nreading of the same day merges into the first: the later `readAt` wins a key both carry. The figures\nare cumulative, so readings of one activity are never summed. `source` is that of the latest `readAt` written, except that a row any write of which came from a source with a storage limit for the subject's platform and kind keeps that source (the one with the shortest limit when several have one), so a later export or page read of the day never frees what a limited source set from its deletion or from the take-out.\n",
               "type": "object",
               "additionalProperties": false,
               "required": [

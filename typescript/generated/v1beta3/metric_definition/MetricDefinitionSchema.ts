@@ -1829,16 +1829,12 @@ const MetricDefinitionSchema: Record<string, unknown> = {
       },
       "StorageLimitUnit": {
         "type": "string",
-        "description": "The unit of a storage limit's `amount`. `hours` and `days` are exact; `months` and `years` are calendar months and years counted back from the day a deletion runs.",
+        "description": "The unit of a storage limit's `amount`: calendar months or years counted back from the day a deletion runs.",
         "enum": [
-          "hours",
-          "days",
           "months",
           "years"
         ],
         "x-enum-varnames": [
-          "StorageLimitUnitHours",
-          "StorageLimitUnitDays",
           "StorageLimitUnitMonths",
           "StorageLimitUnitYears"
         ]
@@ -1846,7 +1842,7 @@ const MetricDefinitionSchema: Record<string, unknown> = {
       "StorageLimit": {
         "type": "object",
         "additionalProperties": false,
-        "description": "How long a platform lets Blowhorn keep what it read, one row of `storage_limits.json` in this construct. The key is (`platform`, `subjectKind`, `source`, `data`). A server deletes what is older than the limit; where no row matches, no platform limit applies and the server's own rule on keeping applies. A deletion compares a row's `readAt` with `Cutoff(now)`, a rollup or an activity's `latestValues` the newest `readAt` of the rows it is computed from, and an activity's `title` (`postText`) its `titleReadAt`, for a title whose `titleSource` is the limit's `source` (a title with no `titleSource` is covered by no limit, and a write that does not carry the title never moves `titleReadAt`); it runs at least once per `unit`, so an `hours` limit is deleted hourly. It is data, never a table: no route writes it. See docs/analytics-history-contract.md.",
+        "description": "How long a platform lets Blowhorn keep what it read, one row of `storage_limits.json` in this construct. The key is (`platform`, `subjectKind`, `source`, `data`). A server deletes what is older than the limit; where no row matches, no platform limit applies and the server's own rule on keeping applies. A deletion compares a row's `readAt` with `Cutoff(now)`, a rollup or an activity's `latestValues` the newest `readAt` of the rows it is computed from, and an activity's `title` (`postText`) its `titleReadAt`, for a title whose `titleSource` is the limit's `source` (a title with no `titleSource` is covered by no limit, and a write that does not carry the title never moves `titleReadAt`); the deletion runs at least once a day, so a row is gone no later than one day after `Cutoff(now)` passes it. A frozen report snapshot's copy of the figures and post titles a limit covers goes with them, and a report document carries none of what an `exportable` false limit covers. It is data, never a table: no route writes it. See docs/analytics-history-contract.md.",
         "required": [
           "platform",
           "subjectKind",
@@ -1951,14 +1947,10 @@ const MetricDefinitionSchema: Record<string, unknown> = {
             "description": "The unit of `amount`.",
             "type": "string",
             "enum": [
-              "hours",
-              "days",
               "months",
               "years"
             ],
             "x-enum-varnames": [
-              "StorageLimitUnitHours",
-              "StorageLimitUnitDays",
               "StorageLimitUnitMonths",
               "StorageLimitUnitYears"
             ]

@@ -231,7 +231,7 @@ export interface components {
                 titleSource?: "export" | "api" | "page";
                 /**
                  * Format: date-time
-                 * @description When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.
+                 * @description When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.
                  */
                 titleReadAt?: string | null;
                 /** @description Address of the post, for display; omitted when unknown. */
@@ -768,7 +768,7 @@ export interface operations {
                             titleSource?: "export" | "api" | "page";
                             /**
                              * Format: date-time
-                             * @description When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.
+                             * @description When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.
                              */
                             titleReadAt?: string | null;
                             /** @description Address of the post, for display; omitted when unknown. */

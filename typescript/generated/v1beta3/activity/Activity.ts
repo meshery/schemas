@@ -52,7 +52,7 @@ export interface paths {
          *     either of them without `title`, answers 400 and nothing is written. A write whose `titleReadAt` is
          *     older than the stored one keeps the stored `title`, `titleSource` and `titleReadAt`. A subject or content item that is not the organization's
          *     answers 404. All rows are written or none; a row named twice in one batch
-         *     answers 400. Authorization: a live member of the session organization, the
+         *     (two rows that share a `platformRef` or an address in `platformRefAliases`) answers 400. Authorization: a live member of the session organization, the
          *     rule of the ledger writes these replace.
          */
         post: operations["upsertActivities"];
@@ -117,7 +117,7 @@ export interface components {
             titleSource?: "export" | "api" | "page";
             /**
              * Format: date-time
-             * @description When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.
+             * @description When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.
              */
             titleReadAt?: string | null;
             /** @description Address of the post, for display; omitted when unknown. */
@@ -193,7 +193,7 @@ export interface components {
              * Format: date-time
              * @description When the `title` was read from its source. Required with `title` and refused without it, as for `titleSource`.
              */
-            titleReadAt?: string | null;
+            titleReadAt?: string;
             /** @description Address of the post, for display; omitted when unknown. */
             link?: string;
             /** @description The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value. */
@@ -250,7 +250,7 @@ export interface components {
                  * Format: date-time
                  * @description When the `title` was read from its source. Required with `title` and refused without it, as for `titleSource`.
                  */
-                titleReadAt?: string | null;
+                titleReadAt?: string;
                 /** @description Address of the post, for display; omitted when unknown. */
                 link?: string;
                 /** @description The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value. */
@@ -316,7 +316,7 @@ export interface components {
                 titleSource?: "export" | "api" | "page";
                 /**
                  * Format: date-time
-                 * @description When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.
+                 * @description When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.
                  */
                 titleReadAt?: string | null;
                 /** @description Address of the post, for display; omitted when unknown. */
@@ -403,7 +403,7 @@ export interface components {
                 titleSource?: "export" | "api" | "page";
                 /**
                  * Format: date-time
-                 * @description When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.
+                 * @description When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.
                  */
                 titleReadAt?: string | null;
                 /** @description Address of the post, for display; omitted when unknown. */
@@ -813,7 +813,7 @@ export interface operations {
                             titleSource?: "export" | "api" | "page";
                             /**
                              * Format: date-time
-                             * @description When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.
+                             * @description When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.
                              */
                             titleReadAt?: string | null;
                             /** @description Address of the post, for display; omitted when unknown. */
@@ -1093,7 +1093,7 @@ export interface operations {
                          * Format: date-time
                          * @description When the `title` was read from its source. Required with `title` and refused without it, as for `titleSource`.
                          */
-                        titleReadAt?: string | null;
+                        titleReadAt?: string;
                         /** @description Address of the post, for display; omitted when unknown. */
                         link?: string;
                         /** @description The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value. */
@@ -1167,7 +1167,7 @@ export interface operations {
                             titleSource?: "export" | "api" | "page";
                             /**
                              * Format: date-time
-                             * @description When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.
+                             * @description When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.
                              */
                             titleReadAt?: string | null;
                             /** @description Address of the post, for display; omitted when unknown. */

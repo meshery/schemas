@@ -5,8 +5,10 @@ info:
     The analytics report document and its read: the figures of one scope (a
     profile or the workspace) over a run of stored months, quarters or years, as
     JSON, CSV or PDF. Every route is Cloud-only and acts only in the organization
-    of the session (X-Current-Orgid, then the selected organization). See
-    docs/analytics-reports-contract.md.
+    of the session (X-Current-Orgid, then the selected organization). A report
+    document carries no figure or post title read from a source whose storage
+    limit has `exportable` false, so neither a report, an email of it nor a
+    share of it can carry them. See docs/analytics-reports-contract.md.
   version: v1beta3
   contact:
     name: Meshery Maintainers

@@ -230,11 +230,11 @@ export interface components {
          */
         StorageLimitData: "figures" | "postText";
         /**
-         * @description The unit of a storage limit's `amount`. `hours` and `days` are exact; `months` and `years` are calendar months and years counted back from the day a deletion runs.
+         * @description The unit of a storage limit's `amount`: calendar months or years counted back from the day a deletion runs.
          * @enum {string}
          */
-        StorageLimitUnit: "hours" | "days" | "months" | "years";
-        /** @description How long a platform lets Blowhorn keep what it read, one row of `storage_limits.json` in this construct. The key is (`platform`, `subjectKind`, `source`, `data`). A server deletes what is older than the limit; where no row matches, no platform limit applies and the server's own rule on keeping applies. A deletion compares a row's `readAt` with `Cutoff(now)`, a rollup or an activity's `latestValues` the newest `readAt` of the rows it is computed from, and an activity's `title` (`postText`) its `titleReadAt`, for a title whose `titleSource` is the limit's `source` (a title with no `titleSource` is covered by no limit, and a write that does not carry the title never moves `titleReadAt`); it runs at least once per `unit`, so an `hours` limit is deleted hourly. It is data, never a table: no route writes it. See docs/analytics-history-contract.md. */
+        StorageLimitUnit: "months" | "years";
+        /** @description How long a platform lets Blowhorn keep what it read, one row of `storage_limits.json` in this construct. The key is (`platform`, `subjectKind`, `source`, `data`). A server deletes what is older than the limit; where no row matches, no platform limit applies and the server's own rule on keeping applies. A deletion compares a row's `readAt` with `Cutoff(now)`, a rollup or an activity's `latestValues` the newest `readAt` of the rows it is computed from, and an activity's `title` (`postText`) its `titleReadAt`, for a title whose `titleSource` is the limit's `source` (a title with no `titleSource` is covered by no limit, and a write that does not carry the title never moves `titleReadAt`); the deletion runs at least once a day, so a row is gone no later than one day after `Cutoff(now)` passes it. A frozen report snapshot's copy of the figures and post titles a limit covers goes with them, and a report document carries none of what an `exportable` false limit covers. It is data, never a table: no route writes it. See docs/analytics-history-contract.md. */
         StorageLimit: {
             /**
              * Platform Schema
@@ -263,7 +263,7 @@ export interface components {
              * @description The unit of `amount`.
              * @enum {string}
              */
-            unit: "hours" | "days" | "months" | "years";
+            unit: "months" | "years";
             /** @description Whether `listAnalyticsTakeOut` may return the covered rows. False where the platform lets the data be shown only inside Blowhorn: the take-out leaves out the rows of a subject, platform and source the limit names, and so do reports. A rollup or an activity's `latestValues` counts as read from that source when any row it is computed from carries it, so the exclusion reaches it. See docs/analytics-history-contract.md. */
             exportable: boolean;
             /** @description Where the limit comes from, in the platform's words or the owner's recorded choice, so a reader can tell a term from a decision. */

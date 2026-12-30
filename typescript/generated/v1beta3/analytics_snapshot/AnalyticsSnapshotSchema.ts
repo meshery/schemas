@@ -7,7 +7,7 @@ const AnalyticsSnapshotSchema: Record<string, unknown> = {
   "openapi": "3.0.0",
   "info": {
     "title": "Analytics Snapshot",
-    "description": "Frozen analytics reports. When a month or a quarter closes, the account\nservice freezes its report document and keeps it, citing the revision of every\nstored period it read. These operations list and read the snapshots of the\norganization; the service takes them and no operation writes one. Every route\nis Cloud-only and acts only in the organization of the session\n(X-Current-Orgid, then the selected organization). See\ndocs/analytics-reports-contract.md.\n",
+    "description": "Frozen analytics reports. When a month or a quarter closes, the account\nservice freezes its report document and keeps it, citing the revision of every\nstored period it read. These operations list and read the snapshots of the\norganization; the service takes them and no operation writes one. Every route\nis Cloud-only and acts only in the organization of the session\n(X-Current-Orgid, then the selected organization). A snapshot is frozen\nfrom a report document, so it carries none of what a limit with `exportable`\nfalse covers, and the storage limit deletion removes the figures and post\ntitles a limit covers from the snapshot as it does from the tables.\nSee docs/analytics-reports-contract.md.\n",
     "version": "v1beta3",
     "contact": {
       "name": "Meshery Maintainers",

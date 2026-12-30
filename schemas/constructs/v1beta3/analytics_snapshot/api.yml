@@ -7,8 +7,11 @@ info:
     stored period it read. These operations list and read the snapshots of the
     organization; the service takes them and no operation writes one. Every route
     is Cloud-only and acts only in the organization of the session
-    (X-Current-Orgid, then the selected organization). See
-    docs/analytics-reports-contract.md.
+    (X-Current-Orgid, then the selected organization). A snapshot is frozen
+    from a report document, so it carries none of what a limit with `exportable`
+    false covers, and the storage limit deletion removes the figures and post
+    titles a limit covers from the snapshot as it does from the tables.
+    See docs/analytics-reports-contract.md.
   version: v1beta3
   contact:
     name: Meshery Maintainers

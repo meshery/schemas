@@ -178,9 +178,12 @@ The organization always comes from the session.
   and the others are kept, so an export and a page read of one day complete each
   other. A row whose `readAt` is older than the stored one only adds keys the
   stored row lacks. A daily row's `topLists` merge by key the same way, a carried
-  key replacing its whole list. `source`, `collector`, `readWith`, `readAt` and
-  `runId` describe the latest `readAt` written, not each figure, so rows cannot
-  be deleted or filtered reliably by source.
+  key replacing its whole list. `collector`, `readAt` and `runId` describe the
+  latest `readAt` written, not each figure. `source` does too, except that a row
+  any write of which came from a source with a storage limit for the subject's
+  platform and kind keeps that source (the shortest limit when several have one),
+  so an API day later extended by an export is still deleted at its limit and left
+  out of the take-out.
 - **Activities** upsert by (`subjectId`, `platformRef`). The server maintains
   `latestValues` and `latestReadingDate` from readings. `ActivityPayload`
   takes the seven detail fields above, all optional. The six nullable detail
@@ -398,15 +401,17 @@ holds one `StorageLimit` per (`platform`, `subjectKind`, `source`, `data`):
 `data` is `figures` (the numbers of the subject's daily rows, activities, readings and
 rollups, so a sum computed from them goes with them) or
 `postText` (the text kept in an activity's `title`), `source` is how it was
-obtained (`api`, `export` or `page`), and `amount` with `unit` (`hours`,
-`days`, `months`, `years`) say how long. `exportable` is false where the platform lets the data be shown only inside
+obtained (`api`, `export` or `page`), and `amount` with `unit` (`months` or
+`years`) say how long. `exportable` is false where the platform lets the data be shown only inside
 Blowhorn (see [Take-out](#take-out)), and `basis` says whether the limit is the
 platform's term or the owner's choice. `Cutoff(now)` is the instant before
 which a deletion removes the covered data; a row is compared on its `readAt`, and
 a rollup or an activity's `latestValues` on the newest `readAt` of the rows it is
-computed from. An activity's `title` (`postText`) is compared on its `titleReadAt` when its `titleSource` is the limit's `source`: the writer sets both with the title, a write without a title leaves them alone, so an upsert or a recomputed `latestValues` never keeps a title past its limit, an API title with no readings is covered, and an export title is never deleted by an API limit. A title with no `titleSource` is covered by no limit; only a title stored before the field existed has none, since a write cannot omit it. The deletion clears the title, `titleSource` and `titleReadAt` together. The deletion runs at least once per unit of the limit, so an `hours`
-limit is deleted hourly and a `days` limit daily; months and years are calendar
-units. Where no row matches, no platform limit applies and the server's own
+computed from. An activity's `title` (`postText`) is compared on its `titleReadAt` when its `titleSource` is the limit's `source`: the writer sets both with the title, a write without a title leaves them alone, so an upsert or a recomputed `latestValues` never keeps a title past its limit, an API title with no readings is covered, and an export title is never deleted by an API limit. A title with no `titleSource` is covered by no limit; only a title stored before the field existed has none, since a write cannot omit it. The deletion clears the title, `titleSource` and `titleReadAt` together. The deletion runs at least once a day, so a row is gone no later than one
+day after `Cutoff(now)` passes it; months and years are calendar units. A frozen
+report snapshot's copy of the figures and post titles a limit covers goes with
+them, and a report document, so a snapshot, carries none of what a limit whose
+`exportable` is false covers. Where no row matches, no platform limit applies and the server's own
 rule on keeping does. `metric_rollups` and `activities` have no source column, so a
 rollup, or an activity's `latestValues`, counts as read from a source when any row it
 is computed from carries it: the deletion recomputes them from the rows that

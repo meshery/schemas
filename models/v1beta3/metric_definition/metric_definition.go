@@ -69,8 +69,6 @@ const (
 
 // Defines values for StorageLimitUnit.
 const (
-	StorageLimitUnitDays   StorageLimitUnit = "days"
-	StorageLimitUnitHours  StorageLimitUnit = "hours"
 	StorageLimitUnitMonths StorageLimitUnit = "months"
 	StorageLimitUnitYears  StorageLimitUnit = "years"
 )
@@ -203,7 +201,7 @@ type MetricTopListEntry struct {
 	UniqueCount *float64 `json:"uniqueCount,omitempty" yaml:"uniqueCount,omitempty"`
 }
 
-// StorageLimit How long a platform lets Blowhorn keep what it read, one row of `storage_limits.json` in this construct. The key is (`platform`, `subjectKind`, `source`, `data`). A server deletes what is older than the limit; where no row matches, no platform limit applies and the server's own rule on keeping applies. A deletion compares a row's `readAt` with `Cutoff(now)`, a rollup or an activity's `latestValues` the newest `readAt` of the rows it is computed from, and an activity's `title` (`postText`) its `titleReadAt`, for a title whose `titleSource` is the limit's `source` (a title with no `titleSource` is covered by no limit, and a write that does not carry the title never moves `titleReadAt`); it runs at least once per `unit`, so an `hours` limit is deleted hourly. It is data, never a table: no route writes it. See docs/analytics-history-contract.md.
+// StorageLimit How long a platform lets Blowhorn keep what it read, one row of `storage_limits.json` in this construct. The key is (`platform`, `subjectKind`, `source`, `data`). A server deletes what is older than the limit; where no row matches, no platform limit applies and the server's own rule on keeping applies. A deletion compares a row's `readAt` with `Cutoff(now)`, a rollup or an activity's `latestValues` the newest `readAt` of the rows it is computed from, and an activity's `title` (`postText`) its `titleReadAt`, for a title whose `titleSource` is the limit's `source` (a title with no `titleSource` is covered by no limit, and a write that does not carry the title never moves `titleReadAt`); the deletion runs at least once a day, so a row is gone no later than one day after `Cutoff(now)` passes it. A frozen report snapshot's copy of the figures and post titles a limit covers goes with them, and a report document carries none of what an `exportable` false limit covers. It is data, never a table: no route writes it. See docs/analytics-history-contract.md.
 type StorageLimit struct {
 	// Amount How many `unit`s the data may be kept.
 	Amount int `json:"amount" yaml:"amount"`
@@ -236,14 +234,14 @@ type StorageLimit struct {
 	// SubjectKind Whether a subject is a page (a page, channel, workspace or repository) or a person's profile.
 	SubjectKind MetricSubjectKind `json:"subjectKind" yaml:"subjectKind"`
 
-	// Unit The unit of a storage limit's `amount`. `hours` and `days` are exact; `months` and `years` are calendar months and years counted back from the day a deletion runs.
+	// Unit The unit of a storage limit's `amount`: calendar months or years counted back from the day a deletion runs.
 	Unit StorageLimitUnit `json:"unit" yaml:"unit"`
 }
 
 // StorageLimitData What a storage limit bounds: the numbers of `metric_daily`, `activities`, `activity_readings` and `metric_rollups` of the subject, so the sums computed from them go with them (`figures`), or the text of a post kept in an activity's `title` (`postText`). A rollup or an activity's `latestValues` carries no source column, so it counts as read from a source when any row it is computed from carries it; the deletion recomputes it from the rows that remain.
 type StorageLimitData string
 
-// StorageLimitUnit The unit of a storage limit's `amount`. `hours` and `days` are exact; `months` and `years` are calendar months and years counted back from the day a deletion runs.
+// StorageLimitUnit The unit of a storage limit's `amount`: calendar months or years counted back from the day a deletion runs.
 type StorageLimitUnit string
 
 // CurrentOrgId defines model for currentOrgId.

@@ -1042,7 +1042,7 @@ type LinkedInConnectionMetadata struct {
 	// NeedsReconnect True when the person must connect again before Blowhorn can use the connection as its grants allow. The connection's `status` does not change; this is the one place the state is read.
 	NeedsReconnect *bool `json:"needsReconnect,omitempty" yaml:"needsReconnect,omitempty"`
 
-	// ReconnectReason Why a LinkedIn connection needs the person to connect again. `token-expired`: the access token passed `expiresAt` and no refresh token could replace it. `refresh-failed`: LinkedIn refused the refresh token or it passed `refreshTokenExpiresAt`. `token-revoked`: LinkedIn reports the token revoked, for example when the person removed the application. `grant-missing`: LinkedIn granted fewer than the requested grants.
+	// ReconnectReason Why a LinkedIn connection needs the person to connect again. `token-expired`: the access token passed `expiresAt` and no refresh token could replace it. `refresh-failed`: LinkedIn refused the refresh token or it passed `refreshTokenExpiresAt`. `token-revoked`: LinkedIn reports the token revoked, for example when the person removed the application. `grant-missing`: the credential holds fewer grants than the connection held or the sign-in requested, which is a fault when LinkedIn declined one and the person's own choice when the caller named a narrower list on purpose; a client tells them apart by comparing its request with `grants`.
 	ReconnectReason *LinkedInReconnectReason `json:"reconnectReason,omitempty" yaml:"reconnectReason,omitempty"`
 
 	// Scopes The scopes LinkedIn granted.
@@ -1092,7 +1092,7 @@ type LinkedInDisconnectPayload struct {
 // LinkedInGrant What a profile turned on for its LinkedIn connection. Each grant is the set of LinkedIn permissions listed here, and `startLinkedInAuthorization` requests the union of the grants it is given and no permission outside them. `posting`: `w_member_social` (post as the member). `ownFigures`: `r_member_postAnalytics` and `r_member_profileAnalytics` (the member's own post and profile figures). `pages`: `r_organization_admin`, `r_organization_social` and `r_organization_followers` (the figures, posts and followers of the pages the member administers). `openid`, `profile` and `email` are always requested and belong to no grant.
 type LinkedInGrant string
 
-// LinkedInReconnectReason Why a LinkedIn connection needs the person to connect again. `token-expired`: the access token passed `expiresAt` and no refresh token could replace it. `refresh-failed`: LinkedIn refused the refresh token or it passed `refreshTokenExpiresAt`. `token-revoked`: LinkedIn reports the token revoked, for example when the person removed the application. `grant-missing`: LinkedIn granted fewer than the requested grants.
+// LinkedInReconnectReason Why a LinkedIn connection needs the person to connect again. `token-expired`: the access token passed `expiresAt` and no refresh token could replace it. `refresh-failed`: LinkedIn refused the refresh token or it passed `refreshTokenExpiresAt`. `token-revoked`: LinkedIn reports the token revoked, for example when the person removed the application. `grant-missing`: the credential holds fewer grants than the connection held or the sign-in requested, which is a fault when LinkedIn declined one and the person's own choice when the caller named a narrower list on purpose; a client tells them apart by comparing its request with `grants`.
 type LinkedInReconnectReason string
 
 // MesheryCompatibility Meshery version compatibility check

@@ -427,7 +427,7 @@ const ActivitySchema: Record<string, unknown> = {
                               "path": "github.com/meshery/schemas/models/core",
                               "name": "core"
                             },
-                            "description": "When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.",
+                            "description": "When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "title_read_at",
                               "json": "titleReadAt,omitempty"
@@ -994,7 +994,7 @@ const ActivitySchema: Record<string, unknown> = {
         ],
         "summary": "Create or update activities",
         "operationId": "upsertActivities",
-        "description": "Upserts each activity by (`subjectId`, `platformRef`) and answers the stored\nrows in request order, with their IDs. A row is the stored activity of the\nsubject whose `platformRef` or any alias equals the write's `platformRef`\nor any of its `platformRefAliases`; the stored row keeps its\n`platformRef`, and gains every address of the write other than it\n(its aliases and, when matched through an alias, its `platformRef`). A write whose\naddresses match two stored activities joins them in the same transaction. Every matched row joins the oldest by `createdAt`, which is\nkept with its `platformRef` and `id`. A reading date both rows hold keeps one reading under the\nexisting `readAt` rule (the newer `readAt` wins); other readings and every address move onto the\nkept row, which keeps its own fields and takes the other's only where its own is empty, and the\nkept row's `latestValues` and `latestReadingDate` are recomputed from the readings it then holds.\nA join moves `title`, `titleSource` and `titleReadAt` together, taking the three from the row\nwith the newer `titleReadAt`. The other rows are deleted. A write answers `409`\nwhen it names a `platformRef` among its own `platformRefAliases`. An omitted optional field keeps its\nstored value. A row that carries `title` without both `titleSource` and `titleReadAt`, or\neither of them without `title`, answers 400 and nothing is written. A write whose `titleReadAt` is\nolder than the stored one keeps the stored `title`, `titleSource` and `titleReadAt`. A subject or content item that is not the organization's\nanswers 404. All rows are written or none; a row named twice in one batch\nanswers 400. Authorization: a live member of the session organization, the\nrule of the ledger writes these replace.\n",
+        "description": "Upserts each activity by (`subjectId`, `platformRef`) and answers the stored\nrows in request order, with their IDs. A row is the stored activity of the\nsubject whose `platformRef` or any alias equals the write's `platformRef`\nor any of its `platformRefAliases`; the stored row keeps its\n`platformRef`, and gains every address of the write other than it\n(its aliases and, when matched through an alias, its `platformRef`). A write whose\naddresses match two stored activities joins them in the same transaction. Every matched row joins the oldest by `createdAt`, which is\nkept with its `platformRef` and `id`. A reading date both rows hold keeps one reading under the\nexisting `readAt` rule (the newer `readAt` wins); other readings and every address move onto the\nkept row, which keeps its own fields and takes the other's only where its own is empty, and the\nkept row's `latestValues` and `latestReadingDate` are recomputed from the readings it then holds.\nA join moves `title`, `titleSource` and `titleReadAt` together, taking the three from the row\nwith the newer `titleReadAt`. The other rows are deleted. A write answers `409`\nwhen it names a `platformRef` among its own `platformRefAliases`. An omitted optional field keeps its\nstored value. A row that carries `title` without both `titleSource` and `titleReadAt`, or\neither of them without `title`, answers 400 and nothing is written. A write whose `titleReadAt` is\nolder than the stored one keeps the stored `title`, `titleSource` and `titleReadAt`. A subject or content item that is not the organization's\nanswers 404. All rows are written or none; a row named twice in one batch\n(two rows that share a `platformRef` or an address in `platformRefAliases`) answers 400. Authorization: a live member of the session organization, the\nrule of the ledger writes these replace.\n",
         "parameters": [
           {
             "name": "X-Current-Orgid",
@@ -1152,8 +1152,7 @@ const ActivitySchema: Record<string, unknown> = {
                         "titleReadAt": {
                           "type": "string",
                           "format": "date-time",
-                          "nullable": true,
-                          "x-go-type": "core.NullTime",
+                          "x-go-type": "core.Time",
                           "x-go-type-import": {
                             "path": "github.com/meshery/schemas/models/core",
                             "name": "core"
@@ -1447,7 +1446,7 @@ const ActivitySchema: Record<string, unknown> = {
                               "path": "github.com/meshery/schemas/models/core",
                               "name": "core"
                             },
-                            "description": "When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.",
+                            "description": "When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "title_read_at",
                               "json": "titleReadAt,omitempty"
@@ -2947,7 +2946,7 @@ const ActivitySchema: Record<string, unknown> = {
               "path": "github.com/meshery/schemas/models/core",
               "name": "core"
             },
-            "description": "When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.",
+            "description": "When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.",
             "x-oapi-codegen-extra-tags": {
               "db": "title_read_at",
               "json": "titleReadAt,omitempty"
@@ -3215,8 +3214,7 @@ const ActivitySchema: Record<string, unknown> = {
           "titleReadAt": {
             "type": "string",
             "format": "date-time",
-            "nullable": true,
-            "x-go-type": "core.NullTime",
+            "x-go-type": "core.Time",
             "x-go-type-import": {
               "path": "github.com/meshery/schemas/models/core",
               "name": "core"
@@ -3446,8 +3444,7 @@ const ActivitySchema: Record<string, unknown> = {
                 "titleReadAt": {
                   "type": "string",
                   "format": "date-time",
-                  "nullable": true,
-                  "x-go-type": "core.NullTime",
+                  "x-go-type": "core.Time",
                   "x-go-type-import": {
                     "path": "github.com/meshery/schemas/models/core",
                     "name": "core"
@@ -3733,7 +3730,7 @@ const ActivitySchema: Record<string, unknown> = {
                     "path": "github.com/meshery/schemas/models/core",
                     "name": "core"
                   },
-                  "description": "When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.",
+                  "description": "When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "title_read_at",
                     "json": "titleReadAt,omitempty"
@@ -4071,7 +4068,7 @@ const ActivitySchema: Record<string, unknown> = {
                     "path": "github.com/meshery/schemas/models/core",
                     "name": "core"
                   },
-                  "description": "When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.",
+                  "description": "When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "title_read_at",
                     "json": "titleReadAt,omitempty"

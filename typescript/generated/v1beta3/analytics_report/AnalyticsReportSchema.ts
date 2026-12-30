@@ -7,7 +7,7 @@ const AnalyticsReportSchema: Record<string, unknown> = {
   "openapi": "3.0.0",
   "info": {
     "title": "Analytics Report",
-    "description": "The analytics report document and its read: the figures of one scope (a\nprofile or the workspace) over a run of stored months, quarters or years, as\nJSON, CSV or PDF. Every route is Cloud-only and acts only in the organization\nof the session (X-Current-Orgid, then the selected organization). See\ndocs/analytics-reports-contract.md.\n",
+    "description": "The analytics report document and its read: the figures of one scope (a\nprofile or the workspace) over a run of stored months, quarters or years, as\nJSON, CSV or PDF. Every route is Cloud-only and acts only in the organization\nof the session (X-Current-Orgid, then the selected organization). A report\ndocument carries no figure or post title read from a source whose storage\nlimit has `exportable` false, so neither a report, an email of it nor a\nshare of it can carry them. See docs/analytics-reports-contract.md.\n",
     "version": "v1beta3",
     "contact": {
       "name": "Meshery Maintainers",

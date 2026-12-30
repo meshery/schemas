@@ -340,11 +340,10 @@ components:
     StorageLimitUnit:
       type: string
       description: >-
-        The unit of a storage limit's `amount`. `hours` and `days` are exact;
-        `months` and `years` are calendar months and years counted back from the
-        day a deletion runs.
-      enum: [hours, days, months, years]
-      x-enum-varnames: [StorageLimitUnitHours, StorageLimitUnitDays, StorageLimitUnitMonths, StorageLimitUnitYears]
+        The unit of a storage limit's `amount`: calendar months or years counted
+        back from the day a deletion runs.
+      enum: [months, years]
+      x-enum-varnames: [StorageLimitUnitMonths, StorageLimitUnitYears]
 
     StorageLimit:
       type: object
@@ -360,8 +359,10 @@ components:
         (`postText`) its `titleReadAt`, for a title whose `titleSource` is the
         limit's `source` (a title with no `titleSource` is covered by no limit,
         and a write that does not carry the title never moves `titleReadAt`);
-        it runs at least once per `unit`, so an
-        `hours` limit is deleted hourly. It is data, never a table: no route writes
+        the deletion runs at least once a day, so a row is gone no later than one
+        day after `Cutoff(now)` passes it. A frozen report snapshot's copy of the
+        figures and post titles a limit covers goes with them, and a report
+        document carries none of what an `exportable` false limit covers. It is data, never a table: no route writes
         it. See docs/analytics-history-contract.md.
       required:
         - platform

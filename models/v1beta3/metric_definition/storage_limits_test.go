@@ -76,17 +76,15 @@ func TestStorageLimitKeysAreUnique(t *testing.T) {
 }
 
 // Months and years count calendar units on the same day of the month, never a
-// fixed number of days, and hours and days are exact.
+// fixed number of days.
 func TestStorageLimitCutoff(t *testing.T) {
 	now := time.Date(2026, time.December, 26, 12, 30, 0, 0, time.UTC)
 	for _, c := range []struct {
 		limit StorageLimit
 		want  time.Time
 	}{
-		{StorageLimit{Amount: 48, Unit: StorageLimitUnitHours}, time.Date(2026, time.December, 24, 12, 30, 0, 0, time.UTC)},
 		{StorageLimit{Amount: 6, Unit: StorageLimitUnitMonths}, time.Date(2026, time.June, 26, 12, 30, 0, 0, time.UTC)},
 		{StorageLimit{Amount: 1, Unit: StorageLimitUnitYears}, time.Date(2025, time.December, 26, 12, 30, 0, 0, time.UTC)},
-		{StorageLimit{Amount: 10, Unit: StorageLimitUnitDays}, time.Date(2026, time.December, 16, 12, 30, 0, 0, time.UTC)},
 	} {
 		got, err := c.limit.Cutoff(now)
 		if err != nil {

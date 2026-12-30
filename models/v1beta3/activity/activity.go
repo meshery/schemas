@@ -119,7 +119,7 @@ type Activity struct {
 	// TitleSource How figures were obtained: an export file, the platform's API, or the platform's page in a browser.
 	TitleSource *metric_definitionv1beta3.MetricSource `db:"title_source" json:"titleSource,omitempty" yaml:"titleSource,omitempty"`
 
-	// TitleReadAt When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does.
+	// TitleReadAt When the `title` was read from its source, the instant a `postText` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.
 	TitleReadAt *core.NullTime `db:"title_read_at" json:"titleReadAt,omitempty" yaml:"titleReadAt,omitempty"`
 }
 
@@ -186,7 +186,7 @@ type ActivityPayload struct {
 	Title *string `db:"title" json:"title,omitempty" yaml:"title,omitempty"`
 
 	// TitleReadAt When the `title` was read from its source. Required with `title` and refused without it, as for `titleSource`.
-	TitleReadAt *core.NullTime `db:"title_read_at" json:"titleReadAt,omitempty" yaml:"titleReadAt,omitempty"`
+	TitleReadAt *core.Time `db:"title_read_at" json:"titleReadAt,omitempty" yaml:"titleReadAt,omitempty"`
 
 	// TitleSource How figures were obtained: an export file, the platform's API, or the platform's page in a browser.
 	TitleSource *metric_definitionv1beta3.MetricSource `db:"title_source" json:"titleSource,omitempty" yaml:"titleSource,omitempty"`

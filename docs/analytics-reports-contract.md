@@ -89,6 +89,12 @@ kind, lists a reach figure after an engagement figure, or when a platform and
 kind with such figures has no entry. A new platform or post figure in the catalog
 adds or changes an entry here in the same change.
 
+A report document carries no figure or post title read from a source whose storage
+limit has `exportable` false (today a person's own LinkedIn figures from the API), so
+no report, email of it or share of it carries them. A snapshot is frozen from a report
+document, and the storage limit deletion of the history contract removes the figures and
+post titles a limit covers from the snapshot as well as from the tables.
+
 ## Snapshots
 
 When a month or a quarter closes, the account service freezes its report in the
