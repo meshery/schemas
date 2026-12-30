@@ -74,7 +74,7 @@ func TestUpsertActivitiesConflictIsDeclaredAndAliasesAccumulate(t *testing.T) {
 func TestStorageLimitNamesTheComparedTimestamps(t *testing.T) {
 	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), analyticsHistoryRoot, "metric_definition/api.yml"))
 	got := flatDescription(mustLookup(t, doc, "components", "schemas", "StorageLimit"))
-	for _, p := range []string{"compares a row's `readAt` with `Cutoff(now)`", "`updatedAt`", "at least once per `unit`"} {
+	for _, p := range []string{"compares a row's `readAt` with `Cutoff(now)`", "`titleReadAt`", "`titleSource`", "at least once per `unit`"} {
 		if !strings.Contains(got, p) {
 			t.Errorf("StorageLimit description lacks %q", p)
 		}

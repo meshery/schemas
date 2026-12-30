@@ -52,7 +52,7 @@ func StorageLimits() ([]StorageLimit, error) {
 // Cutoff is the instant before which the limit no longer lets the data be kept
 // when a deletion runs at now. Months and years are calendar units counted
 // back from now's own date, compared with a row's readAt (an activity's title
-// with its updatedAt), never a fixed number of days; a day the earlier
+// with its titleReadAt), never a fixed number of days; a day the earlier
 // month lacks rolls into the next month, as time.AddDate does.
 func (l StorageLimit) Cutoff(now time.Time) (time.Time, error) {
 	switch l.Unit {

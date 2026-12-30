@@ -357,7 +357,10 @@ components:
         own rule on keeping applies. A deletion compares a row's `readAt`
         with `Cutoff(now)`, a rollup or an activity's `latestValues` the newest
         `readAt` of the rows it is computed from, and an activity's `title`
-        (`postText`) its `updatedAt`; it runs at least once per `unit`, so an
+        (`postText`) its `titleReadAt`, for a title whose `titleSource` is the
+        limit's `source` (a title with no `titleSource` is covered by no limit,
+        and a write that does not carry the title never moves `titleReadAt`);
+        it runs at least once per `unit`, so an
         `hours` limit is deleted hourly. It is data, never a table: no route writes
         it. See docs/analytics-history-contract.md.
       required:

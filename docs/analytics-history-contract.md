@@ -173,6 +173,7 @@ The organization always comes from the session.
 
 - **Subjects** upsert by (`platform`, `kind`, `externalRef`). Deleting a subject
   removes its history.
+- **Activities** carry the title's provenance: a write that carries `title` also carries `titleSource` and `titleReadAt` and replaces the stored values with it; a write with no `title` keeps all three.
 - **Daily figures and readings** merge by figure: a key the row carries is set
   and the others are kept, so an export and a page read of one day complete each
   other. A row whose `readAt` is older than the stored one only adds keys the
@@ -403,7 +404,7 @@ Blowhorn (see [Take-out](#take-out)), and `basis` says whether the limit is the
 platform's term or the owner's choice. `Cutoff(now)` is the instant before
 which a deletion removes the covered data; a row is compared on its `readAt`, and
 a rollup or an activity's `latestValues` on the newest `readAt` of the rows it is
-computed from. An activity's `title` (`postText`) is compared on its `updatedAt`. The deletion runs at least once per unit of the limit, so an `hours`
+computed from. An activity's `title` (`postText`) is compared on its `titleReadAt` when its `titleSource` is the limit's `source`: the writer sets both with the title, a write without a title leaves them alone, so an upsert or a recomputed `latestValues` never keeps a title past its limit, an API title with no readings is covered, and an export title is never deleted by an API limit. A title with no `titleSource` is covered by no limit. The deletion clears the title, `titleSource` and `titleReadAt` together. The deletion runs at least once per unit of the limit, so an `hours`
 limit is deleted hourly and a `days` limit daily; months and years are calendar
 units. Where no row matches, no platform limit applies and the server's own
 rule on keeping does. `metric_rollups` and `activities` have no source column, so a
