@@ -18,7 +18,7 @@ A schedule created without `placement` reads `account`, which the account
 server resolves to `computer` when the Blowhorn routes registry does not allow
 the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action. A stored `computer` is never resolved again, including on a schedule stored before the
 hosted runner shipped and one `createScheduleClaim` stored with no `placement`.
-An explicit placement is kept as set. A schedule stored before the hosted runner
+An explicit placement is kept as set at creation. A schedule stored before the hosted runner
 shipped reads `computer`.
 
 `Schedule.fallbackWaitMinutes` (default `5`, 0 to 1440) is how long past its due
@@ -40,7 +40,7 @@ Blowhorn routes registry is the one source of which actions and platforms may
 run hosted. The account server reads it only to resolve a default placement (at
 creation, and on an update as above) and holds no list in the schema; the runner
 and the client enforce it.
-An explicit `account` is kept as set, the client never sets it on an action the
+An explicit `account` is kept as set at creation, the client never sets it on an action the
 registry does not allow, and the runner, as the guard for a registry that
 differs, drops a taken run its registry refuses without releasing it: the
 lease expires, a take skips the schedule until then, and once the lease has
@@ -128,7 +128,7 @@ sends, a hosted runner or a computer, writes it with `recordLedgerEntry` before
 every send, and sends only when `recordLedgerEntry` answers `201` for its key; a `200` means an entry another run wrote, pending or finished, so it sends nothing. Its `entryKey` identifies the send, so every taker derives the same
 one: the schedule, the occurrence's due time, the profile, platform and target, and, when the send is one queue item among several in the occurrence, that item's immutable ID, so two items sent to the same target never share a key and a retry of the same send derives the same key. Its `value` records those, the writer's connection and the time written.
 
-Any taker, a hosted runner included, reads the entry before sending, and the `201` rule above decides who sends when two takers race. The entry is pending until the run that wrote it records the outcome on it with `updateLedgerEntry`; a run that finds a pending entry sends nothing and reports `sent, outcome not read`, and one that finds a finished entry sends nothing.
+Any taker, a hosted runner included, reads the entry before sending, and the `201` rule above decides who sends when two takers race. The entry is pending until the run that wrote it records the outcome on it with `updateLedgerEntry`, which keeps the writer's connection in `value` (the daily count reads it); a run that finds a pending entry sends nothing and reports `send not confirmed`, since a pending entry alone proves neither that the send happened nor that it did not (a `200` can be the taker's own retry after a lost `201`), and one that finds a finished entry sends nothing.
 
 ## Run records
 

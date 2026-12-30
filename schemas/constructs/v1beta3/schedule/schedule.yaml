@@ -367,7 +367,7 @@ properties:
     $ref: ./api.yml#/components/schemas/SchedulePlacement
     description: >
       Where the schedule runs first: `account` (the default) or `computer`.
-      An explicit value is kept as set. The account server resolves a
+      An explicit value is kept as set at creation. The account server resolves a
       defaulted one to `computer` when the Blowhorn routes registry does not
       allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only
       `account` schedules, and a client computer takes `computer` schedules at

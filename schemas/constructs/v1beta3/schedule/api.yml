@@ -911,7 +911,7 @@ components:
       description: |
         Where the schedule runs first: `account` (the default) is a hosted
         runner of the account, `computer` is a client computer the person
-        chose. An explicit value is kept as set. A defaulted one is resolved by
+        chose. An explicit value is kept as set at creation. A defaulted one is resolved by
         the Blowhorn routes registry, to `computer` when the registry does not
         allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. A
         hosted runner takes only an `account` schedule and never a `computer`
@@ -1618,7 +1618,7 @@ components:
             Where the schedule runs first: `account` or `computer`. Defaults
             to `account` on creation, which the server resolves to `computer`
             when the Blowhorn routes registry does not allow the account for
-            the action; an explicit value is kept as set. Omitted on update,
+            the action; an explicit value is kept as set at creation. Omitted on update,
             the stored value is kept, except that an update changing `action`
             or `params.platform` resolves a stored `account` again; a stored `computer` is never resolved again.
           x-oapi-codegen-extra-tags:
