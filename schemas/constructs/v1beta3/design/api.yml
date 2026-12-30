@@ -456,6 +456,37 @@ paths:
         "500":
           $ref: "#/components/responses/MeshkitError500"
 
+  /api/pattern/security:
+    post:
+      x-internal: ["meshery"]
+      tags:
+        - designs
+      summary: Analyze design security
+      operationId: analyzeDesignSecurity
+      description: >-
+        Runs deterministic pre-deploy security checks (SEC-RBAC-001,
+        SEC-NET-001, and SEC-SECRET-001) over an evaluated v1beta3 Design graph
+        without persisting or deploying it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DesignSecurityAnalysisPayload"
+      responses:
+        "200":
+          description: Pre-deploy security analysis report.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesignSecurityReport"
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+
   /api/pattern/import:
     post:
       x-internal: ["cloud", "meshery"]
@@ -2295,6 +2326,96 @@ components:
           description: |
             When true, flip visibility to public (view-only) and send
             invitation emails to the recipients. When false, revert visibility to private.
+
+    DesignSecurityAnalysisPayload:
+      type: object
+      additionalProperties: false
+      required:
+        - designFile
+      description: Body for POST /api/pattern/security.
+      properties:
+        designFile:
+          $ref: "#/components/schemas/PatternFile"
+          description: Evaluated v1beta3 design to analyze.
+
+    DesignSecuritySeverity:
+      type: string
+      description: Severity rank of a pre-deploy design security finding.
+      enum:
+        - critical
+        - high
+
+    DesignSecurityFinding:
+      type: object
+      additionalProperties: false
+      required:
+        - ruleId
+        - severity
+        - scope
+        - message
+        - componentIds
+        - blastRadius
+        - remediation
+      description: One pre-deploy security finding for a design.
+      properties:
+        ruleId:
+          type: string
+          x-id-format: external
+          description: Identifier of the rule that produced this finding.
+          minLength: 1
+          maxLength: 64
+        severity:
+          $ref: "#/components/schemas/DesignSecuritySeverity"
+        scope:
+          type: string
+          description: Affected scope (for example, cluster or namespace:<name>).
+          maxLength: 1024
+        message:
+          type: string
+          description: Human-readable summary of the finding.
+          maxLength: 2048
+        componentIds:
+          type: array
+          description: Sorted IDs of components involved in the finding.
+          items:
+            type: string
+        path:
+          type: array
+          description: Witness path showing how the finding arises.
+          items:
+            type: string
+        blastRadius:
+          type: integer
+          minimum: 0
+          description: Count of distinct affected workloads or logical apps.
+        remediation:
+          type: string
+          description: Suggested action to resolve the finding.
+          maxLength: 2048
+
+    DesignSecurityReport:
+      type: object
+      additionalProperties: false
+      required:
+        - designId
+        - designName
+        - findings
+      description: Pre-deploy security analysis report for one design.
+      properties:
+        designId:
+          type: string
+          format: uuid
+          description: ID of the analyzed design.
+          maxLength: 64
+        designName:
+          type: string
+          description: Name of the analyzed design.
+          maxLength: 255
+        findings:
+          type: array
+          description: Findings in deterministic order (empty array when clean).
+          items:
+            $ref: "#/components/schemas/DesignSecurityFinding"
 
   requestBodies:
     catalogContentPayload:
