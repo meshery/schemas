@@ -21,7 +21,10 @@ tags:
 paths:
   /api/identity/orgs/{orgId}/users:
     get:
-      x-internal: ["cloud", "meshery"]
+      # Cloud-only: Meshery Server registers no route at this path. In Meshery
+      # the request reaches the remote provider through the server's
+      # /api/extensions proxy (meshery/schemas#1650).
+      x-internal: ["cloud"]
       tags:
         - users
       operationId: getUsersForOrg
