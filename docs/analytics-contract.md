@@ -1,7 +1,8 @@
 # Analytics contract
 
-The posting client collects analytics on a computer and stores them in the
-organization's ledgers; Cloud collects nothing. This page is the contract for
+The posting client collects analytics on a computer, or a hosted runner collects
+them in the account, and stores them in the organization's ledgers; Cloud
+itself collects nothing. This page is the contract for
 the typed reads that answer those ledgers, the run records and the activity
 result of one content item, and for the compact entitlement summary. Every
 operation here is a hosted MCP read (`x-mcp`, `expose: true`).

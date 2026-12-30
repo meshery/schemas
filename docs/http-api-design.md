@@ -897,7 +897,9 @@ Ledgers are organization-shared bookkeeping: any member of the session
 organization may record, claim, list, read, update and delete. A claim is
 bound to a connection the caller owns, so one member cannot claim on behalf
 of another member's machine; a delete or an update is not checked against
-who holds the key. The two reads are to also check View Ledger Entries
+who holds the key, except in the ledger `pending-send`, where an update must
+name the connection that wrote the entry and a delete is refused while its
+occurrence is open (`409`). The two reads are to also check View Ledger Entries
 (Workflow Management / Ledgers), which every member role holds, so an OAuth
 token without `analytics:read` gets `403` (planned with the typed analytics
 reads in Cloud; until then they check membership only). The analytics ledgers have typed,

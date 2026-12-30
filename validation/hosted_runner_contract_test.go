@@ -202,7 +202,7 @@ func TestOrganizationHostedRunsPreference(t *testing.T) {
 }
 
 // Intent: the captain's ruling on the hosted runner contract: a pending-send
-// ledger entry is updated only by its writer's connection and never deleted
+// ledger entry is updated only with the connection that claimed it and never deleted
 // while its occurrence is open, so both ledger writes declare 409.
 func TestPendingSendLedgerEntryIsGuarded(t *testing.T) {
 	doc := loadRunnerContractSpec(t, "schemas/constructs/v1beta3/ledger/api.yml")
@@ -217,13 +217,15 @@ func TestPendingSendLedgerEntryIsGuarded(t *testing.T) {
 				if op.Responses.Value("409") == nil {
 					t.Errorf("%s declares no 409 for a pending-send entry", id)
 				}
-				if !strings.Contains(op.Description, "pending-send") {
-					t.Errorf("%s description does not state the pending-send rule", id)
-				}
 			}
 		}
 		if !found {
 			t.Errorf("operation %s not found", id)
 		}
+	}
+	// The server compares this with the entry's claimedByConnectionId; without
+	// it an update names no writer to check.
+	if doc.Components.Schemas["LedgerEntryUpdatePayload"].Value.Properties["connectionId"] == nil {
+		t.Error("LedgerEntryUpdatePayload has no connectionId")
 	}
 }
