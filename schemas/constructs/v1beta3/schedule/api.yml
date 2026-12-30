@@ -392,7 +392,7 @@ paths:
         scope: schedule:write
         destructive: true
         description: >-
-          Changes the schedule with the given ID. Send `name` and `action` on every call; any other field you omit keeps its stored value. Send `expectedUpdatedAt` with the `updatedAt` of your latest read: a stale value answers 412 and changes nothing. `params`, when sent, replaces the stored params as a whole, so send `profile`, `platform` and `args` together; never send `params.rowNumber`, which the server keeps (sending it answers 400). Pause or resume the schedule with `paused` (and an optional `pauseReason`). Cancel it with `status` `cancelled`: it is never claimed again, a run already in progress finishes, and it stays readable; cancelling needs the Cancel schedule permission. Run a schedule again now with `status` `scheduled`, `nextRunAt` now and `retryCount` 0; a client computer of the organization, or a hosted runner for an `account` schedule, usually picks it up within about a minute. Set `dryRun` to rehearse runs without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. When the organization's plan has publish approval, a change that leaves an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 unless the caller holds Decide Content Item Approvals (a token's scopes narrow it) when the write adds or re-arms engagement (it changes `action`, `params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status` scheduled or pending, `paused` false or `enabled` true); a write that only cancels, pauses or disables is never refused for approval. A change that adds or re-arms a `watch` on `reddit`, `all` or no platform (the same writes) also needs the Read Reddit permission (scope `platforms:read`) and answers 403 without it. An `X-Current-Orgid` that is not a UUID answers 400.
+          Changes the schedule with the given ID. Send `name` and `action` on every call; omitted fields keep their stored values, but changing `action` or `params.platform` resolves a defaulted `placement` again. Send `expectedUpdatedAt` with the `updatedAt` of your latest read: a stale value answers 412 and changes nothing. `params`, when sent, replaces the stored params as a whole, so send `profile`, `platform` and `args` together; never send `params.rowNumber`, which the server keeps (sending it answers 400). Pause or resume the schedule with `paused` (and an optional `pauseReason`). Cancel it with `status` `cancelled`: it is never claimed again, a run already in progress finishes, and stays readable; cancelling needs the Cancel schedule permission. Run a schedule again now with `status` `scheduled`, `nextRunAt` now and `retryCount` 0; a client computer of the organization, or a hosted runner for an `account` schedule, usually picks it up within about a minute. Set `dryRun` to rehearse runs without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. When the organization's plan has publish approval, a change that leaves an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 unless the caller holds Decide Content Item Approvals (a token's scopes narrow it) when the write adds or re-arms engagement (it changes `action`, `params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status` scheduled or pending, `paused` false or `enabled` true); a write that only cancels, pauses or disables is never refused for approval. A change that adds or re-arms a `watch` on `reddit`, `all` or no platform (the same writes) also needs the Read Reddit permission (scope `platforms:read`) and answers 403 without it. An `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Updates the client-settable fields present in the payload; an
         omitted optional field keeps its stored value, and `null` clears a
@@ -911,24 +911,24 @@ components:
       description: |
         Where the schedule runs first: `account` (the default) is a hosted
         runner of the account, `computer` is a client computer the person
-        chose. The account server resolves a default to `computer` when the
-        Blowhorn routes registry does not allow the account for the action, so
-        a stored `account` names a schedule a hosted runner may take, except
-        an explicit `account` on an action the registry refuses, which is kept
-        as set and dropped by the runner; an explicit `computer` is kept as
-        set. The wait is one-way: a hosted
-        runner takes only an `account` schedule and never a `computer` one, and
-        a client computer may also take a due, unclaimed `account` schedule
-        once it is `fallbackWaitMinutes` past due, so a stopped hosted runner
-        never strands it. The claim enforces it (a claim that placement refuses
-        answers `409`). The wait applies only while a hosted runner could take
-        the schedule: with the organization's `hostedRuns` switch off, no live
-        runner connection of the owner, a plan that does not grant the feature
-        for the action, or a spent daily or at-once cap, a computer claims an
-        `account` schedule at its due time. Whether a platform or action may
-        run in the account is decided by the Blowhorn routes registry, which
-        the server, the runner and the client read; this value carries no list
-        of platforms.
+        chose. An explicit value is kept as set. A defaulted one is resolved by
+        the Blowhorn routes registry, to `computer` when the registry does not
+        allow the account for the action, at creation and again on an update
+        that changes `action` or `params.platform` and sends no `placement`. A
+        hosted runner takes only an `account` schedule and never a `computer`
+        one, and drops without performing it a run its registry refuses (an
+        explicit `account` on a refused action, or a registry that differs from
+        the server's). The wait is one-way: a client computer may also take a
+        due, unclaimed `account` schedule once it is `fallbackWaitMinutes` past
+        due, so a stopped hosted runner never strands it. The claim enforces it
+        (a claim that placement refuses answers `409`). The wait applies only
+        while a hosted runner could take the schedule: with the organization's
+        `hostedRuns` switch off, no live runner connection of the owner, a plan
+        that does not grant the feature for the action, or a spent daily or
+        at-once cap, a computer claims an `account` schedule at its due time.
+        A hosted lease never extends, and turning `hostedRuns` off ends live
+        hosted claims, so it returns schedules to computers at once. This value
+        carries no list of platforms.
       enum:
         - computer
         - account
@@ -1619,8 +1619,10 @@ components:
             Where the schedule runs first: `account` or `computer`. Defaults
             to `account` on creation, which the server resolves to `computer`
             when the Blowhorn routes registry does not allow the account for
-            the action; an explicit `computer` is kept. Omitted on update,
-            the stored value is kept.
+            the action; an explicit value is kept as set. Omitted on update,
+            the stored value is kept, except that an update changing `action`
+            or `params.platform` resolves a defaulted placement again, as at
+            creation.
           x-oapi-codegen-extra-tags:
             json: "placement,omitempty"
         fallbackWaitMinutes:

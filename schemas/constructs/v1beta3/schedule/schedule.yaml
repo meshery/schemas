@@ -367,9 +367,10 @@ properties:
     $ref: ./api.yml#/components/schemas/SchedulePlacement
     description: >
       Where the schedule runs first: `account` (the default) or `computer`.
-      The account server resolves a default to `computer` when the Blowhorn
-      routes registry does not allow the account for the action, and keeps an
-      explicit `computer`. The claim enforces it: a hosted runner takes only
+      An explicit value is kept as set. The account server resolves a
+      defaulted one to `computer` when the Blowhorn routes registry does not
+      allow the account for the action, at creation and again on an update
+      that changes `action` or `params.platform` and sends no `placement`. The claim enforces it: a hosted runner takes only
       `account` schedules, and a client computer takes `computer` schedules at
       their due time and `account` ones once they are `fallbackWaitMinutes`
       past due and unclaimed. A computer's claim on an `account` schedule

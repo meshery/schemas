@@ -16,8 +16,10 @@ server and read by the runner and the client.
 
 A schedule created without `placement` reads `account`, which the account
 server resolves to `computer` when the Blowhorn routes registry does not allow
-the account for the action; an explicit `computer` is kept, and a schedule
-stored before the hosted runner shipped reads `computer`.
+the account for the action. An update that changes `action` or
+`params.platform` and sends no `placement` resolves a defaulted placement again,
+as at creation. An explicit placement is kept as set. A schedule stored before
+the hosted runner shipped reads `computer`.
 
 `Schedule.fallbackWaitMinutes` (default `5`, 0 to 1440) is how long past its due
 time an unclaimed `account` schedule waits before a client computer may claim it.
@@ -35,14 +37,16 @@ session; `createClaim` never takes one for a `runner` connection, and
 
 The contract carries **no list of platforms** a hosted runner may take. The
 Blowhorn routes registry is the one source of which actions and platforms may
-run hosted. The account server reads it only to resolve a default placement at
-creation and holds no list in the schema; the runner and the client enforce it.
+run hosted. The account server reads it only to resolve a default placement (at
+creation, and on an update as above) and holds no list in the schema; the runner
+and the client enforce it.
 An explicit `account` is kept as set, the client never sets it on an action the
 registry does not allow, and the runner, as the guard for a registry that
 differs, drops a taken run its registry refuses without releasing it: the
 lease expires, a take skips the schedule until then, and once the lease has
 ended only a computer takes it: a hosted take never takes again a run whose
-hosted lease ended unreleased.
+hosted lease ended unreleased. A run the runner drops without performing never
+counts toward `HostedSendsPerDay`.
 
 ## The runner connection
 
@@ -58,6 +62,10 @@ makes it itself (below):
 
 `registerConnection`, `updateConnection` and `deleteConnection` refuse the kind
 with `409`, so generic registration never makes or removes one.
+
+Deleting the connection refuses its run tokens;
+[a refused run token](#a-refused-run-token) says what happens to a run already
+taken.
 
 The server also makes the connection, with no operation and no body, when the
 member connects a credential for an API method, and, for a credential already
@@ -105,6 +113,15 @@ decides: a checker reads `expiresAt`, and the server always sets
 `lifetimeSeconds` to `expiresAt` minus `issuedAt`, never a mismatched pair. The server checks the claims on every
 call the token makes; the runner never decides whose data a run may read.
 
+### A refused run token
+
+Turning `hostedRuns` off and deleting a runner connection both refuse the run
+tokens already issued. When its run token is refused the runner stops at its
+next call. A computer may claim the occurrence at once, with no wait for the
+lease end. A send already begun is covered by the pending entry the runner
+writes before every send: a computer must read that entry before it sends, and
+reports `sent, outcome not read`.
+
 ## Run records
 
 `run_record.source` documents the value `hosted` (a hosted runner started the
@@ -118,8 +135,9 @@ carry the hosted runner's name when it ran, not a computer's host name.
 turns hosted runs off for the whole organization when `false`. Unset reads as
 `true`. Only organization admins may change it, through `updateOrg` or
 `patchOrgPreferences`. Turning it off returns hosted schedules to computers at
-once, ends live hosted claims and refuses their run tokens at once; the plan
-still decides whether hosted runs are available at all.
+once, ends live hosted claims and refuses their run tokens at once (see
+[a refused run token](#a-refused-run-token)); the plan still decides whether
+hosted runs are available at all.
 
 ## Features
 
@@ -129,7 +147,7 @@ Four `FeatureName` values, read the way
 | Feature | Kind | Meaning |
 | --- | --- | --- |
 | `HostedSending` | Capability | A hosted runner may run schedules that send. |
-| `HostedSendsPerDay` | Cap | Most hosted sending runs per organization per UTC day, in the pattern of `SchedulesPerDay`. Hosted readings are never counted. |
+| `HostedSendsPerDay` | Cap | Most hosted sending runs per organization per UTC day, in the pattern of `SchedulesPerDay`. Hosted readings are never counted, nor is a run the runner drops without performing. |
 | `HostedRunsAtOnce` | Cap | Most hosted runs of any kind in progress at once per organization. |
 | `HostedReadings` | Capability | A hosted runner may collect analytics readings. Independent of `HostedSending`. |
 

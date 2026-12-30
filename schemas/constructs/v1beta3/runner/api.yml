@@ -118,7 +118,12 @@ paths:
         Deletes the caller's own runner connection, which withdraws the
         member's consent: a claim the hosted runner holds on the member's
         schedules is released, no run token for it is honored again, and the
-        member's schedules run on a client computer from then on. The call is
+        member's schedules run on a client computer from then on. When its run
+        token is refused the runner stops at its next call. A computer may
+        claim the occurrence at once, with no wait for the lease end. A send
+        already begun is covered by the pending entry the runner writes before
+        every send: a computer must read that entry before it sends, and
+        reports `sent, outcome not read`. The call is
         idempotent: it answers `204` and changes nothing when the caller's own
         runner connection is already deleted, so deleting twice is safe. An
         ID that is unknown or is not the caller's own runner connection
@@ -174,13 +179,16 @@ paths:
         the plan does not grant the feature for the action, or a daily or
         at-once cap is spent. The
         account server reads the Blowhorn routes registry only to resolve a
-        default placement at creation, and holds no list of platforms in the
+        default placement, at creation and on an update that changes `action`
+        or `params.platform` and sends no `placement`, and holds no list of platforms in the
         schema; an explicit `account` is kept as set, the client never sets it
         on an action the registry does not allow, and the runner, as the guard
         for a registry that differs, drops a taken run its registry refuses without releasing it:
         the lease expires, a take skips the schedule until then, and once the
         lease has ended only a client computer takes it: a hosted take never
-        takes again a run whose hosted lease ended unreleased. The claim is taken inside this operation with no
+        takes again a run whose hosted lease ended unreleased. A run the
+        runner drops without performing never counts toward
+        `HostedSendsPerDay`. The claim is taken inside this operation with no
         member session, for the owner's runner connection; `createClaim`
         never takes a claim for a runner connection. Taking is safe to repeat. The lease lasts `leaseSeconds`
         (at most 1800). While a lease taken by `holder` holds, taking again
@@ -194,7 +202,11 @@ paths:
         so a run cannot be kept past its first lease by re-taking it. Turning
         the organization's `hostedRuns` switch off ends its live hosted claims
         and refuses their run tokens at once, so a repeat take does not return
-        those runs. A
+        those runs. When its run token is refused the runner stops at its next
+        call. A computer may claim the occurrence at once, with no wait for
+        the lease end. A send already begun is covered by the pending entry the
+        runner writes before every send: a computer must read that entry before
+        it sends, and reports `sent, outcome not read`. A
         different `holder` is never given a schedule whose lease holds. An
         empty `runs` means nothing is due. The answer never carries a
         credential.
