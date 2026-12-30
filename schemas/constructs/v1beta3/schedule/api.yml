@@ -929,6 +929,7 @@ components:
         - analytics
         - report
         - watch
+        - subscribe
       x-enum-varnames:
         - ScheduleActionPost
         - ScheduleActionInvite
@@ -941,6 +942,7 @@ components:
         - ScheduleActionAnalytics
         - ScheduleActionReport
         - ScheduleActionWatch
+        - ScheduleActionSubscribe
       x-enumDescriptions:
         post: Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.
         invite: Invite connections to follow a page (`args.page`).
@@ -952,6 +954,7 @@ components:
         comment: Comment on a post - the queued comment item, or `args.message` on `args.target`.
         analytics: Collect analytics for the profile.
         report: Build the activity report.
+        subscribe: Subscribe the profile to the YouTube channels `args.target` names, through the YouTube Data API.
         watch: Search for the keywords `args.query` as one profile and keep what each run finds; on a `reddit`, `all` or no-platform watch, creating, arming or claiming it needs the Read Reddit key (scope `platforms:read`).
       x-args-schema:
         post: ScheduleArgsPost
@@ -965,6 +968,7 @@ components:
         analytics: ScheduleArgsAnalytics
         report: ScheduleArgsReport
         watch: ScheduleArgsWatch
+        subscribe: ScheduleArgsSubscribe
       x-platforms:
         post: [all, bluesky, github, hn, layer5, linkedin, meshery, reddit, slack, x, youtube, tiktok]
         invite: [all, linkedin]
@@ -977,6 +981,7 @@ components:
         analytics: [all, bluesky, github, linkedin, x, youtube]
         report: [all]
         watch: [all, bluesky, github, reddit]
+        subscribe: [all, youtube]
       x-multi-profile: [post, invite, accept, follow, comment, analytics, report]
       x-ad-hoc:
         follow: []
@@ -985,6 +990,7 @@ components:
         accept: []
         post: [amplify]
         comment: [message]
+        subscribe: []
 
     SchedulePlatform:
       type: string
@@ -1152,7 +1158,7 @@ components:
       properties:
         target:
           type: string
-          description: What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.
+          description: What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.
           minLength: 1
           maxLength: 2048
         amplify:
@@ -1325,6 +1331,23 @@ components:
         limit: {type: integer, minimum: 0, description: The most accounts one run follows; 0 follows the target alone.}
         exclude: {type: string, minLength: 1, maxLength: 2048, description: Accounts the run leaves alone.}
         headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
+        verbose: {type: boolean, description: Write a detailed run log.}
+
+    ScheduleArgsSubscribe:
+      type: object
+      additionalProperties: false
+      description: |
+        The `args` `subscribe` accepts. `target` is required: a subscribe has
+        no audience without it. It names YouTube channels by channel ID
+        (`UC...`) or by channel URL, including a `youtube.com/@handle` URL,
+        which the client resolves to a channel through the YouTube Data API
+        before it subscribes. The action has no browser arguments: a
+        schedule runs it through the API route only, and a profile whose
+        credential cannot write waits for a run a person starts.
+      required:
+        - target
+      properties:
+        target: {type: string, minLength: 1, maxLength: 2048, description: The YouTube channels to subscribe to, by channel ID or channel URL.}
         verbose: {type: boolean, description: Write a detailed run log.}
 
     ScheduleArgsComment:
