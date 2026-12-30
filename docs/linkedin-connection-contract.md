@@ -26,7 +26,7 @@ records its own form of the account id, so never match the two by `userId`.
 
 A profile turns on what it wants from LinkedIn, and each choice is a named
 grant, the set of LinkedIn permissions it owns. No permission belongs to two
-grants. `openid` and `profile` are always requested and belong to none.
+grants. `openid`, `profile` and `email` are always requested and belong to none.
 
 | Grant | LinkedIn permissions | What it allows |
 | --- | --- | --- |
@@ -117,7 +117,7 @@ single-use state bound to user, organization and host; sealed same-site
 `returnTo` (default `/spaces/integrations`); a `302` carrying
 `LinkedInCallbackLanding`. Differences:
 
-- Cloud requests `openid profile` and the permissions of the requested grants,
+- Cloud requests `openid profile email` and the permissions of the requested grants,
   and holds the client secret of each of its two LinkedIn applications.
 - Failure reasons are those of `LinkedInCallbackError`. `posting-access-not-granted`
   replaces Drive's `drive-access-not-granted`: LinkedIn did not grant
@@ -144,8 +144,14 @@ single-use state bound to user, organization and host; sealed same-site
   connection; `metadata.userId` follows the newest credential's `memberId`.
   Within one application a connection never changes member: a sign-in whose
   `app` equals the stored credential's (`posting` when absent) and whose member
-  differs stores nothing and reports `account-identity`. Only the other
-  application's credential, or none, is replaced, and the server asks the replaced
+  differs stores nothing and reports `account-identity`. LinkedIn names a member
+  differently under each application, so the other application's credential is
+  replaced only when both sign-ins carry a verified email (`email_verified`
+  true) and the two emails are equal when lower-cased; any other case stores
+  nothing and reports `account-identity`, so a person signed in to LinkedIn as
+  someone else cannot put that account's token on the connection. The server
+  keeps only a one-way digest of the verified email beside the credential, never
+  the email, and no read returns it. A connection with none is filled. The server asks the replaced
   credential's application to revoke its access token, without waiting on LinkedIn.
   `registerConnection` refuses (`409`) a registration naming `linkedin` with
   sub-type `oauth` unless it is the `registered` placeholder above, and `updateConnection` refuses (`409`) an edit that would

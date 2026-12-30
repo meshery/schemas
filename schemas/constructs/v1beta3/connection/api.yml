@@ -1441,7 +1441,7 @@ paths:
         (see `LinkedInCredential`).
 
 
-        The server always requests `openid` and `profile`, and adds the
+        The server always requests `openid`, `profile` and `email`, and adds the
         permissions of each grant in `grants` (`LinkedInGrant`): the union of
         the named grants' permissions, never more. A call with no `grants`
         names the grants the connection named by `connectionId` holds
@@ -1498,7 +1498,7 @@ paths:
                 On success, LinkedIn's authorization URL
                 (`https://www.linkedin.com/oauth/v2/authorization`) whose query
                 includes `response_type=code`, `client_id`, `redirect_uri` (as
-                described), `state` and `scope` (`openid profile` and the
+                described), `state` and `scope` (`openid profile email` and the
                 permissions of the named grants, each once). On failure, the return path, with the
                 LinkedInCallbackLanding keys added to its query.
               schema:
@@ -1544,8 +1544,13 @@ paths:
         same application (`app`, `posting` when absent) and LinkedIn names a
         different member, nothing is stored and the reason is
         `account-identity`: a connection never changes member within one
-        application. A credential from the other application, or none, is
-        replaced; the server then asks the replaced credential's LinkedIn
+        application. LinkedIn names a member differently for each application,
+        so a credential from the other application is replaced only when both
+        sign-ins carry a verified email (`email_verified` true) and the two
+        emails are equal when lower-cased; otherwise nothing is stored and the
+        reason is `account-identity`. The server keeps only a one-way digest of
+        the verified email beside the credential, never the email, and no read
+        returns it. A connection with no credential is filled; the server then asks the replaced credential's LinkedIn
         application to revoke its access token, as `disconnectLinkedIn` does,
         without waiting on LinkedIn. The
         stored credential records the application that issued it (`app`),
@@ -4175,7 +4180,7 @@ components:
         `r_member_profileAnalytics` (the member's own post and profile
         figures). `pages`: `r_organization_admin`, `r_organization_social` and
         `r_organization_followers` (the figures, posts and followers of the
-        pages the member administers). `openid` and `profile` are always
+        pages the member administers). `openid`, `profile` and `email` are always
         requested and belong to no grant.
       enum:
         - posting

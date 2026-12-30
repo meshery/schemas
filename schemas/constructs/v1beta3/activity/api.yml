@@ -98,8 +98,10 @@ paths:
         or any of its `platformRefAliases`; the stored row keeps its
         `platformRef`, and gains every address of the write other than it
         (its aliases and, when matched through an alias, its `platformRef`). A write whose
-        addresses match two stored activities answers `409`, and so does one that
-        names a `platformRef` among its own `platformRefAliases`. An omitted optional field keeps its
+        addresses match two stored activities joins them in the same transaction: the older
+        row (by `createdAt`) is kept, its `platformRef` stays, the other row's readings and
+        addresses move onto it and the other row is deleted. A write answers `409`
+        when it names a `platformRef` among its own `platformRefAliases`. An omitted optional field keeps its
         stored value. A subject or content item that is not the organization's
         answers 404. All rows are written or none; a row named twice in one batch
         answers 400. Authorization: a live member of the session organization, the
@@ -156,9 +158,9 @@ components:
       description: >-
         Conflict - either the call needs an organization and none was named
         (`organization_selection_required`, as `OrganizationSelectionRequired`),
-        or a row's `platformRef` and `platformRefAliases` match two stored
-        activities of the subject, or name its own `platformRef` among its
-        aliases, a MeshKit error naming the row. Nothing is written.
+        or a row names its own `platformRef` among its aliases, a MeshKit error
+        naming the row. Nothing is written. A row whose addresses match two stored
+        activities is joined, not refused.
       content:
         application/json:
           schema:

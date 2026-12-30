@@ -954,7 +954,7 @@ const ActivitySchema: Record<string, unknown> = {
         ],
         "summary": "Create or update activities",
         "operationId": "upsertActivities",
-        "description": "Upserts each activity by (`subjectId`, `platformRef`) and answers the stored\nrows in request order, with their IDs. A row is the stored activity of the\nsubject whose `platformRef` or any alias equals the write's `platformRef`\nor any of its `platformRefAliases`; the stored row keeps its\n`platformRef`, and gains every address of the write other than it\n(its aliases and, when matched through an alias, its `platformRef`). A write whose\naddresses match two stored activities answers `409`, and so does one that\nnames a `platformRef` among its own `platformRefAliases`. An omitted optional field keeps its\nstored value. A subject or content item that is not the organization's\nanswers 404. All rows are written or none; a row named twice in one batch\nanswers 400. Authorization: a live member of the session organization, the\nrule of the ledger writes these replace.\n",
+        "description": "Upserts each activity by (`subjectId`, `platformRef`) and answers the stored\nrows in request order, with their IDs. A row is the stored activity of the\nsubject whose `platformRef` or any alias equals the write's `platformRef`\nor any of its `platformRefAliases`; the stored row keeps its\n`platformRef`, and gains every address of the write other than it\n(its aliases and, when matched through an alias, its `platformRef`). A write whose\naddresses match two stored activities joins them in the same transaction: the older\nrow (by `createdAt`) is kept, its `platformRef` stays, the other row's readings and\naddresses move onto it and the other row is deleted. A write answers `409`\nwhen it names a `platformRef` among its own `platformRefAliases`. An omitted optional field keeps its\nstored value. A subject or content item that is not the organization's\nanswers 404. All rows are written or none; a row named twice in one batch\nanswers 400. Authorization: a live member of the session organization, the\nrule of the ledger writes these replace.\n",
         "parameters": [
           {
             "name": "X-Current-Orgid",
@@ -1623,7 +1623,7 @@ const ActivitySchema: Record<string, unknown> = {
             }
           },
           "409": {
-            "description": "Conflict - either the call needs an organization and none was named (`organization_selection_required`, as `OrganizationSelectionRequired`), or a row's `platformRef` and `platformRefAliases` match two stored activities of the subject, or name its own `platformRef` among its aliases, a MeshKit error naming the row. Nothing is written.",
+            "description": "Conflict - either the call needs an organization and none was named (`organization_selection_required`, as `OrganizationSelectionRequired`), or a row names its own `platformRef` among its aliases, a MeshKit error naming the row. Nothing is written. A row whose addresses match two stored activities is joined, not refused.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2167,7 +2167,7 @@ const ActivitySchema: Record<string, unknown> = {
         }
       },
       "ActivityWriteConflict": {
-        "description": "Conflict - either the call needs an organization and none was named (`organization_selection_required`, as `OrganizationSelectionRequired`), or a row's `platformRef` and `platformRefAliases` match two stored activities of the subject, or name its own `platformRef` among its aliases, a MeshKit error naming the row. Nothing is written.",
+        "description": "Conflict - either the call needs an organization and none was named (`organization_selection_required`, as `OrganizationSelectionRequired`), or a row names its own `platformRef` among its aliases, a MeshKit error naming the row. Nothing is written. A row whose addresses match two stored activities is joined, not refused.",
         "content": {
           "application/json": {
             "schema": {
