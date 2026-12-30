@@ -188,6 +188,22 @@ add `/api` reflexively.
 
 Most `/api/system/` operations are Meshery-only (`x-internal: ["meshery"]`); they act on the running Meshery server instance itself rather than on a user-facing logical construct. Existing shared exceptions must be annotated truthfully, such as public version metadata exposed by both Meshery and Meshery Cloud. Some pre-existing `/api/system/*` paths use singular nouns (e.g. `/api/system/database`) and embed verbs (e.g. `/api/system/database/reset`); these predate the canonical kebab-case-plural convention and are documented as-implemented. New `/api/system/*` paths should still follow the canonical conventions.
 
+### Tag an operation only for the servers that serve its path
+
+`x-internal` decides which generated client requests a path, so it is part of the same check:
+tag an operation `meshery` only when Meshery Server registers a route at the declared path, and
+`cloud` only when Meshery Cloud does. A tag for a server that does not serve the path ships a
+client that compiles and answers 404 at runtime.
+
+Meshery Server forwards some remote provider routes through its extension proxy at
+`/api/extensions/<provider path>`. A provider route reached only through that proxy is not served
+at its own path by Meshery Server, so its operation is `x-internal: ["cloud"]`. `getUsersForOrg`
+(`GET /api/identity/orgs/{orgId}/users`) is one: Meshery Server registers
+`/api/identity/orgs` and `/api/identity/orgs/{orgID}/users/keys` but not the users list, and the
+`mesheryApi` request for it answered 404 until the `meshery` tag was removed
+([#1650](https://github.com/meshery/schemas/issues/1650)). A Meshery consumer that needs such a
+route declares the proxy request itself, at `/api/extensions/api/identity/orgs/{orgId}/users`.
+
 ### Event mutations during the Meshery Server migration
 
 The v1beta3 event creation, deletion, and single/bulk status-update operations
