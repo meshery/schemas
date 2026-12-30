@@ -7,7 +7,7 @@ info:
     JSON, CSV or PDF. Every route is Cloud-only and acts only in the organization
     of the session (X-Current-Orgid, then the selected organization). A report
     document carries no figure or post title read from a source whose storage
-    limit has `exportable` false, so neither a report, an email of it nor a
+    limit has `exportable` false and covers the kind of data it is (`figures` or `postText`), so neither a report, an email of it nor a
     share of it can carry them. See docs/analytics-reports-contract.md.
   version: v1beta3
   contact:

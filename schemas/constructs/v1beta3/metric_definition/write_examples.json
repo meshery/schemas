@@ -69,6 +69,8 @@
           "kind": "release",
           "publishedAt": "2026-12-15T00:09:50Z",
           "title": "v1.0.88",
+          "titleSource": "api",
+          "titleReadAt": "2026-12-15T00:09:50Z",
           "link": "https://github.com/meshery/meshery/releases/tag/v1.0.88"
         },
         "readings": [

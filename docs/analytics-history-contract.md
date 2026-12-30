@@ -183,7 +183,8 @@ The organization always comes from the session.
   any write of which came from a source with a storage limit for the subject's
   platform and kind keeps that source (the shortest limit when several have one),
   so an API day later extended by an export is still deleted at its limit and left
-  out of the take-out.
+  out of the take-out. A write of another source adds its keys to such a row but does not move its
+  `readAt`, so the limited figures are deleted at their own limit.
 - **Activities** upsert by (`subjectId`, `platformRef`). The server maintains
   `latestValues` and `latestReadingDate` from readings. `ActivityPayload`
   takes the seven detail fields above, all optional. The six nullable detail
