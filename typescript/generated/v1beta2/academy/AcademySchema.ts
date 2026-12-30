@@ -398,8 +398,7 @@ const AcademySchema: Record<string, unknown> = {
                                           "x-go-type": "CertificateIssuingAuthority",
                                           "type": "object",
                                           "required": [
-                                            "name",
-                                            "url"
+                                            "name"
                                           ],
                                           "properties": {
                                             "name": {
@@ -801,8 +800,7 @@ const AcademySchema: Record<string, unknown> = {
                                   "x-go-type": "CertificateIssuingAuthority",
                                   "type": "object",
                                   "required": [
-                                    "name",
-                                    "url"
+                                    "name"
                                   ],
                                   "properties": {
                                     "name": {
@@ -1260,8 +1258,7 @@ const AcademySchema: Record<string, unknown> = {
                                     "x-go-type": "CertificateIssuingAuthority",
                                     "type": "object",
                                     "required": [
-                                      "name",
-                                      "url"
+                                      "name"
                                     ],
                                     "properties": {
                                       "name": {
@@ -1888,8 +1885,7 @@ const AcademySchema: Record<string, unknown> = {
                                               "x-go-type": "CertificateIssuingAuthority",
                                               "type": "object",
                                               "required": [
-                                                "name",
-                                                "url"
+                                                "name"
                                               ],
                                               "properties": {
                                                 "name": {
@@ -2421,8 +2417,7 @@ const AcademySchema: Record<string, unknown> = {
                                     "x-go-type": "CertificateIssuingAuthority",
                                     "type": "object",
                                     "required": [
-                                      "name",
-                                      "url"
+                                      "name"
                                     ],
                                     "properties": {
                                       "name": {
@@ -2810,8 +2805,7 @@ const AcademySchema: Record<string, unknown> = {
                             "x-go-type": "CertificateIssuingAuthority",
                             "type": "object",
                             "required": [
-                              "name",
-                              "url"
+                              "name"
                             ],
                             "properties": {
                               "name": {
@@ -3089,8 +3083,7 @@ const AcademySchema: Record<string, unknown> = {
                             "x-go-type": "CertificateIssuingAuthority",
                             "type": "object",
                             "required": [
-                              "name",
-                              "url"
+                              "name"
                             ],
                             "properties": {
                               "name": {
@@ -3429,8 +3422,7 @@ const AcademySchema: Record<string, unknown> = {
                                   "x-go-type": "CertificateIssuingAuthority",
                                   "type": "object",
                                   "required": [
-                                    "name",
-                                    "url"
+                                    "name"
                                   ],
                                   "properties": {
                                     "name": {
@@ -3891,8 +3883,7 @@ const AcademySchema: Record<string, unknown> = {
                                         "x-go-type": "CertificateIssuingAuthority",
                                         "type": "object",
                                         "required": [
-                                          "name",
-                                          "url"
+                                          "name"
                                         ],
                                         "properties": {
                                           "name": {
@@ -4640,8 +4631,7 @@ const AcademySchema: Record<string, unknown> = {
                                         "x-go-type": "CertificateIssuingAuthority",
                                         "type": "object",
                                         "required": [
-                                          "name",
-                                          "url"
+                                          "name"
                                         ],
                                         "properties": {
                                           "name": {
@@ -5215,8 +5205,7 @@ const AcademySchema: Record<string, unknown> = {
                             "x-go-type": "CertificateIssuingAuthority",
                             "type": "object",
                             "required": [
-                              "name",
-                              "url"
+                              "name"
                             ],
                             "properties": {
                               "name": {
@@ -8261,8 +8250,7 @@ const AcademySchema: Record<string, unknown> = {
                         "x-go-type": "CertificateIssuingAuthority",
                         "type": "object",
                         "required": [
-                          "name",
-                          "url"
+                          "name"
                         ],
                         "properties": {
                           "name": {
@@ -8617,8 +8605,7 @@ const AcademySchema: Record<string, unknown> = {
                       "x-go-type": "CertificateIssuingAuthority",
                       "type": "object",
                       "required": [
-                        "name",
-                        "url"
+                        "name"
                       ],
                       "properties": {
                         "name": {
@@ -9131,8 +9118,7 @@ const AcademySchema: Record<string, unknown> = {
                           "x-go-type": "CertificateIssuingAuthority",
                           "type": "object",
                           "required": [
-                            "name",
-                            "url"
+                            "name"
                           ],
                           "properties": {
                             "name": {
@@ -9576,8 +9562,7 @@ const AcademySchema: Record<string, unknown> = {
                               "x-go-type": "CertificateIssuingAuthority",
                               "type": "object",
                               "required": [
-                                "name",
-                                "url"
+                                "name"
                               ],
                               "properties": {
                                 "name": {
@@ -10142,8 +10127,7 @@ const AcademySchema: Record<string, unknown> = {
                           "x-go-type": "CertificateIssuingAuthority",
                           "type": "object",
                           "required": [
-                            "name",
-                            "url"
+                            "name"
                           ],
                           "properties": {
                             "name": {
@@ -10595,8 +10579,7 @@ const AcademySchema: Record<string, unknown> = {
                               "x-go-type": "CertificateIssuingAuthority",
                               "type": "object",
                               "required": [
-                                "name",
-                                "url"
+                                "name"
                               ],
                               "properties": {
                                 "name": {
@@ -11068,8 +11051,7 @@ const AcademySchema: Record<string, unknown> = {
                                 "x-go-type": "CertificateIssuingAuthority",
                                 "type": "object",
                                 "required": [
-                                  "name",
-                                  "url"
+                                  "name"
                                 ],
                                 "properties": {
                                   "name": {
@@ -11533,8 +11515,7 @@ const AcademySchema: Record<string, unknown> = {
                                     "x-go-type": "CertificateIssuingAuthority",
                                     "type": "object",
                                     "required": [
-                                      "name",
-                                      "url"
+                                      "name"
                                     ],
                                     "properties": {
                                       "name": {
@@ -11792,8 +11773,7 @@ const AcademySchema: Record<string, unknown> = {
                   "x-go-type": "CertificateIssuingAuthority",
                   "type": "object",
                   "required": [
-                    "name",
-                    "url"
+                    "name"
                   ],
                   "properties": {
                     "name": {
@@ -12020,8 +12000,7 @@ const AcademySchema: Record<string, unknown> = {
                   "x-go-type": "CertificateIssuingAuthority",
                   "type": "object",
                   "required": [
-                    "name",
-                    "url"
+                    "name"
                   ],
                   "properties": {
                     "name": {
@@ -12154,8 +12133,7 @@ const AcademySchema: Record<string, unknown> = {
       "CertificateIssuingAuthority": {
         "type": "object",
         "required": [
-          "name",
-          "url"
+          "name"
         ],
         "properties": {
           "name": {
@@ -12240,8 +12218,7 @@ const AcademySchema: Record<string, unknown> = {
               "x-go-type": "CertificateIssuingAuthority",
               "type": "object",
               "required": [
-                "name",
-                "url"
+                "name"
               ],
               "properties": {
                 "name": {
@@ -12383,8 +12360,7 @@ const AcademySchema: Record<string, unknown> = {
                   "x-go-type": "CertificateIssuingAuthority",
                   "type": "object",
                   "required": [
-                    "name",
-                    "url"
+                    "name"
                   ],
                   "properties": {
                     "name": {
@@ -12699,8 +12675,7 @@ const AcademySchema: Record<string, unknown> = {
                   "x-go-type": "CertificateIssuingAuthority",
                   "type": "object",
                   "required": [
-                    "name",
-                    "url"
+                    "name"
                   ],
                   "properties": {
                     "name": {
@@ -13838,8 +13813,7 @@ const AcademySchema: Record<string, unknown> = {
                         "x-go-type": "CertificateIssuingAuthority",
                         "type": "object",
                         "required": [
-                          "name",
-                          "url"
+                          "name"
                         ],
                         "properties": {
                           "name": {

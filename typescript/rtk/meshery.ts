@@ -12638,6 +12638,35 @@ export type RegisterRegistryEntitiesApiArg = {
           relationshipCsv: Blob;
         }
       | {
+          /** The model to create from the source at url. */
+          model: {
+            /** Name of the model to create, in lowercase. */
+            model: string;
+            /** Name of the model as shown in the UI. */
+            modelDisplayName?: string;
+            /** Source the model is generated from, for example "github" or "artifacthub". */
+            registrant?: string;
+            /** Category the model belongs to. */
+            category?: string;
+            /** Subcategory the model belongs to. */
+            subCategory?: string;
+            /** Primary color of the model's components, as a hex value. */
+            primaryColor?: string;
+            /** Secondary color of the model's components, as a hex value. */
+            secondaryColor?: string;
+            /** Shape of the model's components on the canvas. */
+            shape?: string;
+            /** Colored SVG icon of the model, as inline SVG markup or a path to an SVG file. */
+            svgColor?: string;
+            /** White SVG icon of the model, as inline SVG markup or a path to an SVG file. */
+            svgWhite?: string;
+            /** Complete SVG icon of the model, as inline SVG markup or a path to an SVG file. */
+            svgComplete?: string;
+            /** Whether the model's components are annotations only and are never deployed. */
+            isAnnotation?: boolean;
+            /** Whether the model is published to the registry. */
+            publishToRegistry?: boolean;
+          };
           /** URI to the source code or package of the model. */
           url: string;
         };

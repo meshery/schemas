@@ -3774,6 +3774,79 @@ const ModelSchema: Record<string, unknown> = {
                   "url"
                 ],
                 "properties": {
+                  "model": {
+                    "type": "object",
+                    "description": "The model to create from the source at url.",
+                    "required": [
+                      "model"
+                    ],
+                    "properties": {
+                      "model": {
+                        "type": "string",
+                        "description": "Name of the model to create, in lowercase.",
+                        "minLength": 1,
+                        "maxLength": 255
+                      },
+                      "modelDisplayName": {
+                        "type": "string",
+                        "description": "Name of the model as shown in the UI.",
+                        "maxLength": 255
+                      },
+                      "registrant": {
+                        "type": "string",
+                        "description": "Source the model is generated from, for example \"github\" or \"artifacthub\".",
+                        "maxLength": 255
+                      },
+                      "category": {
+                        "type": "string",
+                        "description": "Category the model belongs to.",
+                        "maxLength": 255
+                      },
+                      "subCategory": {
+                        "type": "string",
+                        "description": "Subcategory the model belongs to.",
+                        "maxLength": 255
+                      },
+                      "primaryColor": {
+                        "type": "string",
+                        "description": "Primary color of the model's components, as a hex value.",
+                        "maxLength": 255
+                      },
+                      "secondaryColor": {
+                        "type": "string",
+                        "description": "Secondary color of the model's components, as a hex value.",
+                        "maxLength": 255
+                      },
+                      "shape": {
+                        "type": "string",
+                        "description": "Shape of the model's components on the canvas.",
+                        "maxLength": 255
+                      },
+                      "svgColor": {
+                        "type": "string",
+                        "description": "Colored SVG icon of the model, as inline SVG markup or a path to an SVG file.",
+                        "maxLength": 1048576
+                      },
+                      "svgWhite": {
+                        "type": "string",
+                        "description": "White SVG icon of the model, as inline SVG markup or a path to an SVG file.",
+                        "maxLength": 1048576
+                      },
+                      "svgComplete": {
+                        "type": "string",
+                        "description": "Complete SVG icon of the model, as inline SVG markup or a path to an SVG file.",
+                        "maxLength": 1048576
+                      },
+                      "isAnnotation": {
+                        "type": "boolean",
+                        "description": "Whether the model's components are annotations only and are never deployed."
+                      },
+                      "publishToRegistry": {
+                        "type": "boolean",
+                        "description": "Whether the model is published to the registry."
+                      }
+                    }
+                  },
                   "url": {
                     "type": "string",
                     "description": "URI to the source code or package of the model.",
@@ -3900,6 +3973,79 @@ const ModelSchema: Record<string, unknown> = {
               "url"
             ],
             "properties": {
+              "model": {
+                "type": "object",
+                "description": "The model to create from the source at url.",
+                "required": [
+                  "model"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "description": "Name of the model to create, in lowercase.",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "modelDisplayName": {
+                    "type": "string",
+                    "description": "Name of the model as shown in the UI.",
+                    "maxLength": 255
+                  },
+                  "registrant": {
+                    "type": "string",
+                    "description": "Source the model is generated from, for example \"github\" or \"artifacthub\".",
+                    "maxLength": 255
+                  },
+                  "category": {
+                    "type": "string",
+                    "description": "Category the model belongs to.",
+                    "maxLength": 255
+                  },
+                  "subCategory": {
+                    "type": "string",
+                    "description": "Subcategory the model belongs to.",
+                    "maxLength": 255
+                  },
+                  "primaryColor": {
+                    "type": "string",
+                    "description": "Primary color of the model's components, as a hex value.",
+                    "maxLength": 255
+                  },
+                  "secondaryColor": {
+                    "type": "string",
+                    "description": "Secondary color of the model's components, as a hex value.",
+                    "maxLength": 255
+                  },
+                  "shape": {
+                    "type": "string",
+                    "description": "Shape of the model's components on the canvas.",
+                    "maxLength": 255
+                  },
+                  "svgColor": {
+                    "type": "string",
+                    "description": "Colored SVG icon of the model, as inline SVG markup or a path to an SVG file.",
+                    "maxLength": 1048576
+                  },
+                  "svgWhite": {
+                    "type": "string",
+                    "description": "White SVG icon of the model, as inline SVG markup or a path to an SVG file.",
+                    "maxLength": 1048576
+                  },
+                  "svgComplete": {
+                    "type": "string",
+                    "description": "Complete SVG icon of the model, as inline SVG markup or a path to an SVG file.",
+                    "maxLength": 1048576
+                  },
+                  "isAnnotation": {
+                    "type": "boolean",
+                    "description": "Whether the model's components are annotations only and are never deployed."
+                  },
+                  "publishToRegistry": {
+                    "type": "boolean",
+                    "description": "Whether the model is published to the registry."
+                  }
+                }
+              },
               "url": {
                 "type": "string",
                 "description": "URI to the source code or package of the model.",

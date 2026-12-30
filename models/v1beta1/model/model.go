@@ -66,6 +66,48 @@ type ImportBody2 struct {
 
 // ImportBody3 defines model for .
 type ImportBody3 struct {
+	// Model The model to create from the source at url.
+	Model struct {
+		// Category Category the model belongs to.
+		Category *string `json:"category,omitempty" yaml:"category,omitempty"`
+
+		// IsAnnotation Whether the model's components are annotations only and are never deployed.
+		IsAnnotation *bool `json:"isAnnotation,omitempty" yaml:"isAnnotation,omitempty"`
+
+		// Model Name of the model to create, in lowercase.
+		Model string `json:"model" yaml:"model"`
+
+		// ModelDisplayName Name of the model as shown in the UI.
+		ModelDisplayName *string `json:"modelDisplayName,omitempty" yaml:"modelDisplayName,omitempty"`
+
+		// PrimaryColor Primary color of the model's components, as a hex value.
+		PrimaryColor *string `json:"primaryColor,omitempty" yaml:"primaryColor,omitempty"`
+
+		// PublishToRegistry Whether the model is published to the registry.
+		PublishToRegistry *bool `json:"publishToRegistry,omitempty" yaml:"publishToRegistry,omitempty"`
+
+		// Registrant Source the model is generated from, for example "github" or "artifacthub".
+		Registrant *string `json:"registrant,omitempty" yaml:"registrant,omitempty"`
+
+		// SecondaryColor Secondary color of the model's components, as a hex value.
+		SecondaryColor *string `json:"secondaryColor,omitempty" yaml:"secondaryColor,omitempty"`
+
+		// Shape Shape of the model's components on the canvas.
+		Shape *string `json:"shape,omitempty" yaml:"shape,omitempty"`
+
+		// SubCategory Subcategory the model belongs to.
+		SubCategory *string `json:"subCategory,omitempty" yaml:"subCategory,omitempty"`
+
+		// SvgColor Colored SVG icon of the model, as inline SVG markup or a path to an SVG file.
+		SvgColor *string `json:"svgColor,omitempty" yaml:"svgColor,omitempty"`
+
+		// SvgComplete Complete SVG icon of the model, as inline SVG markup or a path to an SVG file.
+		SvgComplete *string `json:"svgComplete,omitempty" yaml:"svgComplete,omitempty"`
+
+		// SvgWhite White SVG icon of the model, as inline SVG markup or a path to an SVG file.
+		SvgWhite *string `json:"svgWhite,omitempty" yaml:"svgWhite,omitempty"`
+	} `json:"model" yaml:"model"`
+
 	// Url URI to the source code or package of the model.
 	Url string `json:"url" yaml:"url"`
 }
