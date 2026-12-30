@@ -424,8 +424,10 @@ remain, and the take-out leaves such rows out.
 | `linkedin` | `profile` | `api` | `figures` | 2 years | The owner's choice, the same keeping as every other reading |
 
 A person's own LinkedIn figures from the API are kept two years, like every other reading, and are kept as history in the tables. A limit of the API does not cover a
-file the person exported, and the plan window below governs what is shown, not
-what is kept.
+file the person exported, nor any day or reading no limited source wrote; a day a limited source
+wrote keeps that source when an export later extends it, so the export's figures on that day are
+deleted at the API limit and left out of the take-out with it. The plan window below governs what
+is shown, not what is kept.
 
 ## The plan window
 

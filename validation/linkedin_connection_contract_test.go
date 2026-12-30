@@ -209,6 +209,9 @@ func TestLinkedInCredentialShape(t *testing.T) {
 			t.Errorf("LinkedInCredential %s writeOnly = %v, want true", name, got)
 		}
 	}
+	if got := mustLookup(t, props, "memberEmailDigest", "pattern"); got != "^[0-9a-f]{64}$" {
+		t.Errorf("memberEmailDigest pattern = %v, want 64 lowercase hex characters", got)
+	}
 	if got := mustLookup(t, props, "expiresAt", "format"); got != "date-time" {
 		t.Errorf("expiresAt format = %v, want date-time", got)
 	}
