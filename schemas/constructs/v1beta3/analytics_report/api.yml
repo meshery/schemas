@@ -108,7 +108,7 @@ components:
     MeshkitError401:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError401"
     403:
-      $ref: "../../v1beta2/core/api.yml#/components/responses/403"
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
     404:
       $ref: "../../v1beta2/core/api.yml#/components/responses/404"
     OrganizationSelectionRequired:
@@ -178,6 +178,7 @@ components:
 
   schemas:
     AnalyticsReport:
+      x-generate-db-helpers: true
       $ref: "./analytics_report.yaml"
 
     AnalyticsReportScope:

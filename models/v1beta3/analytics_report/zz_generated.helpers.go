@@ -6,6 +6,37 @@ import (
 	core "github.com/meshery/schemas/models/core"
 )
 
+func (value *AnalyticsReport) Scan(src interface{}) error {
+	if src == nil {
+		*value = AnalyticsReport{}
+		return nil
+	}
+
+	mapVal := core.Map{}
+	if err := mapVal.Scan(src); err != nil {
+		return err
+	}
+
+	// Decode into a fresh value so fields absent from this row don't keep
+	// what a previous Scan left in the receiver.
+	var decoded AnalyticsReport
+	if err := core.MapToStruct(mapVal, &decoded); err != nil {
+		return err
+	}
+
+	*value = decoded
+	return nil
+}
+
+func (value AnalyticsReport) Value() (driver.Value, error) {
+	mapVal, err := core.StructToMap(value)
+	if err != nil {
+		return nil, err
+	}
+
+	return core.Map(mapVal).Value()
+}
+
 func (value *AnalyticsReportScope) Scan(src interface{}) error {
 	if src == nil {
 		*value = AnalyticsReportScope{}

@@ -99,6 +99,7 @@ and is sent back in the `X-Snapshot-Share-Token` header, never in a path or
 query. A share ends at `expiresAt`, always 30 days after it was created and set by the server, or when
 it is revoked (`revokeSnapshotShare`, a state change that cannot be undone; a new
 share is the way back).
+The open answer declares `Cache-Control: no-store`, so no cache keeps a snapshot past a revoke or expiry.
 
 `openSharedSnapshot` and `unsubscribeReportSchedule` are the two routes that need no session. It answers a
 `SharedSnapshot`, a shape of its own rather than the report document: the

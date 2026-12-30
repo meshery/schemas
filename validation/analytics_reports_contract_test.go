@@ -269,6 +269,9 @@ func TestSnapshotShareShape(t *testing.T) {
 	if open.Responses.Status(404) == nil {
 		t.Error("opening a share must declare the one uniform 404")
 	}
+	if open.Responses.Status(200).Value.Headers["Cache-Control"] == nil {
+		t.Error("the shared snapshot answer must declare Cache-Control: no-store so a cache cannot outlive a revoked share")
+	}
 	if ref := open.Responses.Status(200).Value.Content.Get("application/json").Schema.Ref; ref != "#/components/schemas/SharedSnapshot" {
 		t.Errorf("opening a share must answer the id-free SharedSnapshot, got %s", ref)
 	}
