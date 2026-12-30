@@ -141,6 +141,52 @@ The secret is **provisioned** on `meshery/schemas` and authorises all three sibl
 
 If the secret is ever removed or becomes under-scoped, `actions/checkout@v7` receives an empty `token:` input and falls back to unauthenticated access. The public `meshery/meshery` checkout still succeeds; both private siblings will fail and - thanks to `continue-on-error: true` - be skipped cleanly. The job remains green, the comment surfaces only the public column, and the "Skipped consumer checkouts" note lists which consumers were omitted. When the PAT nears expiry it must be rotated in the repo secrets; the workflow itself needs no change.
 
+## OpenAPI compatibility report
+
+A schema can pass every validation rule and still break existing clients, for example when an endpoint or an accepted request enum value is removed. The compatibility report lists such changes before merge so a reviewer does not have to find them by reading the diff.
+
+```bash
+make openapi-compat-report BASE_REF=origin/master
+```
+
+The target bundles the working tree, builds the Meshery OpenAPI bundle (`_openapi_build/meshery_openapi.yml`) of `BASE_REF` in a temporary folder, and compares the two with [oasdiff](https://github.com/oasdiff/oasdiff). `SUMMARY_FILE=<path>` also appends the Markdown report to that file. `node build/openapi-compat-report.js --help` documents the script's own options, including comparing two bundles that already exist.
+
+What it reports is oasdiff's [breaking-change rule set](https://github.com/oasdiff/oasdiff/blob/main/docs/BREAKING-CHANGES.md), each with its severity, operation and rule name. That includes:
+
+- a removed endpoint or operation,
+- a removed enum value of a request parameter or request body property,
+- a request property that became required, or a new required request property.
+
+A description-only edit and a new optional request property are not reported.
+
+### The report is advisory
+
+The command exits 0 whether or not it finds breaking changes, so an intentional change or a migration is never blocked by it. Treat a finding as a prompt to confirm the change is intended and to plan its migration: a new API version, or coordinated consumer updates (see [Source of Truth](../AGENTS.md#source-of-truth)).
+
+It exits 1 only for a usage error or when the tooling itself fails, such as Go missing from the `PATH`, oasdiff failing to download or build, or the proposed bundle not having been built.
+
+### When no comparison is made
+
+The report never presents a comparison it could not make as a clean result. Its lead line reads **No comparison was made**, followed by the cause:
+
+| Lead line | Cause |
+|---|---|
+| the baseline is unavailable | `BASE_REF` is not in the checkout. Fetch it and rerun. |
+| the baseline is invalid | The base revision's bundle could not be built, or oasdiff could not load it. |
+| the proposed bundle is invalid | oasdiff could not load the working tree's bundle. The blocking validation jobs report why. |
+
+### CI behavior (advisory)
+
+The `openapi-compatibility` job in `.github/workflows/schema-audit.yml` runs the same make target on each pull request that touches a path in that workflow's `paths` filter (`schemas/`, `build/`, `Makefile`, `tests/` and the others listed there), with the pull request's base commit as `BASE_REF`, and writes the report to the check summary of **OpenAPI compatibility report (advisory)**. It also raises one annotation on the run: a warning when breaking changes were found or no comparison was made, a notice when the report is clean. The job needs no write permission, so it behaves the same for pull requests from forks.
+
+### How the baseline is built
+
+Only the base revision's `build/` and `schemas/` trees are extracted, and the base revision's own bundler runs on them, so a change to the bundler shows up as a difference between the bundles. The bundler's dependencies come from the `node_modules` of the checkout the report runs in.
+
+### The oasdiff pin
+
+The version is pinned as `openapiCompat` in `build/lib/config.js` and installed into a temporary folder with `go install <module>@<version>` on each run. It is deliberately not a `go.mod` dependency: oasdiff requires its own kin-openapi version, which would move the one `validation/` builds against. A newer oasdiff can add or reclassify rules, so bump the pin on purpose and run `make test-openapi-compat`, which exercises the real tool.
+
 ## Permission keys start in the sheet
 
 `build/permissions.csv` is a copy of the published Features & Permissions sheet.

@@ -107,6 +107,20 @@ const rust = {
 };
 
 /**
+ * OpenAPI compatibility report settings (build/openapi-compat-report.js).
+ *
+ * oasdiff is installed with `go install <module>@<version>`, so this exact version is
+ * the pin: it is not a go.mod dependency, which keeps its kin-openapi
+ * requirement from moving the version the schema validator builds against.
+ * A new oasdiff release can add or reclassify breaking-change rules, so
+ * bump it deliberately and rerun `make test-openapi-compat`.
+ */
+const openapiCompat = {
+  module: "github.com/oasdiff/oasdiff",
+  version: "v1.46.0",
+};
+
+/**
  * Package name overrides
  * Maps directory name to a different package name for Go code generation
  * Key: "version/dirname", Value: package name
@@ -374,6 +388,7 @@ module.exports = {
   mergedConstructFilename,
   python,
   rust,
+  openapiCompat,
   packageNameOverrides,
   excludePackages,
   excludeFromMerge,
