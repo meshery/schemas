@@ -449,23 +449,31 @@ externalDocs:
    the same list to generate the bundles and validate override keys. Reject
    unknown targets and require absolute HTTPS URLs for the default and
    each override. Keep the source and merged specifications unchanged.
-2. After [filtering operations](../build/filterOpenapiByTag.js) by
+2. Preserve recursive edges as local component `$ref` strings before
+   serialization. For recursive constructs, use the reference-preserving
+   approach in `bundleConstructSpec` for `controllers_config`. Expanding a
+   self-reference into an object cycle would break `JSON.stringify` and
+   the filter's `collectRefs`. Keep the references intact through merging
+   and filtering so `pruneComponents` can track which targets it has visited.
+3. After [filtering operations](../build/filterOpenapiByTag.js) by
    [`x-internal`](#x-internal-annotation), make an independent, cycle-safe
    copy of each output. Walk every `externalDocs` recursively, including
    retained components and inline schemas nested at any depth under
    `allOf`, `oneOf`, `anyOf`, `items`, and `properties`. Track visited
    objects by identity within each output so shared nodes are resolved
    once and cycles terminate.
-3. For each override map, copy the matching URL into `externalDocs.url`
+4. For each override map, copy the matching URL into `externalDocs.url`
    if present. Preserve the description and remove the map from that
    output. Leave entries without overrides unchanged.
 
-Test with a dereferenced Key shared by `KeyPage.properties.keys.items` and
-another response, and with a schema that refers back to itself. Generate
-both targets in either order. Both references must see the same resolved
-URL within each output, traversal must terminate, and the merged input
-must retain its original map. In this example, `meshery_openapi.yml` keeps
-the Meshery guide and `cloud_openapi.yml` gets the Cloud guide.
+Test the resolver directly with a dereferenced Key shared by
+`KeyPage.properties.keys.items` and another response, and with an in-memory
+cycle. Traversal must terminate and both references must see the same URL.
+Test the full pipeline separately with a recursive component `$ref`. Verify
+that the reference still points to the retained component after filtering.
+Generate both targets in either order and check that the merged input keeps
+its original map. In this example, `meshery_openapi.yml` keeps the Meshery
+guide and `cloud_openapi.yml` gets the Cloud guide.
 
 ## Reference Integrity
 
