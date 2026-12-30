@@ -41,19 +41,20 @@ func (c *ComponentDefinition) GetEntityDetail() string {
 	return fmt.Sprintf("type: %s, definition version: %s, name: %s, model: %s, version: %s", c.Type(), c.Version, c.DisplayName, c.Model.Name, c.Model.Version)
 }
 
+// Create stores the component and its model and returns the component's ID.
+// A component with an empty schema that is not an annotation is not stored:
+// Create returns uuid.Nil and an error matching core.ErrComponentSkipped, so a
+// caller cannot mistake the skip for a stored component.
 func (c *ComponentDefinition) Create(db *database.Handler, hostID uuid.UUID) (uuid.UUID, error) {
+	if c.Component.Schema == "" && !c.Metadata.IsAnnotation {
+		return uuid.Nil, fmt.Errorf("component %q (%s %s): %w", c.DisplayName, c.Component.Kind, c.Version, core.ErrComponentSkipped)
+	}
+
 	generatedID, err := c.GenerateID()
 	if err != nil {
 		return uuid.Nil, err
 	}
 	c.ID = generatedID
-
-	isAnnotation := c.Metadata.IsAnnotation
-
-	if c.Component.Schema == "" && !isAnnotation { //For components which has an empty schema and is not an annotation, return error
-		// return ErrEmptySchema()
-		return uuid.Nil, nil
-	}
 
 	if c.Model == nil {
 		return uuid.Nil, fmt.Errorf("component model is nil for component %q (%s %s)", c.DisplayName, c.Component.Kind, c.Version)
