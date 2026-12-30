@@ -692,10 +692,11 @@ pins the shape and validates example tool errors.
    `hostedMcpRouteKeys`, and its kept fields to `hostedMcpProjections` when it
    names an `outputSchema`.
 
-A new scope is a new keychain: add the keychain and keys to
-`build/permissions.csv` above its last row (and the same rows to the canonical
-Features & Permissions sheet, which the CSV is refreshed from daily, or the
-next refresh drops them), the scope and its consent line to the extension
+A new scope is a new keychain: add the keychain and keys to the canonical
+Features & Permissions sheet and bring `build/permissions.csv` up to date from
+it, never by editing the file (see
+[Permission keys start in the sheet](schema-tooling.md#permission-keys-start-in-the-sheet)),
+the scope and its consent line to the extension
 schema enum and `x-enumDescriptions` and to `build/oauth-scopes.json`, and its
 pins to `validation/oauth_scope_grants_test.go` and the seed table in
 `TestScopeKeychainKeyMap`.
