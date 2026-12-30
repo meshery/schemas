@@ -109,7 +109,7 @@ the grants can be used, and `metadata.reconnectReason` says why:
 
 `status` does not change with this state, so a connection that needs
 reconnecting still reads `connected`. A successful callback that holds every
-requested grant clears both keys; `disconnectLinkedIn` removes them.
+requested grant and every grant the connection held before clears both keys; `disconnectLinkedIn` removes them.
 
 ## The operations
 

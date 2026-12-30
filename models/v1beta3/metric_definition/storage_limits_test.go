@@ -94,6 +94,11 @@ func TestStorageLimitCutoff(t *testing.T) {
 			t.Errorf("%d %s cutoff = %s, want %s", c.limit.Amount, c.limit.Unit, got, c.want)
 		}
 	}
+	for _, amount := range []int{0, -1} {
+		if _, err := (StorageLimit{Amount: amount, Unit: StorageLimitUnitYears}).Cutoff(now); err == nil {
+			t.Errorf("amount %d must be refused: zero deletes everything covered, a negative keeps everything", amount)
+		}
+	}
 	if _, err := (StorageLimit{Amount: 1, Unit: "weeks"}).Cutoff(now); err == nil {
 		t.Error("a unit outside the enum must be refused")
 	}

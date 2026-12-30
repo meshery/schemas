@@ -61,6 +61,7 @@ func TestUpsertActivitiesConflictIsDeclaredAndAliasesAccumulate(t *testing.T) {
 		"the newer `readAt` wins",
 		"`latestValues` and `latestReadingDate` are recomputed",
 		"A write answers `409` when it names a `platformRef` among its own `platformRefAliases`",
+		"more than 8 aliases answers 400 and writes nothing",
 		"`title` without both `titleSource` and `titleReadAt`, or either of them without `title`, answers 400 and nothing is written",
 		"keeps the stored `title`, `titleSource` and `titleReadAt`",
 		"moves `title`, `titleSource` and `titleReadAt` together",

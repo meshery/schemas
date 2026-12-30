@@ -55,6 +55,9 @@ func StorageLimits() ([]StorageLimit, error) {
 // with its titleReadAt), never a fixed number of days; a day the earlier
 // month lacks rolls into the next month, as time.AddDate does.
 func (l StorageLimit) Cutoff(now time.Time) (time.Time, error) {
+	if l.Amount <= 0 {
+		return time.Time{}, fmt.Errorf("storage limit amount %d is not positive", l.Amount)
+	}
 	switch l.Unit {
 	case StorageLimitUnitMonths:
 		return now.AddDate(0, -l.Amount, 0), nil

@@ -437,10 +437,6 @@ connection. This is Meshery Cloud behavior.
   Google account (see the last bullet), and shows its own result page, which
   needs no session, instead of redirecting to a return path. A client must not
   assume the registered connection ends up holding the tokens.
-- The placeholder may carry `metadata.requestedGrants` (what the connect address
-  requests, else the grants the named connection holds, else `posting`; an empty, repeated or unknown value is a `400`) and
-  `metadata.connectionId` (the caller's own `oauth` connection, else `409`), so a
-  widening lands on the connection the person has.
 - A user has at most one unfinished connection of this kind in an organization.
   A new call removes the earlier one, so its address stops working. Cloud also
   removes it when the attempt fails, or is abandoned: the address expires
@@ -484,10 +480,14 @@ travels in the free-form `metadata` of a `linkedin` connection of sub-type
 - LinkedIn's return needs no session for such an attempt. Cloud stores the
   credential on the connection the placeholder's `metadata.connectionId` names, else
   on the registered connection, or on the user's existing `oauth` connection for that
-  LinkedIn member (removing the unfinished one in both of the latter cases and when it
-  stores on the named connection), and shows its
+  LinkedIn member (removing the unfinished one only when the credential lands on a connection other than
+  the registered one), and shows its
   own result page instead of redirecting to a return path. A client must not
   assume the registered connection ends up holding the credential.
+- The placeholder may carry `metadata.requestedGrants` (what the connect address
+  requests, else the grants the named connection holds, else `posting`; an empty, repeated or unknown value is a `400`) and
+  `metadata.connectionId` (the caller's own `oauth` connection, else `409`), so a
+  widening lands on the connection the person has.
 - A user has at most one unfinished connection of this kind in an organization.
   A new call removes the earlier one, so its address stops working. Cloud also
   removes it when the attempt fails or is abandoned.

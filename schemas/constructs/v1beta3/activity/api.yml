@@ -97,7 +97,8 @@ paths:
         subject whose `platformRef` or any alias equals the write's `platformRef`
         or any of its `platformRefAliases`; the stored row keeps its
         `platformRef`, and gains every address of the write other than it
-        (its aliases and, when matched through an alias, its `platformRef`). A write whose
+        (its aliases and, when matched through an alias, its `platformRef`); a write or a join that would leave a row with
+        more than 8 aliases answers 400 and writes nothing. A write whose
         addresses match two stored activities joins them in the same transaction. Every matched row joins the oldest by `createdAt`, which is
         kept with its `platformRef` and `id`. A reading date both rows hold keeps one reading under the
         existing `readAt` rule (the newer `readAt` wins); other readings and every address move onto the
