@@ -121,8 +121,13 @@ function parseArgs(argv) {
   return options;
 }
 
+// The bundler colors its log lines, and a failed command's output is quoted
+// in a Markdown report, where the color codes would show as stray characters.
+const ANSI_COLOR = /\x1b\[[0-9;]*m/g;
+
 function tail(text, maxLines = MAX_DETAIL_LINES) {
   const lines = String(text || "")
+    .replace(ANSI_COLOR, "")
     .split("\n")
     .map((line) => line.trimEnd())
     .filter((line) => line.length > 0);
@@ -305,7 +310,9 @@ function buildBaseBundle({ baseRef, repoRoot = paths.getProjectRoot() }) {
     const bundled = run(process.execPath, [bundlerScript], { cwd: treeDir });
     if (bundled.status !== 0) {
       return invalid(
-        `Bundling the base revision failed:\n${tail(`${bundled.stdout}\n${bundled.stderr}`)}`,
+        // The error is on standard error; standard output is progress lines
+        // that would push it out of the quoted tail.
+        `Bundling the base revision failed:\n${tail(bundled.stderr) || tail(bundled.stdout)}`,
       );
     }
     const bundle = path.join(treeDir, config.paths.mesheryOpenapi);

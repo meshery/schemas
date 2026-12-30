@@ -292,7 +292,12 @@ test("the temporary base tree is removed after its bundle is used", { skip }, ()
 });
 
 test("a base revision whose bundle cannot be built is reported as an invalid baseline", { skip }, () => {
-  withBaseRepo('console.error("schema merge exploded"); process.exit(3);\n', (dir) => {
+  const failingBundler = `
+for (let i = 0; i < 40; i++) console.log("\\x1b[36mBundling construct " + i + "\\x1b[0m");
+console.error("\\x1b[31mschema merge exploded\\x1b[0m");
+process.exit(3);
+`;
+  withBaseRepo(failingBundler, (dir) => {
     const result = createReport({
       baseRef: "HEAD",
       repoRoot: dir,
@@ -301,7 +306,7 @@ test("a base revision whose bundle cannot be built is reported as an invalid bas
 
     assert.equal(result.status, STATUS.notCompared);
     assert.equal(result.reason, NOT_COMPARED.baselineInvalid);
-    assert.match(result.detail, /schema merge exploded/);
+    assert.equal(result.detail, "Bundling the base revision failed:\nschema merge exploded");
     const report = renderReport(result);
     assert.match(report, /\*\*No comparison was made: the baseline is invalid\.\*\*/);
     assert.doesNotMatch(report, /No breaking changes found/);
