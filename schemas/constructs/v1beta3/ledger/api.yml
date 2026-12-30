@@ -302,8 +302,8 @@ paths:
         Removes the entry, and with it any claim, so its key can be recorded
         or claimed again. Returns `404` when the key is not in this ledger.
         An entry in the ledger `pending-send` (the hosted runner contract's
-        pending entry) is never deleted while its occurrence is open (the
-        occurrence stays open until the schedule's `nextRunAt` is past the
+        pending entry) is never deleted while its attempt is open (the
+        attempt stays open until the schedule's `nextRunAt` is past the
         due time its key records) nor before the UTC day it was written ends,
         so the daily count keeps it. It answers `409` and keeps the entry, so a
         send already begun cannot be reopened.
