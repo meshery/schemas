@@ -51,19 +51,19 @@ func TestUndefinedRequired(t *testing.T) {
 		node any
 		want string
 	}{
-		"defined":                  {object("url"), ""},
-		"not defined":              {object("url", "model"), "/model"},
-		"nested in a list":         {map[string]any{"oneOf": []any{object("model")}}, "/oneOf/model"},
-		"must be absent":           {map[string]any{"not": object("window")}, ""},
-		"property called not":      {map[string]any{"properties": map[string]any{"not": object("model")}}, "/properties/not/model"},
-		"default response":         {map[string]any{"responses": map[string]any{"default": object("model")}}, "/responses/default/model"},
-		"callback called default":  {map[string]any{"callbacks": map[string]any{"default": object("model")}}, "/callbacks/default/model"},
-		"example data":             {map[string]any{"example": object("model")}, ""},
-		"default data":             {map[string]any{"default": object("model")}, ""},
-		"extension data":           {map[string]any{"x-sample": object("model")}, ""},
-		"no properties at all":     {map[string]any{"required": []any{"model"}}, "/model"},
-		"properties from allOf":    {map[string]any{"required": []any{"model"}, "allOf": []any{map[string]any{}}}, ""},
-		"branch of a oneOf":        {map[string]any{"oneOf": []any{map[string]any{"required": []any{"model"}}}}, ""},
+		"defined":                 {object("url"), ""},
+		"not defined":             {object("url", "model"), "/model"},
+		"nested in a list":        {map[string]any{"oneOf": []any{object("model")}}, "/oneOf/model"},
+		"must be absent":          {map[string]any{"not": object("window")}, ""},
+		"property called not":     {map[string]any{"properties": map[string]any{"not": object("model")}}, "/properties/not/model"},
+		"default response":        {map[string]any{"responses": map[string]any{"default": object("model")}}, "/responses/default/model"},
+		"callback called default": {map[string]any{"callbacks": map[string]any{"default": object("model")}}, "/callbacks/default/model"},
+		"example data":            {map[string]any{"example": object("model")}, ""},
+		"default data":            {map[string]any{"default": object("model")}, ""},
+		"extension data":          {map[string]any{"x-sample": object("model")}, ""},
+		"no properties at all":    {map[string]any{"required": []any{"model"}}, "/model"},
+		"properties from allOf":   {map[string]any{"required": []any{"model"}, "allOf": []any{map[string]any{}}}, ""},
+		"branch of a oneOf":       {map[string]any{"oneOf": []any{map[string]any{"required": []any{"model"}}}}, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got := strings.Join(undefinedRequired(tc.node, ""), " "); got != tc.want {
