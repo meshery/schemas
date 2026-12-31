@@ -36,8 +36,12 @@ export interface paths {
          *     does not list for the subject's platform and kind, at scope `account`,
          *     answers 400, as does a `topList` figure's key, since a rollup carries no
          *     top lists; the 400 names each refused key. All rows are written or none; a
-         *     row named twice in one batch answers 400. Authorization: a live member of
-         *     the session organization, the rule of the ledger writes these replace.
+         *     row named twice in one batch answers 400, as does a period that lies
+         *     wholly outside the provider's write window, which the capabilities
+         *     document advertises as `analyticsWriteWindow`
+         *     (docs/analytics-history-contract.md, "The write window"). Authorization:
+         *     a live member of the session organization, the rule of the ledger writes
+         *     these replace.
          */
         post: operations["upsertMetricRollups"];
         delete?: never;

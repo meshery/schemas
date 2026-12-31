@@ -48,8 +48,8 @@ export interface components {
          *     describes the authenticated caller's roles, plan, entitlements and
          *     permission keys. New fields arrive only with a new `contractVersion`
          *     (1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to
-         *     `session`; 1.3 adds `usageEndpoint`). `diagnosticsEndpoint` and
-         *     `supportEndpoint` are served under 1.2.
+         *     `session`; 1.3 added `usageEndpoint`; 1.4 adds `analyticsWriteWindow`).
+         *     `diagnosticsEndpoint` and `supportEndpoint` are served under 1.2.
          */
         ProviderCapability: {
             /** @description Provider type, for example `remote`. */
@@ -228,6 +228,19 @@ export interface components {
             supportEndpoint?: string;
             /** @description Path that accepts anonymous link click counts, for example `/api/usage/link-clicks` (`v1beta1/usage`). Authenticated by the `X-Client-Key` pre-shared key alone. Absent when the provider does not serve it, and a client then sends no counts and keeps no queue for it. Added in contract 1.3. A path relative to the provider's base URL, never an absolute or protocol-relative URL: a client sends the `X-Client-Key` to it, so a client resolves it against the base URL it fetched the document from and sends the key nowhere else. */
             usageEndpoint?: string;
+            /** @description First and last day the provider's analytics history writes accept, added by contract 1.4. Absent from a provider that predates 1.4. */
+            analyticsWriteWindow?: {
+                /**
+                 * Format: date
+                 * @description The earliest day a write may name. A row dated before it is refused, because the provider no longer keeps that day.
+                 */
+                firstDay: string;
+                /**
+                 * Format: date
+                 * @description The latest day a write may name, on or after `firstDay`. A row dated after it is refused; it lies ahead of today (UTC) to allow for a platform's reporting day that is ahead of UTC.
+                 */
+                lastDay: string;
+            };
             /** @description Extension points; shape owned by the provider. */
             extensions?: {
                 [key: string]: unknown;
@@ -264,6 +277,19 @@ export interface components {
             organizationId: string;
             /** @description True when the caller is a live member of the organization. */
             bound: boolean;
+        };
+        /** @description The days the provider's analytics history tables accept on a write today, so that a collector leaves out a row the provider would refuse for its date and copies no retention rule. `upsertMetricDaily` refuses a row whose `day` is before `firstDay` or after `lastDay`, and `upsertMetricRollups` a period that ends before `firstDay` or starts after `lastDay`; either answers 400 and writes nothing of the batch. Both days are inclusive UTC days worked out when the document was answered, and both move as days pass, so a client reads the window again on each run and does not keep it across runs. It is the provider's rule, the same for every caller and organization, and is not the plan's read window (`HistoryWindow`). Absent when the provider does not advertise it; a client then falls back to the window it was built with. Added in contract 1.4. See docs/analytics-history-contract.md, "The write window". */
+        AnalyticsWriteWindow: {
+            /**
+             * Format: date
+             * @description The earliest day a write may name. A row dated before it is refused, because the provider no longer keeps that day.
+             */
+            firstDay: string;
+            /**
+             * Format: date
+             * @description The latest day a write may name, on or after `firstDay`. A row dated after it is refused; it lies ahead of today (UTC) to allow for a platform's reporting day that is ahead of UTC.
+             */
+            lastDay: string;
         };
         /** @description Identifier of a client application, for example the product name of a desktop app, lowercase. It is a value chosen by the client; the provider keys its minimum client versions by it. */
         ClientName: string;
@@ -733,6 +759,19 @@ export interface operations {
                         supportEndpoint?: string;
                         /** @description Path that accepts anonymous link click counts, for example `/api/usage/link-clicks` (`v1beta1/usage`). Authenticated by the `X-Client-Key` pre-shared key alone. Absent when the provider does not serve it, and a client then sends no counts and keeps no queue for it. Added in contract 1.3. A path relative to the provider's base URL, never an absolute or protocol-relative URL: a client sends the `X-Client-Key` to it, so a client resolves it against the base URL it fetched the document from and sends the key nowhere else. */
                         usageEndpoint?: string;
+                        /** @description First and last day the provider's analytics history writes accept, added by contract 1.4. Absent from a provider that predates 1.4. */
+                        analyticsWriteWindow?: {
+                            /**
+                             * Format: date
+                             * @description The earliest day a write may name. A row dated before it is refused, because the provider no longer keeps that day.
+                             */
+                            firstDay: string;
+                            /**
+                             * Format: date
+                             * @description The latest day a write may name, on or after `firstDay`. A row dated after it is refused; it lies ahead of today (UTC) to allow for a platform's reporting day that is ahead of UTC.
+                             */
+                            lastDay: string;
+                        };
                         /** @description Extension points; shape owned by the provider. */
                         extensions?: {
                             [key: string]: unknown;
