@@ -83,3 +83,33 @@ func TestCreate_StoresAnnotationWithEmptySchema(t *testing.T) {
 	require.NotEqual(t, uuid.Nil, id)
 	require.Equal(t, []uuid.UUID{id}, storedComponentIDs(t, db))
 }
+
+// meshery/schemas#1670 review: a skipped component is reported as skipped even
+// when it has no model, so the skip error wins over the nil-model error.
+func TestCreate_SkipWinsOverNilModel(t *testing.T) {
+	db := newComponentDB(t)
+	c := scaffoldComponent(false)
+	c.Model = nil
+
+	id, err := c.Create(db, uuid.Must(uuid.NewV4()))
+
+	require.ErrorIs(t, err, core.ErrComponentSkipped)
+	require.Equal(t, uuid.Nil, id)
+}
+
+// meshery/schemas#1670 review: a nil model is refused before an ID is generated,
+// so the component is not left with an ID it never received in storage.
+func TestCreate_NilModelLeavesIDUnset(t *testing.T) {
+	db := newComponentDB(t)
+	c := scaffoldComponent(false)
+	c.Component.Schema = `{"type":"object"}`
+	c.Model = nil
+
+	id, err := c.Create(db, uuid.Must(uuid.NewV4()))
+
+	require.Error(t, err)
+	require.NotErrorIs(t, err, core.ErrComponentSkipped)
+	require.Equal(t, uuid.Nil, id)
+	require.Equal(t, uuid.Nil, c.ID)
+	require.Empty(t, storedComponentIDs(t, db))
+}

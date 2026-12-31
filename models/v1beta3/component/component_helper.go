@@ -50,15 +50,15 @@ func (c *ComponentDefinition) Create(db *database.Handler, hostID uuid.UUID) (uu
 		return uuid.Nil, fmt.Errorf("component %q (%s %s): %w", c.DisplayName, c.Component.Kind, c.Version, core.ErrComponentSkipped)
 	}
 
+	if c.Model == nil {
+		return uuid.Nil, fmt.Errorf("component model is nil for component %q (%s %s)", c.DisplayName, c.Component.Kind, c.Version)
+	}
+
 	generatedID, err := c.GenerateID()
 	if err != nil {
 		return uuid.Nil, err
 	}
 	c.ID = generatedID
-
-	if c.Model == nil {
-		return uuid.Nil, fmt.Errorf("component model is nil for component %q (%s %s)", c.DisplayName, c.Component.Kind, c.Version)
-	}
 
 	mid, err := c.Model.Create(db, hostID)
 	if err != nil {
