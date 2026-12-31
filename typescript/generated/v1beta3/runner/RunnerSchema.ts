@@ -1496,6 +1496,25 @@ const RunnerSchema: Record<string, unknown> = {
                                         "type": "boolean",
                                         "description": "Write a detailed run log."
                                       },
+                                      "recordProof": {
+                                        "type": "string",
+                                        "description": "Whether a run of a browser action keeps proof: a video of the tab\nthe posting client drives, from the run's first action to its end.\nLeft out, the client uses the profile's own default; a value here\nwins over that default for this schedule's runs. Accepted by the\nactions that drive a browser to act on a platform (`post`, `invite`,\n`connect`, `accept`, `withdraw`, `follow` and `comment`); any other\naction refuses it with 400. The video stays on the computer that ran\nthe schedule.\n",
+                                        "enum": [
+                                          "never",
+                                          "on_failure",
+                                          "always"
+                                        ],
+                                        "x-enum-varnames": [
+                                          "ScheduleRecordProofNever",
+                                          "ScheduleRecordProofOnFailure",
+                                          "ScheduleRecordProofAlways"
+                                        ],
+                                        "x-enumDescriptions": {
+                                          "never": "Keep no video.",
+                                          "on_failure": "Keep the video only when the run fails.",
+                                          "always": "Keep the video of every run."
+                                        }
+                                      },
                                       "query": {
                                         "type": "string",
                                         "description": "The words `watch` searches for. The posting client accepts Lucene syntax.",
@@ -3582,6 +3601,25 @@ const RunnerSchema: Record<string, unknown> = {
                         "type": "boolean",
                         "description": "Write a detailed run log."
                       },
+                      "recordProof": {
+                        "type": "string",
+                        "description": "Whether a run of a browser action keeps proof: a video of the tab\nthe posting client drives, from the run's first action to its end.\nLeft out, the client uses the profile's own default; a value here\nwins over that default for this schedule's runs. Accepted by the\nactions that drive a browser to act on a platform (`post`, `invite`,\n`connect`, `accept`, `withdraw`, `follow` and `comment`); any other\naction refuses it with 400. The video stays on the computer that ran\nthe schedule.\n",
+                        "enum": [
+                          "never",
+                          "on_failure",
+                          "always"
+                        ],
+                        "x-enum-varnames": [
+                          "ScheduleRecordProofNever",
+                          "ScheduleRecordProofOnFailure",
+                          "ScheduleRecordProofAlways"
+                        ],
+                        "x-enumDescriptions": {
+                          "never": "Keep no video.",
+                          "on_failure": "Keep the video only when the run fails.",
+                          "always": "Keep the video of every run."
+                        }
+                      },
                       "query": {
                         "type": "string",
                         "description": "The words `watch` searches for. The posting client accepts Lucene syntax.",
@@ -4651,6 +4689,25 @@ const RunnerSchema: Record<string, unknown> = {
                             "verbose": {
                               "type": "boolean",
                               "description": "Write a detailed run log."
+                            },
+                            "recordProof": {
+                              "type": "string",
+                              "description": "Whether a run of a browser action keeps proof: a video of the tab\nthe posting client drives, from the run's first action to its end.\nLeft out, the client uses the profile's own default; a value here\nwins over that default for this schedule's runs. Accepted by the\nactions that drive a browser to act on a platform (`post`, `invite`,\n`connect`, `accept`, `withdraw`, `follow` and `comment`); any other\naction refuses it with 400. The video stays on the computer that ran\nthe schedule.\n",
+                              "enum": [
+                                "never",
+                                "on_failure",
+                                "always"
+                              ],
+                              "x-enum-varnames": [
+                                "ScheduleRecordProofNever",
+                                "ScheduleRecordProofOnFailure",
+                                "ScheduleRecordProofAlways"
+                              ],
+                              "x-enumDescriptions": {
+                                "never": "Keep no video.",
+                                "on_failure": "Keep the video only when the run fails.",
+                                "always": "Keep the video of every run."
+                              }
                             },
                             "query": {
                               "type": "string",

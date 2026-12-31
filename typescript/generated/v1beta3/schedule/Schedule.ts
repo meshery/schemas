@@ -427,6 +427,18 @@ export interface components {
                     headless?: boolean;
                     /** @description Write a detailed run log. */
                     verbose?: boolean;
+                    /**
+                     * @description Whether a run of a browser action keeps proof: a video of the tab
+                     *     the posting client drives, from the run's first action to its end.
+                     *     Left out, the client uses the profile's own default; a value here
+                     *     wins over that default for this schedule's runs. Accepted by the
+                     *     actions that drive a browser to act on a platform (`post`, `invite`,
+                     *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                     *     action refuses it with 400. The video stays on the computer that ran
+                     *     the schedule.
+                     * @enum {string}
+                     */
+                    recordProof?: "never" | "on_failure" | "always";
                     /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                     query?: string;
                     /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -903,6 +915,18 @@ export interface components {
                 headless?: boolean;
                 /** @description Write a detailed run log. */
                 verbose?: boolean;
+                /**
+                 * @description Whether a run of a browser action keeps proof: a video of the tab
+                 *     the posting client drives, from the run's first action to its end.
+                 *     Left out, the client uses the profile's own default; a value here
+                 *     wins over that default for this schedule's runs. Accepted by the
+                 *     actions that drive a browser to act on a platform (`post`, `invite`,
+                 *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                 *     action refuses it with 400. The video stays on the computer that ran
+                 *     the schedule.
+                 * @enum {string}
+                 */
+                recordProof?: "never" | "on_failure" | "always";
                 /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                 query?: string;
                 /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -1016,6 +1040,18 @@ export interface components {
                 headless?: boolean;
                 /** @description Write a detailed run log. */
                 verbose?: boolean;
+                /**
+                 * @description Whether a run of a browser action keeps proof: a video of the tab
+                 *     the posting client drives, from the run's first action to its end.
+                 *     Left out, the client uses the profile's own default; a value here
+                 *     wins over that default for this schedule's runs. Accepted by the
+                 *     actions that drive a browser to act on a platform (`post`, `invite`,
+                 *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                 *     action refuses it with 400. The video stays on the computer that ran
+                 *     the schedule.
+                 * @enum {string}
+                 */
+                recordProof?: "never" | "on_failure" | "always";
                 /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                 query?: string;
                 /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -1093,6 +1129,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
             /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
             query?: string;
             /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -1133,6 +1181,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
         };
         /** @description The `args` `invite` accepts. `page` is required. */
         ScheduleArgsInvite: {
@@ -1148,6 +1208,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
         };
         /** @description The `args` `connect` accepts. */
         ScheduleArgsConnect: {
@@ -1167,6 +1239,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
         };
         /** @description The `args` `accept` accepts. */
         ScheduleArgsAccept: {
@@ -1178,6 +1262,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
         };
         /** @description The `args` `withdraw` accepts. It takes no Posture. */
         ScheduleArgsWithdraw: {
@@ -1193,6 +1289,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
         };
         /** @description The `args` `reconcile` accepts. It takes no Posture. */
         ScheduleArgsReconcile: {
@@ -1219,6 +1327,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
         };
         /**
          * @description The `args` `subscribe` accepts. `target` is required: a subscribe has
@@ -1247,6 +1367,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
         };
         /** @description The `args` `analytics` accepts. It takes no Posture. */
         ScheduleArgsAnalytics: {
@@ -1304,6 +1436,18 @@ export interface components {
             /** @description Write a detailed run log. */
             verbose?: boolean;
         };
+        /**
+         * @description Whether a run of a browser action keeps proof: a video of the tab
+         *     the posting client drives, from the run's first action to its end.
+         *     Left out, the client uses the profile's own default; a value here
+         *     wins over that default for this schedule's runs. Accepted by the
+         *     actions that drive a browser to act on a platform (`post`, `invite`,
+         *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+         *     action refuses it with 400. The video stays on the computer that ran
+         *     the schedule.
+         * @enum {string}
+         */
+        ScheduleRecordProof: "never" | "on_failure" | "always";
         /**
          * @description The order a `watch` ranks results in. The posting client reads `top`
          *     or `latest` on every platform, and `latest` when it is left out; its
@@ -1457,6 +1601,18 @@ export interface components {
                     headless?: boolean;
                     /** @description Write a detailed run log. */
                     verbose?: boolean;
+                    /**
+                     * @description Whether a run of a browser action keeps proof: a video of the tab
+                     *     the posting client drives, from the run's first action to its end.
+                     *     Left out, the client uses the profile's own default; a value here
+                     *     wins over that default for this schedule's runs. Accepted by the
+                     *     actions that drive a browser to act on a platform (`post`, `invite`,
+                     *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                     *     action refuses it with 400. The video stays on the computer that ran
+                     *     the schedule.
+                     * @enum {string}
+                     */
+                    recordProof?: "never" | "on_failure" | "always";
                     /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                     query?: string;
                     /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -1757,6 +1913,18 @@ export interface components {
                         headless?: boolean;
                         /** @description Write a detailed run log. */
                         verbose?: boolean;
+                        /**
+                         * @description Whether a run of a browser action keeps proof: a video of the tab
+                         *     the posting client drives, from the run's first action to its end.
+                         *     Left out, the client uses the profile's own default; a value here
+                         *     wins over that default for this schedule's runs. Accepted by the
+                         *     actions that drive a browser to act on a platform (`post`, `invite`,
+                         *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                         *     action refuses it with 400. The video stays on the computer that ran
+                         *     the schedule.
+                         * @enum {string}
+                         */
+                        recordProof?: "never" | "on_failure" | "always";
                         /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                         query?: string;
                         /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -2054,6 +2222,18 @@ export interface components {
                         headless?: boolean;
                         /** @description Write a detailed run log. */
                         verbose?: boolean;
+                        /**
+                         * @description Whether a run of a browser action keeps proof: a video of the tab
+                         *     the posting client drives, from the run's first action to its end.
+                         *     Left out, the client uses the profile's own default; a value here
+                         *     wins over that default for this schedule's runs. Accepted by the
+                         *     actions that drive a browser to act on a platform (`post`, `invite`,
+                         *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                         *     action refuses it with 400. The video stays on the computer that ran
+                         *     the schedule.
+                         * @enum {string}
+                         */
+                        recordProof?: "never" | "on_failure" | "always";
                         /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                         query?: string;
                         /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -2527,6 +2707,18 @@ export interface components {
                         headless?: boolean;
                         /** @description Write a detailed run log. */
                         verbose?: boolean;
+                        /**
+                         * @description Whether a run of a browser action keeps proof: a video of the tab
+                         *     the posting client drives, from the run's first action to its end.
+                         *     Left out, the client uses the profile's own default; a value here
+                         *     wins over that default for this schedule's runs. Accepted by the
+                         *     actions that drive a browser to act on a platform (`post`, `invite`,
+                         *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                         *     action refuses it with 400. The video stays on the computer that ran
+                         *     the schedule.
+                         * @enum {string}
+                         */
+                        recordProof?: "never" | "on_failure" | "always";
                         /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                         query?: string;
                         /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -3431,6 +3623,18 @@ export interface operations {
                                     headless?: boolean;
                                     /** @description Write a detailed run log. */
                                     verbose?: boolean;
+                                    /**
+                                     * @description Whether a run of a browser action keeps proof: a video of the tab
+                                     *     the posting client drives, from the run's first action to its end.
+                                     *     Left out, the client uses the profile's own default; a value here
+                                     *     wins over that default for this schedule's runs. Accepted by the
+                                     *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                     *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                     *     action refuses it with 400. The video stays on the computer that ran
+                                     *     the schedule.
+                                     * @enum {string}
+                                     */
+                                    recordProof?: "never" | "on_failure" | "always";
                                     /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                     query?: string;
                                     /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -3996,6 +4200,18 @@ export interface operations {
                             headless?: boolean;
                             /** @description Write a detailed run log. */
                             verbose?: boolean;
+                            /**
+                             * @description Whether a run of a browser action keeps proof: a video of the tab
+                             *     the posting client drives, from the run's first action to its end.
+                             *     Left out, the client uses the profile's own default; a value here
+                             *     wins over that default for this schedule's runs. Accepted by the
+                             *     actions that drive a browser to act on a platform (`post`, `invite`,
+                             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                             *     action refuses it with 400. The video stays on the computer that ran
+                             *     the schedule.
+                             * @enum {string}
+                             */
+                            recordProof?: "never" | "on_failure" | "always";
                             /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                             query?: string;
                             /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -4272,6 +4488,18 @@ export interface operations {
                                 headless?: boolean;
                                 /** @description Write a detailed run log. */
                                 verbose?: boolean;
+                                /**
+                                 * @description Whether a run of a browser action keeps proof: a video of the tab
+                                 *     the posting client drives, from the run's first action to its end.
+                                 *     Left out, the client uses the profile's own default; a value here
+                                 *     wins over that default for this schedule's runs. Accepted by the
+                                 *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                 *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                 *     action refuses it with 400. The video stays on the computer that ran
+                                 *     the schedule.
+                                 * @enum {string}
+                                 */
+                                recordProof?: "never" | "on_failure" | "always";
                                 /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                 query?: string;
                                 /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -4911,6 +5139,18 @@ export interface operations {
                                 headless?: boolean;
                                 /** @description Write a detailed run log. */
                                 verbose?: boolean;
+                                /**
+                                 * @description Whether a run of a browser action keeps proof: a video of the tab
+                                 *     the posting client drives, from the run's first action to its end.
+                                 *     Left out, the client uses the profile's own default; a value here
+                                 *     wins over that default for this schedule's runs. Accepted by the
+                                 *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                 *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                 *     action refuses it with 400. The video stays on the computer that ran
+                                 *     the schedule.
+                                 * @enum {string}
+                                 */
+                                recordProof?: "never" | "on_failure" | "always";
                                 /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                 query?: string;
                                 /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -5218,6 +5458,18 @@ export interface operations {
                                     headless?: boolean;
                                     /** @description Write a detailed run log. */
                                     verbose?: boolean;
+                                    /**
+                                     * @description Whether a run of a browser action keeps proof: a video of the tab
+                                     *     the posting client drives, from the run's first action to its end.
+                                     *     Left out, the client uses the profile's own default; a value here
+                                     *     wins over that default for this schedule's runs. Accepted by the
+                                     *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                     *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                     *     action refuses it with 400. The video stays on the computer that ran
+                                     *     the schedule.
+                                     * @enum {string}
+                                     */
+                                    recordProof?: "never" | "on_failure" | "always";
                                     /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                     query?: string;
                                     /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -5961,6 +6213,18 @@ export interface operations {
                                 headless?: boolean;
                                 /** @description Write a detailed run log. */
                                 verbose?: boolean;
+                                /**
+                                 * @description Whether a run of a browser action keeps proof: a video of the tab
+                                 *     the posting client drives, from the run's first action to its end.
+                                 *     Left out, the client uses the profile's own default; a value here
+                                 *     wins over that default for this schedule's runs. Accepted by the
+                                 *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                 *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                 *     action refuses it with 400. The video stays on the computer that ran
+                                 *     the schedule.
+                                 * @enum {string}
+                                 */
+                                recordProof?: "never" | "on_failure" | "always";
                                 /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                 query?: string;
                                 /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -6526,6 +6790,18 @@ export interface operations {
                             headless?: boolean;
                             /** @description Write a detailed run log. */
                             verbose?: boolean;
+                            /**
+                             * @description Whether a run of a browser action keeps proof: a video of the tab
+                             *     the posting client drives, from the run's first action to its end.
+                             *     Left out, the client uses the profile's own default; a value here
+                             *     wins over that default for this schedule's runs. Accepted by the
+                             *     actions that drive a browser to act on a platform (`post`, `invite`,
+                             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                             *     action refuses it with 400. The video stays on the computer that ran
+                             *     the schedule.
+                             * @enum {string}
+                             */
+                            recordProof?: "never" | "on_failure" | "always";
                             /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                             query?: string;
                             /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -6802,6 +7078,18 @@ export interface operations {
                                 headless?: boolean;
                                 /** @description Write a detailed run log. */
                                 verbose?: boolean;
+                                /**
+                                 * @description Whether a run of a browser action keeps proof: a video of the tab
+                                 *     the posting client drives, from the run's first action to its end.
+                                 *     Left out, the client uses the profile's own default; a value here
+                                 *     wins over that default for this schedule's runs. Accepted by the
+                                 *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                 *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                 *     action refuses it with 400. The video stays on the computer that ran
+                                 *     the schedule.
+                                 * @enum {string}
+                                 */
+                                recordProof?: "never" | "on_failure" | "always";
                                 /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                 query?: string;
                                 /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -7520,6 +7808,18 @@ export interface operations {
                                     headless?: boolean;
                                     /** @description Write a detailed run log. */
                                     verbose?: boolean;
+                                    /**
+                                     * @description Whether a run of a browser action keeps proof: a video of the tab
+                                     *     the posting client drives, from the run's first action to its end.
+                                     *     Left out, the client uses the profile's own default; a value here
+                                     *     wins over that default for this schedule's runs. Accepted by the
+                                     *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                     *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                     *     action refuses it with 400. The video stays on the computer that ran
+                                     *     the schedule.
+                                     * @enum {string}
+                                     */
+                                    recordProof?: "never" | "on_failure" | "always";
                                     /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                     query?: string;
                                     /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -8046,6 +8346,18 @@ export interface operations {
                                 headless?: boolean;
                                 /** @description Write a detailed run log. */
                                 verbose?: boolean;
+                                /**
+                                 * @description Whether a run of a browser action keeps proof: a video of the tab
+                                 *     the posting client drives, from the run's first action to its end.
+                                 *     Left out, the client uses the profile's own default; a value here
+                                 *     wins over that default for this schedule's runs. Accepted by the
+                                 *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                 *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                 *     action refuses it with 400. The video stays on the computer that ran
+                                 *     the schedule.
+                                 * @enum {string}
+                                 */
+                                recordProof?: "never" | "on_failure" | "always";
                                 /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                 query?: string;
                                 /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */

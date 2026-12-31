@@ -84,6 +84,13 @@ const (
 	SchedulePlatformYoutube  SchedulePlatform = "youtube"
 )
 
+// Defines values for ScheduleRecordProof.
+const (
+	ScheduleRecordProofAlways    ScheduleRecordProof = "always"
+	ScheduleRecordProofNever     ScheduleRecordProof = "never"
+	ScheduleRecordProofOnFailure ScheduleRecordProof = "on_failure"
+)
+
 // Defines values for ScheduleStatus.
 const (
 	Assigned  ScheduleStatus = "assigned"
@@ -448,6 +455,16 @@ type ScheduleArgs struct {
 	// Reconcile For `connect`, reconcile the roster first.
 	Reconcile *bool `json:"reconcile,omitempty" yaml:"reconcile,omitempty"`
 
+	// RecordProof Whether a run of a browser action keeps proof: a video of the tab
+	// the posting client drives, from the run's first action to its end.
+	// Left out, the client uses the profile's own default; a value here
+	// wins over that default for this schedule's runs. Accepted by the
+	// actions that drive a browser to act on a platform (`post`, `invite`,
+	// `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+	// action refuses it with 400. The video stays on the computer that ran
+	// the schedule.
+	RecordProof *ScheduleRecordProof `json:"recordProof,omitempty" yaml:"recordProof,omitempty"`
+
 	// RedditConsent Deprecated and ignored: it grants nothing and withholds nothing.
 	// Still accepted so existing clients are not refused, and slated
 	// for removal in a later API version. Whether Reddit is read is
@@ -493,6 +510,16 @@ type ScheduleArgsAccept struct {
 	// Limit The most invitations one run accepts.
 	Limit *int `json:"limit,omitempty" yaml:"limit,omitempty"`
 
+	// RecordProof Whether a run of a browser action keeps proof: a video of the tab
+	// the posting client drives, from the run's first action to its end.
+	// Left out, the client uses the profile's own default; a value here
+	// wins over that default for this schedule's runs. Accepted by the
+	// actions that drive a browser to act on a platform (`post`, `invite`,
+	// `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+	// action refuses it with 400. The video stays on the computer that ran
+	// the schedule.
+	RecordProof *ScheduleRecordProof `json:"recordProof,omitempty" yaml:"recordProof,omitempty"`
+
 	// Verbose Write a detailed run log.
 	Verbose *bool `json:"verbose,omitempty" yaml:"verbose,omitempty"`
 }
@@ -523,6 +550,16 @@ type ScheduleArgsComment struct {
 	// Message The comment text.
 	Message *string `json:"message,omitempty" yaml:"message,omitempty"`
 
+	// RecordProof Whether a run of a browser action keeps proof: a video of the tab
+	// the posting client drives, from the run's first action to its end.
+	// Left out, the client uses the profile's own default; a value here
+	// wins over that default for this schedule's runs. Accepted by the
+	// actions that drive a browser to act on a platform (`post`, `invite`,
+	// `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+	// action refuses it with 400. The video stays on the computer that ran
+	// the schedule.
+	RecordProof *ScheduleRecordProof `json:"recordProof,omitempty" yaml:"recordProof,omitempty"`
+
 	// Target The URL of the post to comment on.
 	Target *string `json:"target,omitempty" yaml:"target,omitempty"`
 
@@ -550,6 +587,16 @@ type ScheduleArgsConnect struct {
 	// Reconcile Reconcile the roster first.
 	Reconcile *bool `json:"reconcile,omitempty" yaml:"reconcile,omitempty"`
 
+	// RecordProof Whether a run of a browser action keeps proof: a video of the tab
+	// the posting client drives, from the run's first action to its end.
+	// Left out, the client uses the profile's own default; a value here
+	// wins over that default for this schedule's runs. Accepted by the
+	// actions that drive a browser to act on a platform (`post`, `invite`,
+	// `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+	// action refuses it with 400. The video stays on the computer that ran
+	// the schedule.
+	RecordProof *ScheduleRecordProof `json:"recordProof,omitempty" yaml:"recordProof,omitempty"`
+
 	// Sample How many roster entries to sample.
 	Sample *int `json:"sample,omitempty" yaml:"sample,omitempty"`
 
@@ -567,6 +614,16 @@ type ScheduleArgsFollow struct {
 
 	// Limit The most accounts one run follows; 0 follows the target alone.
 	Limit *int `json:"limit,omitempty" yaml:"limit,omitempty"`
+
+	// RecordProof Whether a run of a browser action keeps proof: a video of the tab
+	// the posting client drives, from the run's first action to its end.
+	// Left out, the client uses the profile's own default; a value here
+	// wins over that default for this schedule's runs. Accepted by the
+	// actions that drive a browser to act on a platform (`post`, `invite`,
+	// `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+	// action refuses it with 400. The video stays on the computer that ran
+	// the schedule.
+	RecordProof *ScheduleRecordProof `json:"recordProof,omitempty" yaml:"recordProof,omitempty"`
 
 	// Target The accounts to follow.
 	Target string `json:"target" yaml:"target"`
@@ -589,6 +646,16 @@ type ScheduleArgsInvite struct {
 	// Page The page to invite connections to follow.
 	Page string `json:"page" yaml:"page"`
 
+	// RecordProof Whether a run of a browser action keeps proof: a video of the tab
+	// the posting client drives, from the run's first action to its end.
+	// Left out, the client uses the profile's own default; a value here
+	// wins over that default for this schedule's runs. Accepted by the
+	// actions that drive a browser to act on a platform (`post`, `invite`,
+	// `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+	// action refuses it with 400. The video stays on the computer that ran
+	// the schedule.
+	RecordProof *ScheduleRecordProof `json:"recordProof,omitempty" yaml:"recordProof,omitempty"`
+
 	// Source Where to find the people to invite.
 	Source *string `json:"source,omitempty" yaml:"source,omitempty"`
 
@@ -606,6 +673,16 @@ type ScheduleArgsPost struct {
 
 	// Headless Run the browser without a window (true) or with one (false); omitted lets the app choose.
 	Headless *bool `json:"headless,omitempty" yaml:"headless,omitempty"`
+
+	// RecordProof Whether a run of a browser action keeps proof: a video of the tab
+	// the posting client drives, from the run's first action to its end.
+	// Left out, the client uses the profile's own default; a value here
+	// wins over that default for this schedule's runs. Accepted by the
+	// actions that drive a browser to act on a platform (`post`, `invite`,
+	// `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+	// action refuses it with 400. The video stays on the computer that ran
+	// the schedule.
+	RecordProof *ScheduleRecordProof `json:"recordProof,omitempty" yaml:"recordProof,omitempty"`
 
 	// Target The channel or thread to post to.
 	Target *string `json:"target,omitempty" yaml:"target,omitempty"`
@@ -708,6 +785,16 @@ type ScheduleArgsWithdraw struct {
 
 	// OlderThan The age in days an invitation must exceed.
 	OlderThan *int `json:"olderThan,omitempty" yaml:"olderThan,omitempty"`
+
+	// RecordProof Whether a run of a browser action keeps proof: a video of the tab
+	// the posting client drives, from the run's first action to its end.
+	// Left out, the client uses the profile's own default; a value here
+	// wins over that default for this schedule's runs. Accepted by the
+	// actions that drive a browser to act on a platform (`post`, `invite`,
+	// `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+	// action refuses it with 400. The video stays on the computer that ran
+	// the schedule.
+	RecordProof *ScheduleRecordProof `json:"recordProof,omitempty" yaml:"recordProof,omitempty"`
 
 	// Verbose Write a detailed run log.
 	Verbose *bool `json:"verbose,omitempty" yaml:"verbose,omitempty"`
@@ -1083,6 +1170,16 @@ type SchedulePlacement string
 // `all`. `tiktok` is accepted for `post` only. Which platforms each
 // action accepts is the `x-platforms` map on `ScheduleAction`.
 type SchedulePlatform string
+
+// ScheduleRecordProof Whether a run of a browser action keeps proof: a video of the tab
+// the posting client drives, from the run's first action to its end.
+// Left out, the client uses the profile's own default; a value here
+// wins over that default for this schedule's runs. Accepted by the
+// actions that drive a browser to act on a platform (`post`, `invite`,
+// `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+// action refuses it with 400. The video stays on the computer that ran
+// the schedule.
+type ScheduleRecordProof string
 
 // ScheduleRecurrence How the schedule repeats once it has run. Empty, `once` and `none`
 // mean run once. `hourly` repeats every hour; `daily`, `weekly` and

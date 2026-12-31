@@ -14563,6 +14563,16 @@ export type ListBlowhornDesktopActivityApiResponse = /** status 200 A page of ac
           headless?: boolean;
           /** Write a detailed run log. */
           verbose?: boolean;
+          /** Whether a run of a browser action keeps proof: a video of the tab
+                    the posting client drives, from the run's first action to its end.
+                    Left out, the client uses the profile's own default; a value here
+                    wins over that default for this schedule's runs. Accepted by the
+                    actions that drive a browser to act on a platform (`post`, `invite`,
+                    `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                    action refuses it with 400. The video stays on the computer that ran
+                    the schedule.
+                     */
+          recordProof?: "never" | "on_failure" | "always";
           /** The words `watch` searches for. The posting client accepts Lucene syntax. */
           query?: string;
           /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -31513,6 +31523,16 @@ export type TakeRunnerRunsApiResponse = /** status 200 The runs taken, possibly 
           headless?: boolean;
           /** Write a detailed run log. */
           verbose?: boolean;
+          /** Whether a run of a browser action keeps proof: a video of the tab
+                    the posting client drives, from the run's first action to its end.
+                    Left out, the client uses the profile's own default; a value here
+                    wins over that default for this schedule's runs. Accepted by the
+                    actions that drive a browser to act on a platform (`post`, `invite`,
+                    `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                    action refuses it with 400. The video stays on the computer that ran
+                    the schedule.
+                     */
+          recordProof?: "never" | "on_failure" | "always";
           /** The words `watch` searches for. The posting client accepts Lucene syntax. */
           query?: string;
           /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -31822,6 +31842,16 @@ export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
         headless?: boolean;
         /** Write a detailed run log. */
         verbose?: boolean;
+        /** Whether a run of a browser action keeps proof: a video of the tab
+                the posting client drives, from the run's first action to its end.
+                Left out, the client uses the profile's own default; a value here
+                wins over that default for this schedule's runs. Accepted by the
+                actions that drive a browser to act on a platform (`post`, `invite`,
+                `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                action refuses it with 400. The video stays on the computer that ran
+                the schedule.
+                 */
+        recordProof?: "never" | "on_failure" | "always";
         /** The words `watch` searches for. The posting client accepts Lucene syntax. */
         query?: string;
         /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -32120,6 +32150,16 @@ export type CreateScheduleApiResponse = /** status 201 Schedule created */ {
       headless?: boolean;
       /** Write a detailed run log. */
       verbose?: boolean;
+      /** Whether a run of a browser action keeps proof: a video of the tab
+            the posting client drives, from the run's first action to its end.
+            Left out, the client uses the profile's own default; a value here
+            wins over that default for this schedule's runs. Accepted by the
+            actions that drive a browser to act on a platform (`post`, `invite`,
+            `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+            action refuses it with 400. The video stays on the computer that ran
+            the schedule.
+             */
+      recordProof?: "never" | "on_failure" | "always";
       /** The words `watch` searches for. The posting client accepts Lucene syntax. */
       query?: string;
       /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -32421,6 +32461,16 @@ export type CreateScheduleApiArg = {
         headless?: boolean;
         /** Write a detailed run log. */
         verbose?: boolean;
+        /** Whether a run of a browser action keeps proof: a video of the tab
+                the posting client drives, from the run's first action to its end.
+                Left out, the client uses the profile's own default; a value here
+                wins over that default for this schedule's runs. Accepted by the
+                actions that drive a browser to act on a platform (`post`, `invite`,
+                `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                action refuses it with 400. The video stays on the computer that ran
+                the schedule.
+                 */
+        recordProof?: "never" | "on_failure" | "always";
         /** The words `watch` searches for. The posting client accepts Lucene syntax. */
         query?: string;
         /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -32656,6 +32706,16 @@ export type CreateScheduleClaimApiResponse = /** status 201 Schedule created and
         headless?: boolean;
         /** Write a detailed run log. */
         verbose?: boolean;
+        /** Whether a run of a browser action keeps proof: a video of the tab
+                the posting client drives, from the run's first action to its end.
+                Left out, the client uses the profile's own default; a value here
+                wins over that default for this schedule's runs. Accepted by the
+                actions that drive a browser to act on a platform (`post`, `invite`,
+                `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                action refuses it with 400. The video stays on the computer that ran
+                the schedule.
+                 */
+        recordProof?: "never" | "on_failure" | "always";
         /** The words `watch` searches for. The posting client accepts Lucene syntax. */
         query?: string;
         /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -33009,6 +33069,16 @@ export type CreateScheduleClaimApiArg = {
           headless?: boolean;
           /** Write a detailed run log. */
           verbose?: boolean;
+          /** Whether a run of a browser action keeps proof: a video of the tab
+                    the posting client drives, from the run's first action to its end.
+                    Left out, the client uses the profile's own default; a value here
+                    wins over that default for this schedule's runs. Accepted by the
+                    actions that drive a browser to act on a platform (`post`, `invite`,
+                    `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                    action refuses it with 400. The video stays on the computer that ran
+                    the schedule.
+                     */
+          recordProof?: "never" | "on_failure" | "always";
           /** The words `watch` searches for. The posting client accepts Lucene syntax. */
           query?: string;
           /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -33228,6 +33298,16 @@ export type GetScheduleByIdApiResponse = /** status 200 Schedule response */ {
       headless?: boolean;
       /** Write a detailed run log. */
       verbose?: boolean;
+      /** Whether a run of a browser action keeps proof: a video of the tab
+            the posting client drives, from the run's first action to its end.
+            Left out, the client uses the profile's own default; a value here
+            wins over that default for this schedule's runs. Accepted by the
+            actions that drive a browser to act on a platform (`post`, `invite`,
+            `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+            action refuses it with 400. The video stays on the computer that ran
+            the schedule.
+             */
+      recordProof?: "never" | "on_failure" | "always";
       /** The words `watch` searches for. The posting client accepts Lucene syntax. */
       query?: string;
       /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -33500,6 +33580,16 @@ export type UpdateScheduleApiResponse = /** status 200 Schedule updated */ {
       headless?: boolean;
       /** Write a detailed run log. */
       verbose?: boolean;
+      /** Whether a run of a browser action keeps proof: a video of the tab
+            the posting client drives, from the run's first action to its end.
+            Left out, the client uses the profile's own default; a value here
+            wins over that default for this schedule's runs. Accepted by the
+            actions that drive a browser to act on a platform (`post`, `invite`,
+            `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+            action refuses it with 400. The video stays on the computer that ran
+            the schedule.
+             */
+      recordProof?: "never" | "on_failure" | "always";
       /** The words `watch` searches for. The posting client accepts Lucene syntax. */
       query?: string;
       /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -33803,6 +33893,16 @@ export type UpdateScheduleApiArg = {
         headless?: boolean;
         /** Write a detailed run log. */
         verbose?: boolean;
+        /** Whether a run of a browser action keeps proof: a video of the tab
+                the posting client drives, from the run's first action to its end.
+                Left out, the client uses the profile's own default; a value here
+                wins over that default for this schedule's runs. Accepted by the
+                actions that drive a browser to act on a platform (`post`, `invite`,
+                `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                action refuses it with 400. The video stays on the computer that ran
+                the schedule.
+                 */
+        recordProof?: "never" | "on_failure" | "always";
         /** The words `watch` searches for. The posting client accepts Lucene syntax. */
         query?: string;
         /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -34030,6 +34130,16 @@ export type GetSchedulesOfWorkspaceApiResponse = /** status 200 Schedules page *
         headless?: boolean;
         /** Write a detailed run log. */
         verbose?: boolean;
+        /** Whether a run of a browser action keeps proof: a video of the tab
+                the posting client drives, from the run's first action to its end.
+                Left out, the client uses the profile's own default; a value here
+                wins over that default for this schedule's runs. Accepted by the
+                actions that drive a browser to act on a platform (`post`, `invite`,
+                `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                action refuses it with 400. The video stays on the computer that ran
+                the schedule.
+                 */
+        recordProof?: "never" | "on_failure" | "always";
         /** The words `watch` searches for. The posting client accepts Lucene syntax. */
         query?: string;
         /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -34322,6 +34432,16 @@ export type AssignScheduleToWorkspaceApiResponse = /** status 200 The linked sch
       headless?: boolean;
       /** Write a detailed run log. */
       verbose?: boolean;
+      /** Whether a run of a browser action keeps proof: a video of the tab
+            the posting client drives, from the run's first action to its end.
+            Left out, the client uses the profile's own default; a value here
+            wins over that default for this schedule's runs. Accepted by the
+            actions that drive a browser to act on a platform (`post`, `invite`,
+            `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+            action refuses it with 400. The video stays on the computer that ran
+            the schedule.
+             */
+      recordProof?: "never" | "on_failure" | "always";
       /** The words `watch` searches for. The posting client accepts Lucene syntax. */
       query?: string;
       /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
