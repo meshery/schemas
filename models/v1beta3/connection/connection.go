@@ -1022,7 +1022,7 @@ type LinkedInCallbackLandingKind string
 // LinkedInCallbackLandingLinkedinConnected Set to `1` when a LinkedIn connection was stored.
 type LinkedInCallbackLandingLinkedinConnected string
 
-// LinkedInConnectionMetadata The known keys of `metadata` on a `linkedin` connection of sub-type `oauth`, as Meshery Cloud writes them: the part of the credential a client may read without the token, so it can name the account and warn before the token lapses. `userId`, `memberName`, `expiresAt`, `scopes`, `app`, `grants`, `lastGrants`, `needsReconnect` and `reconnectReason` are server-written: `userId` is the URN of the credential's `memberId`, `memberName`, `expiresAt`, `scopes` and `app` equal the credential's, and `grants` and the reconnect state are the server's reading of it; a connection edit can neither set nor erase them (see `updateConnection`). `credentialFingerprint` is server-written too and names the sign-in the connection holds. `disconnectLinkedIn` removes `expiresAt`, `scopes`, `credentialFingerprint`, `grants`, `needsReconnect` and `reconnectReason`, and sets `lastGrants` to the grants it removed. Never carries the access token or the refresh token.
+// LinkedInConnectionMetadata The known keys of `metadata` on a `linkedin` connection of sub-type `oauth`, as Meshery Cloud writes them: the part of the credential a client may read without the token, so it can name the account and warn before the token lapses. `userId`, `memberName`, `postingMemberName`, `expiresAt`, `scopes`, `app`, `grants`, `lastGrants`, `needsReconnect` and `reconnectReason` are server-written: `userId` is the URN of the credential's `memberId`, `memberName`, `expiresAt`, `scopes` and `app` equal the credential's, and `grants` and the reconnect state are the server's reading of it; a connection edit can neither set nor erase them (see `updateConnection`). `credentialFingerprint` is server-written too and names the sign-in the connection holds. `disconnectLinkedIn` removes `expiresAt`, `scopes`, `credentialFingerprint`, `grants`, `needsReconnect` and `reconnectReason`, and sets `lastGrants` to the grants it removed. Never carries the access token or the refresh token.
 type LinkedInConnectionMetadata struct {
 	// App The Blowhorn LinkedIn application that issued a token. LinkedIn names a member differently for each application, so the member id of a credential is only comparable with another from the same application. `posting` is the application that holds `w_member_social` alone; `community` is the Community Management application, which carries the figures and pages grants. A credential written before this field existed has none, and means `posting`.
 	App *LinkedInApp `json:"app,omitempty" yaml:"app,omitempty"`
@@ -1039,11 +1039,14 @@ type LinkedInConnectionMetadata struct {
 	// LastGrants The grants the connection held when `disconnectLinkedIn` ended its sign-in, written by the server and absent otherwise: never set by a client, absent on a connection that held no grants, and removed when a sign-in stores a token (`grants` then holds them). A reconnect that names no `grants` requests these, so posting survives a disconnect and reconnect through the figures application.
 	LastGrants *[]LinkedInGrant `json:"lastGrants,omitempty" yaml:"lastGrants,omitempty"`
 
-	// MemberName The member's name as LinkedIn gave it. The posting sign-in's name is the one a later sign-in for `posting` or `ownFigures` through the Community Management application is compared with.
+	// MemberName The member's name as LinkedIn gave it to the newest sign-in. It follows a pages-only sign-in by another member, so it is not the name a figures sign-in is compared with: that is `postingMemberName`.
 	MemberName *string `json:"memberName,omitempty" yaml:"memberName,omitempty"`
 
 	// NeedsReconnect True when the person must connect again before Blowhorn can use the connection as its grants allow. The connection's `status` does not change; this is the one place the state is read.
 	NeedsReconnect *bool `json:"needsReconnect,omitempty" yaml:"needsReconnect,omitempty"`
+
+	// PostingMemberName The name the posting sign-in recorded (OpenID `given_name`, one space, `family_name`, else the OpenID `name`), written by the server and set only by a posting sign-in; no Community Management sign-in replaces it, so a pages-only sign-in by another member cannot change it. Every sign-in for `posting` or `ownFigures` through the Community Management application is compared with it (see `handleLinkedInCallback`). Never set or erased by a client.
+	PostingMemberName *string `json:"postingMemberName,omitempty" yaml:"postingMemberName,omitempty"`
 
 	// ReconnectReason Why a LinkedIn connection needs the person to connect again. `token-expired`: the access token passed `expiresAt` and no refresh token could replace it. `refresh-failed`: LinkedIn refused the refresh token or it passed `refreshTokenExpiresAt`. `token-revoked`: LinkedIn reports the token revoked, for example when the person removed the application. `grant-missing`: the credential holds fewer grants than the connection held or the sign-in requested, which is a fault when LinkedIn declined one and the person's own choice when the caller named a narrower list on purpose; a client tells them apart by comparing its request with `grants`.
 	ReconnectReason *LinkedInReconnectReason `json:"reconnectReason,omitempty" yaml:"reconnectReason,omitempty"`
@@ -1674,6 +1677,14 @@ func (a *LinkedInConnectionMetadata) UnmarshalJSON(b []byte) error {
 		delete(object, "needsReconnect")
 	}
 
+	if raw, found := object["postingMemberName"]; found {
+		err = json.Unmarshal(raw, &a.PostingMemberName)
+		if err != nil {
+			return fmt.Errorf("error reading 'postingMemberName': %w", err)
+		}
+		delete(object, "postingMemberName")
+	}
+
 	if raw, found := object["reconnectReason"]; found {
 		err = json.Unmarshal(raw, &a.ReconnectReason)
 		if err != nil {
@@ -1763,6 +1774,13 @@ func (a LinkedInConnectionMetadata) MarshalJSON() ([]byte, error) {
 		object["needsReconnect"], err = json.Marshal(a.NeedsReconnect)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'needsReconnect': %w", err)
+		}
+	}
+
+	if a.PostingMemberName != nil {
+		object["postingMemberName"], err = json.Marshal(a.PostingMemberName)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'postingMemberName': %w", err)
 		}
 	}
 

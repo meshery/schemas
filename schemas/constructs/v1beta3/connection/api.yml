@@ -377,8 +377,9 @@ paths:
         `reportDesktopPlatformSessions` or
         `reportDesktopChromeProfileMappings`. On a `linkedin` connection of
         sub-type `oauth`, the server-written metadata keys `userId`,
-        `memberName`, `expiresAt`, `scopes`, `credentialFingerprint`, `app`,
-        `grants`, `needsReconnect` and `reconnectReason`
+        `memberName`, `postingMemberName`, `expiresAt`, `scopes`,
+        `credentialFingerprint`, `app`, `grants`, `lastGrants`, `needsReconnect`
+        and `reconnectReason`
         (`LinkedInConnectionMetadata`) are likewise carried forward: an edit
         can neither set nor erase them.
         The connection's `status` is carried forward too, so only
@@ -1580,10 +1581,18 @@ paths:
         carries no email (see `startLinkedInAuthorization`), so it cannot prove
         by email who signed in. A sign-in through it whose grants include
         `posting` or `ownFigures`, which are about the member, is compared by
-        name: the member's name from `r_basicprofile` must equal the
-        `memberName` the posting credential recorded once both are trimmed,
+        name, every time, including one that follows a pages-only sign-in by
+        another member: the member's name from `r_basicprofile` (`localizedFirstName`,
+        one space, `localizedLastName`) must equal the
+        `metadata.postingMemberName` the posting sign-in recorded (OpenID `given_name`,
+        one space, `family_name`, else the OpenID `name`) once both are trimmed,
         whitespace-collapsed, Unicode-normalized (NFC) and case-folded, else
-        nothing is stored and the reason is `account-identity`. Two members who
+        nothing is stored, the previous sign-in stays, the browser returns to the
+        return path with `linkedinError=account-identity`, and the person signs in
+        to the right LinkedIn account or connects again through the posting
+        application, which records the name anew. Only a posting sign-in sets
+        `postingMemberName`; a sign-in through the Community Management
+        application, a pages-only one included, never replaces it. Two members who
         share a name are not told apart. A sign-in whose grants are `pages`
         alone is about pages and not a member, so it is compared with no member
         and who signed in does not matter; the figures are checked against the
@@ -4417,7 +4426,7 @@ components:
         The known keys of `metadata` on a `linkedin` connection of sub-type
         `oauth`, as Meshery Cloud writes them: the part of the credential a
         client may read without the token, so it can name the account and warn
-        before the token lapses. `userId`, `memberName`, `expiresAt`, `scopes`,
+        before the token lapses. `userId`, `memberName`, `postingMemberName`, `expiresAt`, `scopes`,
         `app`, `grants`, `lastGrants`, `needsReconnect` and `reconnectReason` are
         server-written: `userId` is the URN of the credential's `memberId`,
         `memberName`, `expiresAt`, `scopes` and `app` equal the credential's,
@@ -4446,9 +4455,21 @@ components:
           minLength: 1
           maxLength: 255
           description: >-
-            The member's name as LinkedIn gave it. The posting sign-in's name
-            is the one a later sign-in for `posting` or `ownFigures` through
-            the Community Management application is compared with.
+            The member's name as LinkedIn gave it to the newest sign-in. It
+            follows a pages-only sign-in by another member, so it is not the
+            name a figures sign-in is compared with: that is `postingMemberName`.
+        postingMemberName:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: >-
+            The name the posting sign-in recorded (OpenID `given_name`, one space,
+            `family_name`, else the OpenID `name`), written by the server and set
+            only by a posting sign-in; no Community Management sign-in replaces it,
+            so a pages-only sign-in by another member cannot change it. Every
+            sign-in for `posting` or `ownFigures` through the Community
+            Management application is compared with it (see
+            `handleLinkedInCallback`). Never set or erased by a client.
         expiresAt:
           $ref: "#/components/schemas/SignInExpiresAt"
           description: When the stored access token stops working.

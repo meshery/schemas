@@ -2,6 +2,7 @@ package validation
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -223,7 +224,7 @@ func TestLinkedInCredentialShape(t *testing.T) {
 
 	// The readable projection must never carry the token.
 	metadata := mustLookup(t, schemas, "LinkedInConnectionMetadata", "properties")
-	wantMeta := []string{"app", "credentialFingerprint", "expiresAt", "grants", "lastGrants", "memberName", "needsReconnect", "reconnectReason", "scopes", "userId"}
+	wantMeta := []string{"app", "credentialFingerprint", "expiresAt", "grants", "lastGrants", "memberName", "needsReconnect", "postingMemberName", "reconnectReason", "scopes", "userId"}
 	if got := sortedMappingKeys(metadata); !reflect.DeepEqual(got, wantMeta) {
 		t.Errorf("LinkedInConnectionMetadata properties = %v, want %v", got, wantMeta)
 	}
@@ -582,11 +583,18 @@ func TestLinkedInFiguresIdentityAndReconnectGrants(t *testing.T) {
 			[]string{"paths", "/api/integrations/linkedin/callback", "get"},
 			[]string{
 				"whose grants include `posting` or `ownFigures`",
-				"the member's name from `r_basicprofile` must equal the `memberName` the posting credential recorded",
+				"(`localizedFirstName`, one space, `localizedLastName`) must equal the `metadata.postingMemberName` the posting sign-in recorded (OpenID `given_name`, one space, `family_name`, else the OpenID `name`)",
+				"including one that follows a pages-only sign-in by another member",
+				"the browser returns to the return path with `linkedinError=account-identity`",
+				"Only a posting sign-in sets `postingMemberName`",
 				"Unicode-normalized (NFC) and case-folded",
 				"Two members who share a name are not told apart",
 				"A sign-in whose grants are `pages` alone is about pages and not a member, so it is compared with no member",
 			},
+		},
+		"update carries the server-written keys forward": {
+			[]string{"paths", "/api/integrations/connections/{connectionId}", "put"},
+			[]string{"`postingMemberName`, `expiresAt`, `scopes`, `credentialFingerprint`, `app`, `grants`, `lastGrants`, `needsReconnect` and `reconnectReason`"},
 		},
 		"start reconnect asks for the last grants": {
 			[]string{"paths", "/api/integrations/linkedin/authorize", "get"},
@@ -607,6 +615,17 @@ func TestLinkedInFiguresIdentityAndReconnectGrants(t *testing.T) {
 				t.Errorf("%s: description lacks %q", name, p)
 			}
 		}
+	}
+	posting := mustLookup(t, doc, "components", "schemas", "LinkedInConnectionMetadata", "properties", "postingMemberName")
+	if got := mustValue(posting, "type"); got != "string" {
+		t.Errorf("postingMemberName type = %v, want string", got)
+	}
+	design, err := os.ReadFile(filepath.Join(repoRootDir(t), "docs", "http-api-design.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(strings.Fields(string(design)), " "), "else its `metadata.lastGrants`, else the default grant") {
+		t.Error("docs/http-api-design.md placeholder default lacks metadata.lastGrants")
 	}
 	last := mustLookup(t, doc, "components", "schemas", "LinkedInConnectionMetadata", "properties", "lastGrants")
 	if got := mustValue(last, "type"); got != "array" {

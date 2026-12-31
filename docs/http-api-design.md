@@ -485,7 +485,7 @@ travels in the free-form `metadata` of a `linkedin` connection of sub-type
   own result page instead of redirecting to a return path. A client must not
   assume the registered connection ends up holding the credential.
 - The placeholder may carry `metadata.requestedGrants` (what the connect address
-  requests, else the grants the named connection holds, else the default grant of the application it records, else `posting`; an empty, repeated or unknown value is a `400`) and
+  requests, else the grants the named connection holds, else its `metadata.lastGrants`, else the default grant of the application it records, else `posting`; an empty, repeated or unknown value is a `400`) and
   `metadata.connectionId` (the caller's own `oauth` connection, else `409`), so a
   widening lands on the connection the person has. A placeholder whose grants include
   `ownFigures` or `pages` must name a connection that holds a posting credential with a
