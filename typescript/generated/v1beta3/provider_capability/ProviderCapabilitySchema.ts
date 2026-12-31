@@ -100,7 +100,7 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                 "schema": {
                   "$schema": "http://json-schema.org/draft-07/schema#",
                   "title": "Provider Capability Schema",
-                  "description": "The remote provider's capabilities document. Existing fields describe the\nprovider and its extensions; `contractVersion` and `membership` let a\nnative client gate on the provider's contract and on its organization\nmembership after authenticating; `compatibility` tells a client that\nnamed itself whether its version is still accepted, and `session`\ndescribes the authenticated caller's roles, plan, entitlements and\npermission keys. New fields arrive only with a new `contractVersion`\n(1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to\n`session`; 1.3 adds `usageEndpoint`). `diagnosticsEndpoint` and\n`supportEndpoint` are served under 1.2.\n",
+                  "description": "The remote provider's capabilities document. Existing fields describe the\nprovider and its extensions; `contractVersion` and `membership` let a\nnative client gate on the provider's contract and on its organization\nmembership after authenticating; `compatibility` tells a client that\nnamed itself whether its version is still accepted, and `session`\ndescribes the authenticated caller's roles, plan, entitlements and\npermission keys. New fields arrive only with a new `contractVersion`\n(1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to\n`session`; 1.3 added `usageEndpoint`; 1.4 adds `analyticsWriteWindow`).\n`diagnosticsEndpoint` and `supportEndpoint` are served under 1.2.\n",
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
@@ -728,6 +728,37 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                       "maxLength": 1024,
                       "pattern": "^/([^/\\\\\\s][^\\\\\\s]*)?$"
                     },
+                    "analyticsWriteWindow": {
+                      "description": "First and last day the provider's analytics history writes accept, added by contract 1.4. Absent from a provider that predates 1.4.\n",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "firstDay",
+                        "lastDay"
+                      ],
+                      "properties": {
+                        "firstDay": {
+                          "type": "string",
+                          "format": "date",
+                          "x-go-type": "core.Date",
+                          "x-go-type-import": {
+                            "path": "github.com/meshery/schemas/models/core",
+                            "name": "core"
+                          },
+                          "description": "The earliest day a write may name. A row dated before it is refused, because the provider no longer keeps that day."
+                        },
+                        "lastDay": {
+                          "type": "string",
+                          "format": "date",
+                          "x-go-type": "core.Date",
+                          "x-go-type-import": {
+                            "path": "github.com/meshery/schemas/models/core",
+                            "name": "core"
+                          },
+                          "description": "The latest day a write may name, on or after `firstDay`. A row dated after it is refused; it lies ahead of today (UTC) to allow for a platform's reporting day that is ahead of UTC."
+                        }
+                      }
+                    },
                     "extensions": {
                       "type": "object",
                       "description": "Extension points; shape owned by the provider.",
@@ -1181,7 +1212,7 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
       "ProviderCapability": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "title": "Provider Capability Schema",
-        "description": "The remote provider's capabilities document. Existing fields describe the\nprovider and its extensions; `contractVersion` and `membership` let a\nnative client gate on the provider's contract and on its organization\nmembership after authenticating; `compatibility` tells a client that\nnamed itself whether its version is still accepted, and `session`\ndescribes the authenticated caller's roles, plan, entitlements and\npermission keys. New fields arrive only with a new `contractVersion`\n(1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to\n`session`; 1.3 adds `usageEndpoint`). `diagnosticsEndpoint` and\n`supportEndpoint` are served under 1.2.\n",
+        "description": "The remote provider's capabilities document. Existing fields describe the\nprovider and its extensions; `contractVersion` and `membership` let a\nnative client gate on the provider's contract and on its organization\nmembership after authenticating; `compatibility` tells a client that\nnamed itself whether its version is still accepted, and `session`\ndescribes the authenticated caller's roles, plan, entitlements and\npermission keys. New fields arrive only with a new `contractVersion`\n(1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to\n`session`; 1.3 added `usageEndpoint`; 1.4 adds `analyticsWriteWindow`).\n`diagnosticsEndpoint` and `supportEndpoint` are served under 1.2.\n",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -1809,6 +1840,37 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
             "maxLength": 1024,
             "pattern": "^/([^/\\\\\\s][^\\\\\\s]*)?$"
           },
+          "analyticsWriteWindow": {
+            "description": "First and last day the provider's analytics history writes accept, added by contract 1.4. Absent from a provider that predates 1.4.\n",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "firstDay",
+              "lastDay"
+            ],
+            "properties": {
+              "firstDay": {
+                "type": "string",
+                "format": "date",
+                "x-go-type": "core.Date",
+                "x-go-type-import": {
+                  "path": "github.com/meshery/schemas/models/core",
+                  "name": "core"
+                },
+                "description": "The earliest day a write may name. A row dated before it is refused, because the provider no longer keeps that day."
+              },
+              "lastDay": {
+                "type": "string",
+                "format": "date",
+                "x-go-type": "core.Date",
+                "x-go-type-import": {
+                  "path": "github.com/meshery/schemas/models/core",
+                  "name": "core"
+                },
+                "description": "The latest day a write may name, on or after `firstDay`. A row dated after it is refused; it lies ahead of today (UTC) to allow for a platform's reporting day that is ahead of UTC."
+              }
+            }
+          },
           "extensions": {
             "type": "object",
             "description": "Extension points; shape owned by the provider.",
@@ -1898,6 +1960,37 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
           "bound": {
             "type": "boolean",
             "description": "True when the caller is a live member of the organization."
+          }
+        }
+      },
+      "AnalyticsWriteWindow": {
+        "type": "object",
+        "description": "The days the provider's analytics history tables accept on a write today, so that a collector leaves out a row the provider would refuse for its date and copies no retention rule. `upsertMetricDaily` refuses a row whose `day` is before `firstDay` or after `lastDay`, and `upsertMetricRollups` a period that ends before `firstDay` or starts after `lastDay`; either answers 400 and writes nothing of the batch. Both days are inclusive UTC days worked out when the document was answered, and both move as days pass, so a client reads the window again on each run and does not keep it across runs. It is the provider's rule, the same for every caller and organization, and is not the plan's read window (`HistoryWindow`). Absent when the provider does not advertise it; a client then falls back to the window it was built with. Added in contract 1.4. See docs/analytics-history-contract.md, \"The write window\".\n",
+        "additionalProperties": false,
+        "required": [
+          "firstDay",
+          "lastDay"
+        ],
+        "properties": {
+          "firstDay": {
+            "type": "string",
+            "format": "date",
+            "x-go-type": "core.Date",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/core",
+              "name": "core"
+            },
+            "description": "The earliest day a write may name. A row dated before it is refused, because the provider no longer keeps that day."
+          },
+          "lastDay": {
+            "type": "string",
+            "format": "date",
+            "x-go-type": "core.Date",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/core",
+              "name": "core"
+            },
+            "description": "The latest day a write may name, on or after `firstDay`. A row dated after it is refused; it lies ahead of today (UTC) to allow for a platform's reporting day that is ahead of UTC."
           }
         }
       },

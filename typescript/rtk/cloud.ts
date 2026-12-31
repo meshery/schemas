@@ -30493,6 +30493,14 @@ export type GetProviderCapabilitiesApiResponse = /** status 200 The capabilities
   /** Path that accepts anonymous link click counts, for example `/api/usage/link-clicks` (`v1beta1/usage`). Authenticated by the `X-Client-Key` pre-shared key alone. Absent when the provider does not serve it, and a client then sends no counts and keeps no queue for it. Added in contract 1.3. A path relative to the provider's base URL, never an absolute or protocol-relative URL: a client sends the `X-Client-Key` to it, so a client resolves it against the base URL it fetched the document from and sends the key nowhere else.
    */
   usageEndpoint?: string;
+  /** First and last day the provider's analytics history writes accept, added by contract 1.4. Absent from a provider that predates 1.4.
+   */
+  analyticsWriteWindow?: {
+    /** The earliest day a write may name. A row dated before it is refused, because the provider no longer keeps that day. */
+    firstDay: string;
+    /** The latest day a write may name, on or after `firstDay`. A row dated after it is refused; it lies ahead of today (UTC) to allow for a platform's reporting day that is ahead of UTC. */
+    lastDay: string;
+  };
   /** Extension points; shape owned by the provider. */
   extensions?: {
     [key: string]: any;

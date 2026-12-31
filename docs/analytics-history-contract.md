@@ -185,6 +185,43 @@ The organization always comes from the session.
   until `closedAt` is set; after that a write that changes it answers 409 and the
   change is a new `revision`. A `reported` rollup is the platform's own figure.
 
+### The write window
+
+A server keeps a bounded span of days, so it refuses a write that names a day
+outside it: the day would be deleted by retention, or would open storage for a
+month far ahead. The span is the server's rule, the same for every caller,
+organization and plan, and a server may change it.
+
+| Write | Refused with 400 when |
+| --- | --- |
+| `upsertMetricDaily` | a row's `day` is before `firstDay` or after `lastDay` |
+| `upsertMetricRollups` | a row's period ends before `firstDay` or starts after `lastDay` |
+
+One such row refuses the whole batch, like every other refusal. So a collector
+leaves those rows out before it writes, and it learns the span from the server
+and copies no retention rule: the capabilities document
+(`GET /{version}/capabilities`, `v1beta3/provider_capability`) carries
+`analyticsWriteWindow`, from contract 1.4.
+
+| Field | Meaning |
+| --- | --- |
+| `firstDay` | The earliest day a write may name, inclusive. |
+| `lastDay` | The latest day a write may name, inclusive. It lies ahead of today (UTC), because a platform's reporting day can be ahead of UTC. |
+
+Both are UTC days worked out when the document was answered, and both move as
+days pass. A client reads the window once per run and does not keep it across
+runs. A run that crosses midnight UTC can hold a row the window took when it
+was read and no longer takes, most often when a new month moves `firstDay`
+forward by a month. A client whose write is refused for a row's date reads the
+window again, leaves out the rows now outside it and sends the rest. A server
+that predates contract 1.4 omits the field; a client then falls
+back to the window it was built with (the first day of the month 24 months
+before the current one, through today plus 31 days, the span the account
+service keeps at contract 1.4).
+
+The write window is not the plan window below: `historyWindow` says what a plan
+lets a read show and never limits a write.
+
 `platformRef` is the post's identifier on its platform:
 
 | Platform | Form |
@@ -322,8 +359,9 @@ The date a row is held to is the date the read ranges on: `day`, `publishedAt`
 
 Rules:
 
-- Writes are never windowed. A collector on a Free account stores what the
-  platform returns, up to the cap of what is kept.
+- Writes are never windowed by the plan. A collector on a Free account stores
+  what the platform returns, up to the cap of what is kept
+  ([The write window](#the-write-window)).
 - A feature a plan does not list is not granted
   ([feature-entitlement-contract.md](feature-entitlement-contract.md)), so an
   organization without `BlowhornAnalyticsHistoryDays` has `days` 0 and sees

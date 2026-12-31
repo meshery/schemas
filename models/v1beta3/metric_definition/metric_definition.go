@@ -61,7 +61,7 @@ const (
 	ScopeActivity Scope = "activity"
 )
 
-// HistoryWindow What the organization's plan let a history read show, so that no client has to guess. The window is enforced by the store on read, whatever `since` asked for; writes are never windowed. See docs/analytics-history-contract.md.
+// HistoryWindow What the organization's plan let a history read show, so that no client has to guess. The window is enforced by the store on read, whatever `since` asked for; the plan never windows a write, whose accepted days are the capabilities document's `analyticsWriteWindow`. See docs/analytics-history-contract.md.
 type HistoryWindow struct {
 	// Days The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited.
 	Days int64 `json:"days" yaml:"days"`

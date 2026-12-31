@@ -31,6 +31,24 @@ Each finding names its rule after the file path, as in `[Rule 37]`. To work thro
 
 Rule numbers must be positive whole numbers. Unknown numbers are accepted and match no findings; a success message names the selected rules. Omit `--rule` to report all enabled rules.
 
+Findings print as text by default. Pass `--format=json` to have scripts read them instead, for example `go run ./cmd/validate-schemas --warn --no-baseline --format=json`. Standard output then holds one JSON document and nothing else:
+
+```json
+{
+  "blocking": [],
+  "advisory": [
+    {
+      "file": "schemas/constructs/v1beta1/category/api.yml",
+      "rule": 8,
+      "severity": "warning",
+      "message": "Schema \"CategoryDefinition\".name — new enum value \"Security & Compliance\" must be lowercase. ..."
+    }
+  ]
+}
+```
+
+Both arrays are always present and are empty when there is nothing to report. `severity` is `error` for a blocking finding and `warning` for an advisory one. `advisory` lists findings only when `--warn` or `--warn-fail` is set, as text output does. Every other flag, the baseline and the exit status work the same as with text output. Errors that stop the run, such as a missing repository root, still go to standard error. Any value other than `text` or `json` stops the run with an error before the audit starts.
+
 `make audit-schemas` suppresses violations listed in `build/validate-schemas.advisory-baseline.txt` (one `file\tmessage` per line, `#` comments allowed) and always exits 0. This file holds the *pre-canonical* backlog, so a `make audit-schemas` run reports only what is not in it. The `advisory-audit` CI job runs `make audit-schemas-full`, which ignores the baseline.
 
 `make audit-schemas-gate` runs the same audit with `--warn-fail` and is the enforcing gate: it exits 1 on any blocking violation or any design/contract advisory not listed in the baseline. **New design/contract advisories introduced after the baseline was last refreshed block CI** - the baseline is subtractive, not additive. Style-tier checks (such as a new `json:"snake_case"` tag or a missing `orgIdQuery` ref on a list endpoint) are not gated; they are reported by `make audit-schemas-style-full`.
@@ -41,8 +59,8 @@ To resolve a baselined violation, migrate the affected resource to the canonical
 set -o pipefail
 tmp=$(mktemp build/validate-schemas.advisory-baseline.txt.XXXXXX) || exit 1
 trap 'rm -f "$tmp"' EXIT
-make audit-schemas-style-full 2>&1 \
-  | awk '/^  schemas\// { f=$1; next } /^    → / { sub(/^    → /, "", $0); if (f) print f "\t" $0 }' \
+go run ./cmd/validate-schemas --warn --no-baseline --style-debt --format=json \
+  | jq -r '.advisory[] | "\(.file)\t\(.message)"' \
   | sort -u > "$tmp"
 if [ $? -eq 0 ] && [ -s "$tmp" ]; then
   mv "$tmp" build/validate-schemas.advisory-baseline.txt
@@ -50,6 +68,8 @@ else
   echo "Baseline refresh failed or produced no output; existing baseline unchanged."
 fi
 ```
+
+This runs the same audit as `make audit-schemas-style-full` and needs [`jq`](https://jqlang.org/). The baseline only suppresses advisories, so the recipe keeps only the `advisory` array.
 
 Do not add new entries to the baseline by hand - every entry must correspond to a real audit finding that is deferred to a Phase 3 migration.
 
@@ -140,6 +160,52 @@ The secret is **provisioned** on `meshery/schemas` and authorises all three sibl
 - `layer5labs/meshery-extensions` (private - PAT must be a member of the `layer5labs` org with `contents: read`)
 
 If the secret is ever removed or becomes under-scoped, `actions/checkout@v7` receives an empty `token:` input and falls back to unauthenticated access. The public `meshery/meshery` checkout still succeeds; both private siblings will fail and - thanks to `continue-on-error: true` - be skipped cleanly. The job remains green, the comment surfaces only the public column, and the "Skipped consumer checkouts" note lists which consumers were omitted. When the PAT nears expiry it must be rotated in the repo secrets; the workflow itself needs no change.
+
+## OpenAPI compatibility report
+
+A schema can pass every validation rule and still break existing clients, for example when an endpoint or an accepted request enum value is removed. The compatibility report lists such changes before merge so a reviewer does not have to find them by reading the diff.
+
+```bash
+make openapi-compat-report BASE_REF=origin/master
+```
+
+The target bundles the working tree, builds the Meshery OpenAPI bundle (`_openapi_build/meshery_openapi.yml`) of `BASE_REF` in a temporary folder, and compares the two with [oasdiff](https://github.com/oasdiff/oasdiff). `SUMMARY_FILE=<path>` also appends the Markdown report to that file. `node build/openapi-compat-report.js --help` documents the script's own options, including comparing two bundles that already exist.
+
+What it reports is oasdiff's [breaking-change rule set](https://github.com/oasdiff/oasdiff/blob/main/docs/BREAKING-CHANGES.md), each with its severity, operation and rule name. That includes:
+
+- a removed endpoint or operation,
+- a removed enum value of a request parameter or request body property,
+- a request property that became required, or a new required request property.
+
+A description-only edit and a new optional request property are not reported.
+
+### The report is advisory
+
+The command exits 0 whether or not it finds breaking changes, so an intentional change or a migration is never blocked by it. Treat a finding as a prompt to confirm the change is intended and to plan its migration: a new API version, or coordinated consumer updates (see [Source of Truth](../AGENTS.md#source-of-truth)).
+
+It exits 1 only for a usage error or when the tooling itself fails, such as Go missing from the `PATH`, oasdiff failing to download or build, or the proposed bundle not having been built.
+
+### When no comparison is made
+
+The report never presents a comparison it could not make as a clean result. Its lead line reads **No comparison was made**, followed by the cause:
+
+| Lead line | Cause |
+|---|---|
+| the baseline is unavailable | `BASE_REF` is not in the checkout. Fetch it and rerun. |
+| the baseline is invalid | The base revision's bundle could not be built, or oasdiff could not load it. |
+| the proposed bundle is invalid | oasdiff could not load the working tree's bundle. The blocking validation jobs report why. |
+
+### CI behavior (advisory)
+
+The `openapi-compatibility` job in `.github/workflows/schema-audit.yml` runs the same make target on each pull request that touches a path in that workflow's `paths` filter (`schemas/`, `build/`, `Makefile`, `tests/` and the others listed there), with the pull request's base commit as `BASE_REF`, and writes the report to the check summary of **OpenAPI compatibility report (advisory)**. It also raises one annotation on the run: a warning when breaking changes were found or no comparison was made, a notice when the report is clean. The job needs no write permission, so it behaves the same for pull requests from forks.
+
+### How the baseline is built
+
+Only the base revision's `build/` and `schemas/` trees are extracted, and the base revision's own bundler runs on them, so a change to the bundler shows up as a difference between the bundles. The bundler's dependencies come from the `node_modules` of the checkout the report runs in.
+
+### The oasdiff pin
+
+The version is pinned as `openapiCompat` in `build/lib/config.js` and installed into a temporary folder with `go install <module>@<version>` on each run. It is deliberately not a `go.mod` dependency: oasdiff requires its own kin-openapi version, which would move the one `validation/` builds against. A newer oasdiff can add or reclassify rules, so bump the pin on purpose and run `make test-openapi-compat`, which exercises the real tool.
 
 ## Permission keys start in the sheet
 
