@@ -9,7 +9,9 @@ description: >
   which replaces the value wholesale and advances updatedAt. Any organization
   member may read, update and delete entries; a claim names the connection
   that holds it, which must be the caller's own live connection in the
-  organization. An update does not check who holds a claim.
+  organization. An update does not check who holds a claim, except in the
+  ledger `pending-send`, where it must name the holder's connection (`409`
+  otherwise) and a claim is never moved.
 type: object
 additionalProperties: false
 required:
@@ -65,8 +67,9 @@ properties:
       ID of the connection that holds the entry, if any. Set only by
       claim-if-absent and never changed afterwards. References a connection
       (`connections.id`); a claim held by a connection that is later deleted
-      is released, so the key may be claimed again. Omitted when the entry is
-      unclaimed.
+      is released, so the key may be claimed again, except in the ledger
+      `pending-send`, where a claim is never released or moved. Omitted when the
+      entry is unclaimed.
     x-go-name: ClaimedByConnectionID
     x-oapi-codegen-extra-tags:
       db: claimed_by_connection_id

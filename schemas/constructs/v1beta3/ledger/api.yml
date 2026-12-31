@@ -34,7 +34,11 @@ info:
     takes the key (`connectionId`), which must be the caller's own live
     connection in the session organization; any other connection, including
     one that does not exist, is `404`, the same answer as a missing ledger. A
-    delete or an update never checks who holds the key. A key is scoped to
+    delete or an update never checks who holds the key, except in the ledger
+    `pending-send` (the hosted runner contract's pending entry): there an
+    update must name the holder's connection, a delete is refused while
+    the attempt is open (both `409` otherwise), and a claim is never moved,
+    even when its holder's connection is deleted. A key is scoped to
     (organization, ledger), so an entry in another ledger is `404`.
 
     Updating an entry replaces the stored `value` and advances `updatedAt`
@@ -170,6 +174,10 @@ paths:
         refused with `409` and nothing changes. A claim ends when the entry is
         deleted or when the holding connection is deleted; a key whose holder
         was deleted can be claimed again.
+        In the ledger `pending-send` (the hosted runner contract's pending
+        entry) a claim is never moved: it outlives its holder's deletion, and
+        this call answers `409` for that key for as long as the entry exists,
+        whoever asks, so the writer recorded for the daily count never changes.
       parameters:
         - $ref: "#/components/parameters/ledger"
       requestBody:
@@ -244,8 +252,8 @@ paths:
         Never changes `entryKey`, `claimedByConnectionId`, `claimedAt`,
         `createdAt` or `id`. Does not create entries: a key that is not in
         the ledger is `404` (use POST entries or claims to create). Does not
-        check who holds a claim (same as delete). Any member of the session
-        organization may update. `expectedValue`, when present, applies the
+        check who holds a claim (same as delete), except in the ledger
+        `pending-send`. Any member of the session organization may update. `expectedValue`, when present, applies the
         update only if the stored value equals it (JSON equality; key order
         and whitespace do not matter). `expectedUpdatedAt`, when present,
         applies the update only if the stored entry's `updatedAt` equals it
@@ -253,7 +261,12 @@ paths:
         preconditions may be sent; then both must hold. With neither, the
         update is unconditional. A precondition that does not match returns
         `412` and changes nothing. A bad ledger name, key, or body (for
-        example a missing `value` or a non-object value) is `400`.
+        example a missing `value` or a non-object value) is `400`. An entry
+        in the ledger `pending-send` (the hosted runner contract's pending
+        entry, written with claimLedgerEntry) is updated only with
+        `connectionId` equal to its `claimedByConnectionId`, the connection
+        that wrote it; a missing or different `connectionId` answers `409`
+        and changes nothing. `connectionId` is ignored in any other ledger.
       parameters:
         - $ref: "#/components/parameters/ledger"
         - $ref: "#/components/parameters/entryKey"
@@ -276,6 +289,8 @@ paths:
           $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/409"
         "412":
           $ref: "#/components/responses/412"
         "429":
@@ -288,7 +303,16 @@ paths:
         - ledgers
       summary: Delete a ledger entry
       operationId: deleteLedgerEntry
-      description: Removes the entry, and with it any claim, so its key can be recorded or claimed again. Returns `404` when the key is not in this ledger.
+      description: >-
+        Removes the entry, and with it any claim, so its key can be recorded
+        or claimed again. Returns `404` when the key is not in this ledger.
+        An entry in the ledger `pending-send` (the hosted runner contract's
+        pending entry) is never deleted while its attempt is open (the
+        attempt stays open until the schedule's `nextRunAt` is past the
+        due time its key records, or the schedule has ended and has no
+        `nextRunAt`) nor before the UTC day it was written ends,
+        so the daily count keeps it. It answers `409` and keeps the entry, so a
+        send already begun cannot be reopened.
       parameters:
         - $ref: "#/components/parameters/ledger"
         - $ref: "#/components/parameters/entryKey"
@@ -299,6 +323,8 @@ paths:
           $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/409"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -319,7 +345,7 @@ components:
     404:
       $ref: "../../v1beta2/core/api.yml#/components/responses/404"
     409:
-      description: Conflict - another connection holds the ledger entry
+      description: Conflict - another connection holds the ledger entry, or a pending-send entry is updated by a connection that did not write it or deleted while its occurrence is open
       content:
         text/plain:
           schema:
@@ -454,6 +480,13 @@ components:
             path: github.com/meshery/schemas/models/core
             name: core
           x-go-type-skip-optional-pointer: true
+        connectionId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: >
+            The caller's own live connection. Required to update an entry in
+            the ledger `pending-send`, where it must equal the entry's
+            `claimedByConnectionId`; ignored in any other ledger.
+          x-go-name: ConnectionID
         expectedValue:
           type: object
           description: >

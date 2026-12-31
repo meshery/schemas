@@ -608,12 +608,13 @@ in one transaction at `POST /api/schedules/claims`), and renewed and released at
 `/api/claims/{claimId}/renew` and `/release`. The schedule carries its
 live claim as the read-only `claim` field. Releasing a schedule's claim records the run's outcome
 on the schedule in the same transaction (`lastRunAt`, `lastError`, `status`, `retryCount`,
-`nextRunAt`), and deleting a schedule expires its live claim. `GET /api/schedules/{scheduleId}`
+`nextRunAt`), and deleting a schedule expires its live claim. A computer's claim on an `account` schedule answers `409` until its `fallbackWaitMinutes` have passed (no wait applies with the organization's `hostedRuns` switch off, no live runner connection of the owner, the plan does not grant the feature for the action, or a daily or at-once cap is spent); a hosted runner's claim is taken only by `takeRunnerRuns`. `GET /api/schedules/{scheduleId}`
 answers an `ETag`; send it as `If-Match` on `PUT` to make the update conditional (412 when stale).
 The rules a consumer must enforce:
 
 - The race is decided server-side in one statement; of two racing claimants exactly one wins.
-- Only the holding connection renews. The holder (from any of its connections) or a member holding
+- Only the holding connection renews, and a `runner` connection's claim is never extended
+  (renewing it answers 409). The holder (from any of its connections) or a member holding
   "Release claims of other members" releases; anyone else gets 409 and the claim is never taken back.
 - A claim past `expiresAt` reads as `expired` and the resource is claimable again; at most one claim
   per resource is active in an organization.
@@ -868,14 +869,17 @@ with the `{entryKey}` route. It returns `201` when it created the entry, `200`
 when the connection now holds an existing entry or already held it, and `409`
 when another live connection holds it. The holder is returned as
 `claimedByConnectionId`, a reference to `connections.id`; a claim ends when the
-entry is deleted or the holding connection is deleted.
+entry is deleted or the holding connection is deleted, except in the ledger
+`pending-send`, where a claim is never moved and `claim` answers `409` for
+that key while the entry exists.
 
 `GET`, `PUT` and `DELETE /api/ledgers/{ledger}/entries/{entryKey}` read,
 replace and release a key; a key outside that ledger is `404`. `PUT`
 (`updateLedgerEntry`) replaces `value` wholesale and advances `updatedAt`
 (strictly increasing, so it works as a version token). It never changes
 `entryKey`, `claimedByConnectionId`, `claimedAt`, `createdAt` or `id`, does
-not create a missing key, and does not check who holds a claim. Optional
+not create a missing key, and does not check who holds a claim, except in the ledger `pending-send`, where
+it must carry the holder's `connectionId` (`409` otherwise). Optional
 `expectedValue` and `expectedUpdatedAt` make the write conditional: JSON
 equality for the value (key order and whitespace do not matter) and exact
 equality for `updatedAt`. Both may be sent, and then both must hold. With
@@ -896,7 +900,9 @@ Ledgers are organization-shared bookkeeping: any member of the session
 organization may record, claim, list, read, update and delete. A claim is
 bound to a connection the caller owns, so one member cannot claim on behalf
 of another member's machine; a delete or an update is not checked against
-who holds the key. The two reads are to also check View Ledger Entries
+who holds the key, except in the ledger `pending-send`, where an update must
+name the connection that wrote the entry and a delete is refused while its
+occurrence is open (`409`). The two reads are to also check View Ledger Entries
 (Workflow Management / Ledgers), which every member role holds, so an OAuth
 token without `analytics:read` gets `403` (planned with the typed analytics
 reads in Cloud; until then they check membership only). The analytics ledgers have typed,

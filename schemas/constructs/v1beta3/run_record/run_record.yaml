@@ -94,7 +94,7 @@ properties:
   source:
     type: string
     maxLength: 64
-    description: What started the run (`cli`, `scheduler` or `desktop`); empty when unknown.
+    description: What started the run (`cli`, `scheduler`, `desktop` or `hosted`, a hosted runner); empty when unknown.
     x-oapi-codegen-extra-tags:
       db: source
     x-order: 9
@@ -165,7 +165,7 @@ properties:
   host:
     type: string
     maxLength: 255
-    description: Host name of the computer that ran it; empty when unknown.
+    description: Host name of the computer that ran it, or the name of the hosted runner when `source` is `hosted`; empty when unknown.
     x-oapi-codegen-extra-tags:
       db: host
     x-order: 18

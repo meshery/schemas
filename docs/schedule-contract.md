@@ -1,8 +1,9 @@
 # Schedule contract
 
 `schemas/constructs/v1beta3/schedule` is an organization schedule: one action
-that a worker (the posting client's desktop app) runs when it is due, once or
-on a recurrence. This page is the contract a server, a worker and a hosted MCP
+that a worker (the posting client's desktop app, or a
+[hosted runner](hosted-runner-contract.md)) runs when it is due, once or on a
+recurrence. This page is the contract a server, a worker and a hosted MCP
 client hold in common. The organization-wide pause and stop are in
 [schedule-pause-contract.md](schedule-pause-contract.md); claims are in
 [claim-contract.md](claim-contract.md).
@@ -134,6 +135,19 @@ watch's reads; no action cap counts a read.
 is not refused, and it is ignored: it grants nothing and withholds nothing. It
 will be removed in a later API version.
 
+## Placement
+
+`placement` (`account`, the default, or `computer`) says which kind of runner
+runs the schedule, and `fallbackWaitMinutes` (default 5) how long past due an
+`account` schedule waits before a client computer may claim it. The wait is one
+way: a hosted runner never takes a `computer` schedule, and a computer's claim
+on an `account` schedule before the wait is refused with `409`, unless the organization's `hostedRuns` switch is off, the owner has no live runner connection, the plan does not grant the feature for the action, or a daily or at-once cap is spent, when a computer claims it at its due time. Both are
+settable and kept on update when omitted, with one exception. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action. A stored `computer` is never resolved again, including on a
+schedule stored before the hosted runner shipped and one `createScheduleClaim`
+stored with no `placement`. The schedule carries no list of
+platforms a hosted runner may take: the Blowhorn routes registry decides. A schedule created without `placement` reads `account` (through `createScheduleClaim` it is stored as `computer`, since a computer claims it at creation, and an explicit `account` there answers `409` as in `createClaim`), resolved to `computer` when the registry does not allow the account for the action.
+See [hosted-runner-contract.md](hosted-runner-contract.md).
+
 ## The row number is the server's
 
 `params.rowNumber` is assigned in the create transaction: one more than the
@@ -152,9 +166,9 @@ set), so every schedule it returns carries its `rowNumber`.
 ## One-time, recurring and run-now
 
 - One-time: `recurrence` empty (or `once`, `none`) and a `runAt`.
-- Run now: a one-time schedule whose `runAt` is now or past. A worker of the
-  organization that is online picks it up at its next scan, at most about a
-  minute later, unless the organization is paused or stopped, the schedule is
+- Run now: a one-time schedule whose `runAt` is now or past. A client
+  computer of the organization, or a hosted runner for an `account` schedule,
+  picks it up at its next scan, usually within about a minute, unless the organization is paused or stopped, the schedule is
   paused, or a worker-side hold (quiet hours, caps) applies.
 - Recurring: `recurrence` `hourly`, `daily`, `weekly`, `monthly` or
   `every:<minutes>`, with `timezone`.

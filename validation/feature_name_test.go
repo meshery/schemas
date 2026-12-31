@@ -69,6 +69,10 @@ var cloudEnforcedCapNames = []string{
 	"BlowhornAnalyticsRollup",
 	"BlowhornVoices",
 	"BlowhornPublishApproval",
+	"HostedSending",
+	"HostedSendsPerDay",
+	"HostedRunsAtOnce",
+	"HostedReadings",
 }
 
 func featureNameSchema(t *testing.T) any {
