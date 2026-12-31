@@ -384,7 +384,7 @@ export interface components {
                  *     and `visibility`.
                  */
                 args?: {
-                    /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                    /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                     target?: string;
                     /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                     amplify?: string;
@@ -757,7 +757,7 @@ export interface components {
          *     run) follows the approval rule (createSchedule).
          * @enum {string}
          */
-        ScheduleAction: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch";
+        ScheduleAction: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch" | "subscribe";
         /**
          * @description The platform a schedule's action runs on. `all` runs it on every
          *     platform the action supports; an omitted `params.platform` reads as
@@ -818,7 +818,7 @@ export interface components {
              *     and `visibility`.
              */
             args?: {
-                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                 target?: string;
                 /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                 amplify?: string;
@@ -931,7 +931,7 @@ export interface components {
              *     and `visibility`.
              */
             args?: {
-                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                 target?: string;
                 /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                 amplify?: string;
@@ -1008,7 +1008,7 @@ export interface components {
          *     and `visibility`.
          */
         ScheduleArgs: {
-            /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+            /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
             target?: string;
             /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
             amplify?: string;
@@ -1170,6 +1170,21 @@ export interface components {
             /** @description Write a detailed run log. */
             verbose?: boolean;
         };
+        /**
+         * @description The `args` `subscribe` accepts. `target` is required: a subscribe has
+         *     no audience without it. It names YouTube channels by channel ID
+         *     (`UC...`) or by channel URL, including a `youtube.com/@handle` URL,
+         *     which the client resolves to a channel through the YouTube Data API
+         *     before it subscribes. The action has no browser arguments: a
+         *     schedule runs it through the API route only, and a profile whose
+         *     credential cannot write waits for a run a person starts.
+         */
+        ScheduleArgsSubscribe: {
+            /** @description The YouTube channels to subscribe to */
+            target: string;
+            /** @description Write a detailed run log. */
+            verbose?: boolean;
+        };
         /** @description The `args` `comment` accepts. Without `target` and `message` it posts the queued comment item. */
         ScheduleArgsComment: {
             /** @description The URL of the post to comment on. */
@@ -1297,7 +1312,7 @@ export interface components {
              *     run) follows the approval rule (createSchedule).
              * @enum {string}
              */
-            action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch";
+            action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch" | "subscribe";
             /**
              * @description Type of the resource the schedule acts on (`content_item` or
              *     `profile` where the server serves them). Stored and checked, but
@@ -1357,7 +1372,7 @@ export interface components {
                  *     and `visibility`.
                  */
                 args?: {
-                    /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                    /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                     target?: string;
                     /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                     amplify?: string;
@@ -1578,7 +1593,7 @@ export interface components {
                  *     run) follows the approval rule (createSchedule).
                  * @enum {string}
                  */
-                action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch";
+                action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch" | "subscribe";
                 /**
                  * @description Type of the resource the schedule acts on (`content_item` or
                  *     `profile` where the server serves them). Stored and checked, but
@@ -1638,7 +1653,7 @@ export interface components {
                      *     and `visibility`.
                      */
                     args?: {
-                        /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                        /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                         target?: string;
                         /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                         amplify?: string;
@@ -1916,7 +1931,7 @@ export interface components {
                      *     and `visibility`.
                      */
                     args?: {
-                        /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                        /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                         target?: string;
                         /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                         amplify?: string;
@@ -2378,7 +2393,7 @@ export interface components {
                      *     and `visibility`.
                      */
                     args?: {
-                        /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                        /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                         target?: string;
                         /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                         amplify?: string;
@@ -3271,7 +3286,7 @@ export interface operations {
                                  *     and `visibility`.
                                  */
                                 args?: {
-                                    /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                                    /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                                     target?: string;
                                     /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                                     amplify?: string;
@@ -3765,7 +3780,7 @@ export interface operations {
                      *     run) follows the approval rule (createSchedule).
                      * @enum {string}
                      */
-                    action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch";
+                    action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch" | "subscribe";
                     /**
                      * @description Type of the resource the schedule acts on (`content_item` or
                      *     `profile` where the server serves them). Stored and checked, but
@@ -3825,7 +3840,7 @@ export interface operations {
                          *     and `visibility`.
                          */
                         args?: {
-                            /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                            /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                             target?: string;
                             /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                             amplify?: string;
@@ -4082,7 +4097,7 @@ export interface operations {
                              *     and `visibility`.
                              */
                             args?: {
-                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                                 target?: string;
                                 /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                                 amplify?: string;
@@ -4650,7 +4665,7 @@ export interface operations {
                          *     run) follows the approval rule (createSchedule).
                          * @enum {string}
                          */
-                        action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch";
+                        action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch" | "subscribe";
                         /**
                          * @description Type of the resource the schedule acts on (`content_item` or
                          *     `profile` where the server serves them). Stored and checked, but
@@ -4710,7 +4725,7 @@ export interface operations {
                              *     and `visibility`.
                              */
                             args?: {
-                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                                 target?: string;
                                 /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                                 amplify?: string;
@@ -4998,7 +5013,7 @@ export interface operations {
                                  *     and `visibility`.
                                  */
                                 args?: {
-                                    /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                                    /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                                     target?: string;
                                     /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                                     amplify?: string;
@@ -5730,7 +5745,7 @@ export interface operations {
                              *     and `visibility`.
                              */
                             args?: {
-                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                                 target?: string;
                                 /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                                 amplify?: string;
@@ -6224,7 +6239,7 @@ export interface operations {
                      *     run) follows the approval rule (createSchedule).
                      * @enum {string}
                      */
-                    action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch";
+                    action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch" | "subscribe";
                     /**
                      * @description Type of the resource the schedule acts on (`content_item` or
                      *     `profile` where the server serves them). Stored and checked, but
@@ -6284,7 +6299,7 @@ export interface operations {
                          *     and `visibility`.
                          */
                         args?: {
-                            /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                            /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                             target?: string;
                             /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                             amplify?: string;
@@ -6541,7 +6556,7 @@ export interface operations {
                              *     and `visibility`.
                              */
                             args?: {
-                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                                 target?: string;
                                 /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                                 amplify?: string;
@@ -7248,7 +7263,7 @@ export interface operations {
                                  *     and `visibility`.
                                  */
                                 args?: {
-                                    /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                                    /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                                     target?: string;
                                     /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                                     amplify?: string;
@@ -7763,7 +7778,7 @@ export interface operations {
                              *     and `visibility`.
                              */
                             args?: {
-                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                                 target?: string;
                                 /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                                 amplify?: string;

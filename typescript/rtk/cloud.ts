@@ -14434,7 +14434,7 @@ export type ListBlowhornDesktopActivityApiResponse = /** status 200 A page of ac
                 and `visibility`.
                  */
         args?: {
-          /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+          /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
           target?: string;
           /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
           amplify?: string;
@@ -31318,7 +31318,7 @@ export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
             and `visibility`.
              */
       args?: {
-        /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+        /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
         target?: string;
         /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
         amplify?: string;
@@ -31610,7 +31610,7 @@ export type CreateScheduleApiResponse = /** status 201 Schedule created */ {
         and `visibility`.
          */
     args?: {
-      /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+      /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
       target?: string;
       /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
       amplify?: string;
@@ -31843,7 +31843,8 @@ export type CreateScheduleApiArg = {
       | "comment"
       | "analytics"
       | "report"
-      | "watch";
+      | "watch"
+      | "subscribe";
     /** Type of the resource the schedule acts on (`content_item` or
         `profile` where the server serves them). Stored and checked, but
         the posting client does not act on it yet: a `post` schedule
@@ -31904,7 +31905,7 @@ export type CreateScheduleApiArg = {
             and `visibility`.
              */
       args?: {
-        /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+        /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
         target?: string;
         /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
         amplify?: string;
@@ -32125,7 +32126,7 @@ export type CreateScheduleClaimApiResponse = /** status 201 Schedule created and
             and `visibility`.
              */
       args?: {
-        /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+        /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
         target?: string;
         /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
         amplify?: string;
@@ -32410,7 +32411,8 @@ export type CreateScheduleClaimApiArg = {
         | "comment"
         | "analytics"
         | "report"
-        | "watch";
+        | "watch"
+        | "subscribe";
       /** Type of the resource the schedule acts on (`content_item` or
             `profile` where the server serves them). Stored and checked, but
             the posting client does not act on it yet: a `post` schedule
@@ -32471,7 +32473,7 @@ export type CreateScheduleClaimApiArg = {
                 and `visibility`.
                  */
         args?: {
-          /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+          /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
           target?: string;
           /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
           amplify?: string;
@@ -32676,7 +32678,7 @@ export type GetScheduleByIdApiResponse = /** status 200 Schedule response */ {
         and `visibility`.
          */
     args?: {
-      /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+      /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
       target?: string;
       /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
       amplify?: string;
@@ -32942,7 +32944,7 @@ export type UpdateScheduleApiResponse = /** status 200 Schedule updated */ {
         and `visibility`.
          */
     args?: {
-      /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+      /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
       target?: string;
       /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
       amplify?: string;
@@ -33177,7 +33179,8 @@ export type UpdateScheduleApiArg = {
       | "comment"
       | "analytics"
       | "report"
-      | "watch";
+      | "watch"
+      | "subscribe";
     /** Type of the resource the schedule acts on (`content_item` or
         `profile` where the server serves them). Stored and checked, but
         the posting client does not act on it yet: a `post` schedule
@@ -33238,7 +33241,7 @@ export type UpdateScheduleApiArg = {
             and `visibility`.
              */
       args?: {
-        /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+        /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
         target?: string;
         /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
         amplify?: string;
@@ -33451,7 +33454,7 @@ export type GetSchedulesOfWorkspaceApiResponse = /** status 200 Schedules page *
             and `visibility`.
              */
       args?: {
-        /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+        /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
         target?: string;
         /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
         amplify?: string;
@@ -33737,7 +33740,7 @@ export type AssignScheduleToWorkspaceApiResponse = /** status 200 The linked sch
         and `visibility`.
          */
     args?: {
-      /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+      /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
       target?: string;
       /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
       amplify?: string;

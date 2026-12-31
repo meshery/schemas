@@ -12,9 +12,9 @@ client hold in common. The organization-wide pause and stop are in
 
 `action` is one of the schedulable commands, the enum `ScheduleAction`:
 `post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`,
-`comment`, `analytics`, `report`, `watch`. Anything else (unfollow, find, star,
-send, session checks, sign-in) cannot be scheduled. A write with another action
-is refused with `400`.
+`comment`, `analytics`, `report`, `watch`, `subscribe`. Anything else (unfollow,
+find, star, send, session checks, sign-in) cannot be scheduled. A write with
+another action is refused with `400`.
 
 `params` has a typed layout. A write sends `ScheduleParamsPayload` (closed); a
 read returns `ScheduleParams`:
@@ -46,7 +46,8 @@ carries `x-decision-key`:
 - `x-args-schema` names the component schema of the action's `args`
   (`ScheduleArgsPost`, `ScheduleArgsInvite`, ...). Each is closed and lists
   the keys the action accepts, their types and the ones it requires (`invite`
-  requires `page`, `follow` requires `target`, `watch` requires `query`).
+  requires `page`, `follow` and `subscribe` require `target`, `watch` requires
+  `query`).
 - `x-platforms` lists the platforms the action runs on, `all` among them.
 - `x-multi-profile` lists the actions whose `profile` may be a list or `all`.
 - `x-ad-hoc` marks the ad-hoc engagement schedules (approval, below).
@@ -69,6 +70,22 @@ server makes.
 The schedulable set and each action's arguments mirror the worker's activity
 catalog (`ALLOWED_COMMANDS` in the posting client). A command or argument the
 worker gains is added here first, then served.
+
+### The YouTube subscribe
+
+`subscribe` subscribes one profile to the YouTube channels `args.target` names,
+through the YouTube Data API. It runs on `youtube` (or `all`, which reads as
+YouTube), as one profile, never a list. `target` is required and names channels
+by channel ID (`UC...`) or channel URL (a target of only whitespace is refused
+with `400`); a `youtube.com/@handle` URL is resolved to its channel by the
+client before it subscribes. `verbose` is its only other argument. It takes no
+`headless`, `limit` or `exclude`: a schedule runs it on the API route only, so a
+profile whose credential cannot write waits for a run a person starts. The
+client's outreach limits (the Posture gate and the person's daily cap) hold each
+subscribe at run time; the contract does not repeat them.
+
+A subscribe acts on an audience nobody queued content for, so it is always an
+ad-hoc engagement schedule (`x-ad-hoc`) and follows the approval rule below.
 
 ### The keyword watch
 
@@ -226,7 +243,7 @@ and its release leaves the schedule `cancelled`. Re-arm it with `status`
 ## Approval of ad-hoc engagement
 
 An ad-hoc engagement schedule acts on an audience nobody queued content for:
-`follow`, `invite`, `connect` and `accept` always, a `post` with
+`follow`, `invite`, `connect`, `accept` and `subscribe` always, a `post` with
 `args.amplify`, and a `comment` with `args.message` (`x-ad-hoc`). When the
 organization's plan has publish approval, a write that arms such a schedule
 with `dryRun` false is refused with `403` and nothing is stored, unless the

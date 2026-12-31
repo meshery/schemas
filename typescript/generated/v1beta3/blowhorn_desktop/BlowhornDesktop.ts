@@ -1202,7 +1202,7 @@ export interface components {
                      *     and `visibility`.
                      */
                     args?: {
-                        /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                        /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                         target?: string;
                         /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                         amplify?: string;
@@ -1891,7 +1891,7 @@ export interface components {
                          *     and `visibility`.
                          */
                         args?: {
-                            /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                            /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                             target?: string;
                             /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                             amplify?: string;
@@ -3440,7 +3440,7 @@ export interface operations {
                                      *     and `visibility`.
                                      */
                                     args?: {
-                                        /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                                        /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                                         target?: string;
                                         /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                                         amplify?: string;
