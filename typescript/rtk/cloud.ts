@@ -69,6 +69,7 @@ export const addTagTypes = [
   "Report_Schedule_analytics",
   "Request_requests",
   "Run_Record_runs",
+  "Runner_runners",
   "Schedule_schedules",
   "Schedule_Stop_schedules",
   "Snapshot_Share_analytics",
@@ -3330,6 +3331,30 @@ const endpointGroup4 = (build: EndpointBuilderOf) => ({
         }),
         providesTags: ["Run_Record_runs"],
       }),
+      createRunnerConnection: build.mutation<CreateRunnerConnectionApiResponse, CreateRunnerConnectionApiArg>({
+        query: (queryArg) => ({
+          url: `/api/runner-connections`,
+          method: "POST",
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Runner_runners"],
+      }),
+      deleteRunnerConnection: build.mutation<DeleteRunnerConnectionApiResponse, DeleteRunnerConnectionApiArg>({
+        query: (queryArg) => ({
+          url: `/api/runner-connections/${queryArg.connectionId}`,
+          method: "DELETE",
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Runner_runners"],
+      }),
+      takeRunnerRuns: build.mutation<TakeRunnerRunsApiResponse, TakeRunnerRunsApiArg>({
+        query: (queryArg) => ({ url: `/api/runner-runs/take`, method: "POST", body: queryArg.body }),
+        invalidatesTags: ["Runner_runners"],
+      }),
       listSchedules: build.query<ListSchedulesApiResponse, ListSchedulesApiArg>({
         query: (queryArg) => ({
           url: `/api/schedules`,
@@ -3783,6 +3808,8 @@ const endpointGroup4 = (build: EndpointBuilderOf) => ({
         }),
         providesTags: ["Workspace_workspaces"],
       }),
+});
+const endpointGroup5 = (build: EndpointBuilderOf) => ({
       assignTeamToWorkspace: build.mutation<AssignTeamToWorkspaceApiResponse, AssignTeamToWorkspaceApiArg>({
         query: (queryArg) => ({
           url: `/api/workspaces/${queryArg.workspaceId}/teams/${queryArg.teamId}`,
@@ -3811,8 +3838,6 @@ const endpointGroup4 = (build: EndpointBuilderOf) => ({
         }),
         providesTags: ["Workspace_workspaces"],
       }),
-});
-const endpointGroup5 = (build: EndpointBuilderOf) => ({
       assignEnvironmentToWorkspace: build.mutation<
         AssignEnvironmentToWorkspaceApiResponse,
         AssignEnvironmentToWorkspaceApiArg
@@ -4068,7 +4093,11 @@ export type GetFeaturesApiResponse = /** status 200 Features response */ {
     | "BlowhornAnalyticsReports"
     | "BlowhornAnalyticsRollup"
     | "BlowhornVoices"
-    | "BlowhornPublishApproval";
+    | "BlowhornPublishApproval"
+    | "HostedSending"
+    | "HostedSendsPerDay"
+    | "HostedRunsAtOnce"
+    | "HostedReadings";
   /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
   quantity: number;
   /** Timestamp when the resource was created. */
@@ -4131,7 +4160,11 @@ export type GetFeaturesByOrganizationApiResponse = /** status 200 Features respo
     | "BlowhornAnalyticsReports"
     | "BlowhornAnalyticsRollup"
     | "BlowhornVoices"
-    | "BlowhornPublishApproval";
+    | "BlowhornPublishApproval"
+    | "HostedSending"
+    | "HostedSendsPerDay"
+    | "HostedRunsAtOnce"
+    | "HostedReadings";
   /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
   quantity: number;
   /** Timestamp when the resource was created. */
@@ -6184,6 +6217,11 @@ export type GetOrgsApiResponse = /** status 200 Organizations response */ {
           /** Identity that last changed the map. Server-managed. */
           updatedBy?: string;
         };
+        /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+        hostedRuns?: {
+          /** Whether hosted runners may run the organization's schedules. */
+          enabled: boolean;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -6439,6 +6477,11 @@ export type CreateOrgApiResponse = /** status 201 Single-organization page respo
           /** Identity that last changed the map. Server-managed. */
           updatedBy?: string;
         };
+        /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+        hostedRuns?: {
+          /** Whether hosted runners may run the organization's schedules. */
+          enabled: boolean;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -6659,6 +6702,11 @@ export type CreateOrgApiArg = {
                      */
           github?: "cautious" | "standard" | "brisk";
         };
+      };
+      /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+      hostedRuns?: {
+        /** Whether hosted runners may run the organization's schedules. */
+        enabled: boolean;
       };
     };
   };
@@ -6922,6 +6970,11 @@ export type GetOrgApiResponse = /** status 200 Single-organization page response
           /** Identity that last changed the map. Server-managed. */
           updatedBy?: string;
         };
+        /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+        hostedRuns?: {
+          /** Whether hosted runners may run the organization's schedules. */
+          enabled: boolean;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -7172,6 +7225,11 @@ export type UpdateOrgApiResponse = /** status 200 Single-organization page respo
           /** Identity that last changed the map. Server-managed. */
           updatedBy?: string;
         };
+        /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+        hostedRuns?: {
+          /** Whether hosted runners may run the organization's schedules. */
+          enabled: boolean;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -7394,6 +7452,11 @@ export type UpdateOrgApiArg = {
                      */
           github?: "cautious" | "standard" | "brisk";
         };
+      };
+      /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+      hostedRuns?: {
+        /** Whether hosted runners may run the organization's schedules. */
+        enabled: boolean;
       };
     };
   };
@@ -7663,6 +7726,11 @@ export type CreateChildOrgApiResponse =
             /** Identity that last changed the map. Server-managed. */
             updatedBy?: string;
           };
+          /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+          hostedRuns?: {
+            /** Whether hosted runners may run the organization's schedules. */
+            enabled: boolean;
+          };
         };
       };
       /** Timestamp when the organization was created. */
@@ -7886,6 +7954,11 @@ export type CreateChildOrgApiArg = {
           github?: "cautious" | "standard" | "brisk";
         };
       };
+      /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+      hostedRuns?: {
+        /** Whether hosted runners may run the organization's schedules. */
+        enabled: boolean;
+      };
     };
   };
 };
@@ -8095,6 +8168,11 @@ export type GetOrgPreferencesApiResponse = /** status 200 Organization metadata,
       updatedAt?: string;
       /** Identity that last changed the map. Server-managed. */
       updatedBy?: string;
+    };
+    /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+    hostedRuns?: {
+      /** Whether hosted runners may run the organization's schedules. */
+      enabled: boolean;
     };
   };
 };
@@ -8309,6 +8387,11 @@ export type PatchOrgPreferencesApiResponse = /** status 200 Organization metadat
       /** Identity that last changed the map. Server-managed. */
       updatedBy?: string;
     };
+    /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+    hostedRuns?: {
+      /** Whether hosted runners may run the organization's schedules. */
+      enabled: boolean;
+    };
   };
 };
 export type PatchOrgPreferencesApiArg = {
@@ -8512,6 +8595,11 @@ export type PatchOrgPreferencesApiArg = {
                  */
         github?: "cautious" | "standard" | "brisk";
       };
+    };
+    /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitted keeps the current value unchanged. */
+    hostedRuns?: {
+      /** Whether hosted runners may run the organization's schedules. */
+      enabled: boolean;
     };
   };
 };
@@ -13018,7 +13106,7 @@ export type GetActivityResultApiResponse = /** status 200 The result of the cont
       scheduledFor?: string | null;
       /** Link to the live item on the platform. */
       link?: string | null;
-      /** Host name of the computer whose run delivered or attempted it. */
+      /** Host name of the computer whose run delivered or attempted it, or the name of the hosted runner when a hosted runner ran it. */
       computer?: string | null;
       /** The browser profile a run used on its computer, when one was mapped. Null when unknown. */
       browserProfile?: {
@@ -13260,7 +13348,7 @@ export type ListFollowerHistoryApiResponse = /** status 200 A page of follower r
   }[];
   /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
   nextCursor: string | null;
-  /** When the newest reading matching `subject`, `kind` and `platform` was recorded, whatever the days and the cursor; null when there is none. Readings exist only when a computer collected analytics, so this says how fresh the figures are. */
+  /** When the newest reading matching `subject`, `kind` and `platform` was recorded, whatever the days and the cursor; null when there is none. Readings exist only when a computer or a hosted runner collected analytics, so this says how fresh the figures are. */
   latestReadingAt: string | null;
 };
 export type ListFollowerHistoryApiArg = {
@@ -14062,6 +14150,11 @@ export type GetBlowhornDesktopShellApiResponse = /** status 200 The desktop shel
       /** Identity that last changed the map. Server-managed. */
       updatedBy?: string;
     };
+    /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+    hostedRuns?: {
+      /** Whether hosted runners may run the organization's schedules. */
+      enabled: boolean;
+    };
   };
   /** The organization-wide schedule stop, as getOrgScheduleStop answers it (unset reads as `stopped` false). Present when the caller holds View Schedules (Workflow Management / Schedules) in the organization, the key getOrgScheduleStop requires; otherwise left out and `stop` is in `withheld`. */
   scheduleStop?: {
@@ -14631,6 +14724,12 @@ export type ListBlowhornDesktopActivityApiResponse = /** status 200 A page of ac
       /** ID of the event that records the most recent attempt (the `outcomeEventId` its claim release reported; see the event construct), so the run's detail is one read away. Omitted when the release reported none, or when that event was later deleted. Server-managed.
        */
       lastOutcomeEventId?: string;
+      /** Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+       */
+      placement?: "computer" | "account";
+      /** Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+       */
+      fallbackWaitMinutes?: number;
     };
     /** Posts view only: the content item's own live claim (`resourceType` `content_item`), left out when none is held or when withheld. */
     claim?: {
@@ -26640,7 +26739,7 @@ export type ListLedgerEntriesApiResponse = /** status 200 Ledger entries page */
     entryKey: string;
     /** Entry value, stored as a JSON blob. */
     value?: object;
-    /** ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.
+    /** ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.
      */
     claimedByConnectionId?: string;
     /** Time the current or most recent claim was taken. Set only by claim-if-absent; null when the entry was never claimed. An entry whose claimedByConnectionId is omitted is unclaimed whatever this holds. */
@@ -26681,7 +26780,7 @@ export type RecordLedgerEntryApiResponse = /** status 200 The key was already re
       entryKey: string;
       /** Entry value, stored as a JSON blob. */
       value?: object;
-      /** ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.
+      /** ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.
        */
       claimedByConnectionId?: string;
       /** Time the current or most recent claim was taken. Set only by claim-if-absent; null when the entry was never claimed. An entry whose claimedByConnectionId is omitted is unclaimed whatever this holds. */
@@ -26702,7 +26801,7 @@ export type RecordLedgerEntryApiResponse = /** status 200 The key was already re
       entryKey: string;
       /** Entry value, stored as a JSON blob. */
       value?: object;
-      /** ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.
+      /** ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.
        */
       claimedByConnectionId?: string;
       /** Time the current or most recent claim was taken. Set only by claim-if-absent; null when the entry was never claimed. An entry whose claimedByConnectionId is omitted is unclaimed whatever this holds. */
@@ -26734,7 +26833,7 @@ export type ClaimLedgerEntryApiResponse = /** status 200 The caller's connection
       entryKey: string;
       /** Entry value, stored as a JSON blob. */
       value?: object;
-      /** ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.
+      /** ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.
        */
       claimedByConnectionId?: string;
       /** Time the current or most recent claim was taken. Set only by claim-if-absent; null when the entry was never claimed. An entry whose claimedByConnectionId is omitted is unclaimed whatever this holds. */
@@ -26755,7 +26854,7 @@ export type ClaimLedgerEntryApiResponse = /** status 200 The caller's connection
       entryKey: string;
       /** Entry value, stored as a JSON blob. */
       value?: object;
-      /** ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.
+      /** ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.
        */
       claimedByConnectionId?: string;
       /** Time the current or most recent claim was taken. Set only by claim-if-absent; null when the entry was never claimed. An entry whose claimedByConnectionId is omitted is unclaimed whatever this holds. */
@@ -26789,7 +26888,7 @@ export type GetLedgerEntryApiResponse = /** status 200 Ledger entry */ {
   entryKey: string;
   /** Entry value, stored as a JSON blob. */
   value?: object;
-  /** ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.
+  /** ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.
    */
   claimedByConnectionId?: string;
   /** Time the current or most recent claim was taken. Set only by claim-if-absent; null when the entry was never claimed. An entry whose claimedByConnectionId is omitted is unclaimed whatever this holds. */
@@ -26816,7 +26915,7 @@ export type UpdateLedgerEntryApiResponse = /** status 200 The updated ledger ent
   entryKey: string;
   /** Entry value, stored as a JSON blob. */
   value?: object;
-  /** ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.
+  /** ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.
    */
   claimedByConnectionId?: string;
   /** Time the current or most recent claim was taken. Set only by claim-if-absent; null when the entry was never claimed. An entry whose claimedByConnectionId is omitted is unclaimed whatever this holds. */
@@ -26834,6 +26933,9 @@ export type UpdateLedgerEntryApiArg = {
   body: {
     /** The new entry value, stored as a JSON object. Replaces the stored value wholesale. */
     value: object;
+    /** The caller's own live connection. Required to update an entry in the ledger `pending-send`, where it must equal the entry's `claimedByConnectionId`; ignored in any other ledger.
+     */
+    connectionId?: string;
     /** Optional precondition. When present, including as an empty object, the update applies only if the stored value equals this object (JSON equality; key order and whitespace do not matter). Omit the property to skip this check. Absence is distinct from an empty object.
      */
     expectedValue?: object;
@@ -30462,7 +30564,11 @@ export type GetProviderCapabilitiesApiResponse = /** status 200 The capabilities
         | "BlowhornAnalyticsReports"
         | "BlowhornAnalyticsRollup"
         | "BlowhornVoices"
-        | "BlowhornPublishApproval";
+        | "BlowhornPublishApproval"
+        | "HostedSending"
+        | "HostedSendsPerDay"
+        | "HostedRunsAtOnce"
+        | "HostedReadings";
       /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
       quantity: number;
       /** Timestamp when the resource was created. */
@@ -31018,7 +31124,7 @@ export type ListRunsApiResponse = /** status 200 A page of run records */ {
     profile: string;
     /** The platform the record is for; empty when the record covers no single platform. */
     platform: string;
-    /** What started the run (`cli`, `scheduler` or `desktop`); empty when unknown. */
+    /** What started the run (`cli`, `scheduler`, `desktop` or `hosted`, a hosted runner); empty when unknown. */
     source: string;
     /** The row number of the schedule that started the run; null when no schedule did. */
     scheduleRow?: number | null;
@@ -31047,7 +31153,7 @@ export type ListRunsApiResponse = /** status 200 A page of run records */ {
     error?: string | null;
     /** The run's log file, on the computer that ran it; null when unknown. */
     logPath?: string | null;
-    /** Host name of the computer that ran it; empty when unknown. */
+    /** Host name of the computer that ran it, or the name of the hosted runner when `source` is `hosted`; empty when unknown. */
     host: string;
     /** One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`. */
     note?: string | null;
@@ -31242,6 +31348,360 @@ export type ListRunKindsApiArg = {
   scope?: "user" | "organization";
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
+};
+export type CreateRunnerConnectionApiResponse =
+  /** status 200 The caller already had a runner connection in the organization; it is returned unchanged. */
+    | {
+        /** Server-generated ID of the runner connection (`connections.id`). */
+        id: string;
+        /** Owning organization ID. Derived from the authenticated session, never client-settable. */
+        organizationId: string;
+        /** ID of the member the runner connection acts for. Server-set from the session. */
+        ownerId: string;
+        /** Always `runner`, the kind reserved for hosted runner connections. */
+        kind: "runner";
+        /** Server-assigned display name. */
+        name: string;
+        /** Time the member consented, which is when the connection was created. */
+        createdAt: string;
+        /** Time the connection last changed. */
+        updatedAt: string;
+        /** Time the connection was deleted. Null while live. */
+        deletedAt?: string | null;
+      }
+    | /** status 201 Runner connection created. */ {
+        /** Server-generated ID of the runner connection (`connections.id`). */
+        id: string;
+        /** Owning organization ID. Derived from the authenticated session, never client-settable. */
+        organizationId: string;
+        /** ID of the member the runner connection acts for. Server-set from the session. */
+        ownerId: string;
+        /** Always `runner`, the kind reserved for hosted runner connections. */
+        kind: "runner";
+        /** Server-assigned display name. */
+        name: string;
+        /** Time the member consented, which is when the connection was created. */
+        createdAt: string;
+        /** Time the connection last changed. */
+        updatedAt: string;
+        /** Time the connection was deleted. Null while live. */
+        deletedAt?: string | null;
+      };
+export type CreateRunnerConnectionApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type DeleteRunnerConnectionApiResponse = unknown;
+export type DeleteRunnerConnectionApiArg = {
+  /** ID of the runner connection. */
+  connectionId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type TakeRunnerRunsApiResponse = /** status 200 The runs taken, possibly none. */ {
+  /** The runs taken; empty when nothing is due. */
+  runs: {
+    /** The schedule taken, as the schedule construct reads it. */
+    schedule: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      id: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      organizationId: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      workspaceId?: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      createdBy?: string;
+      /** Human-readable name for the schedule. */
+      name: string;
+      /** The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid.
+       */
+      action: string;
+      /** Type of the resource the schedule acts on, named the way a claim's
+            `resourceType` is (lowercase snake_case construct name, for example
+            `content_item` or `profile`). A server verifies the target types it
+            serves and refuses others with 400. Set together with `targetId` or
+            not at all.
+             */
+      targetType?: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      targetId?: string;
+      /** The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here.
+       */
+      params?: {
+        /** The schedule's activity number: assigned by the server in the
+                create transaction (one more than the highest number the
+                organization's schedules have used, soft-deleted ones included)
+                and unique among the live schedules of the organization. Never
+                client-settable and never changed by an update.
+                 */
+        rowNumber: number;
+        /** Name of the publishing profile the action runs as. */
+        profile?: string;
+        /** The platform a schedule's action runs on. `all` runs it on every
+                platform the action supports; an omitted `params.platform` reads as
+                `all`. `tiktok` is accepted for `post` only. Which platforms each
+                action accepts is the `x-platforms` map on `ScheduleAction`.
+                 */
+        platform?:
+          | "all"
+          | "bluesky"
+          | "github"
+          | "hn"
+          | "layer5"
+          | "linkedin"
+          | "meshery"
+          | "reddit"
+          | "slack"
+          | "x"
+          | "youtube"
+          | "tiktok";
+        /** How the desktop app drives the browser for the run. `default` (the
+                value an omitted `params.driverMode` reads as) lets the app choose.
+                 */
+        driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
+        /** The action's own options, in camelCase; the posting client maps
+                each key to its command's flag (`olderThan` to `--older-than`).
+                This schema is the union of every action's keys; the keys one
+                action accepts, and the ones it requires, are the component
+                `x-args-schema` names for it on `ScheduleAction`, and a server
+                refuses a key the action does not accept with 400. The run's Posture
+                and visibility are not arguments: they are the schedule's `posture`
+                and `visibility`.
+                 */
+        args?: {
+          /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
+          target?: string;
+          /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
+          amplify?: string;
+          /** The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
+          message?: string;
+          /** The page `invite` invites connections to follow. */
+          page?: string;
+          /** Where `invite` finds the people to invite. The client's default is `scrape`. */
+          source?: string;
+          /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
+          limit?: number;
+          /** For `withdraw`, the age in days an invitation must exceed. */
+          olderThan?: number;
+          /** For `analytics`, how many days back to collect. */
+          lookback?: number;
+          /** How many roster entries `connect` or `reconcile` samples. */
+          sample?: number;
+          /** For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
+          apply?: boolean;
+          /** For `connect`, reconcile the roster first. */
+          reconcile?: boolean;
+          /** File name of a connections export in the desktop app's own data
+                    folder, where the app resolves it. A name only: a path (a `/` or
+                    `\`, or a leading `.`) is refused, so a write cannot point the app
+                    at any other file on the computer that runs the schedule.
+                     */
+          connections?: string;
+          /** Comma-separated accounts or items the run leaves alone. */
+          exclude?: string;
+          /** Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
+          headless?: boolean;
+          /** Write a detailed run log. */
+          verbose?: boolean;
+          /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+          query?: string;
+          /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+          subreddit?: string;
+          /** The order a `watch` ranks results in. The posting client reads `top`
+                    or `latest` on every platform, and `latest` when it is left out; its
+                    Reddit and GitHub searches refuse any other value.
+                     */
+          sort?: "top" | "latest";
+          /** The time window of a `watch` on `platform` `reddit` that sorts by
+                    `top`. A write that sets it with any other platform, or without
+                    `sort` `top`, is refused with 400.
+                     */
+          window?: "hour" | "day" | "week" | "month" | "year" | "all";
+          /** Deprecated and ignored: it grants nothing and withholds nothing.
+                    Still accepted so existing clients are not refused, and slated
+                    for removal in a later API version. Whether Reddit is read is
+                    decided by the Read Reddit permission key (scope `platforms:read`)
+                    alone; see docs/schedule-contract.md.
+                     */
+          redditConsent?: boolean;
+        };
+        /** Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
+        heldMaxRetries?: number;
+      };
+      /** Whether the schedule is eligible to run. A disabled schedule is never claimed. */
+      enabled: boolean;
+      /** Time the schedule first becomes due. */
+      runAt?: string | null;
+      /** Next time the schedule becomes due. Null when it is never due again. */
+      nextRunAt?: string | null;
+      /** How the schedule repeats once it has run. Empty, `once` and `none`
+            mean run once. `hourly` repeats every hour; `daily`, `weekly` and
+            `monthly` repeat at the same wall-clock time one calendar day, week
+            or month later in the schedule's `timezone`, so a daily schedule
+            keeps its local time across daylight-saving changes. `every:<n>`
+            repeats every `n` minutes (1 to 999999). Occurrences are counted
+            from `runAt` (else from the current `nextRunAt`); the next due time
+            is the first occurrence after the run is released, so missed runs
+            are not replayed.
+             */
+      recurrence?: string;
+      /** IANA time zone name (for example `UTC` or `America/Chicago`) in which
+            `daily`, `weekly` and `monthly` recurrences keep their wall-clock
+            time. Instants (`runAt`, `nextRunAt`) are always absolute. The server
+            refuses a name it does not know with 400.
+             */
+      timezone: string;
+      /** Lifecycle status of a schedule. `pending`: created, not yet
+            due-scheduled. `scheduled`: waiting for its due time. `assigned`:
+            designated for a particular worker but not yet claimed. `claimed`: a
+            worker holds the claim and has not started. `running`: a worker
+            took the claim (the claim sets it) and has not released it; once
+            that claim is stale the schedule is claimable again whatever its
+            stored `running`. `retrying`: the last attempt failed and
+            another is due. `completed` and `failed` are terminal for a run-once
+            schedule; a recurring schedule returns to `scheduled` when its claim
+            is released. `cancelled` is set by a client (it needs the Cancel
+            schedule key) or by a run-once release with a `cancelled` outcome; a
+            cancelled schedule is never claimed until a client re-arms it with
+            `scheduled`.
+             */
+      status:
+        | "pending"
+        | "scheduled"
+        | "assigned"
+        | "claimed"
+        | "running"
+        | "retrying"
+        | "completed"
+        | "failed"
+        | "cancelled";
+      /** Attempts already retried for the current run. */
+      retryCount: number;
+      /** Maximum retries before the run is marked failed. */
+      maxRetries: number;
+      /** Minutes to wait before a retry becomes due. */
+      retryDelayMinutes?: number;
+      /** Time the most recent attempt ended (the release time of its claim). Server-managed. */
+      lastRunAt?: string | null;
+      /** Error reported by the most recent attempt; empty after a successful one. Server-managed. */
+      lastError?: string;
+      /** The schedule's live claim, when one is held. A read-only view of the claim construct; omitted when the schedule is unclaimed. */
+      claim?: {
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        id: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        organizationId: string;
+        /** Type of the claimed resource, the construct name in snake_case, for example `content_item` or `schedule`. */
+        resourceType: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        resourceId: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        claimantConnectionId?: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        claimantUserId?: string;
+        /** Lifecycle of the claim. `active` while held, `released` once the holder (or a member allowed to release it) lets it go, `expired` once `expiresAt` passed without a renewal or the holding connection was deleted. Expiry is evaluated when the claim is read, so a claim never reads `active` past its `expiresAt`.
+         */
+        status: "active" | "released" | "expired";
+        /** Time the claim was taken. */
+        claimedAt: string;
+        /** Time the claim lapses unless the holder renews it. Always set by the server; a claim past this time is stale. */
+        expiresAt: string;
+        /** Time of the last renewal. Null until the claim is first renewed. */
+        renewedAt?: string | null;
+        /** Time the claim was released. Null while the claim is active or after it expired. */
+        releasedAt?: string | null;
+        /** What the releaser reported when the claim was released: `completed` when the work behind it finished, `failed` when it was attempted and did not succeed, `cancelled` when it was let go without the work being done (including a release by another member). Omitted while the claim is active and on an expired claim.
+         */
+        outcome?: "completed" | "failed" | "cancelled";
+        /** Error reported with a `failed` outcome. Omitted otherwise. */
+        outcomeError?: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        outcomeEventId?: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        releasedBy?: string;
+        /** Timestamp of claim creation. */
+        createdAt: string;
+        /** Timestamp of last claim modification. */
+        updatedAt: string;
+      };
+      /** Time the schedule was paused. Null when the schedule is not paused. Server-managed. */
+      pausedAt?: string | null;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      pausedBy?: string;
+      /** Reason given for pausing the schedule, set with `paused` on create or update. Empty when not paused. */
+      pauseReason?: string;
+      /** Timestamp of schedule creation. */
+      createdAt: string;
+      /** Timestamp of last schedule modification. */
+      updatedAt: string;
+      /** Timestamp when the schedule was soft-deleted. Null while live. */
+      deletedAt?: string | null;
+      /** Optional Posture this schedule runs under, resolved above the
+            profile x platform resolution and below an explicit per-run flag.
+            Omitted when the schedule has no override: it then runs under whatever
+            profile x platform, configuration, environment, account or default
+            resolves to, exactly as before. Any value outside the Posture
+            enum is refused with 400.
+             */
+      posture?: "cautious" | "standard" | "brisk";
+      /** Visibility of the schedule: `public` (the default) allows completed runs
+            to appear on the unauthenticated public activity feed (subject to user
+            preferences), `org` restricts visibility to members of the schedule's
+            organization, and `private` restricts it to the schedule owner.
+             */
+      visibility: "public" | "org" | "private";
+      /** Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
+       */
+      dryRun?: boolean;
+      /** OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.
+       */
+      createdByClient?: string;
+      /** The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
+       */
+      lastOutcome?: "completed" | "failed" | "cancelled";
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      lastOutcomeEventId?: string;
+      /** Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+       */
+      placement?: "computer" | "account";
+      /** Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+       */
+      fallbackWaitMinutes?: number;
+    };
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    claimId: string;
+    /** When the lease and the claim lapse unless the run ends first. */
+    leaseExpiresAt: string;
+    /** The run token, an opaque bearer value, held in memory for this one run and never stored or logged. */
+    token: string;
+    /** What a run token asserts, and everything it asserts: one member, one organization, one schedule and one runner connection, for at most 30 minutes. The server checks them on every call the token makes, so a run can act only as that member, in that organization, on that schedule, and read only that schedule's credentials. `expiresAt` is never later than the claim's own `expiresAt`, and never more than `lifetimeSeconds` (at most 1800) after `issuedAt`. `expiresAt` is the one that decides: a checker reads `expiresAt`, and the server always sets `lifetimeSeconds` to `expiresAt` minus `issuedAt`, never a mismatched pair. */
+    claims: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      memberId: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      organizationId: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      scheduleId: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      runnerConnectionId: string;
+      /** When the token was minted. */
+      issuedAt: string;
+      /** When the token stops working. At most 30 minutes after `issuedAt`. */
+      expiresAt: string;
+      /** Seconds from `issuedAt` to `expiresAt`, always equal to that difference. Never more than 1800, 30 minutes. `expiresAt` decides. */
+      lifetimeSeconds: number;
+    };
+  }[];
+};
+export type TakeRunnerRunsApiArg = {
+  body: {
+    /** Stable name of the taking runner process, such as its pod name. Not a secret. */
+    holder: string;
+    /** The most runs to take in this call. */
+    limit?: number;
+    /** How long the lease on each taken run lasts, and the longest its run token lives. Never more than 30 minutes. */
+    leaseSeconds?: number;
+  };
 };
 export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
   /** Current page number of the result set. */
@@ -31510,6 +31970,12 @@ export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
     lastOutcome?: "completed" | "failed" | "cancelled";
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     lastOutcomeEventId?: string;
+    /** Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+     */
+    placement?: "computer" | "account";
+    /** Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+     */
+    fallbackWaitMinutes?: number;
   }[];
   /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
   nextCursor?: string | null;
@@ -31802,6 +32268,12 @@ export type CreateScheduleApiResponse = /** status 201 Schedule created */ {
   lastOutcome?: "completed" | "failed" | "cancelled";
   /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
   lastOutcomeEventId?: string;
+  /** Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+   */
+  placement?: "computer" | "account";
+  /** Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+   */
+  fallbackWaitMinutes?: number;
 };
 export type CreateScheduleApiArg = {
   /** Client-chosen key that makes a create safe to retry. The server keeps the organization, the user, the key, a hash of the request and the final response for 24 hours. Only a final response that is not a 5xx is stored. The server answers a 5xx only after it has rolled back the write; a 5xx it answers is not stored and releases the key's claim, so a retry with the same key is processed as new. A response the server has committed is final and is stored, even if a gateway in front of the server later fails the client's connection. A retry with the same key and the same request hash returns the stored response without creating anything again. A retry with the same key and a different request hash answers 422 and creates nothing. A retry with the same key that arrives while the earlier request with that key is still being processed answers 409 with the body `code` `idempotency_key_in_flight` and creates nothing. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new. Precedence: while the first request with a key is in flight, every retry with that key answers 409 whatever its body; only once the first request has finished does a retry with a different body answer 422. The in-flight claim of a request that never finished expires 24 hours after it was taken, the same TTL as the stored response; no shorter in-flight lease applies. A retry after that expiry is processed as new. Omitted, the create is not deduplicated. Use a fresh random value (a UUID) per intended create. */
@@ -32036,6 +32508,20 @@ export type CreateScheduleApiArg = {
         visibility is preserved.
          */
     visibility?: "public" | "org" | "private";
+    /** Where the schedule runs first: `account` or `computer`. Defaults
+        to `account` on creation, which the server resolves to `computer`
+        when the Blowhorn routes registry does not allow the account for
+        the action; an explicit value is kept as set at creation. Omitted on update,
+        the stored value is kept, except that an update changing `action`
+        or `params.platform` resolves a stored `account` again; a stored `computer` is never resolved again.
+         */
+    placement?: "computer" | "account";
+    /** Minutes past due after which a client computer may claim a
+        `account` schedule while it is unclaimed. Defaults to 5 on
+        creation.
+        Omitted on update, the stored value is kept.
+         */
+    fallbackWaitMinutes?: number;
   };
 };
 export type CreateScheduleClaimApiResponse = /** status 201 Schedule created and claimed */ {
@@ -32318,6 +32804,12 @@ export type CreateScheduleClaimApiResponse = /** status 201 Schedule created and
     lastOutcome?: "completed" | "failed" | "cancelled";
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     lastOutcomeEventId?: string;
+    /** Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+     */
+    placement?: "computer" | "account";
+    /** Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+     */
+    fallbackWaitMinutes?: number;
   };
   /** The active claim the connection holds on the schedule. */
   claim: {
@@ -32604,6 +33096,20 @@ export type CreateScheduleClaimApiArg = {
             visibility is preserved.
              */
       visibility?: "public" | "org" | "private";
+      /** Where the schedule runs first: `account` or `computer`. Defaults
+            to `account` on creation, which the server resolves to `computer`
+            when the Blowhorn routes registry does not allow the account for
+            the action; an explicit value is kept as set at creation. Omitted on update,
+            the stored value is kept, except that an update changing `action`
+            or `params.platform` resolves a stored `account` again; a stored `computer` is never resolved again.
+             */
+      placement?: "computer" | "account";
+      /** Minutes past due after which a client computer may claim a
+            `account` schedule while it is unclaimed. Defaults to 5 on
+            creation.
+            Omitted on update, the stored value is kept.
+             */
+      fallbackWaitMinutes?: number;
     };
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     connectionId: string;
@@ -32870,6 +33376,12 @@ export type GetScheduleByIdApiResponse = /** status 200 Schedule response */ {
   lastOutcome?: "completed" | "failed" | "cancelled";
   /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
   lastOutcomeEventId?: string;
+  /** Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+   */
+  placement?: "computer" | "account";
+  /** Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+   */
+  fallbackWaitMinutes?: number;
 };
 export type GetScheduleByIdApiArg = {
   /** Schedule ID */
@@ -33136,6 +33648,12 @@ export type UpdateScheduleApiResponse = /** status 200 Schedule updated */ {
   lastOutcome?: "completed" | "failed" | "cancelled";
   /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
   lastOutcomeEventId?: string;
+  /** Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+   */
+  placement?: "computer" | "account";
+  /** Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+   */
+  fallbackWaitMinutes?: number;
 };
 export type UpdateScheduleApiArg = {
   /** Schedule ID */
@@ -33372,6 +33890,20 @@ export type UpdateScheduleApiArg = {
         visibility is preserved.
          */
     visibility?: "public" | "org" | "private";
+    /** Where the schedule runs first: `account` or `computer`. Defaults
+        to `account` on creation, which the server resolves to `computer`
+        when the Blowhorn routes registry does not allow the account for
+        the action; an explicit value is kept as set at creation. Omitted on update,
+        the stored value is kept, except that an update changing `action`
+        or `params.platform` resolves a stored `account` again; a stored `computer` is never resolved again.
+         */
+    placement?: "computer" | "account";
+    /** Minutes past due after which a client computer may claim a
+        `account` schedule while it is unclaimed. Defaults to 5 on
+        creation.
+        Omitted on update, the stored value is kept.
+         */
+    fallbackWaitMinutes?: number;
   };
 };
 export type DeleteScheduleByIdApiResponse = unknown;
@@ -33646,6 +34178,12 @@ export type GetSchedulesOfWorkspaceApiResponse = /** status 200 Schedules page *
     lastOutcome?: "completed" | "failed" | "cancelled";
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     lastOutcomeEventId?: string;
+    /** Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+     */
+    placement?: "computer" | "account";
+    /** Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+     */
+    fallbackWaitMinutes?: number;
   }[];
   /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
   nextCursor?: string | null;
@@ -33932,6 +34470,12 @@ export type AssignScheduleToWorkspaceApiResponse = /** status 200 The linked sch
   lastOutcome?: "completed" | "failed" | "cancelled";
   /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
   lastOutcomeEventId?: string;
+  /** Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+   */
+  placement?: "computer" | "account";
+  /** Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+   */
+  fallbackWaitMinutes?: number;
 };
 export type AssignScheduleToWorkspaceApiArg = {
   /** Workspace ID */
@@ -37383,6 +37927,9 @@ export const {
   useLazyGetRunSummaryQuery,
   useListRunKindsQuery,
   useLazyListRunKindsQuery,
+  useCreateRunnerConnectionMutation,
+  useDeleteRunnerConnectionMutation,
+  useTakeRunnerRunsMutation,
   useListSchedulesQuery,
   useLazyListSchedulesQuery,
   useCreateScheduleMutation,

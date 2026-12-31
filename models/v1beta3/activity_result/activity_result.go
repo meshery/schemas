@@ -104,7 +104,7 @@ type ActivityDelivery struct {
 	// BrowserProfile The browser profile a run used on its computer, when one was mapped. Null when unknown.
 	BrowserProfile *ActivityBrowserProfile `json:"browserProfile" yaml:"browserProfile"`
 
-	// Computer Host name of the computer whose run delivered or attempted it.
+	// Computer Host name of the computer whose run delivered or attempted it, or the name of the hosted runner when a hosted runner ran it.
 	Computer *string `json:"computer" yaml:"computer"`
 
 	// DeliveredAt When it went out, as recorded.

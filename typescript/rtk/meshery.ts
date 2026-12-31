@@ -14265,6 +14265,11 @@ export type GetOrgsApiResponse = /** status 200 Organizations response */ {
           /** Identity that last changed the map. Server-managed. */
           updatedBy?: string;
         };
+        /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+        hostedRuns?: {
+          /** Whether hosted runners may run the organization's schedules. */
+          enabled: boolean;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -14520,6 +14525,11 @@ export type CreateOrgApiResponse = /** status 201 Single-organization page respo
           /** Identity that last changed the map. Server-managed. */
           updatedBy?: string;
         };
+        /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+        hostedRuns?: {
+          /** Whether hosted runners may run the organization's schedules. */
+          enabled: boolean;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -14740,6 +14750,11 @@ export type CreateOrgApiArg = {
                      */
           github?: "cautious" | "standard" | "brisk";
         };
+      };
+      /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+      hostedRuns?: {
+        /** Whether hosted runners may run the organization's schedules. */
+        enabled: boolean;
       };
     };
   };
@@ -15003,6 +15018,11 @@ export type GetOrgApiResponse = /** status 200 Single-organization page response
           /** Identity that last changed the map. Server-managed. */
           updatedBy?: string;
         };
+        /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+        hostedRuns?: {
+          /** Whether hosted runners may run the organization's schedules. */
+          enabled: boolean;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -15253,6 +15273,11 @@ export type UpdateOrgApiResponse = /** status 200 Single-organization page respo
           /** Identity that last changed the map. Server-managed. */
           updatedBy?: string;
         };
+        /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+        hostedRuns?: {
+          /** Whether hosted runners may run the organization's schedules. */
+          enabled: boolean;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -15475,6 +15500,11 @@ export type UpdateOrgApiArg = {
                      */
           github?: "cautious" | "standard" | "brisk";
         };
+      };
+      /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+      hostedRuns?: {
+        /** Whether hosted runners may run the organization's schedules. */
+        enabled: boolean;
       };
     };
   };
@@ -15744,6 +15774,11 @@ export type CreateChildOrgApiResponse =
             /** Identity that last changed the map. Server-managed. */
             updatedBy?: string;
           };
+          /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+          hostedRuns?: {
+            /** Whether hosted runners may run the organization's schedules. */
+            enabled: boolean;
+          };
         };
       };
       /** Timestamp when the organization was created. */
@@ -15967,6 +16002,11 @@ export type CreateChildOrgApiArg = {
           github?: "cautious" | "standard" | "brisk";
         };
       };
+      /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+      hostedRuns?: {
+        /** Whether hosted runners may run the organization's schedules. */
+        enabled: boolean;
+      };
     };
   };
 };
@@ -16176,6 +16216,11 @@ export type GetOrgPreferencesApiResponse = /** status 200 Organization metadata,
       updatedAt?: string;
       /** Identity that last changed the map. Server-managed. */
       updatedBy?: string;
+    };
+    /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+    hostedRuns?: {
+      /** Whether hosted runners may run the organization's schedules. */
+      enabled: boolean;
     };
   };
 };
@@ -16390,6 +16435,11 @@ export type PatchOrgPreferencesApiResponse = /** status 200 Organization metadat
       /** Identity that last changed the map. Server-managed. */
       updatedBy?: string;
     };
+    /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+    hostedRuns?: {
+      /** Whether hosted runners may run the organization's schedules. */
+      enabled: boolean;
+    };
   };
 };
 export type PatchOrgPreferencesApiArg = {
@@ -16593,6 +16643,11 @@ export type PatchOrgPreferencesApiArg = {
                  */
         github?: "cautious" | "standard" | "brisk";
       };
+    };
+    /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitted keeps the current value unchanged. */
+    hostedRuns?: {
+      /** Whether hosted runners may run the organization's schedules. */
+      enabled: boolean;
     };
   };
 };

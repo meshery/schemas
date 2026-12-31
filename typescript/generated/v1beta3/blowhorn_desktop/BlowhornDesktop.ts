@@ -449,6 +449,14 @@ export interface components {
                     /** @description Identity that last changed the map. Server-managed. */
                     updatedBy?: string;
                 };
+                /** @description Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+                hostedRuns?: {
+                    /**
+                     * @description Whether hosted runners may run the organization's schedules.
+                     * @default true
+                     */
+                    enabled: boolean;
+                };
             };
             /**
              * Schedule Stop Schema
@@ -1492,6 +1500,17 @@ export interface components {
                  * @description ID of the event that records the most recent attempt (the `outcomeEventId` its claim release reported; see the event construct), so the run's detail is one read away. Omitted when the release reported none, or when that event was later deleted. Server-managed.
                  */
                 lastOutcomeEventId?: string;
+                /**
+                 * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                 * @default account
+                 * @enum {string}
+                 */
+                placement: "computer" | "account";
+                /**
+                 * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                 * @default 5
+                 */
+                fallbackWaitMinutes: number;
             };
             /**
              * Claim Schema
@@ -2181,6 +2200,17 @@ export interface components {
                      * @description ID of the event that records the most recent attempt (the `outcomeEventId` its claim release reported; see the event construct), so the run's detail is one read away. Omitted when the release reported none, or when that event was later deleted. Server-managed.
                      */
                     lastOutcomeEventId?: string;
+                    /**
+                     * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                     * @default account
+                     * @enum {string}
+                     */
+                    placement: "computer" | "account";
+                    /**
+                     * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                     * @default 5
+                     */
+                    fallbackWaitMinutes: number;
                 };
                 /**
                  * Claim Schema
@@ -2733,6 +2763,14 @@ export interface operations {
                                 updatedAt?: string;
                                 /** @description Identity that last changed the map. Server-managed. */
                                 updatedBy?: string;
+                            };
+                            /** @description Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+                            hostedRuns?: {
+                                /**
+                                 * @description Whether hosted runners may run the organization's schedules.
+                                 * @default true
+                                 */
+                                enabled: boolean;
                             };
                         };
                         /**
@@ -3730,6 +3768,17 @@ export interface operations {
                                  * @description ID of the event that records the most recent attempt (the `outcomeEventId` its claim release reported; see the event construct), so the run's detail is one read away. Omitted when the release reported none, or when that event was later deleted. Server-managed.
                                  */
                                 lastOutcomeEventId?: string;
+                                /**
+                                 * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                                 * @default account
+                                 * @enum {string}
+                                 */
+                                placement: "computer" | "account";
+                                /**
+                                 * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                                 * @default 5
+                                 */
+                                fallbackWaitMinutes: number;
                             };
                             /**
                              * Claim Schema

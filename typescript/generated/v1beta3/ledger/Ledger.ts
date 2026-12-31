@@ -39,7 +39,7 @@ export interface paths {
         put?: never;
         /**
          * Claim a ledger key if absent
-         * @description Atomically gives `entryKey` to the connection `connectionId`, which must be the caller's own live connection in the session organization; any other connection is `404`. When the key is not in the ledger, the entry is created already claimed and returned with `201`. When it is recorded but unclaimed, it is claimed and returned with `200`. When `connectionId` already holds it, the call is a replay and returns the entry with `200`. When another live connection holds it, the call is refused with `409` and nothing changes. A claim ends when the entry is deleted or when the holding connection is deleted; a key whose holder was deleted can be claimed again.
+         * @description Atomically gives `entryKey` to the connection `connectionId`, which must be the caller's own live connection in the session organization; any other connection is `404`. When the key is not in the ledger, the entry is created already claimed and returned with `201`. When it is recorded but unclaimed, it is claimed and returned with `200`. When `connectionId` already holds it, the call is a replay and returns the entry with `200`. When another live connection holds it, the call is refused with `409` and nothing changes. A claim ends when the entry is deleted or when the holding connection is deleted; a key whose holder was deleted can be claimed again. In the ledger `pending-send` (the hosted runner contract's pending entry) a claim is never moved: it outlives its holder's deletion, and this call answers `409` for that key for as long as the entry exists, whoever asks, so the writer recorded for the daily count never changes.
          */
         post: operations["claimLedgerEntry"];
         delete?: never;
@@ -62,13 +62,13 @@ export interface paths {
         get: operations["getLedgerEntry"];
         /**
          * Update a ledger entry
-         * @description Replaces the stored `value` wholesale (not a merge) and advances `updatedAt` (strictly increasing, so it works as a version token). Never changes `entryKey`, `claimedByConnectionId`, `claimedAt`, `createdAt` or `id`. Does not create entries: a key that is not in the ledger is `404` (use POST entries or claims to create). Does not check who holds a claim (same as delete). Any member of the session organization may update. `expectedValue`, when present, applies the update only if the stored value equals it (JSON equality; key order and whitespace do not matter). `expectedUpdatedAt`, when present, applies the update only if the stored entry's `updatedAt` equals it exactly; clients echo the `updatedAt` they last read. Both preconditions may be sent; then both must hold. With neither, the update is unconditional. A precondition that does not match returns `412` and changes nothing. A bad ledger name, key, or body (for example a missing `value` or a non-object value) is `400`.
+         * @description Replaces the stored `value` wholesale (not a merge) and advances `updatedAt` (strictly increasing, so it works as a version token). Never changes `entryKey`, `claimedByConnectionId`, `claimedAt`, `createdAt` or `id`. Does not create entries: a key that is not in the ledger is `404` (use POST entries or claims to create). Does not check who holds a claim (same as delete), except in the ledger `pending-send`. Any member of the session organization may update. `expectedValue`, when present, applies the update only if the stored value equals it (JSON equality; key order and whitespace do not matter). `expectedUpdatedAt`, when present, applies the update only if the stored entry's `updatedAt` equals it exactly; clients echo the `updatedAt` they last read. Both preconditions may be sent; then both must hold. With neither, the update is unconditional. A precondition that does not match returns `412` and changes nothing. A bad ledger name, key, or body (for example a missing `value` or a non-object value) is `400`. An entry in the ledger `pending-send` (the hosted runner contract's pending entry, written with claimLedgerEntry) is updated only with `connectionId` equal to its `claimedByConnectionId`, the connection that wrote it; a missing or different `connectionId` answers `409` and changes nothing. `connectionId` is ignored in any other ledger.
          */
         put: operations["updateLedgerEntry"];
         post?: never;
         /**
          * Delete a ledger entry
-         * @description Removes the entry, and with it any claim, so its key can be recorded or claimed again. Returns `404` when the key is not in this ledger.
+         * @description Removes the entry, and with it any claim, so its key can be recorded or claimed again. Returns `404` when the key is not in this ledger. An entry in the ledger `pending-send` (the hosted runner contract's pending entry) is never deleted while its attempt is open (the attempt stays open until the schedule's `nextRunAt` is past the due time its key records, or the schedule has ended and has no `nextRunAt`) nor before the UTC day it was written ends, so the daily count keeps it. It answers `409` and keeps the entry, so a send already begun cannot be reopened.
          */
         delete: operations["deleteLedgerEntry"];
         options?: never;
@@ -82,7 +82,7 @@ export interface components {
     schemas: {
         /**
          * Ledger Entry Schema
-         * @description Server-returned ledger entry. An organization keeps any number of named ledgers, each an idempotent set keyed by entryKey: recording an existing key never creates a second entry and never changes that entry, and claim-if-absent gives a key to exactly one claiming connection, so two workers never both act on it. Change a stored value with updateLedgerEntry, which replaces the value wholesale and advances updatedAt. Any organization member may read, update and delete entries; a claim names the connection that holds it, which must be the caller's own live connection in the organization. An update does not check who holds a claim.
+         * @description Server-returned ledger entry. An organization keeps any number of named ledgers, each an idempotent set keyed by entryKey: recording an existing key never creates a second entry and never changes that entry, and claim-if-absent gives a key to exactly one claiming connection, so two workers never both act on it. Change a stored value with updateLedgerEntry, which replaces the value wholesale and advances updatedAt. Any organization member may read, update and delete entries; a claim names the connection that holds it, which must be the caller's own live connection in the organization. An update does not check who holds a claim, except in the ledger `pending-send`, where it must name the holder's connection (`409` otherwise) and a claim is never moved.
          */
         LedgerEntry: {
             /**
@@ -103,7 +103,7 @@ export interface components {
             value?: Record<string, never>;
             /**
              * Format: uuid
-             * @description ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.
+             * @description ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.
              */
             claimedByConnectionId?: string;
             /**
@@ -150,7 +150,7 @@ export interface components {
                 value?: Record<string, never>;
                 /**
                  * Format: uuid
-                 * @description ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.
+                 * @description ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.
                  */
                 claimedByConnectionId?: string;
                 /**
@@ -183,6 +183,11 @@ export interface components {
         LedgerEntryUpdatePayload: {
             /** @description The new entry value, stored as a JSON object. Replaces the stored value wholesale. */
             value: Record<string, never>;
+            /**
+             * Format: uuid
+             * @description The caller's own live connection. Required to update an entry in the ledger `pending-send`, where it must equal the entry's `claimedByConnectionId`; ignored in any other ledger.
+             */
+            connectionId?: string;
             /** @description Optional precondition. When present, including as an empty object, the update applies only if the stored value equals this object (JSON equality; key order and whitespace do not matter). Omit the property to skip this check. Absence is distinct from an empty object. */
             expectedValue?: Record<string, never>;
             /**
@@ -232,7 +237,7 @@ export interface components {
                 "text/plain": string;
             };
         };
-        /** @description Conflict - another connection holds the ledger entry */
+        /** @description Conflict - another connection holds the ledger entry, or a pending-send entry is updated by a connection that did not write it or deleted while its occurrence is open */
         409: {
             headers: {
                 [name: string]: unknown;
@@ -436,7 +441,7 @@ export interface operations {
                             value?: Record<string, never>;
                             /**
                              * Format: uuid
-                             * @description ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.
+                             * @description ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.
                              */
                             claimedByConnectionId?: string;
                             /**
@@ -638,7 +643,7 @@ export interface operations {
                         value?: Record<string, never>;
                         /**
                          * Format: uuid
-                         * @description ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.
+                         * @description ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.
                          */
                         claimedByConnectionId?: string;
                         /**
@@ -684,7 +689,7 @@ export interface operations {
                         value?: Record<string, never>;
                         /**
                          * Format: uuid
-                         * @description ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.
+                         * @description ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.
                          */
                         claimedByConnectionId?: string;
                         /**
@@ -870,7 +875,7 @@ export interface operations {
                         value?: Record<string, never>;
                         /**
                          * Format: uuid
-                         * @description ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.
+                         * @description ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.
                          */
                         claimedByConnectionId?: string;
                         /**
@@ -916,7 +921,7 @@ export interface operations {
                         value?: Record<string, never>;
                         /**
                          * Format: uuid
-                         * @description ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.
+                         * @description ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.
                          */
                         claimedByConnectionId?: string;
                         /**
@@ -1001,7 +1006,7 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Conflict - another connection holds the ledger entry */
+            /** @description Conflict - another connection holds the ledger entry, or a pending-send entry is updated by a connection that did not write it or deleted while its occurrence is open */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1108,7 +1113,7 @@ export interface operations {
                         value?: Record<string, never>;
                         /**
                          * Format: uuid
-                         * @description ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.
+                         * @description ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.
                          */
                         claimedByConnectionId?: string;
                         /**
@@ -1269,6 +1274,11 @@ export interface operations {
                 "application/json": {
                     /** @description The new entry value, stored as a JSON object. Replaces the stored value wholesale. */
                     value: Record<string, never>;
+                    /**
+                     * Format: uuid
+                     * @description The caller's own live connection. Required to update an entry in the ledger `pending-send`, where it must equal the entry's `claimedByConnectionId`; ignored in any other ledger.
+                     */
+                    connectionId?: string;
                     /** @description Optional precondition. When present, including as an empty object, the update applies only if the stored value equals this object (JSON equality; key order and whitespace do not matter). Omit the property to skip this check. Absence is distinct from an empty object. */
                     expectedValue?: Record<string, never>;
                     /**
@@ -1305,7 +1315,7 @@ export interface operations {
                         value?: Record<string, never>;
                         /**
                          * Format: uuid
-                         * @description ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.
+                         * @description ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.
                          */
                         claimedByConnectionId?: string;
                         /**
@@ -1383,6 +1393,15 @@ export interface operations {
             };
             /** @description Result not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Conflict - another connection holds the ledger entry, or a pending-send entry is updated by a connection that did not write it or deleted while its occurrence is open */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1527,6 +1546,15 @@ export interface operations {
             };
             /** @description Result not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Conflict - another connection holds the ledger entry, or a pending-send entry is updated by a connection that did not write it or deleted while its occurrence is open */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -34,7 +34,15 @@ export interface paths {
          *     state can refuse a claim: a schedule that is disabled, paused (itself
          *     or by the organization pause) or `cancelled` answers `409`, and
          *     taking a schedule's claim sets its `status` to `running`
-         *     (docs/schedule-contract.md). Claiming a `watch` schedule whose
+         *     (docs/schedule-contract.md). So is placement: a client computer's
+         *     claim on an `account` schedule answers `409` until the schedule is
+         *     `fallbackWaitMinutes` past due (the wait applies only while a hosted
+         *     runner could take the schedule: with the organization's `hostedRuns`
+         *     switch off, no live runner connection of the owner, a plan that does
+         *     not grant the feature for the action, or a spent daily or at-once
+         *     cap, a computer claims it at its due time), and a claim for a `runner` connection
+         *     is never taken here (a hosted runner takes its claims through
+         *     `takeRunnerRuns`). Claiming a `watch` schedule whose
          *     `platform` is `reddit`, `all` or omitted needs the claimant's Read Reddit key
          *     (scope `platforms:read`) and answers 403 without it.
          */
@@ -73,7 +81,7 @@ export interface paths {
         put?: never;
         /**
          * Renew a claim
-         * @description Moves `expiresAt` forward and sets `renewedAt`, for the holding connection only: `connectionId` must be the caller's own live connection and the one that holds the claim. A claim that is not active (released, or past `expiresAt`), or that another connection holds, answers `409` and is never taken back.
+         * @description Moves `expiresAt` forward and sets `renewedAt`, for the holding connection only: `connectionId` must be the caller's own live connection and the one that holds the claim. A claim that is not active (released, or past `expiresAt`), or that another connection holds, answers `409` and is never taken back. A claim held by a `runner` connection is never extended: renewing it answers `409`. A computer's claim keeps the 1440-minute cap.
          */
         post: operations["renewClaim"];
         delete?: never;

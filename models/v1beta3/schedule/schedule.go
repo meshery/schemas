@@ -62,6 +62,12 @@ const (
 	ScheduleDriverModePersistent          ScheduleDriverMode = "persistent"
 )
 
+// Defines values for SchedulePlacement.
+const (
+	SchedulePlacementAccount  SchedulePlacement = "account"
+	SchedulePlacementComputer SchedulePlacement = "computer"
+)
+
 // Defines values for SchedulePlatform.
 const (
 	SchedulePlatformAll      SchedulePlatform = "all"
@@ -345,6 +351,32 @@ type Schedule struct {
 
 	// LastOutcomeEventId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	LastOutcomeEventID *core.Uuid `db:"last_outcome_event_id" json:"lastOutcomeEventId,omitempty" yaml:"lastOutcomeEventId,omitempty"`
+
+	// Placement Where the schedule runs first: `account` (the default) is a hosted
+	// runner of the account, `computer` is a client computer the person
+	// chose. An explicit value is kept as set at creation. A defaulted one is resolved by
+	// the Blowhorn routes registry, to `computer` when the registry does not
+	// allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. A
+	// hosted runner takes only an `account` schedule and never a `computer`
+	// one, and drops without performing it a run its registry refuses (an
+	// explicit `account` on a refused action, or a registry that differs from
+	// the server's). The wait is one-way: a client computer may also take a
+	// due, unclaimed `account` schedule once it is `fallbackWaitMinutes` past
+	// due, so a stopped hosted runner never strands it. The claim enforces it
+	// (a claim that placement refuses answers `409`). The wait applies only
+	// while a hosted runner could take the schedule: with the organization's
+	// `hostedRuns` switch off, no live runner connection of the owner, a plan
+	// that does not grant the feature for the action, or a spent daily or
+	// at-once cap, a computer claims an `account` schedule at its due time.
+	// A hosted lease never extends, and turning `hostedRuns` off ends live
+	// hosted claims, so it returns schedules to computers at once. This value
+	// carries no list of platforms.
+	Placement *SchedulePlacement `db:"placement" json:"placement,omitempty" yaml:"placement,omitempty"`
+
+	// FallbackWaitMinutes Minutes past an `account` schedule's due time after which a client
+	// computer may claim it while it is still unclaimed. It has no effect on
+	// a `computer` schedule. Default 5.
+	FallbackWaitMinutes *ScheduleFallbackWaitMinutes `db:"fallback_wait_minutes" json:"fallbackWaitMinutes,omitempty" yaml:"fallbackWaitMinutes,omitempty"`
 }
 
 // ScheduleLastOutcome The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -748,6 +780,11 @@ type ScheduleClaimPayload struct {
 // value an omitted `params.driverMode` reads as) lets the app choose.
 type ScheduleDriverMode string
 
+// ScheduleFallbackWaitMinutes Minutes past an `account` schedule's due time after which a client
+// computer may claim it while it is still unclaimed. It has no effect on
+// a `computer` schedule. Default 5.
+type ScheduleFallbackWaitMinutes = int
+
 // SchedulePage Paginated collection of schedules.
 type SchedulePage struct {
 	// NextCursor Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode.
@@ -894,6 +931,11 @@ type SchedulePayload struct {
 	// written. Ignored on create.
 	ExpectedUpdatedAt *time.Time `json:"expectedUpdatedAt,omitempty" yaml:"expectedUpdatedAt,omitempty"`
 
+	// FallbackWaitMinutes Minutes past an `account` schedule's due time after which a client
+	// computer may claim it while it is still unclaimed. It has no effect on
+	// a `computer` schedule. Default 5.
+	FallbackWaitMinutes *ScheduleFallbackWaitMinutes `json:"fallbackWaitMinutes,omitempty" yaml:"fallbackWaitMinutes,omitempty"`
+
 	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	ID *core.Uuid `json:"id,omitempty" yaml:"id,omitempty"`
 
@@ -926,6 +968,27 @@ type SchedulePayload struct {
 	// resumes it. Omit to leave the pause unchanged. The server records
 	// `pausedAt` and `pausedBy`.
 	Paused *bool `json:"paused,omitempty" yaml:"paused,omitempty"`
+
+	// Placement Where the schedule runs first: `account` (the default) is a hosted
+	// runner of the account, `computer` is a client computer the person
+	// chose. An explicit value is kept as set at creation. A defaulted one is resolved by
+	// the Blowhorn routes registry, to `computer` when the registry does not
+	// allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. A
+	// hosted runner takes only an `account` schedule and never a `computer`
+	// one, and drops without performing it a run its registry refuses (an
+	// explicit `account` on a refused action, or a registry that differs from
+	// the server's). The wait is one-way: a client computer may also take a
+	// due, unclaimed `account` schedule once it is `fallbackWaitMinutes` past
+	// due, so a stopped hosted runner never strands it. The claim enforces it
+	// (a claim that placement refuses answers `409`). The wait applies only
+	// while a hosted runner could take the schedule: with the organization's
+	// `hostedRuns` switch off, no live runner connection of the owner, a plan
+	// that does not grant the feature for the action, or a spent daily or
+	// at-once cap, a computer claims an `account` schedule at its due time.
+	// A hosted lease never extends, and turning `hostedRuns` off ends live
+	// hosted claims, so it returns schedules to computers at once. This value
+	// carries no list of platforms.
+	Placement *SchedulePlacement `json:"placement,omitempty" yaml:"placement,omitempty"`
 
 	// Posture The Posture preset value. Wherever the value is carried, the workload
 	// runs that preset end to end - pace, share of each built-in cap, quiet
@@ -993,6 +1056,27 @@ type SchedulePayload struct {
 	// WorkspaceId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	WorkspaceId *core.Uuid `json:"workspaceId,omitempty" yaml:"workspaceId,omitempty"`
 }
+
+// SchedulePlacement Where the schedule runs first: `account` (the default) is a hosted
+// runner of the account, `computer` is a client computer the person
+// chose. An explicit value is kept as set at creation. A defaulted one is resolved by
+// the Blowhorn routes registry, to `computer` when the registry does not
+// allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. A
+// hosted runner takes only an `account` schedule and never a `computer`
+// one, and drops without performing it a run its registry refuses (an
+// explicit `account` on a refused action, or a registry that differs from
+// the server's). The wait is one-way: a client computer may also take a
+// due, unclaimed `account` schedule once it is `fallbackWaitMinutes` past
+// due, so a stopped hosted runner never strands it. The claim enforces it
+// (a claim that placement refuses answers `409`). The wait applies only
+// while a hosted runner could take the schedule: with the organization's
+// `hostedRuns` switch off, no live runner connection of the owner, a plan
+// that does not grant the feature for the action, or a spent daily or
+// at-once cap, a computer claims an `account` schedule at its due time.
+// A hosted lease never extends, and turning `hostedRuns` off ends live
+// hosted claims, so it returns schedules to computers at once. This value
+// carries no list of platforms.
+type SchedulePlacement string
 
 // SchedulePlatform The platform a schedule's action runs on. `all` runs it on every
 // platform the action supports; an omitted `params.platform` reads as

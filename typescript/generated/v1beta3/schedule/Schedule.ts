@@ -95,7 +95,15 @@ export interface paths {
         /**
          * Create a schedule and claim it
          * @description Creates a schedule and takes its claim for the caller's connection in
-         *     one transaction, and answers with both. It is `createSchedule`
+         *     one transaction, and answers with both. A schedule created here with
+         *     no `placement` is stored as `computer`, since a computer is claiming
+         *     it at creation; an explicit `account` here is a computer's claim on an
+         *     `account` schedule, refused with `409` and nothing is stored, as in
+         *     `createClaim`, until `fallbackWaitMinutes` have passed since it was due,
+         *     or unless no hosted runner could take it (the
+         *     organization's `hostedRuns` switch is off, the owner has no live
+         *     runner connection, the plan does not grant the feature for the
+         *     action, or a daily or at-once cap is spent). It is `createSchedule`
          *     followed by `createClaim` (`resourceType` `schedule`), and either both
          *     happen or neither does: a refusal at any step stores no schedule and
          *     no claim, so a refused start leaves no schedule row behind. It is for
@@ -674,6 +682,17 @@ export interface components {
              * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
              */
             lastOutcomeEventId?: string;
+            /**
+             * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+             * @default account
+             * @enum {string}
+             */
+            placement: "computer" | "account";
+            /**
+             * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+             * @default 5
+             */
+            fallbackWaitMinutes: number;
         };
         /**
          * @description Lifecycle status of a schedule. `pending`: created, not yet
@@ -738,6 +757,37 @@ export interface components {
          * @enum {string}
          */
         ScheduleVisibility: "public" | "org" | "private";
+        /**
+         * @description Where the schedule runs first: `account` (the default) is a hosted
+         *     runner of the account, `computer` is a client computer the person
+         *     chose. An explicit value is kept as set at creation. A defaulted one is resolved by
+         *     the Blowhorn routes registry, to `computer` when the registry does not
+         *     allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. A
+         *     hosted runner takes only an `account` schedule and never a `computer`
+         *     one, and drops without performing it a run its registry refuses (an
+         *     explicit `account` on a refused action, or a registry that differs from
+         *     the server's). The wait is one-way: a client computer may also take a
+         *     due, unclaimed `account` schedule once it is `fallbackWaitMinutes` past
+         *     due, so a stopped hosted runner never strands it. The claim enforces it
+         *     (a claim that placement refuses answers `409`). The wait applies only
+         *     while a hosted runner could take the schedule: with the organization's
+         *     `hostedRuns` switch off, no live runner connection of the owner, a plan
+         *     that does not grant the feature for the action, or a spent daily or
+         *     at-once cap, a computer claims an `account` schedule at its due time.
+         *     A hosted lease never extends, and turning `hostedRuns` off ends live
+         *     hosted claims, so it returns schedules to computers at once. This value
+         *     carries no list of platforms.
+         * @default account
+         * @enum {string}
+         */
+        SchedulePlacement: "computer" | "account";
+        /**
+         * @description Minutes past an `account` schedule's due time after which a client
+         *     computer may claim it while it is still unclaimed. It has no effect on
+         *     a `computer` schedule. Default 5.
+         * @default 5
+         */
+        ScheduleFallbackWaitMinutes: number;
         /**
          * @description The command the posting client runs when it holds the schedule's
          *     claim: one of its schedulable commands. Commands that are not here
@@ -1541,6 +1591,25 @@ export interface components {
              * @enum {string}
              */
             visibility?: "public" | "org" | "private";
+            /**
+             * @description Where the schedule runs first: `account` or `computer`. Defaults
+             *     to `account` on creation, which the server resolves to `computer`
+             *     when the Blowhorn routes registry does not allow the account for
+             *     the action; an explicit value is kept as set at creation. Omitted on update,
+             *     the stored value is kept, except that an update changing `action`
+             *     or `params.platform` resolves a stored `account` again; a stored `computer` is never resolved again.
+             * @default account
+             * @enum {string}
+             */
+            placement?: "computer" | "account";
+            /**
+             * @description Minutes past due after which a client computer may claim a
+             *     `account` schedule while it is unclaimed. Defaults to 5 on
+             *     creation.
+             *     Omitted on update, the stored value is kept.
+             * @default 5
+             */
+            fallbackWaitMinutes?: number;
         };
         /**
          * @description Payload for creating a schedule and taking its claim in one call: the
@@ -1822,6 +1891,25 @@ export interface components {
                  * @enum {string}
                  */
                 visibility?: "public" | "org" | "private";
+                /**
+                 * @description Where the schedule runs first: `account` or `computer`. Defaults
+                 *     to `account` on creation, which the server resolves to `computer`
+                 *     when the Blowhorn routes registry does not allow the account for
+                 *     the action; an explicit value is kept as set at creation. Omitted on update,
+                 *     the stored value is kept, except that an update changing `action`
+                 *     or `params.platform` resolves a stored `account` again; a stored `computer` is never resolved again.
+                 * @default account
+                 * @enum {string}
+                 */
+                placement?: "computer" | "account";
+                /**
+                 * @description Minutes past due after which a client computer may claim a
+                 *     `account` schedule while it is unclaimed. Defaults to 5 on
+                 *     creation.
+                 *     Omitted on update, the stored value is kept.
+                 * @default 5
+                 */
+                fallbackWaitMinutes?: number;
             };
             /**
              * Format: uuid
@@ -2221,6 +2309,17 @@ export interface components {
                  * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                  */
                 lastOutcomeEventId?: string;
+                /**
+                 * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                 * @default account
+                 * @enum {string}
+                 */
+                placement: "computer" | "account";
+                /**
+                 * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                 * @default 5
+                 */
+                fallbackWaitMinutes: number;
             };
             /**
              * Claim Schema
@@ -2683,6 +2782,17 @@ export interface components {
                  * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                  */
                 lastOutcomeEventId?: string;
+                /**
+                 * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                 * @default account
+                 * @enum {string}
+                 */
+                placement: "computer" | "account";
+                /**
+                 * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                 * @default 5
+                 */
+                fallbackWaitMinutes: number;
             }[];
             /** @description Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
             nextCursor?: string | null;
@@ -3576,6 +3686,17 @@ export interface operations {
                              * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                              */
                             lastOutcomeEventId?: string;
+                            /**
+                             * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                             * @default account
+                             * @enum {string}
+                             */
+                            placement: "computer" | "account";
+                            /**
+                             * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                             * @default 5
+                             */
+                            fallbackWaitMinutes: number;
                         }[];
                         /** @description Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
                         nextCursor?: string | null;
@@ -4009,6 +4130,25 @@ export interface operations {
                      * @enum {string}
                      */
                     visibility?: "public" | "org" | "private";
+                    /**
+                     * @description Where the schedule runs first: `account` or `computer`. Defaults
+                     *     to `account` on creation, which the server resolves to `computer`
+                     *     when the Blowhorn routes registry does not allow the account for
+                     *     the action; an explicit value is kept as set at creation. Omitted on update,
+                     *     the stored value is kept, except that an update changing `action`
+                     *     or `params.platform` resolves a stored `account` again; a stored `computer` is never resolved again.
+                     * @default account
+                     * @enum {string}
+                     */
+                    placement?: "computer" | "account";
+                    /**
+                     * @description Minutes past due after which a client computer may claim a
+                     *     `account` schedule while it is unclaimed. Defaults to 5 on
+                     *     creation.
+                     *     Omitted on update, the stored value is kept.
+                     * @default 5
+                     */
+                    fallbackWaitMinutes?: number;
                 };
             };
         };
@@ -4387,6 +4527,17 @@ export interface operations {
                          * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
                         lastOutcomeEventId?: string;
+                        /**
+                         * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                         * @default account
+                         * @enum {string}
+                         */
+                        placement: "computer" | "account";
+                        /**
+                         * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                         * @default 5
+                         */
+                        fallbackWaitMinutes: number;
                     };
                 };
             };
@@ -4894,6 +5045,25 @@ export interface operations {
                          * @enum {string}
                          */
                         visibility?: "public" | "org" | "private";
+                        /**
+                         * @description Where the schedule runs first: `account` or `computer`. Defaults
+                         *     to `account` on creation, which the server resolves to `computer`
+                         *     when the Blowhorn routes registry does not allow the account for
+                         *     the action; an explicit value is kept as set at creation. Omitted on update,
+                         *     the stored value is kept, except that an update changing `action`
+                         *     or `params.platform` resolves a stored `account` again; a stored `computer` is never resolved again.
+                         * @default account
+                         * @enum {string}
+                         */
+                        placement?: "computer" | "account";
+                        /**
+                         * @description Minutes past due after which a client computer may claim a
+                         *     `account` schedule while it is unclaimed. Defaults to 5 on
+                         *     creation.
+                         *     Omitted on update, the stored value is kept.
+                         * @default 5
+                         */
+                        fallbackWaitMinutes?: number;
                     };
                     /**
                      * Format: uuid
@@ -5303,6 +5473,17 @@ export interface operations {
                              * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                              */
                             lastOutcomeEventId?: string;
+                            /**
+                             * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                             * @default account
+                             * @enum {string}
+                             */
+                            placement: "computer" | "account";
+                            /**
+                             * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                             * @default 5
+                             */
+                            fallbackWaitMinutes: number;
                         };
                         /**
                          * Claim Schema
@@ -6035,6 +6216,17 @@ export interface operations {
                          * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
                         lastOutcomeEventId?: string;
+                        /**
+                         * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                         * @default account
+                         * @enum {string}
+                         */
+                        placement: "computer" | "account";
+                        /**
+                         * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                         * @default 5
+                         */
+                        fallbackWaitMinutes: number;
                     };
                 };
             };
@@ -6468,6 +6660,25 @@ export interface operations {
                      * @enum {string}
                      */
                     visibility?: "public" | "org" | "private";
+                    /**
+                     * @description Where the schedule runs first: `account` or `computer`. Defaults
+                     *     to `account` on creation, which the server resolves to `computer`
+                     *     when the Blowhorn routes registry does not allow the account for
+                     *     the action; an explicit value is kept as set at creation. Omitted on update,
+                     *     the stored value is kept, except that an update changing `action`
+                     *     or `params.platform` resolves a stored `account` again; a stored `computer` is never resolved again.
+                     * @default account
+                     * @enum {string}
+                     */
+                    placement?: "computer" | "account";
+                    /**
+                     * @description Minutes past due after which a client computer may claim a
+                     *     `account` schedule while it is unclaimed. Defaults to 5 on
+                     *     creation.
+                     *     Omitted on update, the stored value is kept.
+                     * @default 5
+                     */
+                    fallbackWaitMinutes?: number;
                 };
             };
         };
@@ -6846,6 +7057,17 @@ export interface operations {
                          * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
                         lastOutcomeEventId?: string;
+                        /**
+                         * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                         * @default account
+                         * @enum {string}
+                         */
+                        placement: "computer" | "account";
+                        /**
+                         * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                         * @default 5
+                         */
+                        fallbackWaitMinutes: number;
                     };
                 };
             };
@@ -7553,6 +7775,17 @@ export interface operations {
                              * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                              */
                             lastOutcomeEventId?: string;
+                            /**
+                             * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                             * @default account
+                             * @enum {string}
+                             */
+                            placement: "computer" | "account";
+                            /**
+                             * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                             * @default 5
+                             */
+                            fallbackWaitMinutes: number;
                         }[];
                         /** @description Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
                         nextCursor?: string | null;
@@ -8068,6 +8301,17 @@ export interface operations {
                          * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
                         lastOutcomeEventId?: string;
+                        /**
+                         * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                         * @default account
+                         * @enum {string}
+                         */
+                        placement: "computer" | "account";
+                        /**
+                         * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                         * @default 5
+                         */
+                        fallbackWaitMinutes: number;
                     };
                 };
             };

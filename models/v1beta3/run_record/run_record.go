@@ -172,7 +172,7 @@ type RunRecord struct {
 	// Platform The platform the record is for; empty when the record covers no single platform.
 	Platform string `db:"platform" json:"platform" yaml:"platform"`
 
-	// Source What started the run (`cli`, `scheduler` or `desktop`); empty when unknown.
+	// Source What started the run (`cli`, `scheduler`, `desktop` or `hosted`, a hosted runner); empty when unknown.
 	Source string `db:"source" json:"source" yaml:"source"`
 
 	// ScheduleRow The row number of the schedule that started the run; null when no schedule did.
@@ -199,7 +199,7 @@ type RunRecord struct {
 	// LogPath The run's log file, on the computer that ran it; null when unknown.
 	LogPath *string `db:"log_path" json:"logPath" yaml:"logPath"`
 
-	// Host Host name of the computer that ran it; empty when unknown.
+	// Host Host name of the computer that ran it, or the name of the hosted runner when `source` is `hosted`; empty when unknown.
 	Host string `db:"host" json:"host" yaml:"host"`
 
 	// Note One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`.
@@ -265,7 +265,7 @@ type RunRecordPayload struct {
 	// ExitCode The run's process exit code; null when the record carries none.
 	ExitCode *int `json:"exitCode" yaml:"exitCode"`
 
-	// Host Host name of the computer that ran it; empty when unknown.
+	// Host Host name of the computer that ran it, or the name of the hosted runner when `source` is `hosted`; empty when unknown.
 	Host string `json:"host" yaml:"host"`
 
 	// Kind An action run (`run`), one record per profile and platform it acted for, or a scheduler tick (`tick`).
@@ -292,7 +292,7 @@ type RunRecordPayload struct {
 	// ScheduleRow The row number of the schedule that started the run; null when no schedule did.
 	ScheduleRow *int `json:"scheduleRow" yaml:"scheduleRow"`
 
-	// Source What started the run (`cli`, `scheduler` or `desktop`); empty when unknown.
+	// Source What started the run (`cli`, `scheduler`, `desktop` or `hosted`, a hosted runner); empty when unknown.
 	Source string `json:"source" yaml:"source"`
 
 	// Status The outcome: ok, failed (the action did not go through), error (the run itself broke), cancelled, or noop (nothing to do). Null when the record carries none.

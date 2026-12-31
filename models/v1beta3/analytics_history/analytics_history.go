@@ -34,7 +34,7 @@ const (
 // where the platform reports them, the following count, the page's measured
 // new followers over 30 days, and its impressions and reactions totals at
 // the reading. The posting client records a reading each time it collects
-// analytics on a computer; nothing is collected in the cloud. One row is
+// analytics on a computer, or a hosted runner records it in the account; Cloud itself collects nothing. One row is
 // one (organizationId, subject, kind, platform, readingDate): the ledger
 // keeps one entry per key, so a second collection on the same day replaces
 // that day's reading and readings of other days are never changed. The
@@ -129,7 +129,7 @@ type FollowerHistoryPage struct {
 	// FollowerHistory The readings on this page, oldest day first.
 	FollowerHistory []AnalyticsHistory `json:"followerHistory" yaml:"followerHistory"`
 
-	// LatestReadingAt When the newest reading matching `subject`, `kind` and `platform` was recorded, whatever the days and the cursor; null when there is none. Readings exist only when a computer collected analytics, so this says how fresh the figures are.
+	// LatestReadingAt When the newest reading matching `subject`, `kind` and `platform` was recorded, whatever the days and the cursor; null when there is none. Readings exist only when a computer or a hosted runner collected analytics, so this says how fresh the figures are.
 	LatestReadingAt *time.Time `json:"latestReadingAt" yaml:"latestReadingAt"`
 
 	// NextCursor Send it back as `cursor`, with the same filters, for the next page; null on the last page.

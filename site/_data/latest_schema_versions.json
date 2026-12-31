@@ -492,6 +492,13 @@
     "extension": true
   },
   {
+    "construct": "runner",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/runner/runner.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "schedule",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/schedule/schedule.yaml",
