@@ -91,6 +91,9 @@ properties:
     maxLength: 1024
     pattern: '^/([^/\\\s][^\\\s]*)?$'
   analyticsWriteWindow:
+    description: >
+      First and last day the provider's analytics history writes accept,
+      added by contract 1.4. Absent from a provider that predates 1.4.
     $ref: "./api.yml#/components/schemas/AnalyticsWriteWindow"
   extensions:
     type: object
