@@ -109,7 +109,7 @@ type MetricRollupOrigin string
 
 // MetricRollupPage One cursor page of rollups.
 type MetricRollupPage struct {
-	// HistoryWindow What the organization's plan let a history read show, so that no client has to guess. The window is enforced by the store on read, whatever `since` asked for; writes are never windowed. See docs/analytics-history-contract.md.
+	// HistoryWindow What the organization's plan let a history read show, so that no client has to guess. The window is enforced by the store on read, whatever `since` asked for; the plan never windows a write, whose accepted days are the capabilities document's `analyticsWriteWindow`. See docs/analytics-history-contract.md.
 	HistoryWindow metric_definitionv1beta3.HistoryWindow `json:"historyWindow" yaml:"historyWindow"`
 
 	// MetricRollups The rows on this page, in the order the operation states.

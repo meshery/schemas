@@ -194,7 +194,7 @@ export interface components {
          * @enum {string}
          */
         MetricCollector: "service" | "desktop";
-        /** @description What the organization's plan let a history read show, so that no client has to guess. The window is enforced by the store on read, whatever `since` asked for; writes are never windowed. See docs/analytics-history-contract.md. */
+        /** @description What the organization's plan let a history read show, so that no client has to guess. The window is enforced by the store on read, whatever `since` asked for; the plan never windows a write, whose accepted days are the capabilities document's `analyticsWriteWindow`. See docs/analytics-history-contract.md. */
         HistoryWindow: {
             /**
              * Format: int64

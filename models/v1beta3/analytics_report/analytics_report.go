@@ -74,7 +74,7 @@ type AnalyticsReport struct {
 	// Totals One row per period, summed across `subjects` by the same rules as `listMetricTotals`: figures that add are in `values`, and the keys of figures that cannot add are in `unaddable`, never summed.
 	Totals []metric_totalv1beta3.MetricTotal `json:"totals" yaml:"totals"`
 
-	// HistoryWindow What the organization's plan let a history read show, so that no client has to guess. The window is enforced by the store on read, whatever `since` asked for; writes are never windowed. See docs/analytics-history-contract.md.
+	// HistoryWindow What the organization's plan let a history read show, so that no client has to guess. The window is enforced by the store on read, whatever `since` asked for; the plan never windows a write, whose accepted days are the capabilities document's `analyticsWriteWindow`. See docs/analytics-history-contract.md.
 	HistoryWindow *metric_definitionv1beta3.HistoryWindow `json:"historyWindow,omitempty" yaml:"historyWindow,omitempty"`
 }
 

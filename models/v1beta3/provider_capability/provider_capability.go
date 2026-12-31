@@ -9,6 +9,15 @@ import (
 	planv1beta3 "github.com/meshery/schemas/models/v1beta3/plan"
 )
 
+// AnalyticsWriteWindow The days the provider's analytics history tables accept on a write today, so that a collector leaves out a row the provider would refuse for its date and copies no retention rule. `upsertMetricDaily` refuses a row whose `day` is before `firstDay` or after `lastDay`, and `upsertMetricRollups` a period that ends before `firstDay` or starts after `lastDay`; either answers 400 and writes nothing of the batch. Both days are inclusive UTC days worked out when the document was answered, and both move as days pass, so a client reads the window again on each run and does not keep it across runs. It is the provider's rule, the same for every caller and organization, and is not the plan's read window (`HistoryWindow`). Absent when the provider does not advertise it; a client then falls back to the window it was built with. Added in contract 1.4. See docs/analytics-history-contract.md, "The write window".
+type AnalyticsWriteWindow struct {
+	// FirstDay The earliest day a write may name. A row dated before it is refused, because the provider no longer keeps that day.
+	FirstDay core.Date `json:"firstDay" yaml:"firstDay"`
+
+	// LastDay The latest day a write may name, on or after `firstDay`. A row dated after it is refused; it lies ahead of today (UTC) to allow for a platform's reporting day that is ahead of UTC.
+	LastDay core.Date `json:"lastDay" yaml:"lastDay"`
+}
+
 // ClientCompatibility Whether a client application's version meets the provider's minimum for that client. A client whose `compatible` is false must update before it registers or keeps a connection alive; the provider answers those calls with 426. A client the provider has no minimum for is compatible and has no `minimumVersion`.
 type ClientCompatibility struct {
 	// ClientName Identifier of a client application, for example the product name of a desktop app, lowercase. It is a value chosen by the client; the provider keys its minimum client versions by it.
@@ -50,9 +59,12 @@ type ClientUpgradeRequiredError struct {
 // describes the authenticated caller's roles, plan, entitlements and
 // permission keys. New fields arrive only with a new `contractVersion`
 // (1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to
-// `session`; 1.3 adds `usageEndpoint`). `diagnosticsEndpoint` and
-// `supportEndpoint` are served under 1.2.
+// `session`; 1.3 added `usageEndpoint`; 1.4 adds `analyticsWriteWindow`).
+// `diagnosticsEndpoint` and `supportEndpoint` are served under 1.2.
 type ProviderCapability struct {
+	// AnalyticsWriteWindow The days the provider's analytics history tables accept on a write today, so that a collector leaves out a row the provider would refuse for its date and copies no retention rule. `upsertMetricDaily` refuses a row whose `day` is before `firstDay` or after `lastDay`, and `upsertMetricRollups` a period that ends before `firstDay` or starts after `lastDay`; either answers 400 and writes nothing of the batch. Both days are inclusive UTC days worked out when the document was answered, and both move as days pass, so a client reads the window again on each run and does not keep it across runs. It is the provider's rule, the same for every caller and organization, and is not the plan's read window (`HistoryWindow`). Absent when the provider does not advertise it; a client then falls back to the window it was built with. Added in contract 1.4. See docs/analytics-history-contract.md, "The write window".
+	AnalyticsWriteWindow *AnalyticsWriteWindow `json:"analyticsWriteWindow,omitempty" yaml:"analyticsWriteWindow,omitempty"`
+
 	// Capabilities Features the provider serves and their endpoints. Clients read paths from here instead of hard-coding them. A provider serving desktop connections lists `register-connection`, `connection-heartbeat` and `deregister-desktop-connection`; an endpoint may hold `{connectionId}` or `{installationId}` placeholders.
 	Capabilities *[]ProviderFeature `json:"capabilities,omitempty" yaml:"capabilities,omitempty"`
 
