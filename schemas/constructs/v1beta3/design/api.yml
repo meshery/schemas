@@ -466,7 +466,9 @@ paths:
       description: >-
         Evaluates relationships with GoEngine and runs deterministic pre-deploy
         security checks (SEC-RBAC-001, SEC-NET-001, and SEC-SECRET-001) over a
-        v1beta3 Design without persisting or deploying it.
+        v1beta3 Design without persisting or deploying it. Subject to the same
+        authentication and design-analysis permission checks as other design
+        endpoints (returns 403 when denied).
       requestBody:
         required: true
         content:
@@ -484,6 +486,8 @@ paths:
           $ref: "#/components/responses/MeshkitError400"
         "401":
           $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
         "500":
           $ref: "#/components/responses/MeshkitError500"
 
@@ -2376,12 +2380,18 @@ components:
           maxLength: 2048
         componentIds:
           type: array
-          description: Sorted IDs of components involved in the finding.
+          minItems: 1
+          description: >-
+            Sorted UUIDs of components involved in the finding (always emitted
+            as a non-empty array).
           items:
             type: string
+            format: uuid
         path:
           type: array
-          description: Witness path showing how the finding arises.
+          description: >-
+            Optional witness path showing how the finding arises; omitted when
+            a rule has no multi-hop path.
           items:
             type: string
         blastRadius:
@@ -2405,11 +2415,12 @@ components:
         designId:
           type: string
           format: uuid
-          description: ID of the analyzed design.
-          maxLength: 64
+          description: >-
+            ID of the analyzed design (nil UUID
+            00000000-0000-0000-0000-000000000000 when the design is unsaved).
         designName:
           type: string
-          description: Name of the analyzed design.
+          description: Name of the analyzed design (empty string when unnamed).
           maxLength: 255
         findings:
           type: array
