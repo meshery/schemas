@@ -487,7 +487,10 @@ travels in the free-form `metadata` of a `linkedin` connection of sub-type
 - The placeholder may carry `metadata.requestedGrants` (what the connect address
   requests, else the grants the named connection holds, else the default grant of the application it records, else `posting`; an empty, repeated or unknown value is a `400`) and
   `metadata.connectionId` (the caller's own `oauth` connection, else `409`), so a
-  widening lands on the connection the person has.
+  widening lands on the connection the person has. A placeholder whose grants include
+  `ownFigures` or `pages` must name a connection that holds a posting credential with a
+  `memberEmailDigest` (or one disconnected from the Community Management application); otherwise it is a `409`,
+  because the sign-in could not be stored.
 - A user has at most one unfinished connection of this kind in an organization.
   A new call removes the earlier one, so its address stops working. Cloud also
   removes it when the attempt fails or is abandoned.

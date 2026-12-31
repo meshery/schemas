@@ -36,7 +36,7 @@ grants. `openid`, `profile` and `email` belong to none; the posting application 
 
 `startLinkedInAuthorization` takes `grants`, a comma separated list
 (`grants=posting,ownFigures`), and asks LinkedIn for the union of their
-permissions and nothing more. Without `grants` it asks for the grants the connection named by `connectionId`
+permissions, plus `openid`, `profile` and `email` when `posting` alone is requested, else `r_basicprofile`, and nothing more. Without `grants` it asks for the grants the connection named by `connectionId`
 holds. When it holds none (a disconnected connection or a registered placeholder)
 it asks for the default grant of the application the connection records,
 `posting` for the posting application and `ownFigures` for the Community Management
@@ -137,7 +137,7 @@ single-use state bound to user, organization and host; sealed same-site
   that the sign-in is for: a client with no browser session widens grants on
   the connection it has instead of making a second. A `connectionId` that is not
   the caller's own such connection is refused with `409`, and an empty, repeated or unknown `requestedGrants` value with
-  `400`. When the callback stores the credential on the named connection it removes the
+  `400`. A placeholder whose grants include `ownFigures` or `pages` that names no connection, or one holding no posting credential with a `memberEmailDigest` (other than a connection disconnected from the Community Management application), is refused with `409`, and `startLinkedInAuthorization` refuses the same request before any redirect with `linkedinError=account-identity`, so a person is never sent to approve a sign-in that cannot be stored; the callback keeps its own check. When the callback stores the credential on the named connection it removes the
   placeholder. `requestedGrants`
   never reads as `metadata.grants`, which is what the stored token holds. See
   [`http-api-design.md`](http-api-design.md#connecting-linkedin-from-a-client-with-no-browser-session).
@@ -150,17 +150,20 @@ single-use state bound to user, organization and host; sealed same-site
   Within one application a connection never changes member: a sign-in whose
   `app` equals the stored credential's (`posting` when absent) and whose member
   differs stores nothing and reports `account-identity`. LinkedIn names a member
-  differently under each application, so the other application's credential is
-  replaced only when both sign-ins carry a verified email (`email_verified`
+  differently under each application, so a posting sign-in replaces the other
+  application's credential only when both carry a verified email (`email_verified`
   true) and the two emails are equal when lower-cased; any other case stores
   nothing and reports `account-identity`, so a person signed in to LinkedIn as
-  someone else cannot put that account's token on the connection. The server
+  someone else cannot put that account's token on the connection through the
+  posting application. The first Community Management sign-in on a connection
+  carries no email and is not compared with the posting member (see below). The server
   keeps only a keyed one-way digest of the verified email (HMAC-SHA-256 with a
   server secret, over the lower-cased email, hex) in the credential's
   `memberEmailDigest`, never the email, and no read returns it. A posting sign-in
   records it; a Community Management sign-in keeps the one it replaces, or stores
   none. A stored credential without one is not replaced by the posting application,
-  so a connection first filled through the Community Management application refuses a
+  so a connection disconnected from the Community Management application and
+  reconnected through it, the only way to hold such a credential, refuses a
   posting sign-in with `account-identity` until the person removes it and connects
   again through the posting application. The Community Management application carries no email, so a sign-in through it proves nothing about who signed in. It is stored only on the connection the state names, and only when that connection already holds a posting credential with a `memberEmailDigest` (a posting sign-in first, which records the verified email); a connection with no credential (other than the disconnected case below) or whose credential has no digest refuses it with `account-identity`. Once a Community Management credential is held, a later sign-in through it must carry the same `memberId` (same application, same rule as above), and it keeps the `memberEmailDigest` of the credential it replaces. A sign-in through it that names no connection is refused with `account-identity`. A connection that never held a sign-in is filled only by a posting sign-in. A connection with no credential that still records `userId` and `app` (after `disconnectLinkedIn`) takes a sign-in through the same application only for that member and refuses a sign-in through the other application with `account-identity` until its own application stores a credential. The server asks the replaced
   credential's application to revoke its access token, without waiting on LinkedIn.

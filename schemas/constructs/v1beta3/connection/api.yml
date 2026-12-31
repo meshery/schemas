@@ -139,7 +139,10 @@ paths:
         `startLinkedInAuthorization`'s `connectionId` does, so a client with no
         browser session widens the grants of a connection without making a
         second. A `connectionId` that is not the caller's own such connection
-        is refused with a `409` MeshKit error. A `requestedGrants` value
+        is refused with a `409` MeshKit error, as is a placeholder whose grants include
+        `ownFigures` or `pages` and that names no connection, or one holding no posting
+        credential with a `memberEmailDigest` (other than a connection disconnected
+        from the Community Management application). A `requestedGrants` value
         that is empty, repeats a grant or names anything but a `LinkedInGrant`
         is refused with a `400`. When the callback stores the credential on
         the connection `metadata.connectionId` names, the placeholder is
@@ -1459,7 +1462,13 @@ paths:
         reconnect is never refused with `account-identity` for crossing
         applications. A connection that records no application, and a call
         naming no connection, get `posting`, what this operation requested before grants
-        existed. A `grants` value that is empty or names anything but a
+        existed. A request for `ownFigures` or `pages` that names no
+        connection, or names one that holds no posting credential with a
+        `memberEmailDigest` (other than a connection disconnected from the
+        Community Management application), cannot be stored by the callback, so
+        it is refused before any redirect to LinkedIn with
+        `linkedinError=account-identity`, and the callback keeps its own check.
+        A `grants` value that is empty or names anything but a
         `LinkedInGrant` is reported as `linkedinError=grants-invalid` and
         nothing is requested. The server picks the LinkedIn application whose
         permissions cover the grants: the posting application for `posting`
@@ -1479,7 +1488,8 @@ paths:
         connection holds no credential or a credential from the same
         application for the same member, or when the credential came from the
         other LinkedIn application, which names the member differently, and
-        the two sign-ins carry equal verified emails (a sign-in through the
+        the new sign-in is a posting sign-in whose verified email equals the
+        stored one (a sign-in through the
         Community Management application, which carries no email, is stored
         only on the named connection that already holds a posting credential
         with an email digest, and keeps that digest). Any other
@@ -1561,10 +1571,10 @@ paths:
         different member, nothing is stored and the reason is
         `account-identity`: a connection never changes member within one
         application. LinkedIn names a member differently for each application,
-        so a credential from the other application is replaced only when both
-        sign-ins carry a verified email (`email_verified` true) and the two
-        emails are equal when lower-cased; otherwise nothing is stored and the
-        reason is `account-identity`. The Community Management application
+        so a posting sign-in replaces a credential from the other application
+        only when both carry a verified email (`email_verified` true) and the
+        two emails are equal when lower-cased; otherwise nothing is stored and
+        the reason is `account-identity`. The Community Management application
         carries no email (see `startLinkedInAuthorization`), so a sign-in
         through it proves nothing about who signed in. It is stored only on
         the connection the state names, and only when that connection already
@@ -1579,8 +1589,9 @@ paths:
         never the email, and no read returns it. A posting sign-in records it
         and a Community Management sign-in keeps the one it replaces, or stores
         none; a stored credential without one is not replaced by the posting
-        application, so a connection first filled through the Community
-        Management application refuses a posting sign-in with
+        application. Only a connection disconnected from the Community
+        Management application and then reconnected through it holds such a
+        credential, and it refuses a posting sign-in with
         `account-identity` until the person removes it and connects again
         through the posting application. A connection that never held a sign-in is filled only by a posting sign-in. A connection with no credential that
         still records `userId` and `app` (after `disconnectLinkedIn`) takes a sign-in through the
@@ -2170,9 +2181,15 @@ components:
       description: >-
         The grants to request, a comma separated list of `LinkedInGrant`
         values, each at most once (`grants=posting,ownFigures`). The request
-        asks LinkedIn for the union of their permissions and nothing else.
+        asks LinkedIn for the union of their permissions, plus `openid`,
+        `profile` and `email` when `posting` alone is requested, else
+        `r_basicprofile`, and nothing else.
         When absent it is the grants the connection named by `connectionId` holds, else the default grant of the application the connection records (`posting`, or `ownFigures` for the Community Management application), else `posting`. An empty list, a repeated value or an
-        unknown value is reported as `linkedinError=grants-invalid`.
+        unknown value is reported as `linkedinError=grants-invalid`. A request
+        for `ownFigures` or `pages` that names no connection, or one holding no
+        posting credential with a `memberEmailDigest` (other than a connection
+        disconnected from the Community Management application), is refused
+        before any redirect with `linkedinError=account-identity`.
       style: form
       explode: false
       schema:
@@ -4211,7 +4228,8 @@ components:
         What a profile turned on for its LinkedIn connection. Each grant is
         the set of LinkedIn permissions listed here, and
         `startLinkedInAuthorization` requests the union of the grants it is
-        given and no permission outside them. `posting`: `w_member_social`
+        given and no permission outside them, apart from the identity
+        permissions that belong to no grant (below). `posting`: `w_member_social`
         (post as the member). `ownFigures`: `r_member_postAnalytics` and
         `r_member_profileAnalytics` (the member's own post and profile
         figures). `pages`: `rw_organization_admin` (the permission the Community Management
@@ -4219,7 +4237,8 @@ components:
         `r_organization_social` and
         `r_organization_followers` (the figures, posts and followers of the
         pages the member administers). `openid`, `profile` and `email` belong to no
-        grant; the posting application requests them with `posting` alone.
+        grant; the posting application requests them with `posting` alone, and
+        every other grant set adds `r_basicprofile` (the member's id and name).
       enum:
         - posting
         - ownFigures
@@ -4362,9 +4381,10 @@ components:
             callback compares it with the new sign-in's digest to decide whether
             the other application's credential may be replaced. No read
             returns it. A stored credential without one is not replaced by the posting
-            application: the callback reports `account-identity` until the person
-            removes the connection and connects again through the posting
-            application.
+            application. Only a connection disconnected from the Community
+            Management application and reconnected through it holds one: the
+            callback reports `account-identity` until the person removes the
+            connection and connects again through the posting application.
           minLength: 64
           maxLength: 64
           pattern: "^[0-9a-f]{64}$"
