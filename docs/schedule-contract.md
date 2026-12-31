@@ -12,8 +12,8 @@ client hold in common. The organization-wide pause and stop are in
 `action` is one of the schedulable commands, the enum `ScheduleAction`:
 `post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`,
 `comment`, `analytics`, `report`, `watch`, `messages`. Anything else (unfollow,
-find, star, send, a message reply, session checks, sign-in) cannot be scheduled. A write with another action
-is refused with `400`.
+find, star, send, a message reply, session checks, sign-in) cannot be
+scheduled. A write with another action is refused with `400`.
 
 `params` has a typed layout. A write sends `ScheduleParamsPayload` (closed); a
 read returns `ScheduleParams`:
