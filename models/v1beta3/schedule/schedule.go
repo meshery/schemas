@@ -47,6 +47,7 @@ const (
 	ScheduleActionPost      ScheduleAction = "post"
 	ScheduleActionReconcile ScheduleAction = "reconcile"
 	ScheduleActionReport    ScheduleAction = "report"
+	ScheduleActionSubscribe ScheduleAction = "subscribe"
 	ScheduleActionWatch     ScheduleAction = "watch"
 	ScheduleActionWithdraw  ScheduleAction = "withdraw"
 )
@@ -437,7 +438,7 @@ type ScheduleArgs struct {
 	// Subreddit For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400.
 	Subreddit *string `json:"subreddit,omitempty" yaml:"subreddit,omitempty"`
 
-	// Target What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.
+	// Target What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.
 	Target *string `json:"target,omitempty" yaml:"target,omitempty"`
 
 	// Verbose Write a detailed run log.
@@ -603,6 +604,21 @@ type ScheduleArgsReconcile struct {
 type ScheduleArgsReport struct {
 	// Exclude Items the report leaves out.
 	Exclude *string `json:"exclude,omitempty" yaml:"exclude,omitempty"`
+
+	// Verbose Write a detailed run log.
+	Verbose *bool `json:"verbose,omitempty" yaml:"verbose,omitempty"`
+}
+
+// ScheduleArgsSubscribe The `args` `subscribe` accepts. `target` is required: a subscribe has
+// no audience without it. It names YouTube channels by channel ID
+// (`UC...`) or by channel URL, including a `youtube.com/@handle` URL,
+// which the client resolves to a channel through the YouTube Data API
+// before it subscribes. The action has no browser arguments: a
+// schedule runs it through the API route only, and a profile whose
+// credential cannot write waits for a run a person starts.
+type ScheduleArgsSubscribe struct {
+	// Target The YouTube channels to subscribe to
+	Target string `json:"target" yaml:"target"`
 
 	// Verbose Write a detailed run log.
 	Verbose *bool `json:"verbose,omitempty" yaml:"verbose,omitempty"`

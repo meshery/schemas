@@ -415,7 +415,7 @@ const ScheduleSchema: Record<string, unknown> = {
                                 "properties": {
                                   "target": {
                                     "type": "string",
-                                    "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                                    "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                                     "minLength": 1,
                                     "maxLength": 2048
                                   },
@@ -1480,7 +1480,7 @@ const ScheduleSchema: Record<string, unknown> = {
           "expose": true,
           "title": "Create a schedule",
           "scope": "schedule:write",
-          "description": "Creates a schedule: one action that a signed-in desktop app of the organization runs when it is due. Send `name`, `action` (`post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`, `comment`, `analytics`, `report` or `watch`) and `params`: `profile` (required unless the action is `report`), `platform` (omit for every platform the action supports) and `args`, the action's own options; a key the action does not accept, a platform it does not run on, or `params.rowNumber` answers 400. For a one-time run leave `recurrence` empty and set `runAt`; a `runAt` of now runs as soon as a desktop app of the organization picks it up, usually within about a minute, while one is online and the organization is not paused or stopped. For a recurring run set `recurrence` (`hourly`, `daily`, `weekly`, `monthly` or `every:<minutes>`) and `timezone`. Set `dryRun` to true to rehearse the action without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. A `post` schedule posts every approved, due queue item of its profile and platform; `targetType` and `targetId` are stored but not acted on until the desktop app supports a `content_item` target. When the organization's plan has publish approval, a write that arms a live ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, a `post` with `args.amplify`; not a dry run) answers 403 without the key Decide Content Item Approvals. An `Idempotency-Key` makes a retry safe: the same request returns the first result, a different one 422. A `reddit`, `all` or platformless `watch` needs `platforms:read`, else 403. The plan's SchedulesPerDay quantity reached (every create since UTC midnight counts, deleted included) answers 429. Follow a run with `getScheduleById`: `status`, `lastOutcome`, `lastError` and `lastOutcomeEventId`. An `X-Current-Orgid` that is not a UUID answers 400."
+          "description": "Creates a schedule: one action that a signed-in desktop app of the organization runs when it is due. Send `name`, `action` (`post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`, `comment`, `analytics`, `report`, `watch` or `subscribe`) and `params`: `profile` (required unless the action is `report`), `platform` (omit for every platform the action supports) and `args`, the action's own options; a key the action does not accept, a platform it does not run on, or `params.rowNumber` answers 400. For a one-time run leave `recurrence` empty and set `runAt`; a `runAt` of now runs as soon as a desktop app of the organization picks it up, usually within about a minute, while one is online and the organization is not paused or stopped. For a recurring run set `recurrence` (`hourly`, `daily`, `weekly`, `monthly` or `every:<minutes>`) and `timezone`. `dryRun` true rehearses the action without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. A `post` schedule posts every approved, due queue item of its profile and platform; `targetType` and `targetId` are stored but not acted on until the desktop app supports a `content_item` target. When the organization's plan has publish approval, a write that arms a live ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, `subscribe`, a `comment` with `args.message`, a `post` with `args.amplify`; not a dry run) answers 403 without the key Decide Content Item Approvals. An `Idempotency-Key` makes a retry safe: the same request returns the first result, a different one 422. A `reddit`, `all` or platformless `watch` needs `platforms:read`, else 403. The plan's SchedulesPerDay quantity reached (creates since UTC midnight, deleted included) answers 429. Follow a run with `getScheduleById`: `status`, `lastOutcome`, `lastError` and `lastOutcomeEventId`. An `X-Current-Orgid` that is not a UUID answers 400."
         },
         "parameters": [
           {
@@ -1565,7 +1565,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       "comment",
                       "analytics",
                       "report",
-                      "watch"
+                      "watch",
+                      "subscribe"
                     ],
                     "x-enum-varnames": [
                       "ScheduleActionPost",
@@ -1578,7 +1579,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       "ScheduleActionComment",
                       "ScheduleActionAnalytics",
                       "ScheduleActionReport",
-                      "ScheduleActionWatch"
+                      "ScheduleActionWatch",
+                      "ScheduleActionSubscribe"
                     ],
                     "x-enumDescriptions": {
                       "post": "Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.",
@@ -1591,6 +1593,7 @@ const ScheduleSchema: Record<string, unknown> = {
                       "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
                       "analytics": "Collect analytics for the profile.",
                       "report": "Build the activity report.",
+                      "subscribe": "Subscribe the profile to the YouTube channels `args.target` names, through the YouTube Data API.",
                       "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a `reddit`, `all` or no-platform watch, creating, arming or claiming it needs the Read Reddit key (scope `platforms:read`)."
                     },
                     "x-args-schema": {
@@ -1604,7 +1607,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       "comment": "ScheduleArgsComment",
                       "analytics": "ScheduleArgsAnalytics",
                       "report": "ScheduleArgsReport",
-                      "watch": "ScheduleArgsWatch"
+                      "watch": "ScheduleArgsWatch",
+                      "subscribe": "ScheduleArgsSubscribe"
                     },
                     "x-platforms": {
                       "post": [
@@ -1669,6 +1673,10 @@ const ScheduleSchema: Record<string, unknown> = {
                         "bluesky",
                         "github",
                         "reddit"
+                      ],
+                      "subscribe": [
+                        "all",
+                        "youtube"
                       ]
                     },
                     "x-multi-profile": [
@@ -1690,7 +1698,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       ],
                       "comment": [
                         "message"
-                      ]
+                      ],
+                      "subscribe": []
                     }
                   },
                   "targetType": {
@@ -1818,7 +1827,7 @@ const ScheduleSchema: Record<string, unknown> = {
                         "properties": {
                           "target": {
                             "type": "string",
-                            "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                            "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                             "minLength": 1,
                             "maxLength": 2048
                           },
@@ -2321,7 +2330,7 @@ const ScheduleSchema: Record<string, unknown> = {
                           "properties": {
                             "target": {
                               "type": "string",
-                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                               "minLength": 1,
                               "maxLength": 2048
                             },
@@ -3621,7 +3630,8 @@ const ScheduleSchema: Record<string, unknown> = {
                           "comment",
                           "analytics",
                           "report",
-                          "watch"
+                          "watch",
+                          "subscribe"
                         ],
                         "x-enum-varnames": [
                           "ScheduleActionPost",
@@ -3634,7 +3644,8 @@ const ScheduleSchema: Record<string, unknown> = {
                           "ScheduleActionComment",
                           "ScheduleActionAnalytics",
                           "ScheduleActionReport",
-                          "ScheduleActionWatch"
+                          "ScheduleActionWatch",
+                          "ScheduleActionSubscribe"
                         ],
                         "x-enumDescriptions": {
                           "post": "Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.",
@@ -3647,6 +3658,7 @@ const ScheduleSchema: Record<string, unknown> = {
                           "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
                           "analytics": "Collect analytics for the profile.",
                           "report": "Build the activity report.",
+                          "subscribe": "Subscribe the profile to the YouTube channels `args.target` names, through the YouTube Data API.",
                           "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a `reddit`, `all` or no-platform watch, creating, arming or claiming it needs the Read Reddit key (scope `platforms:read`)."
                         },
                         "x-args-schema": {
@@ -3660,7 +3672,8 @@ const ScheduleSchema: Record<string, unknown> = {
                           "comment": "ScheduleArgsComment",
                           "analytics": "ScheduleArgsAnalytics",
                           "report": "ScheduleArgsReport",
-                          "watch": "ScheduleArgsWatch"
+                          "watch": "ScheduleArgsWatch",
+                          "subscribe": "ScheduleArgsSubscribe"
                         },
                         "x-platforms": {
                           "post": [
@@ -3725,6 +3738,10 @@ const ScheduleSchema: Record<string, unknown> = {
                             "bluesky",
                             "github",
                             "reddit"
+                          ],
+                          "subscribe": [
+                            "all",
+                            "youtube"
                           ]
                         },
                         "x-multi-profile": [
@@ -3746,7 +3763,8 @@ const ScheduleSchema: Record<string, unknown> = {
                           ],
                           "comment": [
                             "message"
-                          ]
+                          ],
+                          "subscribe": []
                         }
                       },
                       "targetType": {
@@ -3874,7 +3892,7 @@ const ScheduleSchema: Record<string, unknown> = {
                             "properties": {
                               "target": {
                                 "type": "string",
-                                "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                                "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                                 "minLength": 1,
                                 "maxLength": 2048
                               },
@@ -4405,7 +4423,7 @@ const ScheduleSchema: Record<string, unknown> = {
                               "properties": {
                                 "target": {
                                   "type": "string",
-                                  "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                                  "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                                   "minLength": 1,
                                   "maxLength": 2048
                                 },
@@ -6232,7 +6250,7 @@ const ScheduleSchema: Record<string, unknown> = {
                           "properties": {
                             "target": {
                               "type": "string",
-                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                               "minLength": 1,
                               "maxLength": 2048
                             },
@@ -7287,7 +7305,7 @@ const ScheduleSchema: Record<string, unknown> = {
           "title": "Change, pause, cancel or re-run a schedule",
           "scope": "schedule:write",
           "destructive": true,
-          "description": "Changes the schedule with the given ID. Send `name` and `action` on every call; any other field you omit keeps its stored value. Send `expectedUpdatedAt` with the `updatedAt` of your latest read: a stale value answers 412 and changes nothing. `params`, when sent, replaces the stored params as a whole, so send `profile`, `platform` and `args` together; never send `params.rowNumber`, which the server keeps (sending it answers 400). Pause or resume the schedule with `paused` (and an optional `pauseReason`). Cancel it with `status` `cancelled`: it is never claimed again, a run already in progress finishes, and it stays readable; cancelling needs the Cancel schedule permission. Run a schedule again now with `status` `scheduled`, `nextRunAt` now and `retryCount` 0; a desktop app of the organization usually picks it up within about a minute. Set `dryRun` to rehearse runs without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. When the organization's plan has publish approval, a change that leaves an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 unless the caller holds Decide Content Item Approvals (a token's scopes narrow it) when the write adds or re-arms engagement (it changes `action`, `params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status` scheduled or pending, `paused` false or `enabled` true); a write that only cancels, pauses or disables is never refused for approval. A change that adds or re-arms a `watch` on `reddit`, `all` or no platform (the same writes) also needs the Read Reddit permission (scope `platforms:read`) and answers 403 without it. An `X-Current-Orgid` that is not a UUID answers 400."
+          "description": "Changes the schedule with the given ID. Send `name` and `action` on every call; any other field you omit keeps its stored value. Send `expectedUpdatedAt` with the `updatedAt` of your latest read: a stale value answers 412 and changes nothing. `params`, when sent, replaces the stored params as a whole, so send `profile`, `platform` and `args` together; never send `params.rowNumber`, which the server keeps (sending it answers 400). Pause or resume the schedule with `paused` (and an optional `pauseReason`). Cancel it with `status` `cancelled`: it is never claimed again, a run already in progress finishes, and it stays readable; cancelling needs the Cancel schedule permission. Run a schedule again now with `status` `scheduled`, `nextRunAt` now and `retryCount` 0; a desktop app of the organization usually picks it up within about a minute. Set `dryRun` to rehearse runs without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. When the organization's plan has publish approval, a change that leaves an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, `subscribe`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 unless the caller holds Decide Content Item Approvals (a token's scopes narrow it) when the write adds or re-arms engagement (it changes `action`, `params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status` scheduled or pending, `paused` false or `enabled` true); a write that only cancels, pauses or disables is never refused for approval. A change that adds or re-arms a `watch` on `reddit`, `all` or no platform (the same writes) also needs the Read Reddit permission (scope `platforms:read`) and answers 403 without it. An `X-Current-Orgid` that is not a UUID answers 400."
         },
         "description": "Updates the client-settable fields present in the payload; an\nomitted optional field keeps its stored value, and `null` clears a\nnullable one (`workspaceId`, `runAt`, `nextRunAt`, and `targetType`\nwith `targetId`). `name` and `action` are sent on every update.\n`params`, when present, replaces the stored params as a whole except\n`params.rowNumber`, which the server keeps; a payload that carries\n`params.rowNumber` is refused with 400. `action`, `params` and the\naction's `args` are validated as on create. `status` accepts only\n`pending`, `scheduled` and `cancelled`. A write that moves a\nschedule into `cancelled` also requires the Cancel schedule key\n(403 otherwise, and nothing is written); it clears `nextRunAt`, the\nschedule is never claimed again while it stays cancelled, and a\nclaim already held runs to its release, which leaves the schedule\n`cancelled`. Re-arm a cancelled or finished schedule with `status`\n`scheduled` and a `nextRunAt` (and `retryCount` 0). Pause or resume\nthe schedule by setting `paused` (with an optional `pauseReason`);\nthe server then records `pausedAt` and `pausedBy`. Pausing a paused\nschedule keeps its original `pausedAt`; omitting `paused` leaves the\npause unchanged.\nA write that leaves a `watch` on `platform` `reddit`, `all` or omitted and\nadds or re-arms it also needs the Read Reddit key (scope\n`platforms:read`) of the writer, for every caller and\nfor a dry run too: it changes `action`, `params`, `dryRun`, `runAt` or\n`nextRunAt`, or sets `status` scheduled or pending, `paused` false or\n`enabled` true. Without the key it answers 403 and nothing is written.\nA write that only cancels, pauses or disables never needs it.\nApproval: when the organization's plan has publish approval, a write\nthat leaves the schedule a live ad-hoc engagement schedule with\n`dryRun` false is refused with 403 and nothing is written unless the\ncaller holds the Decide Content Item Approvals key (narrowed by a\ntoken's scopes), but\nonly when the write adds or re-arms engagement: it changes `action`,\n`params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status`\nscheduled or pending, `paused` false or `enabled` true. A write that\nonly cancels (`status` cancelled, guarded by Cancel schedule), pauses\n(`paused` true) or disables (`enabled` false) is never refused for\napproval.\nTwo preconditions make the write conditional, and either may be\nsent: the optional `If-Match` header carries the entity tag the\nschedule had when it was read, and the optional `expectedUpdatedAt`\nbody field carries its `updatedAt`. When the one sent no longer\nmatches, the request is refused with 412 and nothing is written.\nWithout either the write is unconditional. A tool sends\n`expectedUpdatedAt`; `If-Match` is for HTTP clients that read the\n`ETag` header.\n",
         "parameters": [
@@ -7386,7 +7404,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       "comment",
                       "analytics",
                       "report",
-                      "watch"
+                      "watch",
+                      "subscribe"
                     ],
                     "x-enum-varnames": [
                       "ScheduleActionPost",
@@ -7399,7 +7418,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       "ScheduleActionComment",
                       "ScheduleActionAnalytics",
                       "ScheduleActionReport",
-                      "ScheduleActionWatch"
+                      "ScheduleActionWatch",
+                      "ScheduleActionSubscribe"
                     ],
                     "x-enumDescriptions": {
                       "post": "Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.",
@@ -7412,6 +7432,7 @@ const ScheduleSchema: Record<string, unknown> = {
                       "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
                       "analytics": "Collect analytics for the profile.",
                       "report": "Build the activity report.",
+                      "subscribe": "Subscribe the profile to the YouTube channels `args.target` names, through the YouTube Data API.",
                       "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a `reddit`, `all` or no-platform watch, creating, arming or claiming it needs the Read Reddit key (scope `platforms:read`)."
                     },
                     "x-args-schema": {
@@ -7425,7 +7446,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       "comment": "ScheduleArgsComment",
                       "analytics": "ScheduleArgsAnalytics",
                       "report": "ScheduleArgsReport",
-                      "watch": "ScheduleArgsWatch"
+                      "watch": "ScheduleArgsWatch",
+                      "subscribe": "ScheduleArgsSubscribe"
                     },
                     "x-platforms": {
                       "post": [
@@ -7490,6 +7512,10 @@ const ScheduleSchema: Record<string, unknown> = {
                         "bluesky",
                         "github",
                         "reddit"
+                      ],
+                      "subscribe": [
+                        "all",
+                        "youtube"
                       ]
                     },
                     "x-multi-profile": [
@@ -7511,7 +7537,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       ],
                       "comment": [
                         "message"
-                      ]
+                      ],
+                      "subscribe": []
                     }
                   },
                   "targetType": {
@@ -7639,7 +7666,7 @@ const ScheduleSchema: Record<string, unknown> = {
                         "properties": {
                           "target": {
                             "type": "string",
-                            "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                            "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                             "minLength": 1,
                             "maxLength": 2048
                           },
@@ -8142,7 +8169,7 @@ const ScheduleSchema: Record<string, unknown> = {
                           "properties": {
                             "target": {
                               "type": "string",
-                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                               "minLength": 1,
                               "maxLength": 2048
                             },
@@ -9831,7 +9858,7 @@ const ScheduleSchema: Record<string, unknown> = {
                                 "properties": {
                                   "target": {
                                     "type": "string",
-                                    "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                                    "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                                     "minLength": 1,
                                     "maxLength": 2048
                                   },
@@ -11082,7 +11109,7 @@ const ScheduleSchema: Record<string, unknown> = {
                           "properties": {
                             "target": {
                               "type": "string",
-                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                               "minLength": 1,
                               "maxLength": 2048
                             },
@@ -13787,7 +13814,7 @@ const ScheduleSchema: Record<string, unknown> = {
                 "properties": {
                   "target": {
                     "type": "string",
-                    "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                    "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                     "minLength": 1,
                     "maxLength": 2048
                   },
@@ -14579,7 +14606,8 @@ const ScheduleSchema: Record<string, unknown> = {
           "comment",
           "analytics",
           "report",
-          "watch"
+          "watch",
+          "subscribe"
         ],
         "x-enum-varnames": [
           "ScheduleActionPost",
@@ -14592,7 +14620,8 @@ const ScheduleSchema: Record<string, unknown> = {
           "ScheduleActionComment",
           "ScheduleActionAnalytics",
           "ScheduleActionReport",
-          "ScheduleActionWatch"
+          "ScheduleActionWatch",
+          "ScheduleActionSubscribe"
         ],
         "x-enumDescriptions": {
           "post": "Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.",
@@ -14605,6 +14634,7 @@ const ScheduleSchema: Record<string, unknown> = {
           "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
           "analytics": "Collect analytics for the profile.",
           "report": "Build the activity report.",
+          "subscribe": "Subscribe the profile to the YouTube channels `args.target` names, through the YouTube Data API.",
           "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a `reddit`, `all` or no-platform watch, creating, arming or claiming it needs the Read Reddit key (scope `platforms:read`)."
         },
         "x-args-schema": {
@@ -14618,7 +14648,8 @@ const ScheduleSchema: Record<string, unknown> = {
           "comment": "ScheduleArgsComment",
           "analytics": "ScheduleArgsAnalytics",
           "report": "ScheduleArgsReport",
-          "watch": "ScheduleArgsWatch"
+          "watch": "ScheduleArgsWatch",
+          "subscribe": "ScheduleArgsSubscribe"
         },
         "x-platforms": {
           "post": [
@@ -14683,6 +14714,10 @@ const ScheduleSchema: Record<string, unknown> = {
             "bluesky",
             "github",
             "reddit"
+          ],
+          "subscribe": [
+            "all",
+            "youtube"
           ]
         },
         "x-multi-profile": [
@@ -14704,7 +14739,8 @@ const ScheduleSchema: Record<string, unknown> = {
           ],
           "comment": [
             "message"
-          ]
+          ],
+          "subscribe": []
         }
       },
       "SchedulePlatform": {
@@ -14861,7 +14897,7 @@ const ScheduleSchema: Record<string, unknown> = {
             "properties": {
               "target": {
                 "type": "string",
-                "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                 "minLength": 1,
                 "maxLength": 2048
               },
@@ -15080,7 +15116,7 @@ const ScheduleSchema: Record<string, unknown> = {
             "properties": {
               "target": {
                 "type": "string",
-                "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                 "minLength": 1,
                 "maxLength": 2048
               },
@@ -15223,7 +15259,7 @@ const ScheduleSchema: Record<string, unknown> = {
         "properties": {
           "target": {
             "type": "string",
-            "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+            "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
             "minLength": 1,
             "maxLength": 2048
           },
@@ -15600,6 +15636,28 @@ const ScheduleSchema: Record<string, unknown> = {
           }
         }
       },
+      "ScheduleArgsSubscribe": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The `args` `subscribe` accepts. `target` is required: a subscribe has\nno audience without it. It names YouTube channels by channel ID\n(`UC...`) or by channel URL, including a `youtube.com/@handle` URL,\nwhich the client resolves to a channel through the YouTube Data API\nbefore it subscribes. The action has no browser arguments: a\nschedule runs it through the API route only, and a profile whose\ncredential cannot write waits for a run a person starts.\n",
+        "required": [
+          "target"
+        ],
+        "properties": {
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "pattern": "\\S",
+            "description": "The YouTube channels to subscribe to",
+            "by channel ID or channel URL; a target of only whitespace names no channel and is refused.": null
+          },
+          "verbose": {
+            "type": "boolean",
+            "description": "Write a detailed run log."
+          }
+        }
+      },
       "ScheduleArgsComment": {
         "type": "object",
         "additionalProperties": false,
@@ -15848,7 +15906,8 @@ const ScheduleSchema: Record<string, unknown> = {
               "comment",
               "analytics",
               "report",
-              "watch"
+              "watch",
+              "subscribe"
             ],
             "x-enum-varnames": [
               "ScheduleActionPost",
@@ -15861,7 +15920,8 @@ const ScheduleSchema: Record<string, unknown> = {
               "ScheduleActionComment",
               "ScheduleActionAnalytics",
               "ScheduleActionReport",
-              "ScheduleActionWatch"
+              "ScheduleActionWatch",
+              "ScheduleActionSubscribe"
             ],
             "x-enumDescriptions": {
               "post": "Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.",
@@ -15874,6 +15934,7 @@ const ScheduleSchema: Record<string, unknown> = {
               "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
               "analytics": "Collect analytics for the profile.",
               "report": "Build the activity report.",
+              "subscribe": "Subscribe the profile to the YouTube channels `args.target` names, through the YouTube Data API.",
               "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a `reddit`, `all` or no-platform watch, creating, arming or claiming it needs the Read Reddit key (scope `platforms:read`)."
             },
             "x-args-schema": {
@@ -15887,7 +15948,8 @@ const ScheduleSchema: Record<string, unknown> = {
               "comment": "ScheduleArgsComment",
               "analytics": "ScheduleArgsAnalytics",
               "report": "ScheduleArgsReport",
-              "watch": "ScheduleArgsWatch"
+              "watch": "ScheduleArgsWatch",
+              "subscribe": "ScheduleArgsSubscribe"
             },
             "x-platforms": {
               "post": [
@@ -15952,6 +16014,10 @@ const ScheduleSchema: Record<string, unknown> = {
                 "bluesky",
                 "github",
                 "reddit"
+              ],
+              "subscribe": [
+                "all",
+                "youtube"
               ]
             },
             "x-multi-profile": [
@@ -15973,7 +16039,8 @@ const ScheduleSchema: Record<string, unknown> = {
               ],
               "comment": [
                 "message"
-              ]
+              ],
+              "subscribe": []
             }
           },
           "targetType": {
@@ -16101,7 +16168,7 @@ const ScheduleSchema: Record<string, unknown> = {
                 "properties": {
                   "target": {
                     "type": "string",
-                    "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                    "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                     "minLength": 1,
                     "maxLength": 2048
                   },
@@ -16434,7 +16501,8 @@ const ScheduleSchema: Record<string, unknown> = {
                   "comment",
                   "analytics",
                   "report",
-                  "watch"
+                  "watch",
+                  "subscribe"
                 ],
                 "x-enum-varnames": [
                   "ScheduleActionPost",
@@ -16447,7 +16515,8 @@ const ScheduleSchema: Record<string, unknown> = {
                   "ScheduleActionComment",
                   "ScheduleActionAnalytics",
                   "ScheduleActionReport",
-                  "ScheduleActionWatch"
+                  "ScheduleActionWatch",
+                  "ScheduleActionSubscribe"
                 ],
                 "x-enumDescriptions": {
                   "post": "Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.",
@@ -16460,6 +16529,7 @@ const ScheduleSchema: Record<string, unknown> = {
                   "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
                   "analytics": "Collect analytics for the profile.",
                   "report": "Build the activity report.",
+                  "subscribe": "Subscribe the profile to the YouTube channels `args.target` names, through the YouTube Data API.",
                   "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a `reddit`, `all` or no-platform watch, creating, arming or claiming it needs the Read Reddit key (scope `platforms:read`)."
                 },
                 "x-args-schema": {
@@ -16473,7 +16543,8 @@ const ScheduleSchema: Record<string, unknown> = {
                   "comment": "ScheduleArgsComment",
                   "analytics": "ScheduleArgsAnalytics",
                   "report": "ScheduleArgsReport",
-                  "watch": "ScheduleArgsWatch"
+                  "watch": "ScheduleArgsWatch",
+                  "subscribe": "ScheduleArgsSubscribe"
                 },
                 "x-platforms": {
                   "post": [
@@ -16538,6 +16609,10 @@ const ScheduleSchema: Record<string, unknown> = {
                     "bluesky",
                     "github",
                     "reddit"
+                  ],
+                  "subscribe": [
+                    "all",
+                    "youtube"
                   ]
                 },
                 "x-multi-profile": [
@@ -16559,7 +16634,8 @@ const ScheduleSchema: Record<string, unknown> = {
                   ],
                   "comment": [
                     "message"
-                  ]
+                  ],
+                  "subscribe": []
                 }
               },
               "targetType": {
@@ -16687,7 +16763,7 @@ const ScheduleSchema: Record<string, unknown> = {
                     "properties": {
                       "target": {
                         "type": "string",
-                        "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                        "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                         "minLength": 1,
                         "maxLength": 2048
                       },
@@ -17202,7 +17278,7 @@ const ScheduleSchema: Record<string, unknown> = {
                     "properties": {
                       "target": {
                         "type": "string",
-                        "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                        "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                         "minLength": 1,
                         "maxLength": 2048
                       },
@@ -18390,7 +18466,7 @@ const ScheduleSchema: Record<string, unknown> = {
                       "properties": {
                         "target": {
                           "type": "string",
-                          "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                          "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                           "minLength": 1,
                           "maxLength": 2048
                         },

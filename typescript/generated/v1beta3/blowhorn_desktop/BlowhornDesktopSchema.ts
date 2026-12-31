@@ -2320,7 +2320,7 @@ const BlowhornDesktopSchema: Record<string, unknown> = {
                                     "properties": {
                                       "target": {
                                         "type": "string",
-                                        "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                                        "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                                         "minLength": 1,
                                         "maxLength": 2048
                                       },
@@ -6909,7 +6909,7 @@ const BlowhornDesktopSchema: Record<string, unknown> = {
                     "properties": {
                       "target": {
                         "type": "string",
-                        "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                        "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                         "minLength": 1,
                         "maxLength": 2048
                       },
@@ -8600,7 +8600,7 @@ const BlowhornDesktopSchema: Record<string, unknown> = {
                           "properties": {
                             "target": {
                               "type": "string",
-                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                               "minLength": 1,
                               "maxLength": 2048
                             },
