@@ -695,9 +695,12 @@ call a native client makes after it authenticates. Besides the provider's
 features and their endpoints, it carries `contractVersion` (`MAJOR.MINOR`;
 a client refuses a different major; 1.1 added `compatibility` and `session`,
 1.2 added `permissionKeys` to `session`; 1.3 added `usageEndpoint`, the path
-of the anonymous link click counts route; 1.4 adds `analyticsWriteWindow`, the
+of the anonymous link click counts route; 1.4 added `analyticsWriteWindow`, the
 first and last day the analytics history writes accept
 ([`analytics-history-contract.md`](analytics-history-contract.md#the-write-window));
+1.5 adds no field to the document: it says that `upsertMetricDaily` accepts
+and stores a daily row's `readWith`
+([`analytics-history-contract.md`](analytics-history-contract.md#which-credential-read-a-day));
 `diagnosticsEndpoint` and
 `supportEndpoint` name the anonymous diagnostics and support routes under
 1.2) and, on an authenticated request that

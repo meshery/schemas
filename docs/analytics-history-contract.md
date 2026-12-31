@@ -169,9 +169,9 @@ The organization always comes from the session.
   and the others are kept, so an export and a page read of one day complete each
   other. A row whose `readAt` is older than the stored one only adds keys the
   stored row lacks. A daily row's `topLists` merge by key the same way, a carried
-  key replacing its whole list. `source`, `collector`, `readAt` and `runId` describe the
-  latest `readAt` written, not each figure, so rows cannot be deleted or
-  filtered reliably by source.
+  key replacing its whole list. `source`, `collector`, `readWith`, `readAt` and
+  `runId` describe the latest `readAt` written, not each figure, so rows cannot
+  be deleted or filtered reliably by source.
 - **Activities** upsert by (`subjectId`, `platformRef`). The server maintains
   `latestValues` and `latestReadingDate` from readings. `ActivityPayload`
   takes the seven detail fields above, all optional. The six nullable detail
@@ -304,6 +304,36 @@ its daily rows, and its activities with their readings. `subjectId` and
 Together the examples carry every key of the figure table in
 [The figure catalog](#the-figure-catalog). A server's tests replay them to
 prove that its writes accept each key, and change one key to prove the 400.
+
+### Which credential read a day
+
+A daily row's optional `readWith` (`MetricReadWith`) names the kind of credential
+the row's latest read used, for a platform that can be read with more than one:
+
+| `readWith` | The latest read used |
+| --- | --- |
+| `app` | The platform's app installed on the account, such as a GitHub App installation |
+| `personal_access_token` | A person's personal access token |
+
+- The enum is closed: any other value answers 400.
+- It names a kind of credential, never a token, a token's prefix or its name.
+- A collector omits it where the subject's platform is read with one kind of
+  credential, and a row stored before the field reads without it.
+- Like `source` and `collector`, it is that of the latest `readAt` written, not
+  of each figure: a figure the row keeps from an earlier read may have been read
+  with the other kind. When the latest write carries none, the row reads without
+  it, so the field never names the credential of an older read.
+- It is kept per row, so one run that reads some GitHub organizations with the
+  app and others with a token records each repository's own kind.
+
+A collector learns from the server whether it may send `readWith`: the
+capabilities document (`GET /{version}/capabilities`,
+`v1beta3/provider_capability`) answers `contractVersion` 1.5 or a later minor
+of major 1 when `upsertMetricDaily` accepts and stores the field and the daily
+reads return it. Contract 1.5 adds no field to that document. To a provider
+that answers an earlier version, or none, a collector sends the row without
+`readWith`: the row declares no other fields, so a server that predates 1.5
+can answer 400 for it and refuse the whole batch.
 
 ## Reads
 
