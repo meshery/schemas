@@ -150,6 +150,13 @@ func TestSchedulePayloadExamples(t *testing.T) {
 		// GitHub analytics reads each profile's follower and following counts through its token.
 		{"analytics on github for every profile", with(base("analytics", map[string]any{"profile": "all", "platform": "github"}), "recurrence", "daily"), false},
 		{"analytics on github for one named profile", with(base("analytics", map[string]any{"profile": "kate", "platform": "github"}), "recurrence", "daily"), false},
+		// Blowhorn's check for waiting Instagram messages (docs/schedule-contract.md,
+		// The waiting-messages count): the writes its scheduler builds for it.
+		{"messages on instagram every hour", with(base("messages", map[string]any{"profile": "kate", "platform": "instagram"}), "recurrence", "hourly"), false},
+		{"messages reading one thread", base("messages", map[string]any{"profile": "kate", "platform": "instagram", "args": map[string]any{"limit": 1}}), false},
+		{"messages reading fifty threads with a run log", base("messages", map[string]any{"profile": "kate", "platform": "instagram", "args": map[string]any{"limit": 50, "verbose": true}}), false},
+		{"messages on every platform it supports", base("messages", map[string]any{"profile": "kate", "platform": "all"}), false},
+		{"dry-run messages with platform omitted", with(base("messages", map[string]any{"profile": "kate"}), "dryRun", true), false},
 
 		{"disallowed action unfollow", base("unfollow", map[string]any{"profile": "alice"}), true},
 		{"disallowed action find", base("find", map[string]any{"profile": "alice"}), true},
@@ -204,6 +211,21 @@ func TestSchedulePayloadExamples(t *testing.T) {
 		{"window reddit does not read", base("watch", map[string]any{"profile": "kate", "platform": "reddit", "args": map[string]any{"query": "kanvas", "sort": "top", "window": "decade"}}), true},
 		{"watch reading no results", base("watch", map[string]any{"profile": "kate", "platform": "github", "args": map[string]any{"query": "kanvas", "limit": 0}}), true},
 		{"watch reading past the posting client's cap", base("watch", map[string]any{"profile": "kate", "platform": "github", "args": map[string]any{"query": "kanvas", "limit": 101}}), true},
+		// messages reads Instagram alone, as one profile, and only counts: a
+		// schedule can name no thread and carry no reply text.
+		{"messages does not run on linkedin", base("messages", map[string]any{"profile": "kate", "platform": "linkedin"}), true},
+		{"messages for a profile list", base("messages", map[string]any{"profile": "kate,bob", "platform": "instagram"}), true},
+		{"messages for every profile", base("messages", map[string]any{"profile": "all", "platform": "instagram"}), true},
+		{"messages without a profile", base("messages", map[string]any{"platform": "instagram"}), true},
+		{"messages reading a thread", base("messages", map[string]any{"profile": "kate", "platform": "instagram", "args": map[string]any{"thread": "17841400000000000"}}), true},
+		{"messages sending a reply", base("messages", map[string]any{"profile": "kate", "platform": "instagram", "args": map[string]any{"text": "On my way"}}), true},
+		{"messages takes no target", base("messages", map[string]any{"profile": "kate", "platform": "instagram", "args": map[string]any{"target": "17841400000000000"}}), true},
+		{"messages takes no message", base("messages", map[string]any{"profile": "kate", "platform": "instagram", "args": map[string]any{"message": "On my way"}}), true},
+		{"messages takes no headless", base("messages", map[string]any{"profile": "kate", "platform": "instagram", "args": map[string]any{"headless": true}}), true},
+		{"messages reading no threads", base("messages", map[string]any{"profile": "kate", "platform": "instagram", "args": map[string]any{"limit": 0}}), true},
+		{"messages reading past the posting client's cap", base("messages", map[string]any{"profile": "kate", "platform": "instagram", "args": map[string]any{"limit": 51}}), true},
+		{"post does not run on instagram", base("post", map[string]any{"profile": "kate", "platform": "instagram"}), true},
+		{"analytics does not run on instagram", base("analytics", map[string]any{"profile": "kate", "platform": "instagram"}), true},
 		{"query is not a post argument", base("post", map[string]any{"profile": "alice", "args": map[string]any{"query": "kanvas"}}), true},
 		{"reddit consent is not a comment argument", base("comment", map[string]any{"profile": "alice", "platform": "reddit", "args": map[string]any{"redditConsent": true}}), true},
 	}
@@ -308,6 +330,19 @@ func TestScheduleActionMapsAgreeWithTheSchemas(t *testing.T) {
 		if _, ok := maps.adHoc[want]; !ok {
 			t.Errorf("x-ad-hoc must mark %s", want)
 		}
+	}
+}
+
+// The waiting-messages count only reads, so it is not ad-hoc engagement and
+// the approval rule never holds it (docs/schedule-contract.md, The
+// waiting-messages count).
+func TestScheduleMessagesIsNotAdHoc(t *testing.T) {
+	maps := readScheduleActionMaps(t)
+	if !slices.Contains(maps.actions, "messages") {
+		t.Fatalf("ScheduleAction does not list messages: %v", maps.actions)
+	}
+	if keys, ok := maps.adHoc["messages"]; ok {
+		t.Errorf("x-ad-hoc marks messages (%v), which reads only and needs no approval", keys)
 	}
 }
 
