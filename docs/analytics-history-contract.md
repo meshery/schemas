@@ -319,9 +319,10 @@ that read its figures, for a platform that can be read with more than one:
 - It names a kind of credential, never a token, a token's prefix or its name.
 - A collector omits it where the subject's platform is read with one kind of
   credential, and a row stored before the field reads without it.
-- Like `source` and `collector`, it is that of the latest `readAt` written. When
-  that write carries none, the row reads without it, so the field never names
-  the credential of an older read.
+- Like `source` and `collector`, it is that of the latest `readAt` written, not
+  of each figure: a figure the row keeps from an earlier read may have been read
+  with the other kind. When the latest write carries none, the row reads without
+  it, so the field never names the credential of an older read.
 - It is kept per row, so one run that reads some GitHub organizations with the
   app and others with a token records each repository's own kind.
 
