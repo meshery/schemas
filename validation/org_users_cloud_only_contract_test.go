@@ -3,25 +3,53 @@ package validation
 import (
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
 // Intent: meshery/schemas#1650. Meshery Server registers no route at
 // /api/identity/orgs/{orgId}/users, so a "meshery" tag on getUsersForOrg ships
 // a mesheryApi request that answers 404. In Meshery the remote provider's route
-// is reached through the server's /api/extensions proxy instead.
-func TestGetUsersForOrgIsCloudOnly(t *testing.T) {
-	for _, spec := range []string{
+// is reached through the server's /api/extensions proxy instead. The owner chose
+// to scan every user spec, so a later version cannot repeat the tag unnoticed.
+func TestGetUsersForOrgIsCloudOnlyInEveryUserSpec(t *testing.T) {
+	const wantPath = "/api/identity/orgs/{orgId}/users"
+	specs, err := filepath.Glob(filepath.Join(repoRootDir(t), "schemas/constructs/*/user/api.yml"))
+	if err != nil {
+		t.Fatalf("globbing user specs: %v", err)
+	}
+
+	declaredIn := map[string]bool{}
+	for _, spec := range specs {
+		doc := loadOpenAPIDocument(t, spec)
+		paths, _ := doc["paths"].(map[string]any)
+		for path, item := range paths {
+			methods, _ := item.(map[string]any)
+			for method, raw := range methods {
+				operation, ok := raw.(map[string]any)
+				if !ok || operation["operationId"] != "getUsersForOrg" {
+					continue
+				}
+				name := filepath.ToSlash(strings.TrimPrefix(spec, repoRootDir(t)+"/"))
+				declaredIn[name] = true
+				if path != wantPath || method != "get" {
+					t.Errorf("%s: getUsersForOrg is %s %s, want get %s", name, method, path, wantPath)
+				}
+				if got := sequenceStrings(operation["x-internal"]); !reflect.DeepEqual(got, []string{"cloud"}) {
+					t.Errorf("%s: getUsersForOrg x-internal = %v, want [cloud]", name, got)
+				}
+			}
+		}
+	}
+
+	// The issue names both versions that declare the operation today, so an
+	// empty or mis-globbed scan must fail rather than pass vacuously.
+	for _, required := range []string{
 		"schemas/constructs/v1beta1/user/api.yml",
 		"schemas/constructs/v1beta2/user/api.yml",
 	} {
-		doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), spec))
-		operation := mustLookup(t, doc, "paths", "/api/identity/orgs/{orgId}/users", "get")
-		if got := mustValue(operation, "operationId"); got != "getUsersForOrg" {
-			t.Errorf("%s: operationId = %v, want getUsersForOrg", spec, got)
-		}
-		if got := sequenceStrings(mustValue(operation, "x-internal")); !reflect.DeepEqual(got, []string{"cloud"}) {
-			t.Errorf("%s: getUsersForOrg x-internal = %v, want [cloud]", spec, got)
+		if !declaredIn[required] {
+			t.Errorf("%s: no getUsersForOrg operation found, want one", required)
 		}
 	}
 }
