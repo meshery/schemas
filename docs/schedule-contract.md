@@ -11,9 +11,9 @@ client hold in common. The organization-wide pause and stop are in
 
 `action` is one of the schedulable commands, the enum `ScheduleAction`:
 `post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`,
-`comment`, `analytics`, `report`, `watch`, `subscribe`. Anything else (unfollow, find, star,
-send, session checks, sign-in) cannot be scheduled. A write with another action
-is refused with `400`.
+`comment`, `analytics`, `report`, `watch`, `subscribe`. Anything else (unfollow,
+find, star, send, session checks, sign-in) cannot be scheduled. A write with
+another action is refused with `400`.
 
 `params` has a typed layout. A write sends `ScheduleParamsPayload` (closed); a
 read returns `ScheduleParams`:
@@ -45,7 +45,8 @@ carries `x-decision-key`:
 - `x-args-schema` names the component schema of the action's `args`
   (`ScheduleArgsPost`, `ScheduleArgsInvite`, ...). Each is closed and lists
   the keys the action accepts, their types and the ones it requires (`invite`
-  requires `page`, `follow` requires `target`, `subscribe` requires `target`, `watch` requires `query`).
+  requires `page`, `follow` and `subscribe` require `target`, `watch` requires
+  `query`).
 - `x-platforms` lists the platforms the action runs on, `all` among them.
 - `x-multi-profile` lists the actions whose `profile` may be a list or `all`.
 - `x-ad-hoc` marks the ad-hoc engagement schedules (approval, below).
