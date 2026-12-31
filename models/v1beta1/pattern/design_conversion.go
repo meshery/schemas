@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"maps"
+	"slices"
 	"strconv"
 
 	"github.com/gofrs/uuid"
@@ -46,6 +47,18 @@ func (p *PatternFile) ConvertTo(pattern conversion.Hub) error {
 		service.ApiVersion = component.Component.Version
 		service.Type = component.Component.Kind
 		componentId := component.ID
+		if componentId == uuid.Nil {
+			// Services are keyed by ID, so components without one would
+			// overwrite each other.
+			componentId, err = uuid.NewV4()
+			if err != nil {
+				return err
+			}
+			// Copy so the source design is left as it was.
+			withID := *component
+			withID.ID = componentId
+			component = &withID
+		}
 		service.Id = &componentId
 		service.IsAnnotation = component.Metadata.IsAnnotation
 		if component.Model != nil {
@@ -90,7 +103,10 @@ func (p *PatternFile) ConvertFrom(pattern conversion.Hub) error {
 	services := patternFile.Services
 
 	componentIDs := conversion.ServiceComponentIDs(services)
-	for _, service := range services {
+	// Map order is random, so walk the services by key to keep the
+	// components in the same order every time.
+	for _, key := range slices.Sorted(maps.Keys(services)) {
+		service := services[key]
 		if service == nil {
 			continue
 		}
