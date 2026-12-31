@@ -1347,7 +1347,7 @@ components:
       required:
         - target
       properties:
-        target: {type: string, minLength: 1, maxLength: 2048, description: The YouTube channels to subscribe to, by channel ID or channel URL.}
+        target: {type: string, minLength: 1, maxLength: 2048, pattern: '\S', description: The YouTube channels to subscribe to, by channel ID or channel URL; a target of only whitespace names no channel and is refused.}
         verbose: {type: boolean, description: Write a detailed run log.}
 
     ScheduleArgsComment:

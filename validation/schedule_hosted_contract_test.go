@@ -184,6 +184,7 @@ func TestSchedulePayloadExamples(t *testing.T) {
 		{"lastOutcomeEventId is server-managed", with(base("report", nil), "lastOutcomeEventId", "00000000-0000-0000-0000-000000000001"), true},
 		{"subscribe without args", base("subscribe", map[string]any{"profile": "kate", "platform": "youtube"}), true},
 		{"subscribe with an empty target", base("subscribe", map[string]any{"profile": "kate", "args": map[string]any{"target": ""}}), true},
+		{"subscribe with a whitespace-only target", base("subscribe", map[string]any{"profile": "kate", "args": map[string]any{"target": "   "}}), true},
 		{"subscribe does not run on linkedin", base("subscribe", map[string]any{"profile": "kate", "platform": "linkedin", "args": map[string]any{"target": "UCX6OQ3DkcsbYNE6H8uQQuVA"}}), true},
 		{"subscribe does not run on x", base("subscribe", map[string]any{"profile": "kate", "platform": "x", "args": map[string]any{"target": "UCX6OQ3DkcsbYNE6H8uQQuVA"}}), true},
 		{"subscribe takes no browser argument", base("subscribe", map[string]any{"profile": "kate", "args": map[string]any{"target": "UCX6OQ3DkcsbYNE6H8uQQuVA", "headless": true}}), true},
