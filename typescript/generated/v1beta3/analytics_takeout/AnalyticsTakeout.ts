@@ -175,6 +175,11 @@ export interface components {
                         }[];
                     };
                 };
+                /**
+                 * @description The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1.
+                 * @enum {string}
+                 */
+                readWith?: "app" | "personal_access_token";
             }[];
             /** @description The rows when `table` is `activities`. */
             activities?: {
@@ -695,6 +700,11 @@ export interface operations {
                                     }[];
                                 };
                             };
+                            /**
+                             * @description The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1.
+                             * @enum {string}
+                             */
+                            readWith?: "app" | "personal_access_token";
                         }[];
                         /** @description The rows when `table` is `activities`. */
                         activities?: {

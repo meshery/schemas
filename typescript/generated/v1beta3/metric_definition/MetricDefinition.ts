@@ -194,6 +194,11 @@ export interface components {
          * @enum {string}
          */
         MetricCollector: "service" | "desktop";
+        /**
+         * @description The kind of credential a row's latest read used, on a platform that can be read with more than one: the platform's app installed on the account, or a personal access token. It names a kind of credential, never a token or any part of one.
+         * @enum {string}
+         */
+        MetricReadWith: "app" | "personal_access_token";
         /** @description What the organization's plan let a history read show, so that no client has to guess. The window is enforced by the store on read, whatever `since` asked for; the plan never windows a write, whose accepted days are the capabilities document's `analyticsWriteWindow`. See docs/analytics-history-contract.md. */
         HistoryWindow: {
             /**

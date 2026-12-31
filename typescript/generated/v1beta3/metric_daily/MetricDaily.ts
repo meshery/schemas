@@ -36,7 +36,11 @@ export interface paths {
          *     none; a row named twice in one batch answers 400, as does a row whose
          *     `day` lies outside the provider's write window, which the capabilities
          *     document advertises as `analyticsWriteWindow`
-         *     (docs/analytics-history-contract.md, "The write window"). Authorization:
+         *     (docs/analytics-history-contract.md, "The write window"). A row may
+         *     carry `readWith` when the capabilities document's `contractVersion` is
+         *     1.5 or a later minor of major 1; an earlier provider can refuse it with
+         *     400 (docs/analytics-history-contract.md, "Which credential read a day").
+         *     Authorization:
          *     a live member of the session organization, the rule of the ledger writes
          *     these replace.
          */
@@ -56,7 +60,7 @@ export interface components {
          * @description A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by
          *     (`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure
          *     and by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older
-         *     than the row's only adds keys the row lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.
+         *     than the row's only adds keys the row lacks. `source`, `collector`, `readWith`, `readAt` and `runId` are those of the latest `readAt` written.
          */
         MetricDaily: {
             /**
@@ -135,6 +139,11 @@ export interface components {
                     }[];
                 };
             };
+            /**
+             * @description The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1.
+             * @enum {string}
+             */
+            readWith?: "app" | "personal_access_token";
         };
         /** @description One subject's day to write, upserted by (`subjectId`, `day`). */
         MetricDailyPayload: {
@@ -199,6 +208,11 @@ export interface components {
             readAt: string;
             /** @description The collection run that wrote the row (the run record's `runId`); omitted when none. */
             runId?: string;
+            /**
+             * @description The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1.
+             * @enum {string}
+             */
+            readWith?: "app" | "personal_access_token";
         };
         /** @description Days to write in one request. */
         MetricDailyRowsPayload: {
@@ -265,6 +279,11 @@ export interface components {
                 readAt: string;
                 /** @description The collection run that wrote the row (the run record's `runId`); omitted when none. */
                 runId?: string;
+                /**
+                 * @description The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1.
+                 * @enum {string}
+                 */
+                readWith?: "app" | "personal_access_token";
             }[];
         };
         /** @description The stored days. */
@@ -347,6 +366,11 @@ export interface components {
                         }[];
                     };
                 };
+                /**
+                 * @description The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1.
+                 * @enum {string}
+                 */
+                readWith?: "app" | "personal_access_token";
             }[];
         };
         /** @description One cursor page of daily rows. */
@@ -429,6 +453,11 @@ export interface components {
                         }[];
                     };
                 };
+                /**
+                 * @description The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1.
+                 * @enum {string}
+                 */
+                readWith?: "app" | "personal_access_token";
             }[];
             /** @description What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
             historyWindow: {
@@ -752,6 +781,11 @@ export interface operations {
                                     }[];
                                 };
                             };
+                            /**
+                             * @description The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1.
+                             * @enum {string}
+                             */
+                            readWith?: "app" | "personal_access_token";
                         }[];
                         /** @description What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
                         historyWindow: {
@@ -1020,6 +1054,11 @@ export interface operations {
                         readAt: string;
                         /** @description The collection run that wrote the row (the run record's `runId`); omitted when none. */
                         runId?: string;
+                        /**
+                         * @description The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1.
+                         * @enum {string}
+                         */
+                        readWith?: "app" | "personal_access_token";
                     }[];
                 };
             };
@@ -1110,6 +1149,11 @@ export interface operations {
                                     }[];
                                 };
                             };
+                            /**
+                             * @description The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1.
+                             * @enum {string}
+                             */
+                            readWith?: "app" | "personal_access_token";
                         }[];
                     };
                 };

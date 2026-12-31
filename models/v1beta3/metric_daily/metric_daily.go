@@ -13,7 +13,7 @@ import (
 // MetricDaily A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by
 // (`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure
 // and by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older
-// than the row's only adds keys the row lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.
+// than the row's only adds keys the row lacks. `source`, `collector`, `readWith`, `readAt` and `runId` are those of the latest `readAt` written.
 type MetricDaily struct {
 	// OrganizationId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	OrganizationID core.Uuid `db:"organization_id" json:"organizationId" yaml:"organizationId"`
@@ -41,6 +41,9 @@ type MetricDaily struct {
 
 	// TopLists The day's ranked lists, keyed by the catalog's `key` of a `topList` figure. A list that was not reported is absent.
 	TopLists core.Map `db:"top_lists" json:"topLists,omitempty" yaml:"topLists,omitempty"`
+
+	// ReadWith The kind of credential a row's latest read used, on a platform that can be read with more than one: the platform's app installed on the account, or a personal access token. It names a kind of credential, never a token or any part of one.
+	ReadWith *metric_definitionv1beta3.MetricReadWith `db:"read_with" json:"readWith,omitempty" yaml:"readWith,omitempty"`
 }
 
 // MetricDailyPage One cursor page of daily rows.
@@ -63,6 +66,9 @@ type MetricDailyPayload struct {
 	// Day The platform's reporting day the figures are of.
 	Day    core.Date `db:"day" json:"day" yaml:"day"`
 	ReadAt core.Time `db:"read_at" json:"readAt" yaml:"readAt"`
+
+	// ReadWith The kind of credential a row's latest read used, on a platform that can be read with more than one: the platform's app installed on the account, or a personal access token. It names a kind of credential, never a token or any part of one.
+	ReadWith *metric_definitionv1beta3.MetricReadWith `db:"read_with" json:"readWith,omitempty" yaml:"readWith,omitempty"`
 
 	// RunID The collection run that wrote the row (the run record's `runId`); omitted when none.
 	RunID *string `db:"run_id" json:"runId,omitempty" yaml:"runId,omitempty"`

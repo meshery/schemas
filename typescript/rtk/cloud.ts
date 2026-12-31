@@ -13818,6 +13818,8 @@ export type ListAnalyticsTakeOutApiResponse = /** status 200 A page of one table
         }[];
       };
     };
+    /** The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1. */
+    readWith?: "app" | "personal_access_token";
   }[];
   /** The rows when `table` is `activities`. */
   activities?: {
@@ -27944,6 +27946,8 @@ export type ListMetricDailyApiResponse = /** status 200 A page of daily rows */ 
         }[];
       };
     };
+    /** The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1. */
+    readWith?: "app" | "personal_access_token";
   }[];
   /** What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
   historyWindow: {
@@ -28035,6 +28039,8 @@ export type UpsertMetricDailyApiResponse = /** status 200 The stored rows */ {
         }[];
       };
     };
+    /** The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1. */
+    readWith?: "app" | "personal_access_token";
   }[];
 };
 export type UpsertMetricDailyApiArg = {
@@ -28077,6 +28083,8 @@ export type UpsertMetricDailyApiArg = {
       readAt: string;
       /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
       runId?: string;
+      /** The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1. */
+      readWith?: "app" | "personal_access_token";
     }[];
   };
 };
@@ -30460,7 +30468,9 @@ export type GetProviderCapabilitiesApiResponse = /** status 200 The capabilities
   /** Version of the provider's REST contract for native clients, as
     `MAJOR.MINOR`. A client refuses a provider whose major differs from the
     one it was built against. A provider that predates this field omits
-    it, which a client treats as not serving the contract.
+    it, which a client treats as not serving the contract. A client sends
+    what a minor version announced only to a provider of the same major
+    whose minor is that one or later.
      */
   contractVersion?: string;
   /** Whether the authenticated caller is a live member of the organization
