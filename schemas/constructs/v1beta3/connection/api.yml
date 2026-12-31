@@ -1461,8 +1461,7 @@ paths:
         Where it has none, the server uses the application the connection
         records (`metadata.app`) and requests that application's grants:
         `posting` for the posting application, `ownFigures` for the Community
-        Management application. Either way the reconnect is never refused with
-        `account-identity` for crossing applications. A connection that records no application, and a call
+        Management application, so a reconnect that holds no grants does not cross applications; a partial grant can leave a connection that records the Community Management application holding only `posting`, and a reconnect naming no grants then requests `posting`, which the posting application issues, and is refused with `account-identity`; the caller names `ownFigures` to reconnect through the Community Management application. A connection that records no application, and a call
         naming no connection, get `posting`, what this operation requested before grants
         existed. A request for `ownFigures` or `pages` that names no
         connection, or names one that holds no credential that carries a `memberEmailDigest` (a posting credential, or a Community Management credential that kept one) (other than a connection disconnected from the
@@ -1492,8 +1491,8 @@ paths:
         the new sign-in is a posting sign-in whose verified email equals the
         stored one (a sign-in through the
         Community Management application, which carries no email, is stored
-        only on the named connection that already holds a posting credential
-        with an email digest, and keeps that digest). Any other
+        only on the named connection that already holds a credential carrying an email digest, a posting credential or a Community
+        Management credential that kept one, and keeps that digest). Any other
         sign-in is refused with `account-identity` (see
         `handleLinkedInCallback`). A
         `connectionId` that is not the caller's own
@@ -1596,19 +1595,16 @@ paths:
         and who signed in does not matter; the figures are checked against the
         page instead (see `LinkedInGrant`). It is stored only on
         the connection the state names, and only when that connection already
-        holds a posting credential with a `memberEmailDigest` (a posting
-        sign-in first); a connection with no credential (other than one disconnected from this application), or one whose
+        holds a credential that carries a `memberEmailDigest` (a posting sign-in first, or a Community Management credential that kept one); a connection with no credential (other than one disconnected from this application), or one whose
         credential has no digest, refuses it with `account-identity`. Once a
         Community Management credential is held, a later sign-in through it
         (other than one whose grants are `pages` alone, which may replace it
-        with another member's) must carry the same member and keeps the `memberEmailDigest` of the
-        credential it replaces. A sign-in through it that names no connection
+        with another member's) must carry the same member as the credential it replaces, and, when its grants include `posting` or `ownFigures`, the name check above must also pass, so a sign-in by the member of another member's pages-only credential is still refused when the name differs from `postingMemberName`; it keeps the `memberEmailDigest` of the credential it replaces. A sign-in through it that names no connection
         is refused with `account-identity`. The server keeps only a keyed one-way
         digest of the verified email in the credential's `memberEmailDigest`,
         never the email, and no read returns it. A posting sign-in records it
         and a Community Management sign-in keeps the one it replaces, or stores
-        none; a stored credential without one is not replaced by the posting
-        application. Only a connection disconnected from the Community
+        none; a Community Management credential without one is not replaced by a posting sign-in. Only a connection disconnected from the Community
         Management application and then reconnected through it holds such a
         credential, and it refuses a posting sign-in with
         `account-identity` until the person removes it and connects again
@@ -4406,8 +4402,7 @@ components:
             Management sign-in keeps the one it replaces, or stores none. The
             callback compares it with the new sign-in's digest to decide whether
             the other application's credential may be replaced. No read
-            returns it. A stored credential without one is not replaced by the posting
-            application. Only a connection disconnected from the Community
+            returns it. A Community Management credential without one is not replaced by a posting sign-in. Only a connection disconnected from the Community
             Management application and reconnected through it holds one: the
             callback reports `account-identity` until the person removes the
             connection and connects again through the posting application.

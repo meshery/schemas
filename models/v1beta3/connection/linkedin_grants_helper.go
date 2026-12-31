@@ -7,12 +7,12 @@ import (
 	"sort"
 )
 
-// linkedInBasePermissions are requested with every grant set and belong to no
-// grant. They stay unexported so no importer can change what every sign-in asks.
+// linkedInBasePermissions are requested with the posting application's sign-in
+// (posting alone) and belong to no grant. They stay unexported so no importer can change what every sign-in asks.
 var linkedInBasePermissions = []string{"openid", "profile", "email"}
 
-// LinkedInBasePermissions returns a copy of the permissions requested with
-// every grant set, which belong to no grant.
+// LinkedInBasePermissions returns a copy of the permissions requested with a
+// posting-alone sign-in, which belong to no grant.
 func LinkedInBasePermissions() []string {
 	return append([]string(nil), linkedInBasePermissions...)
 }
