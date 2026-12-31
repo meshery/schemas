@@ -325,8 +325,14 @@ that read its figures, for a platform that can be read with more than one:
 - It is kept per row, so one run that reads some GitHub organizations with the
   app and others with a token records each repository's own kind.
 
-Layer5 Cloud does not store or return `readWith` yet. A collector sends it only
-to a server whose release says it stores the field.
+A collector learns from the server whether it may send `readWith`: the
+capabilities document (`GET /{version}/capabilities`,
+`v1beta3/provider_capability`) answers `contractVersion` 1.5 or a later minor
+of major 1 when `upsertMetricDaily` accepts and stores the field and the daily
+reads return it. Contract 1.5 adds no field to that document. To a provider
+that answers an earlier version, or none, a collector sends the row without
+`readWith`: the row declares no other fields, so a server that predates 1.5
+can answer 400 for it and refuse the whole batch.
 
 ## Reads
 
