@@ -295,6 +295,18 @@ components:
           x-oapi-codegen-extra-tags:
             db: run_id
             json: "runId,omitempty"
+        readWith:
+          $ref: ../metric_definition/api.yml#/components/schemas/MetricReadWith
+          x-go-type: "metric_definitionv1beta3.MetricReadWith"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/metric_definition
+            name: metric_definitionv1beta3
+          description: >-
+            The kind of credential that read the figures; omitted when the subject's
+            platform is read with one kind of credential. Never a token.
+          x-oapi-codegen-extra-tags:
+            db: read_with
+            json: "readWith,omitempty"
 
     MetricDailyRowsPayload:
       type: object

@@ -4,7 +4,7 @@ description: |
   A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by
   (`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure
   and by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older
-  than the row's only adds keys the row lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.
+  than the row's only adds keys the row lacks. `source`, `collector`, `readWith`, `readAt` and `runId` are those of the latest `readAt` written.
 type: object
 additionalProperties: false
 required:
@@ -138,3 +138,16 @@ properties:
       db: top_lists
       json: "topLists,omitempty"
     x-order: 11
+  readWith:
+    $ref: ../metric_definition/api.yml#/components/schemas/MetricReadWith
+    x-go-type: "metric_definitionv1beta3.MetricReadWith"
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/v1beta3/metric_definition
+      name: metric_definitionv1beta3
+    description: >-
+      The kind of credential that read the figures; omitted when the subject's
+      platform is read with one kind of credential. Never a token.
+    x-oapi-codegen-extra-tags:
+      db: read_with
+      json: "readWith,omitempty"
+    x-order: 12
