@@ -360,9 +360,9 @@ components:
         limit's `source` (a title with no `titleSource` is covered by no limit,
         and a write that does not carry the title never moves `titleReadAt`);
         the deletion runs at least once a day, so a row is gone no later than one
-        day after `Cutoff(now)` passes it. A frozen report snapshot's copy of the
-        figures and post titles a limit covers goes with them, and a report
-        document carries none of what an `exportable` false limit covers. It is data, never a table: no route writes
+        day after `Cutoff(now)` passes it. The deletion does not edit a stored
+        report snapshot, which stays frozen, and a report document carries none
+        of what an `exportable` false limit covers. It is data, never a table: no route writes
         it. See docs/analytics-history-contract.md.
       required:
         - platform

@@ -125,8 +125,9 @@ func TestActivityTitleRecordsItsSourceAndReadTime(t *testing.T) {
 // Intent (review of the storage limits): a limit and the take-out exclusion pick
 // rows by source, so a day an API read set keeps that source when an export later
 // extends it; a limit is counted in months or years and deleted at least daily;
-// and a report or snapshot carries none of what a limit covers.
-func TestStorageLimitsReachMergedDaysReportsAndSnapshots(t *testing.T) {
+// a report or snapshot carries none of what an exportable-false limit covers, and
+// the deletion leaves a stored snapshot frozen.
+func TestStorageLimitsReachMergedDaysAndReports(t *testing.T) {
 	root := filepath.Join(repoRootDir(t), analyticsHistoryRoot)
 	for _, file := range []string{"metric_daily/metric_daily.yaml", "activity_reading/activity_reading.yaml"} {
 		doc := loadOpenAPIDocument(t, filepath.Join(root, file))
@@ -152,6 +153,15 @@ func TestStorageLimitsReachMergedDaysReportsAndSnapshots(t *testing.T) {
 		doc := loadOpenAPIDocument(t, filepath.Join(root, c, "api.yml"))
 		if got := flatDescription(mustLookup(t, doc, "info")); !strings.Contains(got, "`exportable`") {
 			t.Errorf("%s must say it carries nothing a limit with exportable false covers", c)
+		}
+	}
+	// The captain kept frozen report snapshots unchanged: no storage limit edits them.
+	for name, desc := range map[string]string{
+		"StorageLimit":       flatDescription(mustLookup(t, metric, "components", "schemas", "StorageLimit")),
+		"analytics_snapshot": flatDescription(mustLookup(t, loadOpenAPIDocument(t, filepath.Join(root, "analytics_snapshot/api.yml")), "info")),
+	} {
+		if !strings.Contains(desc, "does not edit a stored") {
+			t.Errorf("%s must say the storage limit deletion does not edit a stored snapshot", name)
 		}
 	}
 	activity := loadOpenAPIDocument(t, filepath.Join(root, "activity/api.yml"))

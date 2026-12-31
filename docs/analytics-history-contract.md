@@ -412,10 +412,9 @@ platform's term or the owner's choice. `Cutoff(now)` is the instant before
 which a deletion removes the covered data; a row is compared on its `readAt`, and
 a rollup or an activity's `latestValues` on the newest `readAt` of the rows it is
 computed from. An activity's `title` is compared on its `titleReadAt` when its `titleSource` is the limit's `source`: the writer sets both with the title, a write without a title leaves them alone, so an upsert or a recomputed `latestValues` never keeps a title past its limit, an API title with no readings is covered, and an export title is never deleted by an API limit. A title with no `titleSource` is covered by no limit; only a title stored before the field existed has none, since a write cannot omit it. The deletion clears the title, `titleSource` and `titleReadAt` together. The deletion runs at least once a day, so a row is gone no later than one
-day after `Cutoff(now)` passes it; months and years are calendar units. A frozen
-report snapshot's copy of the figures and post titles a limit covers goes with
-them, and a report document, so a snapshot, carries none of what a limit whose
-`exportable` is false covers. Where no row matches, no platform limit applies and the server's own
+day after `Cutoff(now)` passes it; months and years are calendar units. The deletion
+does not edit a stored report snapshot, which stays frozen; a report document, so a
+snapshot, carries none of what a limit whose `exportable` is false covers. Where no row matches, no platform limit applies and the server's own
 rule on keeping does. `metric_rollups` and `activities` have no source column, so a
 rollup, or an activity's `latestValues`, counts as read from a source when any row it
 is computed from carries it: the deletion recomputes them from the rows that
