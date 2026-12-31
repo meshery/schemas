@@ -89,10 +89,24 @@ badge-assignment and events-aggregate routes - references `MeshkitError400`, `Me
 and `500` bodies of `createInvitation` and `updateInvitation` (plus `updateInvitation`'s `404`),
 the `400`, `404` and `500` bodies of `deleteInvitation`, the `400`, `404` and `500` bodies of
 `acceptInvitation`, and the `404` and `500` bodies of `getEventsAggregate` and
-`getEventSummaryByUser`, whose `404` is Cloud's Provider Admin refusal.
+`getEventSummaryByUser`, whose `404` is Cloud's Provider Admin refusal, and the `403` bodies of
+`v1beta3` `getWorkspaces` and `getWorkspaceById`.
 Cloud's RTK clients JSON-parse error bodies, so a `text/plain` refusal surfaced as a
 `PARSING_ERROR`. The rest were new responses: the connection `409`, the `getEventsAggregate` `403`,
-the `deleteInvitation` `403`, the `assignBadges` `403` and `409`, and the MeshKit refusals of the new `v1beta3/github` operations.
+the `deleteInvitation` `403`, the `assignBadges` `403` and `409`, the `403` (`MeshkitError403`)
+responses of `getEnvironments` and `getEnvironmentById` (`v1beta1` and `v1beta3`) and `v1beta1`
+`getWorkspaces` and `getWorkspaceById`, and the MeshKit refusals of the new `v1beta3/github` operations.
+On `getWorkspaces`, `getWorkspaceById`, `getEnvironments`, and `getEnvironmentById`, `MeshkitError403`
+is returned uniformly whether the organization exists or not when the caller is not a live member
+(direct, live-team, or Provider Organization membership satisfies it; provider admins and the existing
+all-organizations key path are exempt). Deprecated `v1beta1/workspace` declares no `orgId` or
+`X-Current-Orgid` selector parameters, so its descriptions refer to the active organization context;
+`getEnvironments` and `getEnvironmentById` select the organization with the required `orgId` query
+parameter alone (no `X-Current-Orgid`). For a live member, `getWorkspaceById`, `getEnvironmentById`, and the six workspace
+sub-read `GET` operations (`getTeamsOfWorkspace`, `getEnvironmentsOfWorkspace`,
+`getDesignsOfWorkspace`, `getProfilesOfWorkspace`, `getViewsOfWorkspace`, and
+`getSchedulesOfWorkspace`) preserve their existing uniform `404` responses for a resource outside the
+acting organization or an unknown one; the six workspace sub-read declarations are unchanged.
 Every other error response keeps its plain-text body. Descriptions
 name a MeshKit refusal by its meaning, never by its numeric `code`: codes
 are the emitting service's internal allocation and are renumbered.

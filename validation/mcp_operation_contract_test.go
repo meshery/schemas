@@ -1094,8 +1094,12 @@ func TestOrganizationSelectorIsDeclared(t *testing.T) {
 				t.Errorf("%s must take %s", tc.operationID, ref)
 			}
 		}
-		if ref := response(tc.doc, tc.op, "403"); ref != "../../v1beta2/core/api.yml#/components/responses/403" {
-			t.Errorf("%s must declare the 403 response, got %v", tc.operationID, ref)
+		want403 := "../../v1beta2/core/api.yml#/components/responses/403"
+		if tc.operationID == "getWorkspaces" {
+			want403 = "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
+		}
+		if ref := response(tc.doc, tc.op, "403"); ref != want403 {
+			t.Errorf("%s must declare %s for 403, got %v", tc.operationID, want403, ref)
 		}
 		if ref := response(tc.doc, tc.op, "400"); !strings.HasSuffix(ref, "components/responses/400") {
 			t.Errorf("%s must declare the 400 response for a header and path mismatch, got %q", tc.operationID, ref)
@@ -1105,6 +1109,30 @@ func TestOrganizationSelectorIsDeclared(t *testing.T) {
 			if !strings.Contains(fmt.Sprint(desc), "the organization selector in docs/mcp-operation-contract.md") {
 				t.Errorf("%s description must reference the organization selector, got %q", tc.operationID, desc)
 			}
+		}
+	}
+
+	v1beta1Workspaces := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta1/workspace/api.yml"))
+	v1beta1Environments := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta1/environment/api.yml"))
+	environments := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta3/environment/api.yml"))
+	meshkit403Reads := []struct {
+		version, operationID string
+		doc, op              any
+	}{
+		{"v1beta3", "getWorkspaceById", workspaces, mustLookup(t, workspaces, "paths", "/api/workspaces/{workspaceId}", "get")},
+		{"v1beta3", "getEnvironments", environments, mustLookup(t, environments, "paths", "/api/environments", "get")},
+		{"v1beta3", "getEnvironmentById", environments, mustLookup(t, environments, "paths", "/api/environments/{environmentId}", "get")},
+		{"v1beta1", "getWorkspaces", v1beta1Workspaces, mustLookup(t, v1beta1Workspaces, "paths", "/api/workspaces", "get")},
+		{"v1beta1", "getWorkspaceById", v1beta1Workspaces, mustLookup(t, v1beta1Workspaces, "paths", "/api/workspaces/{workspaceId}", "get")},
+		{"v1beta1", "getEnvironments", v1beta1Environments, mustLookup(t, v1beta1Environments, "paths", "/api/environments", "get")},
+		{"v1beta1", "getEnvironmentById", v1beta1Environments, mustLookup(t, v1beta1Environments, "paths", "/api/environments/{environmentId}", "get")},
+	}
+	for _, tc := range meshkit403Reads {
+		if got := mustValue(tc.op, "operationId"); got != tc.operationID {
+			t.Fatalf("%s operation has operationId %v, want %s", tc.version, got, tc.operationID)
+		}
+		if ref := response(tc.doc, tc.op, "403"); ref != "../../v1beta2/core/api.yml#/components/responses/MeshkitError403" {
+			t.Errorf("%s %s must declare MeshkitError403 for 403, got %v", tc.version, tc.operationID, ref)
 		}
 	}
 

@@ -96,17 +96,22 @@ whose keychain (Profile View) carries View Profiles and View Workspace:
 `getWorkspaces` and `getWorkspaceById`. No profile write is a tool yet.
 
 - Each accepts the optional `X-Current-Orgid` and declares the shared `409`
-  `OrganizationSelectionRequired`. `getProfiles` and
-  `getProfileConnectionMappings` also take the `orgId` query, so they follow
-  the organization selector in
+  `OrganizationSelectionRequired`. `getProfiles`,
+  `getProfileConnectionMappings` and `getWorkspaces` also take the `orgId`
+  query, so they follow the organization selector in
   [mcp-operation-contract.md](mcp-operation-contract.md#the-organization-selector):
   when both are sent they must name the same organization, and a mismatch
-  answers `400`.
+  answers `400`. On `getWorkspaces`, a caller who is not a live member of the
+  supplied organization receives `403` (`MeshkitError403`) uniformly whether
+  the organization exists or not.
 - An operation that names a profile or a workspace in its path acts in the
   organization `X-Current-Orgid` names (or the selected organization). A
   profile or workspace outside it answers the same `404` as one the caller
   cannot see, never a `400`, so a mismatch does not disclose that it exists
-  elsewhere.
+  elsewhere. On `getWorkspaceById`, a caller who is not a live member of the
+  organization named by `X-Current-Orgid` receives `403` (`MeshkitError403`)
+  uniformly whether the organization exists or not; for a live member, a
+  workspace outside it answers the same `404` as an unknown one.
 - `getProfileConnections` names `outputSchema: ProfileConnectionSummaryPage`:
   a tool sees each linked connection's `id`, `name`, `kind`, `type`, `subType`
   and `status` only. The route lists every connection linked to the profile,

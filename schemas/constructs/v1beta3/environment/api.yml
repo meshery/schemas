@@ -26,6 +26,8 @@ components:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/200"
     400:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/400"
+    MeshkitError403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
     404:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/404"
     500:
@@ -309,9 +311,14 @@ paths:
       operationId: getEnvironments
       summary: Get all environments
       description: >-
-        Gets the environments of the organization named by orgId. orgId is
+        Gets the environments of the organization named by `orgId`. `orgId` is
         required: a request that omits it, or names a value that is not a
-        UUID, is answered 400 and lists nothing.
+        UUID, is answered 400 and lists nothing. Returns 403
+        (`MeshkitError403`) if the caller is not a live member of that
+        organization (uniform whether the organization exists or not).
+        Membership may be direct, through a live team, or through the Provider
+        Organization. Provider admins and the existing all-organizations key
+        path are exempt.
       parameters:
         - $ref: "#/components/parameters/search"
         - $ref: "#/components/parameters/order"
@@ -336,6 +343,8 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
         "500":
           $ref: "#/components/responses/500"
 
@@ -346,6 +355,16 @@ paths:
         - environments
       operationId: getEnvironmentById
       summary: Get environment by ID
+      description: >-
+        Gets an environment by its ID within the organization named by `orgId`.
+        `orgId` is required: a request that omits it, or names a value that is
+        not a UUID, is answered 400. Returns 403 (`MeshkitError403`) if the
+        caller is not a live member of that organization (uniform whether the
+        organization exists or not). Membership may be direct, through a live
+        team, or through the Provider Organization. Provider admins and the
+        existing all-organizations key path are exempt. For a live member, an
+        environment outside that organization answers the same 404 as an
+        unknown one.
       parameters:
         - $ref: "#/components/parameters/environmentId"
         - $ref: "#/components/parameters/orgIdQuery"
@@ -360,6 +379,8 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
         "404":
           $ref: "#/components/responses/404"
         "500":
