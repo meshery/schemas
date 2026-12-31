@@ -308,7 +308,8 @@ components:
           description: >-
             The kind of credential that read the figures; omitted when the subject's
             platform is read with one kind of credential. Never a token. Accepted and
-            stored by a provider whose capabilities `contractVersion` is 1.5 or later.
+            stored by a provider whose capabilities `contractVersion` is 1.5 or a later
+            minor of major 1.
           x-oapi-codegen-extra-tags:
             db: read_with
             json: "readWith,omitempty"
