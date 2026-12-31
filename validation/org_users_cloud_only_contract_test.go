@@ -3,7 +3,6 @@ package validation
 import (
 	"path/filepath"
 	"reflect"
-	"strings"
 	"testing"
 )
 
@@ -30,7 +29,11 @@ func TestGetUsersForOrgIsCloudOnlyInEveryUserSpec(t *testing.T) {
 				if !ok || operation["operationId"] != "getUsersForOrg" {
 					continue
 				}
-				name := filepath.ToSlash(strings.TrimPrefix(spec, repoRootDir(t)+"/"))
+				rel, err := filepath.Rel(repoRootDir(t), spec)
+				if err != nil {
+					t.Fatalf("relative path of %s: %v", spec, err)
+				}
+				name := filepath.ToSlash(rel)
 				declaredIn[name] = true
 				if path != wantPath || method != "get" {
 					t.Errorf("%s: getUsersForOrg is %s %s, want get %s", name, method, path, wantPath)
