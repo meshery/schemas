@@ -177,9 +177,9 @@ The organization always comes from the session.
   and the others are kept, so an export and a page read of one day complete each
   other. A row whose `readAt` is older than the stored one only adds keys the
   stored row lacks. A daily row's `topLists` merge by key the same way, a carried
-  key replacing its whole list. `source`, `collector`, `readAt` and `runId` describe the
-  latest `readAt` written, not each figure, so rows cannot be deleted or
-  filtered reliably by source.
+  key replacing its whole list. `source`, `collector`, `readWith`, `readAt` and
+  `runId` describe the latest `readAt` written, not each figure, so rows cannot
+  be deleted or filtered reliably by source.
 - **Activities** upsert by (`subjectId`, `platformRef`). The server maintains
   `latestValues` and `latestReadingDate` from readings. `ActivityPayload`
   takes the seven detail fields above, all optional. The six nullable detail
