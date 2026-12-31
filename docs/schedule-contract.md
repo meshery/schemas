@@ -12,8 +12,8 @@ client hold in common. The organization-wide pause and stop are in
 
 `action` is one of the schedulable commands, the enum `ScheduleAction`:
 `post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`,
-`comment`, `analytics`, `report`, `watch`, `subscribe`. Anything else (unfollow,
-find, star, send, session checks, sign-in) cannot be scheduled. A write with
+`comment`, `analytics`, `report`, `watch`, `subscribe`, `messages`. Anything else (unfollow,
+find, star, send, a message reply, session checks, sign-in) cannot be scheduled. A write with
 another action is refused with `400`.
 
 `params` has a typed layout. A write sends `ScheduleParamsPayload` (closed); a
@@ -157,6 +157,29 @@ watch's reads; no action cap counts a read.
 `redditConsent` is deprecated. It is still accepted, so a client that sends it
 is not refused, and it is ignored: it grants nothing and withholds nothing. It
 will be removed in a later API version.
+
+### The waiting-messages count
+
+`messages` counts the Instagram message threads that wait for a reply, as one
+profile, and reads the shortest time left to answer one; the worker reads them
+through Meta's API with no browser. It runs on `instagram` (and `all`, which
+for this action is Instagram alone), and `instagram` is a `SchedulePlatform`
+value no other action accepts. It acts as one profile: a list or `all` is
+refused with `400`.
+
+Its arguments are `limit` (the most threads one run reads, newest first, 1 to
+50; the posting client reads 20 when it is left out) and `verbose`.
+`ScheduleArgsMessages` has no key that names a thread or carries text, so a
+schedule can neither read a thread's messages nor send a reply: a write with
+`thread`, `text`, `target` or `message` is refused with `400`. Replying stays
+a command a person runs.
+
+It only reads and sends nothing, so it is not an ad-hoc engagement schedule and
+the approval rule below never holds it. It takes no Posture.
+
+Deploy order: this release, then the account service (which validates a write
+against these maps, so it refuses `messages` and `instagram` with `400` until
+it takes the release), then the worker's activity catalog.
 
 ## Placement
 
