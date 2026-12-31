@@ -1000,6 +1000,41 @@ func TestCheckRule24_OAuth2Validation(t *testing.T) {
 // Rule 28: Response codes match method semantics
 // ---------------------------------------------------------------------------
 
+func TestCheckRule28_PostClassificationUsesOperationID(t *testing.T) {
+	for _, tc := range []struct {
+		id, path, description string
+		want                  int
+	}{
+		{"renewClaim", "/api/claims/{claimId}/renew", "Claim renewed", 0},
+		{"upsertItem", "/api/items", "Item created or updated", 0},
+		{"", "/api/items", "New state", 0},
+		{"createItem", "/api/items", "Success", 1},
+		{"CreateItem", "/api/items", "Success", 1},
+		{"createOrUpdateBadge", "/api/organizations/badges", "Badge upserted", 1},
+		{"addressBook", "/api/contacts", "Success", 1},
+		{"additionalItems", "/api/items", "Success", 1},
+		{"creatorProfile", "/api/profile", "Success", 0},
+		{"addWebhook", "/api/webhooks", "Success", 1},
+		{"registerUser", "/api/users/register", "Success", 1},
+	} {
+		name := tc.id
+		if name == "" {
+			name = "missing operationId"
+		}
+		t.Run(name, func(t *testing.T) {
+			responses := openapi3.NewResponses()
+			responses.Set("200", &openapi3.ResponseRef{Value: &openapi3.Response{Description: &tc.description}})
+			doc := &openapi3.T{Paths: openapi3.NewPaths()}
+			doc.Paths.Set(tc.path, &openapi3.PathItem{Post: &openapi3.Operation{
+				OperationID: tc.id, Responses: responses,
+			}})
+			if got := checkRule28("api.yml", doc, AuditOptions{}); len(got) != tc.want {
+				t.Errorf("got %v, want %d Rule 28 findings", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestCheckRule28_PostCreateWith200(t *testing.T) {
 	desc := "Resource created"
 	resp200 := &openapi3.Response{Description: &desc}
