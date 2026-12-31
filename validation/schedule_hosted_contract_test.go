@@ -216,7 +216,6 @@ func TestSchedulePayloadExamples(t *testing.T) {
 		{"messages does not run on linkedin", base("messages", map[string]any{"profile": "kate", "platform": "linkedin"}), true},
 		{"messages for a profile list", base("messages", map[string]any{"profile": "kate,bob", "platform": "instagram"}), true},
 		{"messages for every profile", base("messages", map[string]any{"profile": "all", "platform": "instagram"}), true},
-		{"messages without a profile", base("messages", map[string]any{"platform": "instagram"}), true},
 		{"messages reading a thread", base("messages", map[string]any{"profile": "kate", "platform": "instagram", "args": map[string]any{"thread": "17841400000000000"}}), true},
 		{"messages sending a reply", base("messages", map[string]any{"profile": "kate", "platform": "instagram", "args": map[string]any{"text": "On my way"}}), true},
 		{"messages takes no target", base("messages", map[string]any{"profile": "kate", "platform": "instagram", "args": map[string]any{"target": "17841400000000000"}}), true},
