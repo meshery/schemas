@@ -140,8 +140,7 @@ paths:
         browser session widens the grants of a connection without making a
         second. A `connectionId` that is not the caller's own such connection
         is refused with a `409` MeshKit error, as is a placeholder whose grants include
-        `ownFigures` or `pages` and that names no connection, or one holding no posting
-        credential with a `memberEmailDigest` (other than a connection disconnected
+        `ownFigures` or `pages` and that names no connection, or one holding no credential that carries a `memberEmailDigest` (a posting credential, or a Community Management credential that kept one) (other than a connection disconnected
         from the Community Management application). A `requestedGrants` value
         that is empty, repeats a grant or names anything but a `LinkedInGrant`
         is refused with a `400`. When the callback stores the credential on
@@ -1466,8 +1465,7 @@ paths:
         `account-identity` for crossing applications. A connection that records no application, and a call
         naming no connection, get `posting`, what this operation requested before grants
         existed. A request for `ownFigures` or `pages` that names no
-        connection, or names one that holds no posting credential with a
-        `memberEmailDigest` (other than a connection disconnected from the
+        connection, or names one that holds no credential that carries a `memberEmailDigest` (a posting credential, or a Community Management credential that kept one) (other than a connection disconnected from the
         Community Management application), cannot be stored by the callback, so
         it is refused before any redirect to LinkedIn with
         `linkedinError=account-identity`, and the callback keeps its own check.
@@ -2209,8 +2207,7 @@ components:
         `r_basicprofile`, and nothing else.
         When absent it is the grants the connection named by `connectionId` holds, else its `metadata.lastGrants`, else the default grant of the application the connection records (`posting`, or `ownFigures` for the Community Management application), else `posting`. An empty list, a repeated value or an
         unknown value is reported as `linkedinError=grants-invalid`. A request
-        for `ownFigures` or `pages` that names no connection, or one holding no
-        posting credential with a `memberEmailDigest` (other than a connection
+        for `ownFigures` or `pages` that names no connection, or one holding no credential that carries a `memberEmailDigest` (a posting credential, or a Community Management credential that kept one) (other than a connection
         disconnected from the Community Management application), is refused
         before any redirect with `linkedinError=account-identity`.
       style: form

@@ -22,7 +22,7 @@ func TestLinkedInFiguresRulesArePinned(t *testing.T) {
 		},
 		"start refuses an unstorable figures request before the redirect": {
 			[]string{"paths", "/api/integrations/linkedin/authorize", "get"},
-			[]string{"names no connection, or names one that holds no posting credential with a `memberEmailDigest`", "is refused before any redirect to LinkedIn with `linkedinError=account-identity`"},
+			[]string{"names no connection, or names one that holds no credential that carries a `memberEmailDigest` (a posting credential, or a Community Management credential that kept one)", "is refused before any redirect to LinkedIn with `linkedinError=account-identity`"},
 		},
 		"callback revokes the replaced token and flags a lost grant": {
 			[]string{"paths", "/api/integrations/linkedin/callback", "get"},
@@ -30,7 +30,7 @@ func TestLinkedInFiguresRulesArePinned(t *testing.T) {
 		},
 		"registration refuses bad grants and removes the placeholder": {
 			[]string{"paths", "/api/integrations/connections", "post"},
-			[]string{"names anything but a `LinkedInGrant` is refused with a `400`", "the placeholder is removed", "and that names no connection, or one holding no posting credential with a `memberEmailDigest`", "the grants the connection `metadata.connectionId` names holds", "the default grant of the application it records"},
+			[]string{"names anything but a `LinkedInGrant` is refused with a `400`", "the placeholder is removed", "and that names no connection, or one holding no credential that carries a `memberEmailDigest`", "the grants the connection `metadata.connectionId` names holds", "the default grant of the application it records"},
 		},
 	} {
 		got := flatDescription(mustLookup(t, doc, c.path...))

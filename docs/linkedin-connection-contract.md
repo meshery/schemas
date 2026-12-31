@@ -145,7 +145,7 @@ single-use state bound to user, organization and host; sealed same-site
   that the sign-in is for: a client with no browser session widens grants on
   the connection it has instead of making a second. A `connectionId` that is not
   the caller's own such connection is refused with `409`, and an empty, repeated or unknown `requestedGrants` value with
-  `400`. A placeholder whose grants include `ownFigures` or `pages` that names no connection, or one holding no posting credential with a `memberEmailDigest` (other than a connection disconnected from the Community Management application), is refused with `409`, and `startLinkedInAuthorization` refuses the same request before any redirect with `linkedinError=account-identity`, so a person is never sent to approve a sign-in that cannot be stored; the callback keeps its own check. When the callback stores the credential on the named connection it removes the
+  `400`. A placeholder whose grants include `ownFigures` or `pages` that names no connection, or one holding no credential that carries a `memberEmailDigest` (a posting credential, or a Community Management credential that kept one) (other than a connection disconnected from the Community Management application), is refused with `409`, and `startLinkedInAuthorization` refuses the same request before any redirect with `linkedinError=account-identity`, so a person is never sent to approve a sign-in that cannot be stored; the callback keeps its own check. When the callback stores the credential on the named connection it removes the
   placeholder. `requestedGrants`
   never reads as `metadata.grants`, which is what the stored token holds. See
   [`http-api-design.md`](http-api-design.md#connecting-linkedin-from-a-client-with-no-browser-session).
