@@ -210,7 +210,11 @@ and copies no retention rule: the capabilities document
 
 Both are UTC days worked out when the document was answered, and both move as
 days pass. A client reads the window once per run and does not keep it across
-runs. A server that predates contract 1.4 omits the field; a client then falls
+runs. A run that crosses midnight UTC can hold a row the window took when it
+was read and no longer takes, most often when a new month moves `firstDay`
+forward by a month. A client whose write is refused for a row's date reads the
+window again, leaves out the rows now outside it and sends the rest. A server
+that predates contract 1.4 omits the field; a client then falls
 back to the window it was built with (the first day of the month 24 months
 before the current one, through today plus 31 days, the span the account
 service keeps at contract 1.4).
