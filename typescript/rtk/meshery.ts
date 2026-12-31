@@ -1,3 +1,4 @@
+import type { Api } from "@reduxjs/toolkit/query/react";
 import { mesheryBaseApi as api } from "./api";
 export const addTagTypes = [
   "Meshery_Controllers_Configuration_controllers",
@@ -15,16 +16,22 @@ export const addTagTypes = [
   "Environment_environments",
   "Events_events",
   "Performance_Profile_performance",
+  "Telemetry_grafanaTelemetry",
+  "Telemetry_grafanaBatchQueries",
+  "Telemetry_grafanaPinnedBoards",
+  "Telemetry_prometheusTelemetry",
+  "Telemetry_prometheusBatchQueries",
+  "Telemetry_prometheusPanels",
   "Workspace_workspaces",
   "Workspace_designs",
   "Workspace_views",
 ] as const;
-const injectedRtkApi = api
-  .enhanceEndpoints({
-    addTagTypes,
-  })
-  .injectEndpoints({
-    endpoints: (build) => ({
+const enhancedApi = api.enhanceEndpoints({
+  addTagTypes,
+});
+type EnhancedApi = typeof enhancedApi;
+type EndpointBuilderOf = Parameters<Parameters<EnhancedApi["injectEndpoints"]>[0]["endpoints"]>[0];
+const endpointGroup1 = (build: EndpointBuilderOf) => ({
       getControllersDefaultConfig: build.query<
         GetControllersDefaultConfigApiResponse,
         GetControllersDefaultConfigApiArg
@@ -1026,6 +1033,8 @@ const injectedRtkApi = api
         query: (queryArg) => ({ url: `/api/performance/profiles`, method: "POST", body: queryArg.body }),
         invalidatesTags: ["Performance_Profile_performance"],
       }),
+});
+const endpointGroup2 = (build: EndpointBuilderOf) => ({
       getPerformanceProfile: build.query<GetPerformanceProfileApiResponse, GetPerformanceProfileApiArg>({
         query: (queryArg) => ({ url: `/api/performance/profiles/${queryArg.performanceProfileId}` }),
         providesTags: ["Performance_Profile_performance"],
@@ -1070,6 +1079,147 @@ const injectedRtkApi = api
           },
         }),
         providesTags: ["Performance_Profile_performance"],
+      }),
+      pingGrafanaConnection: build.query<PingGrafanaConnectionApiResponse, PingGrafanaConnectionApiArg>({
+        query: (queryArg) => ({ url: `/api/telemetry/grafana/${queryArg.connectionId}/ping` }),
+        providesTags: ["Telemetry_grafanaTelemetry"],
+      }),
+      searchGrafanaBoards: build.query<SearchGrafanaBoardsApiResponse, SearchGrafanaBoardsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/telemetry/grafana/${queryArg.connectionId}/boards`,
+          params: {
+            search: queryArg?.search,
+          },
+        }),
+        providesTags: ["Telemetry_grafanaTelemetry"],
+      }),
+      getGrafanaBoard: build.query<GetGrafanaBoardApiResponse, GetGrafanaBoardApiArg>({
+        query: (queryArg) => ({ url: `/api/telemetry/grafana/${queryArg.connectionId}/boards/${queryArg.boardId}` }),
+        providesTags: ["Telemetry_grafanaTelemetry"],
+      }),
+      getGrafanaDatasources: build.query<GetGrafanaDatasourcesApiResponse, GetGrafanaDatasourcesApiArg>({
+        query: (queryArg) => ({ url: `/api/telemetry/grafana/${queryArg.connectionId}/datasources` }),
+        providesTags: ["Telemetry_grafanaTelemetry"],
+      }),
+      queryGrafanaRange: build.query<QueryGrafanaRangeApiResponse, QueryGrafanaRangeApiArg>({
+        query: (queryArg) => ({
+          url: `/api/telemetry/grafana/${queryArg.connectionId}/query_range`,
+          params: {
+            ds: queryArg?.ds,
+            query: queryArg?.query,
+            start: queryArg?.start,
+            end: queryArg?.end,
+            step: queryArg?.step,
+          },
+        }),
+        providesTags: ["Telemetry_grafanaTelemetry"],
+      }),
+      queryGrafanaRangeBatch: build.mutation<QueryGrafanaRangeBatchApiResponse, QueryGrafanaRangeBatchApiArg>({
+        query: (queryArg) => ({
+          url: `/api/telemetry/grafana/${queryArg.connectionId}/query_range_batch`,
+          method: "POST",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["Telemetry_grafanaBatchQueries"],
+      }),
+      getGrafanaPinnedBoards: build.query<GetGrafanaPinnedBoardsApiResponse, GetGrafanaPinnedBoardsApiArg>({
+        query: (queryArg) => ({ url: `/api/telemetry/grafana/${queryArg.connectionId}/pinned` }),
+        providesTags: ["Telemetry_grafanaPinnedBoards"],
+      }),
+      updateGrafanaPinnedBoards: build.mutation<UpdateGrafanaPinnedBoardsApiResponse, UpdateGrafanaPinnedBoardsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/telemetry/grafana/${queryArg.connectionId}/pinned`,
+          method: "POST",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["Telemetry_grafanaPinnedBoards"],
+      }),
+      pingPrometheusConnection: build.query<PingPrometheusConnectionApiResponse, PingPrometheusConnectionApiArg>({
+        query: (queryArg) => ({ url: `/api/telemetry/prometheus/${queryArg.connectionId}/ping` }),
+        providesTags: ["Telemetry_prometheusTelemetry"],
+      }),
+      getPrometheusMetricNames: build.query<GetPrometheusMetricNamesApiResponse, GetPrometheusMetricNamesApiArg>({
+        query: (queryArg) => ({
+          url: `/api/telemetry/prometheus/${queryArg.connectionId}/metrics`,
+          params: {
+            search: queryArg?.search,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Telemetry_prometheusTelemetry"],
+      }),
+      getPrometheusLabelNames: build.query<GetPrometheusLabelNamesApiResponse, GetPrometheusLabelNamesApiArg>({
+        query: (queryArg) => ({
+          url: `/api/telemetry/prometheus/${queryArg.connectionId}/labels`,
+          params: {
+            match: queryArg?.match,
+          },
+        }),
+        providesTags: ["Telemetry_prometheusTelemetry"],
+      }),
+      getPrometheusLabelValues: build.query<GetPrometheusLabelValuesApiResponse, GetPrometheusLabelValuesApiArg>({
+        query: (queryArg) => ({
+          url: `/api/telemetry/prometheus/${queryArg.connectionId}/label_values`,
+          params: {
+            label: queryArg?.label,
+            match: queryArg?.match,
+          },
+        }),
+        providesTags: ["Telemetry_prometheusTelemetry"],
+      }),
+      getPrometheusMetricMetadata: build.query<
+        GetPrometheusMetricMetadataApiResponse,
+        GetPrometheusMetricMetadataApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/telemetry/prometheus/${queryArg.connectionId}/metadata`,
+          params: {
+            metric: queryArg?.metric,
+          },
+        }),
+        providesTags: ["Telemetry_prometheusTelemetry"],
+      }),
+      queryPrometheusInstant: build.query<QueryPrometheusInstantApiResponse, QueryPrometheusInstantApiArg>({
+        query: (queryArg) => ({
+          url: `/api/telemetry/prometheus/${queryArg.connectionId}/query`,
+          params: {
+            query: queryArg?.query,
+            time: queryArg?.time,
+          },
+        }),
+        providesTags: ["Telemetry_prometheusTelemetry"],
+      }),
+      queryPrometheusRange: build.query<QueryPrometheusRangeApiResponse, QueryPrometheusRangeApiArg>({
+        query: (queryArg) => ({
+          url: `/api/telemetry/prometheus/${queryArg.connectionId}/query_range`,
+          params: {
+            query: queryArg?.query,
+            start: queryArg?.start,
+            end: queryArg?.end,
+            step: queryArg?.step,
+          },
+        }),
+        providesTags: ["Telemetry_prometheusTelemetry"],
+      }),
+      queryPrometheusRangeBatch: build.mutation<QueryPrometheusRangeBatchApiResponse, QueryPrometheusRangeBatchApiArg>({
+        query: (queryArg) => ({
+          url: `/api/telemetry/prometheus/${queryArg.connectionId}/query_range_batch`,
+          method: "POST",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["Telemetry_prometheusBatchQueries"],
+      }),
+      getPrometheusPanels: build.query<GetPrometheusPanelsApiResponse, GetPrometheusPanelsApiArg>({
+        query: (queryArg) => ({ url: `/api/telemetry/prometheus/${queryArg.connectionId}/panels` }),
+        providesTags: ["Telemetry_prometheusPanels"],
+      }),
+      updatePrometheusPanels: build.mutation<UpdatePrometheusPanelsApiResponse, UpdatePrometheusPanelsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/telemetry/prometheus/${queryArg.connectionId}/panels`,
+          method: "POST",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["Telemetry_prometheusPanels"],
       }),
       getUsers: build.query<GetUsersApiResponse, GetUsersApiArg>({
         query: (queryArg) => ({
@@ -1257,9 +1407,18 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["Workspace_workspaces", "Workspace_views"],
       }),
-    }),
-    overrideExisting: false,
-  });
+});
+type InjectedApi =
+  EnhancedApi extends Api<infer BaseQuery, infer Definitions, infer ReducerPath, infer TagTypes, infer Modules>
+    ? Api<BaseQuery, Definitions & ReturnType<typeof endpointGroup1> & ReturnType<typeof endpointGroup2>, ReducerPath, TagTypes, Modules>
+    : never;
+const injectedRtkApi: InjectedApi = enhancedApi.injectEndpoints({
+  endpoints: (build) => ({
+    ...endpointGroup1(build),
+    ...endpointGroup2(build),
+  }),
+  overrideExisting: false,
+});
 export { injectedRtkApi as mesheryApi, injectedRtkApi };
 export type GetControllersDefaultConfigApiResponse =
   /** status 200 Server-wide controllers configuration defaults */ MesheryControllersConfig;
@@ -12479,6 +12638,35 @@ export type RegisterRegistryEntitiesApiArg = {
           relationshipCsv: Blob;
         }
       | {
+          /** The model to create from the source at url. */
+          model: {
+            /** Name of the model to create, in lowercase. */
+            model: string;
+            /** Name of the model as shown in the UI. */
+            modelDisplayName?: string;
+            /** Source the model is generated from, for example "github" or "artifacthub". */
+            registrant?: string;
+            /** Category the model belongs to. */
+            category?: string;
+            /** Subcategory the model belongs to. */
+            subCategory?: string;
+            /** Primary color of the model's components, as a hex value. */
+            primaryColor?: string;
+            /** Secondary color of the model's components, as a hex value. */
+            secondaryColor?: string;
+            /** Shape of the model's components on the canvas. */
+            shape?: string;
+            /** Colored SVG icon of the model, as inline SVG markup or a path to an SVG file. */
+            svgColor?: string;
+            /** White SVG icon of the model, as inline SVG markup or a path to an SVG file. */
+            svgWhite?: string;
+            /** Complete SVG icon of the model, as inline SVG markup or a path to an SVG file. */
+            svgComplete?: string;
+            /** Whether the model's components are annotations only and are never deployed. */
+            isAnnotation?: boolean;
+            /** Whether the model is published to the registry. */
+            publishToRegistry?: boolean;
+          };
           /** URI to the source code or package of the model. */
           url: string;
         };
@@ -16708,7 +16896,7 @@ export type GetUsersForOrgApiArg = {
   pageSize?: number;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Get responses that match search param value */
   search?: string;
@@ -17401,7 +17589,7 @@ export type GetConnectionsApiArg = {
   pageSize?: number;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Search term */
   search?: string;
@@ -22533,6 +22721,372 @@ export type GetPerformanceResultsApiArg = {
   /** End date for filtering results by test start time, in YYYY-MM-DD format. */
   to?: string;
 };
+export type PingGrafanaConnectionApiResponse = /** status 200 Grafana answered */ {
+  /** Always true. A failed check answers with an error status. */
+  reachable: boolean;
+  /** Grafana version. Empty if the health answer could not be read. */
+  version: string;
+  /** Database state Grafana reported. Empty if not reported. */
+  database: string;
+};
+export type PingGrafanaConnectionApiArg = {
+  /** ID of the Grafana or Prometheus connection. */
+  connectionId: string;
+};
+export type SearchGrafanaBoardsApiResponse = /** status 200 Matching dashboards */ {
+  /** Grafana's UID of the dashboard. */
+  uid: string;
+  /** Dashboard title. */
+  title: string;
+  /** Path of the dashboard inside Grafana. */
+  url: string;
+  /** Dashboard tags. */
+  tags?: string[];
+}[];
+export type SearchGrafanaBoardsApiArg = {
+  /** ID of the Grafana or Prometheus connection. */
+  connectionId: string;
+  /** Case-insensitive text to filter by. */
+  search?: string;
+};
+export type GetGrafanaBoardApiResponse = /** status 200 The dashboard */ {
+  /** Grafana's UID of the dashboard. */
+  uid: string;
+  /** Dashboard title. */
+  title: string;
+  /** Dashboard tags. */
+  tags?: string[];
+  /** Panels, with row panels flattened. */
+  panels: {
+    /** How a stat panel reduces its series. `unsupported` marks a reduction Meshery does not render. */
+    statCalculation?: "min" | "max" | "last" | "lastNotNull" | "unsupported";
+    /** Panel ID inside the dashboard. */
+    id: number;
+    /** Panel title. */
+    title: string;
+    /** Grafana panel type, such as timeseries or stat. */
+    type: string;
+    /** Where a panel sits on Grafana's 24-column grid. */
+    gridPos: {
+      /** Column. */
+      x: number;
+      /** Row. */
+      y: number;
+      /** Width in columns. */
+      w: number;
+      /** Height in rows. */
+      h: number;
+    };
+    /** Grafana unit of the values. */
+    unit?: string;
+    /** Queries the panel runs. */
+    targets: {
+      /** Grafana's letter for the query, such as A. */
+      refId: string;
+      /** UID of the datasource. The panel's datasource if the query names none. */
+      datasourceUid?: string;
+      /** PromQL expression. */
+      expr: string;
+      /** Legend template. */
+      legendFormat?: string;
+    }[];
+  }[];
+  /** Dashboard template variables. */
+  templateVars?: {
+    /** Variable name. */
+    name: string;
+    /** Label shown to the user. */
+    label?: string;
+    /** Query or option list of the variable. */
+    query?: string;
+    /** Grafana variable type, such as query or custom. */
+    type?: string;
+    /** Selected values. */
+    current?: string[];
+    /** Whether several values can be selected. */
+    multi?: boolean;
+    /** Whether an All option is offered. */
+    includeAll?: boolean;
+    /** Value used when All is selected. */
+    allValue?: string;
+  }[];
+};
+export type GetGrafanaBoardApiArg = {
+  /** ID of the Grafana or Prometheus connection. */
+  connectionId: string;
+  /** Grafana's own UID of the dashboard. */
+  boardId: string;
+};
+export type GetGrafanaDatasourcesApiResponse = /** status 200 The datasources */ {
+  /** Grafana's UID of the datasource. */
+  uid: string;
+  /** Datasource name. */
+  name: string;
+  /** Datasource plugin type. */
+  type: string;
+  /** Whether it is the default datasource. */
+  isDefault: boolean;
+}[];
+export type GetGrafanaDatasourcesApiArg = {
+  /** ID of the Grafana or Prometheus connection. */
+  connectionId: string;
+};
+export type QueryGrafanaRangeApiResponse = /** status 200 The datasource's query_range answer */ {
+  [key: string]: any;
+};
+export type QueryGrafanaRangeApiArg = {
+  /** ID of the Grafana or Prometheus connection. */
+  connectionId: string;
+  /** UID or name of the Grafana datasource. */
+  ds: string;
+  /** PromQL expression. */
+  query: string;
+  /** Start of the range, in any form Prometheus accepts. */
+  start: string;
+  /** End of the range, in any form Prometheus accepts. */
+  end: string;
+  /** Resolution step, in any form Prometheus accepts. */
+  step: string;
+};
+export type QueryGrafanaRangeBatchApiResponse = /** status 200 One result for each query, in request order */ {
+  /** One result for each query, in request order. */
+  results: {
+    /** The key sent with the query. */
+    id: string;
+    /** The JSON object Grafana or Prometheus answered with, passed through unchanged. */
+    response?: {
+      [key: string]: any;
+    };
+    /** Why the query failed. */
+    error?: string;
+  }[];
+};
+export type QueryGrafanaRangeBatchApiArg = {
+  /** ID of the Grafana or Prometheus connection. */
+  connectionId: string;
+  body: {
+    /** Start of the range. */
+    start: string;
+    /** End of the range. */
+    end: string;
+    /** Resolution step. */
+    step: string;
+    /** Queries to run. */
+    queries: {
+      /** Key chosen by the caller and repeated on the result. */
+      id: string;
+      /** UID or name of the Grafana datasource. */
+      ds: string;
+      /** PromQL expression. */
+      query: string;
+    }[];
+  };
+};
+export type GetGrafanaPinnedBoardsApiResponse = /** status 200 The pinned dashboards */ {
+  /** Grafana's UID of the dashboard. It must not be blank. */
+  uid: string;
+  /** Dashboard title. */
+  title: string;
+}[];
+export type GetGrafanaPinnedBoardsApiArg = {
+  /** ID of the Grafana or Prometheus connection. */
+  connectionId: string;
+};
+export type UpdateGrafanaPinnedBoardsApiResponse = /** status 200 The list that was saved */ {
+  /** Grafana's UID of the dashboard. It must not be blank. */
+  uid: string;
+  /** Dashboard title. */
+  title: string;
+}[];
+export type UpdateGrafanaPinnedBoardsApiArg = {
+  /** ID of the Grafana or Prometheus connection. */
+  connectionId: string;
+  body: {
+    /** Grafana's UID of the dashboard. It must not be blank. */
+    uid: string;
+    /** Dashboard title. */
+    title?: string;
+  }[];
+};
+export type PingPrometheusConnectionApiResponse = /** status 200 Prometheus answered */ {
+  /** Always true. A failed check answers with an error status. */
+  reachable: boolean;
+  /** Prometheus version. Empty if it could not be read. */
+  version: string;
+};
+export type PingPrometheusConnectionApiArg = {
+  /** ID of the Grafana or Prometheus connection. */
+  connectionId: string;
+};
+export type GetPrometheusMetricNamesApiResponse = /** status 200 Metric names */ string[];
+export type GetPrometheusMetricNamesApiArg = {
+  /** ID of the Grafana or Prometheus connection. */
+  connectionId: string;
+  /** Case-insensitive text to filter by. */
+  search?: string;
+  /** Most names to return. Defaults to 2000. */
+  limit?: number;
+};
+export type GetPrometheusLabelNamesApiResponse = /** status 200 Label names */ string[];
+export type GetPrometheusLabelNamesApiArg = {
+  /** ID of the Grafana or Prometheus connection. */
+  connectionId: string;
+  /** Series selector, sent to Prometheus as match[]. */
+  match?: string;
+};
+export type GetPrometheusLabelValuesApiResponse = /** status 200 Label values */ string[];
+export type GetPrometheusLabelValuesApiArg = {
+  /** ID of the Grafana or Prometheus connection. */
+  connectionId: string;
+  /** Label name whose values are listed. */
+  label: string;
+  /** Series selector, sent to Prometheus as match[]. */
+  match?: string;
+};
+export type GetPrometheusMetricMetadataApiResponse = /** status 200 The metadata answer */ {
+  [key: string]: any;
+};
+export type GetPrometheusMetricMetadataApiArg = {
+  /** ID of the Grafana or Prometheus connection. */
+  connectionId: string;
+  /** Metric name. Leave it out for every metric. */
+  metric?: string;
+};
+export type QueryPrometheusInstantApiResponse = /** status 200 The query answer */ {
+  [key: string]: any;
+};
+export type QueryPrometheusInstantApiArg = {
+  /** ID of the Grafana or Prometheus connection. */
+  connectionId: string;
+  /** PromQL expression. */
+  query: string;
+  /** Evaluation time. Leave it out to use the current time. */
+  time?: string;
+};
+export type QueryPrometheusRangeApiResponse = /** status 200 The query_range answer */ {
+  [key: string]: any;
+};
+export type QueryPrometheusRangeApiArg = {
+  /** ID of the Grafana or Prometheus connection. */
+  connectionId: string;
+  /** PromQL expression. */
+  query: string;
+  /** Start of the range, in any form Prometheus accepts. */
+  start: string;
+  /** End of the range, in any form Prometheus accepts. */
+  end: string;
+  /** Resolution step, in any form Prometheus accepts. */
+  step: string;
+};
+export type QueryPrometheusRangeBatchApiResponse = /** status 200 One result for each query, in request order */ {
+  /** One result for each query, in request order. */
+  results: {
+    /** The key sent with the query. */
+    id: string;
+    /** The JSON object Grafana or Prometheus answered with, passed through unchanged. */
+    response?: {
+      [key: string]: any;
+    };
+    /** Why the query failed. */
+    error?: string;
+  }[];
+};
+export type QueryPrometheusRangeBatchApiArg = {
+  /** ID of the Grafana or Prometheus connection. */
+  connectionId: string;
+  body: {
+    /** Start of the range. */
+    start: string;
+    /** End of the range. */
+    end: string;
+    /** Resolution step. */
+    step: string;
+    /** Queries to run. */
+    queries: {
+      /** Key chosen by the caller and repeated on the result. */
+      id: string;
+      /** PromQL expression. */
+      query: string;
+    }[];
+  };
+};
+export type GetPrometheusPanelsApiResponse = /** status 200 The saved panels */ {
+  /** ID the client gave the panel. */
+  id: string;
+  /** Panel title. */
+  title: string;
+  /** PromQL expression. */
+  expr: string;
+  /** How to draw it, such as timeseries, stat, gauge or bar. */
+  type: string;
+  /** Unit of the values. */
+  unit?: string;
+  /** Where a panel sits on Grafana's 24-column grid. */
+  gridPos: {
+    /** Column. */
+    x: number;
+    /** Row. */
+    y: number;
+    /** Width in columns. */
+    w: number;
+    /** Height in rows. */
+    h: number;
+  };
+}[];
+export type GetPrometheusPanelsApiArg = {
+  /** ID of the Grafana or Prometheus connection. */
+  connectionId: string;
+};
+export type UpdatePrometheusPanelsApiResponse = /** status 200 The list that was saved */ {
+  /** ID the client gave the panel. */
+  id: string;
+  /** Panel title. */
+  title: string;
+  /** PromQL expression. */
+  expr: string;
+  /** How to draw it, such as timeseries, stat, gauge or bar. */
+  type: string;
+  /** Unit of the values. */
+  unit?: string;
+  /** Where a panel sits on Grafana's 24-column grid. */
+  gridPos: {
+    /** Column. */
+    x: number;
+    /** Row. */
+    y: number;
+    /** Width in columns. */
+    w: number;
+    /** Height in rows. */
+    h: number;
+  };
+}[];
+export type UpdatePrometheusPanelsApiArg = {
+  /** ID of the Grafana or Prometheus connection. */
+  connectionId: string;
+  body: {
+    /** ID the client gave the panel. */
+    id?: string;
+    /** Panel title. */
+    title?: string;
+    /** PromQL expression. */
+    expr?: string;
+    /** How to draw it, such as timeseries, stat, gauge or bar. */
+    type?: string;
+    /** Unit of the values. */
+    unit?: string;
+    /** A panel's grid position. */
+    gridPos?: {
+      /** Column. */
+      x?: number;
+      /** Row. */
+      y?: number;
+      /** Width in columns. */
+      w?: number;
+      /** Height in rows. */
+      h?: number;
+    };
+  }[];
+};
 export type GetUsersApiResponse = /** status 200 Paginated list of public users */ {
   /** Current page number of the result set. */
   page: number;
@@ -24336,6 +24890,38 @@ export const {
   useLazyGetPerformanceProfileResultsQuery,
   useGetPerformanceResultsQuery,
   useLazyGetPerformanceResultsQuery,
+  usePingGrafanaConnectionQuery,
+  useLazyPingGrafanaConnectionQuery,
+  useSearchGrafanaBoardsQuery,
+  useLazySearchGrafanaBoardsQuery,
+  useGetGrafanaBoardQuery,
+  useLazyGetGrafanaBoardQuery,
+  useGetGrafanaDatasourcesQuery,
+  useLazyGetGrafanaDatasourcesQuery,
+  useQueryGrafanaRangeQuery,
+  useLazyQueryGrafanaRangeQuery,
+  useQueryGrafanaRangeBatchMutation,
+  useGetGrafanaPinnedBoardsQuery,
+  useLazyGetGrafanaPinnedBoardsQuery,
+  useUpdateGrafanaPinnedBoardsMutation,
+  usePingPrometheusConnectionQuery,
+  useLazyPingPrometheusConnectionQuery,
+  useGetPrometheusMetricNamesQuery,
+  useLazyGetPrometheusMetricNamesQuery,
+  useGetPrometheusLabelNamesQuery,
+  useLazyGetPrometheusLabelNamesQuery,
+  useGetPrometheusLabelValuesQuery,
+  useLazyGetPrometheusLabelValuesQuery,
+  useGetPrometheusMetricMetadataQuery,
+  useLazyGetPrometheusMetricMetadataQuery,
+  useQueryPrometheusInstantQuery,
+  useLazyQueryPrometheusInstantQuery,
+  useQueryPrometheusRangeQuery,
+  useLazyQueryPrometheusRangeQuery,
+  useQueryPrometheusRangeBatchMutation,
+  useGetPrometheusPanelsQuery,
+  useLazyGetPrometheusPanelsQuery,
+  useUpdatePrometheusPanelsMutation,
   useGetUsersQuery,
   useLazyGetUsersQuery,
   useSearchUsersQuery,

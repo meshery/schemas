@@ -225,10 +225,12 @@ queue and keep it, retract it instead.
 ids (`media_asset`, see `docs/media-asset-contract.md`): the files the item
 posts, in posting order. An item refers to an asset by id, never by URL.
 
-- Each id must name a media asset of the session organization, else `400`.
-  A missing, another organization's and a deleted asset get the same `400`.
-- Each id must also name a live `ready` asset, on insert and update and for
-  any other writer: a `pending`, `rejected` or `expired` asset answers `400`
+- Each id a write adds must name a media asset of the session organization,
+  else `400`. A missing, another organization's and a deleted asset get the
+  same `400`. Ids the item already listed are not rechecked.
+- Each id a write adds must also name a live `ready` asset, on insert and update and for
+  any other writer (ids the item already listed are not rechecked, so a posted
+  item whose asset has since expired stays editable): a `pending`, `rejected` or `expired` asset answers `400`
   too. This keeps approval honest: a `ready` asset's bytes never change, so an
   approver always reviews media whose bytes are final, and an AI app cannot
   get text approved over a file it uploads afterwards. Deleting an asset does
@@ -237,6 +239,18 @@ posts, in posting order. An item refers to an asset by id, never by URL.
 - On update an omitted `mediaAssetIds` keeps the stored list and `[]` clears
   it: old clients send the whole item without it, and omission must never
   clear it.
+- A write files the item's assets. A `gdrive` asset still in
+  `Blowhorn/drafts/` that the list names moves under
+  `Blowhorn/activity/<item id>/media/` in the same call; one already filed
+  under another item answers `400` naming the asset (`copyMediaAsset` makes
+  the copy this item needs). An asset the list drops is deleted at once when
+  the caller holds Delete Content Item, and otherwise unfiled (its copy moving
+  back to `Blowhorn/drafts/`) so it lapses `defaultRetentionDays` later (a
+  hosted tool never holds that key); either way nothing is removed while
+  another unposted, unretracted item still names it: no versions are kept.
+  Once the item is written back as posted, the organization's
+  `removeMediaAfterPosting` setting applies to its assets
+  (see `docs/media-asset-contract.md`).
 - The fingerprint covers it when set; an item without it hashes as before.
 - The generated Go payload omits an empty `mediaAssetIds`, so a Go client cannot clear the list through it, while TypeScript clients can send `[]`.
 
@@ -630,3 +644,41 @@ backfill is the only time `Approved?` sets `approved`.
   `ContentItemData`, stops sending the thread fields (Cloud now answers `400`
   for them) and drops `rulesOfEngagement` from its `ContentItemPayload`
   projection, and may use `updateContentItemFields` for its result write-back.
+
+## Activity Preview shapes
+
+The Activity Preview shows what an unsaved content item will look like on
+each destination it goes to. Its shapes are components of this construct
+(`ContentItemPreview`, `ContentItemLinkPreview` and their supporting
+components in `api.yml`), not a new construct. They are API shapes computed
+per dialog session and never stored, so they add no table, no column and no
+endpoint here.
+
+- `ContentItemPreview` is the Rendition of a content item for one
+  destination (one platform, one surface `post`, `reply` or `engagement`,
+  and one desk): the text `segments` after the posting module's own split,
+  the `title`, the `foldOffset`, the `textLimit`, the `media`, and the
+  `linkCard` (whether a card appears and the fields it carries). A reply or
+  engagement Rendition names its `target`, and an engagement names its
+  `engagementAction`; the schema leaves both optional, and the engine fills
+  them for those surfaces. Every object here is closed
+  (`additionalProperties: false`). An optional field may be absent or, where
+  it is declared `nullable`, `null`.
+  `ContentItemPreviewResponse` carries one Rendition per destination.
+- `media.items` (`ContentItemPreviewMediaItem`) lists up to 20 files in
+  posting order. Each has a `kind` (`image`, `video` or `unknown`), and an
+  `assetId` when it comes from `mediaAssetIds` or a `url` when it comes from
+  `image_url`, `video_url` or `gdrive_link`. `media.kind` and `media.url`
+  describe the first file; `media.kind` is `none` when there is none. In both
+  `kind` fields, `unknown` means media is present but its type was not
+  determined offline (for example an uploaded asset id or a Google Drive link
+  with no type hint).
+- `foldOffset` and `textLimit` are counted in Unicode code points (scalar
+  values, as Rust `chars`), and an offset falls on a code point boundary. A
+  JavaScript consumer counts with `Array.from(text)`, not with the UTF-16
+  code units of `String.prototype.slice` or `length`.
+- `ContentItemLinkPreview` is the unfurl result of one link in the item: the
+  URL, title, description, domain, site name, card type, probed image
+  (`ContentItemLinkImage`), fallbacks used, issues
+  (`ContentItemPreviewIssue`), and optionally the card as each platform
+  resolves it (`ContentItemResolvedCard`).

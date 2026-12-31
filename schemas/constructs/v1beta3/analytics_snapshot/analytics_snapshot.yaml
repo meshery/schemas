@@ -1,0 +1,139 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Analytics Snapshot Schema
+description: |
+  Server-returned analytics snapshot: the report document of one closed month or
+  quarter, frozen when the period closed, with the revision of each stored period
+  it cites. Stored in `analytics_snapshots`, keyed by (`organizationId`, `id`)
+  and unique on (`organizationId`, `scope.kind`, `scope.profileId`, `grain`,
+  `periodStart`), where a `workspace` scope has no `profileId` and so is one row per period. A snapshot
+  is taken once and never rewritten: a stored period that later receives a new
+  revision leaves the snapshot citing the revision it froze. It has no write
+  operation, so it has no payload schema. See docs/analytics-reports-contract.md.
+type: object
+additionalProperties: false
+required:
+  - id
+  - organizationId
+  - grain
+  - periodStart
+  - periodEnd
+  - scope
+  - report
+  - revisions
+  - takenAt
+  - createdAt
+  - updatedAt
+properties:
+  id:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >-
+      Server-generated snapshot ID.
+    x-go-name: ID
+    x-oapi-codegen-extra-tags:
+      db: id
+    x-order: 1
+  organizationId:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >-
+      Owning organization, the first column of every key. Derived from the
+      session, never client-settable.
+    x-go-name: OrganizationID
+    x-oapi-codegen-extra-tags:
+      db: organization_id
+    x-order: 2
+  grain:
+    type: string
+    enum: [month, quarter]
+    x-enum-varnames: [AnalyticsSnapshotGrainMonth, AnalyticsSnapshotGrainQuarter]
+    description: >-
+      Length of the frozen period. Only a month or a quarter is snapshotted;
+      Solo keeps months and Team keeps months and quarters.
+    x-oapi-codegen-extra-tags:
+      db: grain
+    x-order: 3
+  periodStart:
+    type: string
+    format: date
+    x-go-type: core.Date
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    description: >-
+      First day of the frozen period.
+    x-oapi-codegen-extra-tags:
+      db: period_start
+    x-order: 4
+  periodEnd:
+    type: string
+    format: date
+    x-go-type: core.Date
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    description: >-
+      Last day of the frozen period.
+    x-oapi-codegen-extra-tags:
+      db: period_end
+    x-order: 5
+  scope:
+    $ref: ../analytics_report/api.yml#/components/schemas/AnalyticsReportScope
+    x-go-type: "analytics_reportv1beta3.AnalyticsReportScope"
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/v1beta3/analytics_report
+      name: analytics_reportv1beta3
+    description: >-
+      What the snapshot covers. The service takes a `workspace` snapshot only
+      where the plan's `BlowhornAnalyticsRollup` quantity is above 0, and one per
+      profile. Stored as one JSON column; the profile name inside it can
+      change, so the key is `kind` and `profileId`, never the name.
+    x-oapi-codegen-extra-tags:
+      db: scope
+    x-order: 6
+  report:
+    $ref: ../analytics_report/api.yml#/components/schemas/AnalyticsReport
+    x-go-type: "analytics_reportv1beta3.AnalyticsReport"
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/v1beta3/analytics_report
+      name: analytics_reportv1beta3
+    description: >-
+      The frozen report document. Every period in it was closed when the
+      snapshot was taken, and it carries no `historyWindow`. Stored as one JSON
+      column.
+    x-oapi-codegen-extra-tags:
+      db: report
+    x-order: 7
+  revisions:
+    type: array
+    maxItems: 200
+    description: >-
+      The stored period each subject contributed, by the revision frozen: one
+      entry per subject, as in `report.subjects[].periods[]`, kept as a list so a
+      reader can check the citation without opening the document. Derived from
+      `report` when the row is read, never a column of its own.
+    items:
+      $ref: ./api.yml#/components/schemas/AnalyticsSnapshotRevision
+      x-go-type: AnalyticsSnapshotRevision
+    x-oapi-codegen-extra-tags:
+      db: "-"
+    x-order: 8
+  takenAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: >-
+      When the service took the snapshot, in the pass that closed the period.
+    x-oapi-codegen-extra-tags:
+      db: taken_at
+    x-order: 9
+  createdAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: >-
+      Timestamp of row creation.
+    x-oapi-codegen-extra-tags:
+      db: created_at
+    x-order: 10
+  updatedAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: >-
+      Timestamp of the last write to the row.
+    x-oapi-codegen-extra-tags:
+      db: updated_at
+    x-order: 11

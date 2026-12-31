@@ -939,6 +939,22 @@ const SupportSchema: Record<string, unknown> = {
                     "title": "Consent time",
                     "format": "date-time",
                     "description": "When the person agreed to share it, RFC 3339."
+                  },
+                  "kind": {
+                    "type": "string",
+                    "title": "Case kind",
+                    "enum": [
+                      "user",
+                      "platform-drift"
+                    ],
+                    "default": "user",
+                    "description": "Distinguishes user-submitted support requests (`user`, the default when omitted) from automated platform-drift diagnostic cases (`platform-drift`)."
+                  },
+                  "driftFingerprint": {
+                    "type": "string",
+                    "title": "Drift fingerprint",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "Lowercase hex SHA-256 fingerprint identifying a platform-drift incident for issue deduplication. Used when `kind` is `platform-drift`."
                   }
                 }
               }
@@ -4670,6 +4686,22 @@ const SupportSchema: Record<string, unknown> = {
             "title": "Consent time",
             "format": "date-time",
             "description": "When the person agreed to share it, RFC 3339."
+          },
+          "kind": {
+            "type": "string",
+            "title": "Case kind",
+            "enum": [
+              "user",
+              "platform-drift"
+            ],
+            "default": "user",
+            "description": "Distinguishes user-submitted support requests (`user`, the default when omitted) from automated platform-drift diagnostic cases (`platform-drift`)."
+          },
+          "driftFingerprint": {
+            "type": "string",
+            "title": "Drift fingerprint",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Lowercase hex SHA-256 fingerprint identifying a platform-drift incident for issue deduplication. Used when `kind` is `platform-drift`."
           }
         }
       },

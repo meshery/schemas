@@ -1,0 +1,33 @@
+{
+  "id": "00000000-0000-0000-0000-000000000000",
+  "organizationId": "00000000-0000-0000-0000-000000000000",
+  "grain": "month",
+  "periodStart": "2026-11-01",
+  "periodEnd": "2026-11-30",
+  "scope": {
+    "kind": "workspace"
+  },
+  "report": {
+    "grain": "month",
+    "periodStart": "2026-11-01",
+    "periodEnd": "2026-11-30",
+    "scope": {
+      "kind": "workspace"
+    },
+    "generatedAt": "2027-01-04T00:05:00Z",
+    "subjects": [],
+    "coverage": {
+      "subjects": 0,
+      "periods": 0,
+      "periodsClosed": 0,
+      "periodsOpen": 0,
+      "daysCovered": 0,
+      "daysExpected": 0
+    },
+    "totals": []
+  },
+  "revisions": [],
+  "takenAt": "2027-01-04T00:05:00Z",
+  "createdAt": "2027-01-04T00:05:00Z",
+  "updatedAt": "2027-01-04T00:05:00Z"
+}

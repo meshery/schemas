@@ -182,14 +182,24 @@ as `data.platform`), `browserAutomation`, `scheduler`,
 `contentItemsPerDay` (the plan's `ContentItemsPerDay` quantity, today's count
 of every create whoever made it, `resetsAt`) and `mediaPendingPerMember` (the
 plan's `PendingMediaUploadsPerMember` quantity and the caller's pending uploads
-whichever caller started them). A `limit` of
+whichever caller started them), and `voices`: `included` (the plan's
+`BlowhornVoices` quantity, null for no cap (the sentinel quantity is served as null), 0 when none is granted, in which case
+every profile the caller can see sits out), `counted`
+(the organization's `v1beta3` profiles) and `sittingOutProfileIds` (the ids of
+profiles past `included`, the ones added last first, limited to profiles the caller can
+see as `getProfiles` shows them, so a hidden profile's id is never listed; empty when
+`counted` fits; `counted` stays the organization's total).
+`voices` is the count a client enforces once a plan grants `BlowhornVoices`;
+`profiles` and `devicesPerSeat` are not limits on such a plan and read 0 when it
+does not list those features. A `limit` of
 null means no cap. Features are read as `getFeaturesByOrganization` reads them:
 absent means not granted (0), the larger of two quantities wins,
-`999999999999` is no cap. `publishApprovalRequired` is the answer the content
-item writes use under an inherited policy for a writer without Decide Content
-Item Approvals; it stays false until a plan grants publish approval. It is a
-plan fact, not computed per caller: a caller who holds that key reads the same
-value and, under an inherited policy, is not held; an explicit
+`999999999999` is no cap. `publishApprovalRequired` is true when the plan
+grants `BlowhornPublishApproval` (quantity above 0), and is the answer the
+content item writes use under an inherited policy for a writer without Decide
+Content Item Approvals; it stays false until a plan grants publish approval. It
+is a plan fact, not computed per caller: a caller who holds that key reads the
+same value and, under an inherited policy, is not held; an explicit
 `approvalPolicy` of `required` still holds it. The platforms are `Platform` values
 (`v1beta3/platform`), and every platform a `FeatureName` can grant is one of
 them (`TestEntitlementPlatformsCoverThePlatformFeatures`).

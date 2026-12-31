@@ -1,0 +1,53 @@
+{
+  "grain": "month",
+  "periodStart": "2026-11-01",
+  "periodEnd": "2026-11-30",
+  "scope": {
+    "kind": "workspace"
+  },
+  "generatedAt": "2026-12-05T09:00:00Z",
+  "subjects": [
+    {
+      "subjectId": "5b1f2f0e-4f0a-4a3e-9a63-9d3b2d1e7c11",
+      "platform": "github",
+      "kind": "page",
+      "displayName": "meshery/meshery",
+      "periods": [
+        {
+          "periodStart": "2026-11-01",
+          "revision": 1,
+          "closed": false,
+          "daysCovered": 30,
+          "daysExpected": 30,
+          "values": {
+            "stars": 9120,
+            "visits": 4210
+          }
+        }
+      ],
+      "topActivities": []
+    }
+  ],
+  "coverage": {
+    "subjects": 1,
+    "periods": 1,
+    "periodsClosed": 0,
+    "periodsOpen": 1,
+    "daysCovered": 30,
+    "daysExpected": 30
+  },
+  "totals": [
+    {
+      "grain": "month",
+      "periodStart": "2026-11-01",
+      "subjects": 1,
+      "values": {
+        "visits": 4210
+      },
+      "unaddable": [],
+      "daysCovered": 30,
+      "daysExpected": 30,
+      "closed": false
+    }
+  ]
+}

@@ -122,7 +122,7 @@ const FollowerDemographicsSchema: Record<string, unknown> = {
             "name": "limit",
             "in": "query",
             "required": false,
-            "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list.",
+            "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list.",
             "schema": {
               "type": "integer",
               "minimum": 1,
@@ -1007,7 +1007,7 @@ const FollowerDemographicsSchema: Record<string, unknown> = {
         "name": "limit",
         "in": "query",
         "required": false,
-        "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list.",
+        "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list.",
         "schema": {
           "type": "integer",
           "minimum": 1,

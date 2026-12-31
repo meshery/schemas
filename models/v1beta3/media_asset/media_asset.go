@@ -27,6 +27,13 @@ const (
 	MediaAssetContentTypeVideoWebm      MediaAssetContentType = "video/webm"
 )
 
+// Defines values for MediaAssetImportRefusalCode.
+const (
+	MediaAssetImportRefusalCodeCopyDisabled MediaAssetImportRefusalCode = "copyDisabled"
+	MediaAssetImportRefusalCodeNotMedia     MediaAssetImportRefusalCode = "notMedia"
+	MediaAssetImportRefusalCodeNotShared    MediaAssetImportRefusalCode = "notShared"
+)
+
 // Defines values for MediaAssetKind.
 const (
 	MediaAssetKindImage MediaAssetKind = "image"
@@ -47,6 +54,13 @@ const (
 	MediaAssetRejectionReasonMissing  MediaAssetRejectionReason = "missing"
 	MediaAssetRejectionReasonSize     MediaAssetRejectionReason = "size"
 	MediaAssetRejectionReasonType     MediaAssetRejectionReason = "type"
+)
+
+// Defines values for MediaAssetRemoval.
+const (
+	MediaAssetRemovalAfter30Days MediaAssetRemoval = "after30Days"
+	MediaAssetRemovalNever       MediaAssetRemoval = "never"
+	MediaAssetRemovalRightAfter  MediaAssetRemoval = "rightAfter"
 )
 
 // Defines values for MediaAssetStatus.
@@ -78,6 +92,20 @@ const (
 // whose retention ended, read as `expired` from `expiresAt` on: expiry is
 // evaluated when the asset is read, so an asset never reads `pending` or
 // `ready` past its `expiresAt`.
+// A `gdrive` asset is a copy Blowhorn owns in the Drive connection owner's
+// My Drive, in `Blowhorn/drafts/` while no content item names it, and in
+// `Blowhorn/activity/<content item id>/media/` once one does: at once when
+// the create, import or copy names it, or when a later content item write
+// does. While an unposted,
+// unretracted content item names it, the asset does not expire
+// (`expiresAt` is null). Once the item is written back as posted, the
+// organization's `removeMediaAfterPosting` setting applies. An asset that
+// no unposted, unretracted item names lapses `defaultRetentionDays` after it stopped being named; an asset no item ever named lapses at its `retainUntil` when set, otherwise `defaultRetentionDays` after `completedAt`; for an asset an item named and released, `retainUntil` can only lengthen the stay. An
+// asset dropped from an item's `mediaAssetIds` by a caller who holds Delete
+// Content Item is deleted at once: no versions are kept; for any other
+// caller it is unfiled, its copy moving back to `Blowhorn/drafts/`, and lapses on the clock above. A drop, or a post under `rightAfter`, removes an asset only when no
+// other unposted, unretracted item still names it. Deleting or expiring a `gdrive` asset moves Blowhorn's copy to Drive
+// trash; the person's original is never touched.
 // No field carries a storage credential, a bucket name, an object key or a
 // signed URL. The bytes live in the backend `backend` names, under a
 // location only the server knows.
@@ -97,7 +125,7 @@ type MediaAsset struct {
 	// ConnectionId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	ConnectionID *core.Uuid `db:"connection_id" json:"connectionId,omitempty" yaml:"connectionId,omitempty"`
 
-	// ExternalId Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+	// ExternalId Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
 	ExternalId *string `db:"external_id" json:"externalId,omitempty" yaml:"externalId,omitempty"`
 
 	// Kind Whether the asset is an image or a video. Derived by the server from `contentType`.
@@ -129,15 +157,20 @@ type MediaAsset struct {
 
 	// CompletedAt Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset.
 	CompletedAt *core.NullTime `db:"completed_at" json:"completedAt" yaml:"completedAt"`
-	ExpiresAt   core.Time      `db:"expires_at" json:"expiresAt" yaml:"expiresAt"`
-	CreatedAt   core.Time      `db:"created_at" json:"createdAt" yaml:"createdAt"`
-	UpdatedAt   core.Time      `db:"updated_at" json:"updatedAt" yaml:"updatedAt"`
+
+	// ExpiresAt Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
+	ExpiresAt *core.NullTime `db:"expires_at" json:"expiresAt" yaml:"expiresAt"`
+	CreatedAt core.Time      `db:"created_at" json:"createdAt" yaml:"createdAt"`
+	UpdatedAt core.Time      `db:"updated_at" json:"updatedAt" yaml:"updatedAt"`
 
 	// DeletedAt Timestamp when the media asset was deleted. A deleted asset is never returned by the API.
 	DeletedAt *core.NullTime `db:"deleted_at" json:"deletedAt,omitempty" yaml:"deletedAt,omitempty"`
 
 	// CreatedByClient OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
 	CreatedByClient *string `db:"created_by_client" json:"createdByClient,omitempty" yaml:"createdByClient,omitempty"`
+
+	// ContentItemId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ContentItemID *core.Uuid `db:"content_item_id" json:"contentItemId,omitempty" yaml:"contentItemId,omitempty"`
 }
 
 // MediaAssetBackend Where the asset's bytes are stored. `r2` is the provider's own private object storage; `gdrive` is the uploading person's Google Drive, reached through their Google Drive connection. Neither is a default: a provider states the ones it serves in `MediaAssetQuota.backends`, and a create names one of them. A reader never branches on it: `getMediaAssetDownload` answers the same shape for both.
@@ -146,14 +179,23 @@ type MediaAssetBackend string
 // MediaAssetContentType Media type of the file, from a closed allowlist. The server sniffs the stored bytes on completion and rejects an upload whose real type differs. A provider may accept fewer types than this list (`MediaAssetQuota.contentTypes`).
 type MediaAssetContentType string
 
+// MediaAssetCopyPayload Payload for copying a media asset for another activity. Contains only client-settable fields.
+type MediaAssetCopyPayload struct {
+	// ContentItemId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ContentItemID core.Uuid `json:"contentItemId" yaml:"contentItemId"`
+}
+
 // MediaAssetDriveFileId Identifier of a file in Google Drive, as Google Picker returns it.
 type MediaAssetDriveFileId = string
 
 // MediaAssetImportPayload Payload for making a `ready` asset from a Google Drive file the
-// person picked. Contains only client-settable fields: the type,
-// size, hash and name are read from the file by the server, and the
-// connection is the Picker session's.
+// person picked, or one the Google Drive connection can already read.
+// Contains only client-settable fields: the type, size, hash and name
+// are read from the file by the server.
 type MediaAssetImportPayload struct {
+	// ConnectionId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ConnectionID *core.Uuid `json:"connectionId,omitempty" yaml:"connectionId,omitempty"`
+
 	// ContentItemId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	ContentItemID *core.Uuid `json:"contentItemId,omitempty" yaml:"contentItemId,omitempty"`
 
@@ -161,11 +203,23 @@ type MediaAssetImportPayload struct {
 	DriveFileID MediaAssetDriveFileId `json:"driveFileId" yaml:"driveFileId"`
 
 	// PickerSessionId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-	PickerSessionID core.Uuid `json:"pickerSessionId" yaml:"pickerSessionId"`
+	PickerSessionID *core.Uuid `json:"pickerSessionId,omitempty" yaml:"pickerSessionId,omitempty"`
 
 	// RetainUntil Time the asset must stay usable until, for example a little after the post that uses it is scheduled. Omitted, the organization's default retention applies from the import.
 	RetainUntil *time.Time `json:"retainUntil,omitempty" yaml:"retainUntil,omitempty"`
 }
+
+// MediaAssetImportRefusal Body of the 422 `importMediaAsset` answers when it refuses a file by name.
+type MediaAssetImportRefusal struct {
+	// Code Why `importMediaAsset` cannot copy a file: `notShared` (the file is not shared with Blowhorn: open the Picker on it with `createMediaAssetPickerSession` and its `fileIds`), `copyDisabled` (the file's owner turned off copying for readers) or `notMedia` (the file is not an image or a video).
+	Code MediaAssetImportRefusalCode `json:"code" yaml:"code"`
+
+	// Message A sentence a person can read, naming the file's problem and what to do about it.
+	Message string `json:"message" yaml:"message"`
+}
+
+// MediaAssetImportRefusalCode Why `importMediaAsset` cannot copy a file: `notShared` (the file is not shared with Blowhorn: open the Picker on it with `createMediaAssetPickerSession` and its `fileIds`), `copyDisabled` (the file's owner turned off copying for readers) or `notMedia` (the file is not an image or a video).
+type MediaAssetImportRefusalCode string
 
 // MediaAssetKind Whether the asset is an image or a video. Derived by the server from `contentType`.
 type MediaAssetKind string
@@ -258,6 +312,9 @@ type MediaAssetPickerSessionPayload struct {
 	// ConnectionId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	ConnectionID *core.Uuid `json:"connectionId,omitempty" yaml:"connectionId,omitempty"`
 
+	// FileIds Drive files the Picker opens on (Google's `DocsView.setFileIds`), so the person finds and picks them with one click: the way to let the connection read a file `importMediaAsset` refused as `notShared`. The pick is not limited to them. Omitted or empty, the Picker opens on the person's Drive as before.
+	FileIds *[]MediaAssetDriveFileId `json:"fileIds,omitempty" yaml:"fileIds,omitempty"`
+
 	// IncludeSharedDrives Whether the person may also pick files from shared drives. `false` limits the Picker to My Drive.
 	IncludeSharedDrives *bool `json:"includeSharedDrives,omitempty" yaml:"includeSharedDrives,omitempty"`
 }
@@ -279,7 +336,7 @@ type MediaAssetQuota struct {
 	// ContentTypes Content types this provider accepts.
 	ContentTypes []MediaAssetContentType `json:"contentTypes" yaml:"contentTypes"`
 
-	// DefaultRetentionDays Days a `ready` asset is kept after completion when no `retainUntil` was set.
+	// DefaultRetentionDays Days a `ready` asset is kept when no `retainUntil` was set, or when `retainUntil` is earlier than this clock for an asset an item named and released, and no unposted, unretracted content item names it, counted from the time it stopped being named (from `completedAt` for an asset never named, such as a drafts asset). An asset named by an unposted, unretracted content item is not on this clock.
 	DefaultRetentionDays int `json:"defaultRetentionDays" yaml:"defaultRetentionDays"`
 
 	// DriveConnections The caller's own live Google Drive connections in the session organization, server-set; empty when there are none. A client with only the content scopes reads it to pick a `connectionId` for a `gdrive` create when it holds more than one, without `connections:read`.
@@ -306,6 +363,21 @@ type MediaAssetQuota struct {
 
 // MediaAssetRejectionReason Why `completeMediaAsset` rejected the upload: `missing` when an upload that had been stored is gone at completion (an upload not stored yet is not rejected: the completion answers 409 and the asset stays `pending`), `size` when their size differs from `bytes`, `type` when the sniffed type differs from `contentType`, `checksum` when their SHA-256 differs from `sha256`. Set only on a `rejected` asset.
 type MediaAssetRejectionReason string
+
+// MediaAssetRemoval When Blowhorn removes its copy of a post's media once the content item is written back as posted: `rightAfter` removes it at once, `after30Days` sets `expiresAt` to the posting time plus 30 days and `never` keeps it with no expiry. Removal moves a `gdrive` copy to Drive trash.
+type MediaAssetRemoval string
+
+// MediaAssetSettings The organization's media settings. An organization that never set `removeMediaAfterPosting` reads `after30Days`.
+type MediaAssetSettings struct {
+	// RemoveMediaAfterPosting When Blowhorn removes its copy of a post's media once the content item is written back as posted: `rightAfter` removes it at once, `after30Days` sets `expiresAt` to the posting time plus 30 days and `never` keeps it with no expiry. Removal moves a `gdrive` copy to Drive trash.
+	RemoveMediaAfterPosting MediaAssetRemoval `json:"removeMediaAfterPosting" yaml:"removeMediaAfterPosting"`
+}
+
+// MediaAssetSettingsPayload Payload for changing the organization's media settings. Contains only client-settable fields.
+type MediaAssetSettingsPayload struct {
+	// RemoveMediaAfterPosting When Blowhorn removes its copy of a post's media once the content item is written back as posted: `rightAfter` removes it at once, `after30Days` sets `expiresAt` to the posting time plus 30 days and `never` keeps it with no expiry. Removal moves a `gdrive` copy to Drive trash.
+	RemoveMediaAfterPosting MediaAssetRemoval `json:"removeMediaAfterPosting" yaml:"removeMediaAfterPosting"`
+}
 
 // MediaAssetStatus Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
 type MediaAssetStatus string
@@ -350,6 +422,20 @@ type MediaAssetUpload struct {
 	// whose retention ended, read as `expired` from `expiresAt` on: expiry is
 	// evaluated when the asset is read, so an asset never reads `pending` or
 	// `ready` past its `expiresAt`.
+	// A `gdrive` asset is a copy Blowhorn owns in the Drive connection owner's
+	// My Drive, in `Blowhorn/drafts/` while no content item names it, and in
+	// `Blowhorn/activity/<content item id>/media/` once one does: at once when
+	// the create, import or copy names it, or when a later content item write
+	// does. While an unposted,
+	// unretracted content item names it, the asset does not expire
+	// (`expiresAt` is null). Once the item is written back as posted, the
+	// organization's `removeMediaAfterPosting` setting applies. An asset that
+	// no unposted, unretracted item names lapses `defaultRetentionDays` after it stopped being named; an asset no item ever named lapses at its `retainUntil` when set, otherwise `defaultRetentionDays` after `completedAt`; for an asset an item named and released, `retainUntil` can only lengthen the stay. An
+	// asset dropped from an item's `mediaAssetIds` by a caller who holds Delete
+	// Content Item is deleted at once: no versions are kept; for any other
+	// caller it is unfiled, its copy moving back to `Blowhorn/drafts/`, and lapses on the clock above. A drop, or a post under `rightAfter`, removes an asset only when no
+	// other unposted, unretracted item still names it. Deleting or expiring a `gdrive` asset moves Blowhorn's copy to Drive
+	// trash; the person's original is never touched.
 	// No field carries a storage credential, a bucket name, an object key or a
 	// signed URL. The bytes live in the backend `backend` names, under a
 	// location only the server knows.
@@ -382,6 +468,9 @@ type Search = string
 
 // N409 The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
 type N409 = core.OrganizationSelectionRequiredError
+
+// MediaAssetImportRefused Body of the 422 `importMediaAsset` answers when it refuses a file by name.
+type MediaAssetImportRefused = MediaAssetImportRefusal
 
 // CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError401 = core.MeshkitError

@@ -185,7 +185,7 @@ func TestLinkedInCredentialIsManaged(t *testing.T) {
 	}
 	// Cloud's refusal checks only the Drive type today
 	// (docs/schema-review-checklist.md, common mistake 33).
-	wantServed := "Meshery Cloud refuses only `gdrive-oauth` on save, update and delete today; refusing `linkedin-oauth` there is planned and not yet served (layer5io/meshery-cloud#6856)."
+	wantServed := "Meshery Cloud refuses only `gdrive-oauth` on save, update and delete today; refusing `linkedin-oauth` and `youtube-oauth` there is planned and not yet served (layer5io/meshery-cloud#6856)."
 	if got := flatDescription(managed); !strings.Contains(got, wantServed) {
 		t.Errorf("ManagedCredentialType must state %q; description is %q", wantServed, got)
 	}

@@ -898,6 +898,11 @@ export interface components {
         RegisterToAcademyContentRequest: {
             /** @description ID of the academy content to register for */
             contentId: string;
+            /**
+             * Format: uuid
+             * @description ID of the user registering for the content.
+             */
+            user_id: string;
             /** @enum {string} */
             contentType?: "learning-path" | "challenge" | "certification";
         };
@@ -4867,6 +4872,11 @@ export interface operations {
                 "application/json": {
                     /** @description ID of the academy content to register for */
                     contentId: string;
+                    /**
+                     * Format: uuid
+                     * @description ID of the user registering for the content.
+                     */
+                    user_id: string;
                     /** @enum {string} */
                     contentType?: "learning-path" | "challenge" | "certification";
                 };

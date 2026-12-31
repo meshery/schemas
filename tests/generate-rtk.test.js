@@ -10,6 +10,7 @@ const {
   encodePathParams,
   findOptionalRequestBodyOperations,
   findUnguardedQueryParamAccesses,
+  groupInjectedEndpoints,
   guardOptionalQueryParams,
   markOptionalRequestBodies,
 } = require("../build/generate-rtk");
@@ -153,4 +154,122 @@ test("markOptionalRequestBodies fails loudly when the expected ApiArg type is mi
     () => markOptionalRequestBodies(generatedArgs, ["addTeamToOrg"]),
     /AddTeamToOrgApiArg type literal not found/,
   );
+});
+
+// The cloud client holds 395+ endpoints in one injectEndpoints call, which made
+// the declaration build fail with TS7056; grouping must keep every endpoint and
+// hook typed.
+function generatedClient(count, eol = "\n") {
+  const entries = [];
+  for (let i = 1; i <= count; i++) {
+    entries.push(
+      [
+        `      e${i}: build.query<E${i}ApiResponse, E${i}ApiArg>({`,
+        `        query: () => ({ url: \`/api/e${i}\` }),`,
+        "      }),",
+        "",
+      ].join(eol)
+    );
+  }
+  const types = Array.from({ length: count }, (_, i) => `export type E${i + 1}ApiResponse = { id${i + 1}: string };\nexport type E${i + 1}ApiArg = void;\n`).join("");
+  return [
+    'import { fixtureApi as api } from "./api";',
+    'export const addTagTypes = ["Tag"] as const;',
+    "const injectedRtkApi = api",
+    "  .enhanceEndpoints({",
+    "    addTagTypes,",
+    "  })",
+    "  .injectEndpoints({",
+    "    endpoints: (build) => ({",
+    entries.join(""),
+    "    }),",
+    "    overrideExisting: false,",
+    "  });",
+    "export { injectedRtkApi };",
+    types,
+  ]
+    .join(eol)
+    .replace(/\n(?=\r?\n)/g, "\n");
+}
+
+function withClientDir(source, run) {
+  // Inside the repository so @reduxjs/toolkit resolves from its node_modules.
+  const dir = fs.mkdtempSync(path.join(__dirname, "grouped-client-"));
+  fs.writeFileSync(
+    path.join(dir, "api.ts"),
+    'import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";\nexport const fixtureApi = createApi({ baseQuery: fetchBaseQuery(), endpoints: () => ({}) });\n'
+  );
+  const file = path.join(dir, "client.ts");
+  fs.writeFileSync(file, source);
+  try {
+    return run(dir, file);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function typeErrors(rootFiles) {
+  const program = ts.createProgram(rootFiles, {
+    noEmit: true,
+    strict: true,
+    skipLibCheck: true,
+    target: ts.ScriptTarget.ES2020,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    jsx: ts.JsxEmit.ReactJSX,
+  });
+  return ts.getPreEmitDiagnostics(program).map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"));
+}
+
+test("groupInjectedEndpoints splits a client over 100 endpoints into typed groups that keep every endpoint and hook", () => {
+  withClientDir(generatedClient(205), (dir, file) => {
+    assert.equal(groupInjectedEndpoints(file), 3);
+    const probe = path.join(dir, "probe.ts");
+    fs.writeFileSync(
+      probe,
+      [
+        'import { injectedRtkApi } from "./client";',
+        'import type { E205ApiResponse } from "./client";',
+        "export const last = injectedRtkApi.endpoints.e205;",
+        "export const hook = injectedRtkApi.useE205Query;",
+        "export const first = injectedRtkApi.useE1Query;",
+        "export const typed: E205ApiResponse = { id205: \"x\" };",
+        "// @ts-expect-error an endpoint the client does not have stays an error",
+        "export const missing = injectedRtkApi.endpoints.e999;",
+        "",
+      ].join("\n")
+    );
+    assert.deepEqual(typeErrors([file, probe]), []);
+  });
+});
+
+test("groupInjectedEndpoints leaves a client of 100 endpoints or fewer as generated", () => {
+  const source = generatedClient(100);
+  withClientDir(source, (_dir, file) => {
+    assert.equal(groupInjectedEndpoints(file), 1);
+    assert.equal(fs.readFileSync(file, "utf8"), source);
+  });
+});
+
+test("groupInjectedEndpoints groups a client written with CRLF line endings", () => {
+  withClientDir(generatedClient(150, "\r\n"), (_dir, file) => {
+    assert.equal(groupInjectedEndpoints(file), 2);
+    assert.deepEqual(typeErrors([file]), []);
+  });
+});
+
+test("groupInjectedEndpoints throws on a client not in the generated shape instead of writing a damaged file", () => {
+  const source = "import { fixtureApi as api } from \"./api\";\nconst injectedRtkApi = api.injectEndpoints({ endpoints: () => ({}) });\n";
+  withClientDir(source, (_dir, file) => {
+    assert.throws(() => groupInjectedEndpoints(file), /not in the expected generated shape/);
+    assert.equal(fs.readFileSync(file, "utf8"), source);
+  });
+});
+
+test("groupInjectedEndpoints throws when the file has no import line to carry the Api type import", () => {
+  const source = generatedClient(150).replace(/^import .*\n/, "");
+  withClientDir(source, (_dir, file) => {
+    assert.throws(() => groupInjectedEndpoints(file), /no import line/);
+    assert.equal(fs.readFileSync(file, "utf8").includes("endpointGroup"), false);
+  });
 });

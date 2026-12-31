@@ -1669,6 +1669,61 @@ schemas/constructs/v1beta3/schedule_stop/api.yml	/api/identity/orgs/{orgId}/sche
 schemas/constructs/v1beta3/subscription/api.yml	GET "/api/entitlement/subscriptions" (operationId "getSubscriptions") is missing the "#/components/parameters/orgIdQuery" parameter ref, while sibling list endpoints in the v1beta3 directory declare it. Partial parity across sibling list endpoints is the drift class that dropped the workspaces-orgId query in production. Either add the ref here, or remove it from the sibling for consistency. See docs/casing-rules.md.
 schemas/constructs/v1beta3/subscription/api.yml	POST /api/entitlement/subscriptions/webhooks — requestBody references "WebhookEvent", which is not a *Payload schema. POST/PUT requestBody should reference a dedicated *Payload schema with only client-settable fields. See AGENTS.md § "The Dual-Schema Pattern".
 schemas/constructs/v1beta3/subscription/api.yml	POST /api/entitlement/subscriptions/webhooks — response 200 is missing a `content` block. All 2xx responses (except 204 and 205) must declare a content-type.
+# Telemetry preserves existing unpaginated handlers and unconstrained stored values.
+schemas/constructs/v1beta3/telemetry/api.yml	GET /api/telemetry/grafana/{connectionId}/boards — list endpoint (returns array or paged response) is missing pagination parameter(s): page, pageSize. Reference the shared parameters from v1alpha1/core/api.yml for consistent pagination across all list endpoints.
+schemas/constructs/v1beta3/telemetry/api.yml	GET /api/telemetry/grafana/{connectionId}/datasources — list endpoint (returns array or paged response) is missing pagination parameter(s): page, pageSize. Reference the shared parameters from v1alpha1/core/api.yml for consistent pagination across all list endpoints.
+schemas/constructs/v1beta3/telemetry/api.yml	GET /api/telemetry/grafana/{connectionId}/pinned — list endpoint (returns array or paged response) is missing pagination parameter(s): page, pageSize. Reference the shared parameters from v1alpha1/core/api.yml for consistent pagination across all list endpoints.
+schemas/constructs/v1beta3/telemetry/api.yml	GET /api/telemetry/prometheus/{connectionId}/label_values — list endpoint (returns array or paged response) is missing pagination parameter(s): page, pageSize. Reference the shared parameters from v1alpha1/core/api.yml for consistent pagination across all list endpoints.
+schemas/constructs/v1beta3/telemetry/api.yml	GET /api/telemetry/prometheus/{connectionId}/labels — list endpoint (returns array or paged response) is missing pagination parameter(s): page, pageSize. Reference the shared parameters from v1alpha1/core/api.yml for consistent pagination across all list endpoints.
+schemas/constructs/v1beta3/telemetry/api.yml	GET /api/telemetry/prometheus/{connectionId}/metrics — list endpoint (returns array or paged response) is missing pagination parameter(s): page, pageSize. Reference the shared parameters from v1alpha1/core/api.yml for consistent pagination across all list endpoints.
+schemas/constructs/v1beta3/telemetry/api.yml	GET /api/telemetry/prometheus/{connectionId}/panels — list endpoint (returns array or paged response) is missing pagination parameter(s): page, pageSize. Reference the shared parameters from v1alpha1/core/api.yml for consistent pagination across all list endpoints.
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "GrafanaBoard.panels.items.gridPos" — integer property "h" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "GrafanaBoard.panels.items.gridPos" — integer property "w" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "GrafanaBoard.panels.items.gridPos" — integer property "x" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "GrafanaBoard.panels.items.gridPos" — integer property "y" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "GrafanaPanel.gridPos" — integer property "h" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "GrafanaPanel.gridPos" — integer property "w" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "GrafanaPanel.gridPos" — integer property "x" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "GrafanaPanel.gridPos" — integer property "y" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "GrafanaPinnedBoard" — string property "title" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "GrafanaPinnedBoard" — string property "uid" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "GrafanaPinnedBoardInput" — string property "title" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "GrafanaPinnedBoardsPayload.items" — string property "title" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "GridPos" — integer property "h" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "GridPos" — integer property "w" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "GridPos" — integer property "x" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "GridPos" — integer property "y" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "GridPosInput" — integer property "h" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "GridPosInput" — integer property "w" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "GridPosInput" — integer property "x" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "GridPosInput" — integer property "y" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanel" — string property "expr" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanel" — string property "id" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanel" — string property "title" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanel" — string property "type" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanel" — string property "unit" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanel.gridPos" — integer property "h" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanel.gridPos" — integer property "w" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanel.gridPos" — integer property "x" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanel.gridPos" — integer property "y" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanelInput" — string property "expr" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanelInput" — string property "id" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanelInput" — string property "title" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanelInput" — string property "type" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanelInput" — string property "unit" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanelInput.gridPos" — integer property "h" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanelInput.gridPos" — integer property "w" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanelInput.gridPos" — integer property "x" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanelInput.gridPos" — integer property "y" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanelsPayload.items" — string property "expr" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanelsPayload.items" — string property "id" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanelsPayload.items" — string property "title" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanelsPayload.items" — string property "type" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanelsPayload.items" — string property "unit" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanelsPayload.items.gridPos" — integer property "h" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanelsPayload.items.gridPos" — integer property "w" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanelsPayload.items.gridPos" — integer property "x" has no bounds (minimum/maximum).
+schemas/constructs/v1beta3/telemetry/api.yml	Schema "PrometheusMetricPanelsPayload.items.gridPos" — integer property "y" has no bounds (minimum/maximum).
 schemas/constructs/v1beta3/tenant_email_message/api.yml	Schema "TenantEmailMessage" — ID property "smtpMessageId" should have format: uuid, use a $ref to a UUID schema, or add x-id-format: external.
 schemas/constructs/v1beta3/tenant_email_message/api.yml	Schema "TenantEmailSendResult" — ID property "smtpMessageId" should have format: uuid, use a $ref to a UUID schema, or add x-id-format: external.
 schemas/constructs/v1beta3/tenant_email_message/tenant_email_message.yaml	Entity ID property "smtpMessageId" should have format: uuid, use a $ref to a UUID schema, or add x-id-format: external.

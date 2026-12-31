@@ -1,3 +1,4 @@
+import type { Api } from "@reduxjs/toolkit/query/react";
 import { cloudBaseApi as api } from "./api";
 export const addTagTypes = [
   "Diagnostics_Diagnostics",
@@ -25,6 +26,8 @@ export const addTagTypes = [
   "Activity_Reading_analytics",
   "ActivityResult_analytics",
   "Analytics_History_analytics",
+  "Analytics_Report_analytics",
+  "Analytics_Snapshot_analytics",
   "Analytics_Take-out_analytics",
   "BlowhornDesktop_blowhornDesktop",
   "Claim_claims",
@@ -32,6 +35,7 @@ export const addTagTypes = [
   "Connection_API_ConnectionDefinitions",
   "Connection_API_gdrive",
   "Connection_API_linkedin",
+  "Connection_API_youtube",
   "ContentItem_contentItems",
   "Content_Metrics_analytics",
   "Design_designs",
@@ -62,10 +66,12 @@ export const addTagTypes = [
   "Profile_profiles",
   "ProviderCapability_capabilities",
   "Recognition_recognition",
+  "Report_Schedule_analytics",
   "Request_requests",
   "Run_Record_runs",
   "Schedule_schedules",
   "Schedule_Stop_schedules",
+  "Snapshot_Share_analytics",
   "Subscription_Subscriptions",
   "Subscription_Payment Processors",
   "TenantEmailMessage_tenantEmailMessages",
@@ -76,12 +82,12 @@ export const addTagTypes = [
   "Workspace_profiles",
   "Workspace_views",
 ] as const;
-const injectedRtkApi = api
-  .enhanceEndpoints({
-    addTagTypes,
-  })
-  .injectEndpoints({
-    endpoints: (build) => ({
+const enhancedApi = api.enhanceEndpoints({
+  addTagTypes,
+});
+type EnhancedApi = typeof enhancedApi;
+type EndpointBuilderOf = Parameters<Parameters<EnhancedApi["injectEndpoints"]>[0]["endpoints"]>[0];
+const endpointGroup1 = (build: EndpointBuilderOf) => ({
       submitFailureDiagnostic: build.mutation<SubmitFailureDiagnosticApiResponse, SubmitFailureDiagnosticApiArg>({
         query: (queryArg) => ({ url: `/api/diagnostics/failures`, method: "POST", body: queryArg.body }),
         invalidatesTags: ["Diagnostics_Diagnostics"],
@@ -855,6 +861,8 @@ const injectedRtkApi = api
         query: (queryArg) => ({ url: `/api/content/views/${queryArg.viewId}`, method: "PUT", body: queryArg.body }),
         invalidatesTags: ["View_views"],
       }),
+});
+const endpointGroup2 = (build: EndpointBuilderOf) => ({
       deleteView: build.mutation<DeleteViewApiResponse, DeleteViewApiArg>({
         query: (queryArg) => ({ url: `/api/content/views/${queryArg.viewId}`, method: "DELETE" }),
         invalidatesTags: ["View_views"],
@@ -1150,6 +1158,53 @@ const injectedRtkApi = api
           },
         }),
         providesTags: ["Analytics_History_analytics"],
+      }),
+      getAnalyticsReport: build.query<GetAnalyticsReportApiResponse, GetAnalyticsReportApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/reports`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            grain: queryArg?.grain,
+            scope: queryArg?.scope,
+            profileId: queryArg?.profileId,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            format: queryArg?.format,
+          },
+        }),
+        providesTags: ["Analytics_Report_analytics"],
+      }),
+      listAnalyticsSnapshots: build.query<ListAnalyticsSnapshotsApiResponse, ListAnalyticsSnapshotsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/snapshots`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            grain: queryArg?.grain,
+            scope: queryArg?.scope,
+            profileId: queryArg?.profileId,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Analytics_Snapshot_analytics"],
+      }),
+      getAnalyticsSnapshot: build.query<GetAnalyticsSnapshotApiResponse, GetAnalyticsSnapshotApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/snapshots/${queryArg.snapshotId}`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            format: queryArg?.format,
+          },
+        }),
+        providesTags: ["Analytics_Snapshot_analytics"],
       }),
       listAnalyticsTakeOut: build.query<ListAnalyticsTakeOutApiResponse, ListAnalyticsTakeOutApiArg>({
         query: (queryArg) => ({
@@ -1511,6 +1566,42 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["Connection_API_Connections", "Connection_API_linkedin"],
       }),
+      startYouTubeAuthorization: build.query<StartYouTubeAuthorizationApiResponse, StartYouTubeAuthorizationApiArg>({
+        query: (queryArg) => ({
+          url: `/api/integrations/youtube/authorize`,
+          params: {
+            returnTo: queryArg?.returnTo,
+          },
+        }),
+        providesTags: ["Connection_API_youtube"],
+      }),
+      handleYouTubeCallback: build.query<HandleYouTubeCallbackApiResponse, HandleYouTubeCallbackApiArg>({
+        query: (queryArg) => ({
+          url: `/api/integrations/youtube/callback`,
+          params: {
+            state: queryArg?.state,
+            code: queryArg?.code,
+            error: queryArg?.error,
+          },
+        }),
+        providesTags: ["Connection_API_youtube"],
+      }),
+      getYouTubeSignIn: build.query<GetYouTubeSignInApiResponse, GetYouTubeSignInApiArg>({
+        query: (queryArg) => ({ url: `/api/integrations/youtube/${queryArg.connectionId}` }),
+        providesTags: ["Connection_API_Connections", "Connection_API_youtube"],
+      }),
+      issueYouTubeAccessToken: build.mutation<IssueYouTubeAccessTokenApiResponse, IssueYouTubeAccessTokenApiArg>({
+        query: (queryArg) => ({
+          url: `/api/integrations/youtube/${queryArg.connectionId}/access-token`,
+          method: "POST",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["Connection_API_Connections", "Connection_API_youtube"],
+      }),
+      revokeYouTubeSignIn: build.mutation<RevokeYouTubeSignInApiResponse, RevokeYouTubeSignInApiArg>({
+        query: (queryArg) => ({ url: `/api/integrations/youtube/${queryArg.connectionId}/revoke`, method: "POST" }),
+        invalidatesTags: ["Connection_API_Connections", "Connection_API_youtube"],
+      }),
       listContentItems: build.query<ListContentItemsApiResponse, ListContentItemsApiArg>({
         query: (queryArg) => ({
           url: `/api/content-items`,
@@ -1770,6 +1861,8 @@ const injectedRtkApi = api
         query: (queryArg) => ({ url: `/api/catalog/requests/approve`, method: "POST", body: queryArg.body }),
         invalidatesTags: ["Design_designs"],
       }),
+});
+const endpointGroup3 = (build: EndpointBuilderOf) => ({
       denyCatalogRequest: build.mutation<DenyCatalogRequestApiResponse, DenyCatalogRequestApiArg>({
         query: (queryArg) => ({ url: `/api/catalog/requests/deny`, method: "POST", body: queryArg.body }),
         invalidatesTags: ["Design_designs"],
@@ -2418,6 +2511,26 @@ const injectedRtkApi = api
         }),
         providesTags: ["MediaAsset_mediaAssets"],
       }),
+      getMediaAssetSettings: build.query<GetMediaAssetSettingsApiResponse, GetMediaAssetSettingsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/media-assets/settings`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        providesTags: ["MediaAsset_mediaAssets"],
+      }),
+      updateMediaAssetSettings: build.mutation<UpdateMediaAssetSettingsApiResponse, UpdateMediaAssetSettingsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/media-assets/settings`,
+          method: "PUT",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["MediaAsset_mediaAssets"],
+      }),
       getMediaAssetQuota: build.query<GetMediaAssetQuotaApiResponse, GetMediaAssetQuotaApiArg>({
         query: (queryArg) => ({
           url: `/api/media-assets/quota`,
@@ -2461,6 +2574,17 @@ const injectedRtkApi = api
         query: (queryArg) => ({
           url: `/api/media-assets/${queryArg.mediaAssetId}/complete`,
           method: "POST",
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["MediaAsset_mediaAssets"],
+      }),
+      copyMediaAsset: build.mutation<CopyMediaAssetApiResponse, CopyMediaAssetApiArg>({
+        query: (queryArg) => ({
+          url: `/api/media-assets/${queryArg.mediaAssetId}/copy`,
+          method: "POST",
+          body: queryArg.body,
           headers: {
             "X-Current-Orgid": queryArg["X-Current-Orgid"],
           },
@@ -2692,6 +2816,8 @@ const injectedRtkApi = api
         }),
         providesTags: ["ModelProvider_ModelProviders"],
       }),
+});
+const endpointGroup4 = (build: EndpointBuilderOf) => ({
       updateModelProviderConnection: build.mutation<
         UpdateModelProviderConnectionApiResponse,
         UpdateModelProviderConnectionApiArg
@@ -3036,6 +3162,71 @@ const injectedRtkApi = api
         }),
         providesTags: ["Recognition_recognition"],
       }),
+      listReportSchedules: build.query<ListReportSchedulesApiResponse, ListReportSchedulesApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/report-schedules`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            enabled: queryArg?.enabled,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Report_Schedule_analytics"],
+      }),
+      createReportSchedule: build.mutation<CreateReportScheduleApiResponse, CreateReportScheduleApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/report-schedules`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Report_Schedule_analytics"],
+      }),
+      getReportSchedule: build.query<GetReportScheduleApiResponse, GetReportScheduleApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/report-schedules/${queryArg.reportScheduleId}`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        providesTags: ["Report_Schedule_analytics"],
+      }),
+      updateReportSchedule: build.mutation<UpdateReportScheduleApiResponse, UpdateReportScheduleApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/report-schedules/${queryArg.reportScheduleId}`,
+          method: "PUT",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Report_Schedule_analytics"],
+      }),
+      deleteReportSchedule: build.mutation<DeleteReportScheduleApiResponse, DeleteReportScheduleApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/report-schedules/${queryArg.reportScheduleId}`,
+          method: "DELETE",
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Report_Schedule_analytics"],
+      }),
+      unsubscribeReportSchedule: build.mutation<UnsubscribeReportScheduleApiResponse, UnsubscribeReportScheduleApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/report-schedules/${queryArg.reportScheduleId}/unsubscribe`,
+          method: "POST",
+          headers: {
+            "X-Report-Unsubscribe-Token": queryArg["X-Report-Unsubscribe-Token"],
+          },
+        }),
+        invalidatesTags: ["Report_Schedule_analytics"],
+      }),
       listRequests: build.query<ListRequestsApiResponse, ListRequestsApiArg>({
         query: (queryArg) => ({
           url: `/api/requests`,
@@ -3266,6 +3457,52 @@ const injectedRtkApi = api
           },
         }),
         invalidatesTags: ["Schedule_Stop_schedules"],
+      }),
+      listSnapshotShares: build.query<ListSnapshotSharesApiResponse, ListSnapshotSharesApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/snapshot-shares`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            snapshotId: queryArg?.snapshotId,
+            revoked: queryArg?.revoked,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Snapshot_Share_analytics"],
+      }),
+      createSnapshotShare: build.mutation<CreateSnapshotShareApiResponse, CreateSnapshotShareApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/snapshot-shares`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Snapshot_Share_analytics"],
+      }),
+      revokeSnapshotShare: build.mutation<RevokeSnapshotShareApiResponse, RevokeSnapshotShareApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/snapshot-shares/${queryArg.snapshotShareId}`,
+          method: "PUT",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Snapshot_Share_analytics"],
+      }),
+      openSharedSnapshot: build.query<OpenSharedSnapshotApiResponse, OpenSharedSnapshotApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/shared-snapshots/${queryArg.snapshotShareId}`,
+          headers: {
+            "X-Snapshot-Share-Token": queryArg["X-Snapshot-Share-Token"],
+          },
+        }),
+        providesTags: ["Snapshot_Share_analytics"],
       }),
       getSubscriptions: build.query<GetSubscriptionsApiResponse, GetSubscriptionsApiArg>({
         query: (queryArg) => ({
@@ -3574,6 +3811,8 @@ const injectedRtkApi = api
         }),
         providesTags: ["Workspace_workspaces"],
       }),
+});
+const endpointGroup5 = (build: EndpointBuilderOf) => ({
       assignEnvironmentToWorkspace: build.mutation<
         AssignEnvironmentToWorkspaceApiResponse,
         AssignEnvironmentToWorkspaceApiArg
@@ -3687,9 +3926,21 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["Workspace_workspaces", "Workspace_views"],
       }),
-    }),
-    overrideExisting: false,
-  });
+});
+type InjectedApi =
+  EnhancedApi extends Api<infer BaseQuery, infer Definitions, infer ReducerPath, infer TagTypes, infer Modules>
+    ? Api<BaseQuery, Definitions & ReturnType<typeof endpointGroup1> & ReturnType<typeof endpointGroup2> & ReturnType<typeof endpointGroup3> & ReturnType<typeof endpointGroup4> & ReturnType<typeof endpointGroup5>, ReducerPath, TagTypes, Modules>
+    : never;
+const injectedRtkApi: InjectedApi = enhancedApi.injectEndpoints({
+  endpoints: (build) => ({
+    ...endpointGroup1(build),
+    ...endpointGroup2(build),
+    ...endpointGroup3(build),
+    ...endpointGroup4(build),
+    ...endpointGroup5(build),
+  }),
+  overrideExisting: false,
+});
 export { injectedRtkApi as cloudApi };
 export type SubmitFailureDiagnosticApiResponse =
   /** status 200 A report with this diagnosticId already existed; it kept the larger count and the later occurredAt, and nothing else changed. */
@@ -3815,7 +4066,9 @@ export type GetFeaturesApiResponse = /** status 200 Features response */ {
     | "PendingMediaUploadsPerMember"
     | "BlowhornAnalyticsHistoryDays"
     | "BlowhornAnalyticsReports"
-    | "BlowhornAnalyticsRollup";
+    | "BlowhornAnalyticsRollup"
+    | "BlowhornVoices"
+    | "BlowhornPublishApproval";
   /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
   quantity: number;
   /** Timestamp when the resource was created. */
@@ -3876,7 +4129,9 @@ export type GetFeaturesByOrganizationApiResponse = /** status 200 Features respo
     | "PendingMediaUploadsPerMember"
     | "BlowhornAnalyticsHistoryDays"
     | "BlowhornAnalyticsReports"
-    | "BlowhornAnalyticsRollup";
+    | "BlowhornAnalyticsRollup"
+    | "BlowhornVoices"
+    | "BlowhornPublishApproval";
   /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
   quantity: number;
   /** Timestamp when the resource was created. */
@@ -4485,6 +4740,10 @@ export type CreateSupportCaseApiArg = {
     consentChecksum?: string;
     /** When the person agreed to share it, RFC 3339. */
     consentTime?: string;
+    /** Distinguishes user-submitted support requests (`user`, the default when omitted) from automated platform-drift diagnostic cases (`platform-drift`). */
+    kind?: "user" | "platform-drift";
+    /** Lowercase hex SHA-256 fingerprint identifying a platform-drift incident for issue deduplication. Used when `kind` is `platform-drift`. */
+    driftFingerprint?: string;
   };
 };
 export type GetSupportCaseStatusApiResponse = /** status 200 The case's current status. */ {
@@ -9095,7 +9354,7 @@ export type GetUsersForOrgApiArg = {
   pageSize?: number;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Get responses that match search param value */
   search?: string;
@@ -9513,6 +9772,8 @@ export type UpdateUserPreferencesApiArg = {
     anonymousUsageStats?: boolean;
     /** Account-wide switch for whether events the user marked public appear on GET /api/events/feed. If absent, the preference is on. Cloud reads it at feed time; turning it off hides all of the user's past public events from the next response, and events are never rewritten. */
     shareActivityPublicly?: boolean;
+    /** Account-wide switch for the email that warns the account owner when a profile has gone unread and its figures are about to leave the platform's lookback (`lookbackDays` of the figure catalog). If absent, the preference is on, on every plan. Cloud reads it when the daily check runs; turning it off sends no further warning, and nothing already sent is recalled. See docs/analytics-reports-contract.md. */
+    unreadProfileEmail?: boolean;
     /** The anonymous perf results of the preference. */
     anonymousPerfResults?: boolean;
     /** The dashboard preferences of the preference. */
@@ -9533,7 +9794,7 @@ export type UpdateUserPreferencesApiArg = {
     remoteProviderPreferences?: {
       [key: string]: any;
     };
-    /** Interim rule (temporary): until the upstream platform, workspace and profile policies exist, inherit (including absent) resolves by the organization's plan (to required when the plan has publish approval and the writer lacks Decide Content Item Approvals, narrowed by the token's scopes; to not_required otherwise), and this field is stored but not consulted by approval resolution (see Preference.agentsActWithoutApproval; the hierarchy proposal is https://github.com/layer5io/meshery-cloud/issues/6365). Target model, once the hierarchy places the profile level: one profile-level source for agent writes, consulted only for an AI-app activity whose approvalPolicy is inherit or absent, and only when no higher-level setting (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365) has decided (see Preference.agentsActWithoutApproval): true means not_required, false means required, and absent sets nothing. Three states on write: true or false stores that value; null clears the stored value back to absent (inherit); omitted keeps the stored value. No schema default is declared. An API token, of any kind, cannot set this field: a token-authenticated request whose payload names this field, with any value including null and whatever the stored state is, is answered 403 and no part of the payload is applied. Only a request authenticated by the signed-in session can set it. A token client doing read-modify-write must omit this field: echoing the value it read, or null, answers 403 for the whole payload. See docs/agent-approval-preference.md. */
+    /** Interim rule (temporary): until the upstream platform, workspace and profile policies exist, inherit (including absent) resolves by the organization's plan (to required when the plan has publish approval and the writer lacks Decide Content Item Approvals, narrowed by the token's scopes; to not_required otherwise), and this field is stored but not consulted by approval resolution (see Preference.agentsActWithoutApproval). Target model, once the hierarchy places the profile level: one profile-level source for agent writes, consulted only for an AI-app activity whose approvalPolicy is inherit or absent, and only when no higher-level setting has decided (see Preference.agentsActWithoutApproval): true means not_required, false means required, and absent sets nothing. Three states on write: true or false stores that value; null clears the stored value back to absent (inherit); omitted keeps the stored value. No schema default is declared. An API token, of any kind, cannot set this field: a token-authenticated request whose payload names this field, with any value including null and whatever the stored state is, is answered 403 and no part of the payload is applied. Only a request authenticated by the signed-in session can set it. A token client doing read-modify-write must omit this field: echoing the value it read, or null, answers 403 for the whole payload. See docs/agent-approval-preference.md. */
     agentsActWithoutApproval?: boolean | null;
   };
 };
@@ -12438,7 +12699,7 @@ export type ListActivitiesApiArg = {
   rankBy?: string;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
@@ -12603,7 +12864,7 @@ export type ListActivityMetricsApiArg = {
   until?: string;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
@@ -12659,7 +12920,7 @@ export type ListActivityReadingsApiArg = {
   until?: string;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
@@ -13015,8 +13276,376 @@ export type ListFollowerHistoryApiArg = {
   until?: string;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type GetAnalyticsReportApiResponse = /** status 200 The report, in the requested format */ {
+  /** Length of each period in the report. Calendar months, quarters and years; a week is not offered because a report is read by months and longer. */
+  grain: "month" | "quarter" | "year";
+  /** First day of the first period in the report. */
+  periodStart: string;
+  /** Last day of the last period in the report. */
+  periodEnd: string;
+  /** What the report covers: one profile, or the whole workspace. */
+  scope: {
+    /** Whether the report covers one profile or the whole workspace. */
+    kind: "profile" | "workspace";
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    profileId?: string;
+    /** The profile's name when the report was made; present when `kind` is `profile`. */
+    profileName?: string;
+  };
+  /** When the server read the stored periods into this document. */
+  generatedAt: string;
+  /** One row per subject of the scope that has a stored period in the range, ordered by `platform`, then `displayName`. */
+  subjects: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** The platform of the subject. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
+    /** Whether the subject is a page or a profile. */
+    kind: "page" | "profile";
+    /** The subject's name when the report was made. */
+    displayName: string;
+    /** The stored periods of the range for this subject, oldest first. */
+    periods: {
+      /** First day of the period. */
+      periodStart: string;
+      /** The revision of the stored `computed` rollup this row was read from. A later revision of the period does not change a snapshot that cites this one. */
+      revision: number;
+      /** True when that revision was closed (its `closedAt` was set) when the report was made; false while it could still change. */
+      closed: boolean;
+      /** Days of the period with collected figures. */
+      daysCovered: number;
+      /** Days the period has. */
+      daysExpected: number;
+      /** The figures of the revision, keyed by the catalog's `key`. A figure that was not reported is absent, never zero. */
+      values: {
+        [key: string]: number;
+      };
+    }[];
+    /** The subject's most active posts of the range, largest `value` first; empty when the platform reports none. A snapshot share shows these and nothing of a post beyond them. */
+    topActivities?: {
+      /** The post's identifier on its platform (`activity.platformRef`). */
+      platformRef: string;
+      /** The post's title or first line, when the platform gives one. */
+      title?: string;
+      /** The post's public link, when it has one. */
+      link?: string;
+      /** The catalog `activity` key the post is ranked by. */
+      key: string;
+      /** The post's latest value of `key`. */
+      value: number;
+    }[];
+  }[];
+  /** How much of the requested range the stored periods cover. */
+  coverage: {
+    /** Subjects with at least one stored period in the report. */
+    subjects: number;
+    /** Stored subject periods in the report. */
+    periods: number;
+    /** Of `periods`, those whose cited revision was closed. */
+    periodsClosed: number;
+    /** Of `periods`, those whose cited revision was still open. */
+    periodsOpen: number;
+    /** Days with collected figures, summed over every subject period. */
+    daysCovered: number;
+    /** Days the periods have, summed over every subject period. */
+    daysExpected: number;
+  };
+  /** One row per period, summed across `subjects` by the same rules as `listMetricTotals`: figures that add are in `values`, and the keys of figures that cannot add are in `unaddable`, never summed. */
+  totals: {
+    /** Length of the period. A week starts on Monday; quarters and years are calendar. */
+    grain: "week" | "month" | "quarter" | "year";
+    /** First day of the period. */
+    periodStart: string;
+    /** Subjects that have a `computed` rollup for the period and so contributed to the row. */
+    subjects: number;
+    /** The figures that add, keyed by the catalog's `key`, each summed over the subjects that reported it. A figure no subject reported is absent, never zero. */
+    values: {
+      [key: string]: number;
+    };
+    /** Catalog keys of kind `window` that contributing rollups carry and the sum leaves out, because a distinct count, a rate or a platform-measured total is not the sum of its parts. Empty when none was left out. */
+    unaddable: string[];
+    /** Days with collected figures, summed over the contributing subjects. */
+    daysCovered: number;
+    /** Days the period has, summed over the contributing subjects; 0 when no subject contributed. */
+    daysExpected: number;
+    /** True when every contributing rollup revision is closed; false while any is open. A closed rollup can still receive a new revision, so a closed total can change. */
+    closed: boolean;
+  }[];
+  /** What the plan let this report show; no period starting before `historyWindow.earliestShown` is in it. Omitted in a snapshot, which keeps what it froze whatever the plan has since become. */
+  historyWindow?: {
+    /** The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited. */
+    days: number;
+    /** The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned. */
+    earliestShown: string;
+    /** The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window. */
+    earliestKept: string | null;
+    /** True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+    narrowed: boolean;
+    /** The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one. */
+    followersAtStart: number | null;
+  };
+};
+export type GetAnalyticsReportApiArg = {
+  /** Length of each period in the report. */
+  grain: "month" | "quarter" | "year";
+  /** `workspace` reports every subject of the organization; `profile` reports the subjects of one profile and needs `profileId`. */
+  scope: "profile" | "workspace";
+  /** The profile to report when `scope` is `profile`; refused with `scope=workspace`. */
+  profileId?: string;
+  /** Only periods starting on or after this day (inclusive). */
+  since: string;
+  /** Only periods starting on or before this day (inclusive). */
+  until: string;
+  /** How the report is answered. Absent means `json`. The `Accept` header does not choose the format. */
+  format?: "json" | "csv" | "pdf";
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type ListAnalyticsSnapshotsApiResponse = /** status 200 A page of snapshots */ {
+  /** The snapshots on this page, without their report documents. */
+  analyticsSnapshots: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** Length of the frozen period. */
+    grain: "month" | "quarter";
+    /** First day of the frozen period. */
+    periodStart: string;
+    /** Last day of the frozen period. */
+    periodEnd: string;
+    /** What the snapshot covers. */
+    scope: {
+      /** Whether the report covers one profile or the whole workspace. */
+      kind: "profile" | "workspace";
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      profileId?: string;
+      /** The profile's name when the report was made; present when `kind` is `profile`. */
+      profileName?: string;
+    };
+    /** How complete the frozen report is. */
+    coverage: {
+      /** Subjects with at least one stored period in the report. */
+      subjects: number;
+      /** Stored subject periods in the report. */
+      periods: number;
+      /** Of `periods`, those whose cited revision was closed. */
+      periodsClosed: number;
+      /** Of `periods`, those whose cited revision was still open. */
+      periodsOpen: number;
+      /** Days with collected figures, summed over every subject period. */
+      daysCovered: number;
+      /** Days the periods have, summed over every subject period. */
+      daysExpected: number;
+    };
+    /** When the service took the snapshot. */
+    takenAt: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListAnalyticsSnapshotsApiArg = {
+  /** Only snapshots of this length. */
+  grain?: "month" | "quarter";
+  /** Only snapshots of this scope kind. */
+  scope?: "profile" | "workspace";
+  /** Only the snapshots of this profile; implies `scope=profile`. */
+  profileId?: string;
+  /** Only snapshots whose period starts on or after this day (inclusive). */
+  since?: string;
+  /** Only snapshots whose period starts on or before this day (inclusive). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type GetAnalyticsSnapshotApiResponse = /** status 200 The snapshot, in the requested format */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  id: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  organizationId: string;
+  /** Length of the frozen period. Only a month or a quarter is snapshotted; Solo keeps months and Team keeps months and quarters. */
+  grain: "month" | "quarter";
+  /** First day of the frozen period. */
+  periodStart: string;
+  /** Last day of the frozen period. */
+  periodEnd: string;
+  /** What the snapshot covers. The service takes a `workspace` snapshot only where the plan's `BlowhornAnalyticsRollup` quantity is above 0, and one per profile. Stored as one JSON column; the profile name inside it can change, so the key is `kind` and `profileId`, never the name. */
+  scope: {
+    /** Whether the report covers one profile or the whole workspace. */
+    kind: "profile" | "workspace";
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    profileId?: string;
+    /** The profile's name when the report was made; present when `kind` is `profile`. */
+    profileName?: string;
+  };
+  /** The frozen report document. Every period in it was closed when the snapshot was taken, and it carries no `historyWindow`. Stored as one JSON column. */
+  report: {
+    /** Length of each period in the report. Calendar months, quarters and years; a week is not offered because a report is read by months and longer. */
+    grain: "month" | "quarter" | "year";
+    /** First day of the first period in the report. */
+    periodStart: string;
+    /** Last day of the last period in the report. */
+    periodEnd: string;
+    /** What the report covers: one profile, or the whole workspace. */
+    scope: {
+      /** Whether the report covers one profile or the whole workspace. */
+      kind: "profile" | "workspace";
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      profileId?: string;
+      /** The profile's name when the report was made; present when `kind` is `profile`. */
+      profileName?: string;
+    };
+    /** When the server read the stored periods into this document. */
+    generatedAt: string;
+    /** One row per subject of the scope that has a stored period in the range, ordered by `platform`, then `displayName`. */
+    subjects: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      subjectId: string;
+      /** The platform of the subject. */
+      platform:
+        | "linkedin"
+        | "x"
+        | "reddit"
+        | "hn"
+        | "slack"
+        | "bluesky"
+        | "github"
+        | "blog"
+        | "youtube"
+        | "tiktok"
+        | "instagram"
+        | "facebook"
+        | "whatsapp"
+        | "layer5"
+        | "meshery";
+      /** Whether the subject is a page or a profile. */
+      kind: "page" | "profile";
+      /** The subject's name when the report was made. */
+      displayName: string;
+      /** The stored periods of the range for this subject, oldest first. */
+      periods: {
+        /** First day of the period. */
+        periodStart: string;
+        /** The revision of the stored `computed` rollup this row was read from. A later revision of the period does not change a snapshot that cites this one. */
+        revision: number;
+        /** True when that revision was closed (its `closedAt` was set) when the report was made; false while it could still change. */
+        closed: boolean;
+        /** Days of the period with collected figures. */
+        daysCovered: number;
+        /** Days the period has. */
+        daysExpected: number;
+        /** The figures of the revision, keyed by the catalog's `key`. A figure that was not reported is absent, never zero. */
+        values: {
+          [key: string]: number;
+        };
+      }[];
+      /** The subject's most active posts of the range, largest `value` first; empty when the platform reports none. A snapshot share shows these and nothing of a post beyond them. */
+      topActivities?: {
+        /** The post's identifier on its platform (`activity.platformRef`). */
+        platformRef: string;
+        /** The post's title or first line, when the platform gives one. */
+        title?: string;
+        /** The post's public link, when it has one. */
+        link?: string;
+        /** The catalog `activity` key the post is ranked by. */
+        key: string;
+        /** The post's latest value of `key`. */
+        value: number;
+      }[];
+    }[];
+    /** How much of the requested range the stored periods cover. */
+    coverage: {
+      /** Subjects with at least one stored period in the report. */
+      subjects: number;
+      /** Stored subject periods in the report. */
+      periods: number;
+      /** Of `periods`, those whose cited revision was closed. */
+      periodsClosed: number;
+      /** Of `periods`, those whose cited revision was still open. */
+      periodsOpen: number;
+      /** Days with collected figures, summed over every subject period. */
+      daysCovered: number;
+      /** Days the periods have, summed over every subject period. */
+      daysExpected: number;
+    };
+    /** One row per period, summed across `subjects` by the same rules as `listMetricTotals`: figures that add are in `values`, and the keys of figures that cannot add are in `unaddable`, never summed. */
+    totals: {
+      /** Length of the period. A week starts on Monday; quarters and years are calendar. */
+      grain: "week" | "month" | "quarter" | "year";
+      /** First day of the period. */
+      periodStart: string;
+      /** Subjects that have a `computed` rollup for the period and so contributed to the row. */
+      subjects: number;
+      /** The figures that add, keyed by the catalog's `key`, each summed over the subjects that reported it. A figure no subject reported is absent, never zero. */
+      values: {
+        [key: string]: number;
+      };
+      /** Catalog keys of kind `window` that contributing rollups carry and the sum leaves out, because a distinct count, a rate or a platform-measured total is not the sum of its parts. Empty when none was left out. */
+      unaddable: string[];
+      /** Days with collected figures, summed over the contributing subjects. */
+      daysCovered: number;
+      /** Days the period has, summed over the contributing subjects; 0 when no subject contributed. */
+      daysExpected: number;
+      /** True when every contributing rollup revision is closed; false while any is open. A closed rollup can still receive a new revision, so a closed total can change. */
+      closed: boolean;
+    }[];
+    /** What the plan let this report show; no period starting before `historyWindow.earliestShown` is in it. Omitted in a snapshot, which keeps what it froze whatever the plan has since become. */
+    historyWindow?: {
+      /** The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited. */
+      days: number;
+      /** The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned. */
+      earliestShown: string;
+      /** The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window. */
+      earliestKept: string | null;
+      /** True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+      narrowed: boolean;
+      /** The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one. */
+      followersAtStart: number | null;
+    };
+  };
+  /** The stored period each subject contributed, by the revision frozen: one entry per subject, as in `report.subjects[].periods[]`, kept as a list so a reader can check the citation without opening the document. Derived from `report` when the row is read, never a column of its own. */
+  revisions: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** First day of the stored period. */
+    periodStart: string;
+    /** The stored revision the snapshot cites; it was closed when cited. */
+    revision: number;
+  }[];
+  /** When the service took the snapshot, in the pass that closed the period. */
+  takenAt: string;
+  /** Timestamp of row creation. */
+  createdAt: string;
+  /** Timestamp of the last write to the row. */
+  updatedAt: string;
+};
+export type GetAnalyticsSnapshotApiArg = {
+  /** Snapshot ID */
+  snapshotId: string;
+  /** How the snapshot is answered. Absent means `json`. The `Accept` header does not choose the format. */
+  format?: "json" | "csv" | "pdf";
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
@@ -13217,7 +13846,7 @@ export type ListAnalyticsTakeOutApiArg = {
   until?: string;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
@@ -13704,7 +14333,7 @@ export type ListBlowhornDesktopActivityApiResponse = /** status 200 A page of ac
       /** ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
        */
       createdBy?: string;
-      /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
+      /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
        */
       mediaAssetIds?: string[];
       /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -13713,13 +14342,13 @@ export type ListBlowhornDesktopActivityApiResponse = /** status 200 A page of ac
       /** OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
        */
       createdByClient?: string;
-      /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+      /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile). Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
        */
       approvalPolicy?: "required" | "not_required" | "inherit";
-      /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
+      /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings. Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
        */
       approvalRequired?: boolean;
-      /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+      /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order. Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
        */
       approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
       /** When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
@@ -14057,7 +14686,7 @@ export type ListBlowhornDesktopActivityApiArg = {
   view: "posts" | "routines";
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
@@ -14673,7 +15302,7 @@ export type GetConnectionsApiArg = {
   pageSize?: number;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Search term */
   search?: string;
@@ -17758,6 +18387,368 @@ export type DisconnectLinkedInApiArg = {
     expectedFingerprint?: string;
   };
 };
+export type StartYouTubeAuthorizationApiResponse = unknown;
+export type StartYouTubeAuthorizationApiArg = {
+  /** Same-site path, with any query of its own, that the browser returns to with the outcome. When it is absent, or the server refuses it as unsafe (for example another site, a sign-in page or a static image), the browser returns to `/spaces/integrations`. */
+  returnTo?: string;
+};
+export type HandleYouTubeCallbackApiResponse = unknown;
+export type HandleYouTubeCallbackApiArg = {
+  /** The single-use state the sign-in's authorize operation issued. */
+  state: string;
+  /** The provider's one-time authorization code. Absent when `error` is set. */
+  code?: string;
+  /** The provider's error query parameter (the provider's parameter name) when consent is not granted. After a valid state is redeemed this is reported as `signInError=authorization-failed`. */
+  error?: string;
+};
+export type GetYouTubeSignInApiResponse = /** status 200 The connection's sign-in state. */ {
+  /** The connection the sign-in belongs to. */
+  connectionId: string;
+  /** The connection kind, `youtube` today. */
+  kind:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** The connection's status, `connected` or `disconnected`. */
+  status: "connected" | "disconnected";
+  /** Present only when `status` is `disconnected`. */
+  disconnectedReason?: "revoked" | "consent-lapsed";
+  /** The account the sign-in covers. Absent once the sign-in is `disconnected`. */
+  account?: {
+    /** The provider's durable identifier for the account (a YouTube channel id). */
+    id: string;
+    /** The account's name as the provider gave it at connection time (a channel title). */
+    name: string;
+  };
+  /** The scopes the provider granted. Empty once the sign-in is `disconnected`. */
+  scopes?: string[];
+  /** When the person gave consent. Absent once the sign-in is `disconnected`. */
+  grantedAt?: string;
+  /** When the server last checked with the provider that the consent still holds. Absent once the sign-in is `disconnected`. */
+  consentCheckedAt?: string;
+};
+export type GetYouTubeSignInApiArg = {
+  /** Connection ID */
+  connectionId: string;
+};
+export type IssueYouTubeAccessTokenApiResponse =
+  /** status 200 A short-lived access token for the profile's channel. */ {
+    /** The bearer access token. A secret; never log, show or store it. */
+    accessToken: string;
+    /** When `accessToken` stops working, at most one hour after it was issued. */
+    expiresAt: string;
+    /** The scopes the token carries, never more than the sign-in was granted. */
+    scopes: string[];
+    /** The provider account a held sign-in covers (for YouTube, the channel the person chose at consent). */
+    account: {
+      /** The provider's durable identifier for the account (a YouTube channel id). */
+      id: string;
+      /** The account's name as the provider gave it at connection time (a channel title). */
+      name: string;
+    };
+  };
+export type IssueYouTubeAccessTokenApiArg = {
+  /** Connection ID */
+  connectionId: string;
+  body: {
+    /** The profile whose account the token is for. It must be a live profile of the acting organization linked to the connection. */
+    profileId: string;
+  };
+};
+export type RevokeYouTubeSignInApiResponse = /** status 200 The connection after it was revoked. */ {
+  /** Connection ID */
+  id: string;
+  /** Connection Name */
+  name: string;
+  /** Human-readable description of the connection and its purpose. */
+  description?: string;
+  /** URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL). */
+  url?: string;
+  /** Associated Credential ID */
+  credentialId?: string;
+  /** Connection Type (platform, telemetry, collaboration) */
+  type: string;
+  /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
+  subType: string;
+  /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
+  kind: string;
+  /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
+  modelReference?: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** The unique name for the model within the scope of a registrant. */
+    name: string;
+    /** Version of the model definition. */
+    version: string;
+    /** Human-readable name for the model. */
+    displayName: string;
+    /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+    model: {
+      /** Version of the model as defined by the registrant. */
+      version: string;
+    };
+    registrant: {
+      /** Kind of the registrant. */
+      kind: string;
+    };
+  };
+  /** Additional connection metadata */
+  metadata?: object;
+  /** Schema for the credential Associated with the connection */
+  credentialSchema?: object;
+  /** Schema for the connection */
+  connectionSchema?: object;
+  /** Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
+  styles?: {
+    /** Primary color of the component used for UI representation. */
+    primaryColor: string;
+    /** Secondary color of the entity used for UI representation. */
+    secondaryColor?: string;
+    /** White SVG of the entity used for UI representation on dark background. */
+    svgWhite: string;
+    /** Colored SVG of the entity used for UI representation on light background. */
+    svgColor: string;
+    /** Complete SVG of the entity used for UI representation, often inclusive of background. */
+    svgComplete: string;
+    /** The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
+    color?: string;
+    /** The opacity of the label text, including its outline. */
+    textOpacity?: number;
+    /** A comma-separated list of font names to use on the label text. */
+    fontFamily?: string;
+    /** The size of the label text. */
+    fontSize?: string;
+    /** A CSS font style to be applied to the label text. */
+    fontStyle?: string;
+    /** A CSS font weight to be applied to the label text. */
+    fontWeight?: string;
+    /** A transformation to apply to the label text */
+    textTransform?: "none" | "uppercase" | "lowercase";
+    /** The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
+    opacity?: number;
+    /** An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
+    zIndex?: number;
+    /** The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
+    label?: string;
+    /** The animation to apply to the element. example ripple,bounce,etc */
+    animation?: object;
+    [key: string]: any;
+  } & {
+    /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
+    shape:
+      | "ellipse"
+      | "triangle"
+      | "round-triangle"
+      | "rectangle"
+      | "round-rectangle"
+      | "bottom-round-rectangle"
+      | "cut-rectangle"
+      | "barrel"
+      | "rhomboid"
+      | "diamond"
+      | "round-diamond"
+      | "pentagon"
+      | "round-pentagon"
+      | "hexagon"
+      | "round-hexagon"
+      | "concave-hexagon"
+      | "heptagon"
+      | "round-heptagon"
+      | "octagon"
+      | "round-octagon"
+      | "star"
+      | "tag"
+      | "round-tag"
+      | "vee"
+      | "polygon";
+    /** The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
+    position?: {
+      /** The x-coordinate of the node. */
+      x: number;
+      /** The y-coordinate of the node. */
+      y: number;
+    };
+    /** The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
+    bodyText?: string;
+    /** How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'. */
+    bodyTextWrap?: "none" | "wrap" | "ellipsis";
+    /** The maximum width for wrapping text in the node. */
+    bodyTextMaxWidth?: string;
+    /** The opacity of the node's body text, including its outline. */
+    bodyTextOpacity?: number;
+    /** The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
+    bodyTextBackgroundColor?: string;
+    /** The size of the node's body text. */
+    bodyTextFontSize?: number;
+    /** The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
+    bodyTextColor?: string;
+    /** A CSS font weight to be applied to the node's body text. */
+    bodyTextFontWeight?: string;
+    /** A CSS horizontal alignment to be applied to the node's body text. */
+    bodyTextHorizontalAlign?: string;
+    /** A CSS text decoration to be applied to the node's body text. */
+    bodyTextDecoration?: string;
+    /** A CSS vertical alignment to be applied to the node's body text. */
+    bodyTextVerticalAlign?: string;
+    /** The width of the node's body or the width of an edge's line. */
+    width?: number;
+    /** The height of the node's body */
+    height?: number;
+    /** The URL that points to the image to show in the node. */
+    backgroundImage?: string;
+    /** The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
+    backgroundColor?: string;
+    /** Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
+    backgroundBlacken?: number;
+    /** The opacity level of the node's background colour */
+    backgroundOpacity?: number;
+    /** The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+    backgroundPositionX?: string;
+    /** The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+    backgroundPositionY?: string;
+    /** The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+    backgroundOffsetX?: string;
+    /** The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+    backgroundOffsetY?: string;
+    /** How the background image is fit to the node. Can be 'none', 'contain', or 'cover'. */
+    backgroundFit?: "none" | "contain" | "cover";
+    /** How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'. */
+    backgroundClip?: "none" | "node" | "node-border";
+    /** How the background image's width is determined. Can be 'none', 'inner', or 'outer'. */
+    backgroundWidthRelativeTo?: "none" | "inner" | "outer";
+    /** How the background image's height is determined. Can be 'none', 'inner', or 'outer'. */
+    backgroundHeightRelativeTo?: "none" | "inner" | "outer";
+    /** The size of the node's border. */
+    borderWidth?: number;
+    /** The style of the node's border */
+    borderStyle?: "solid" | "dotted" | "dashed" | "double";
+    /** The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
+    borderColor?: string;
+    /** The opacity of the node's border */
+    borderOpacity?: number;
+    /** The amount of padding around all sides of the node. */
+    padding?: number;
+    /** The horizontal alignment of a node's label */
+    textHalign?: "left" | "center" | "right";
+    /** The vertical alignment of a node's label */
+    textValign?: "top" | "center" | "bottom";
+    /** Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset. */
+    ghost?: "yes" | "no";
+    /** The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+    activeBgColor?: string;
+    /** The opacity of the active background indicator. Selector needs to be *core*. */
+    activeBgOpacity?: string;
+    /** The opacity of the active background indicator. Selector needs to be *core*. */
+    activeBgSize?: string;
+    /** The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+    selectionBoxColor?: string;
+    /** The size of the border on the selection box. Selector needs to be *core* */
+    selectionBoxBorderWidth?: number;
+    /** The opacity of the selection box. Selector needs to be *core* */
+    selectionBoxOpacity?: number;
+    /** The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+    outsideTextureBgColor?: string;
+    /** The opacity of the area outside the viewport texture. Selector needs to be *core* */
+    outsideTextureBgOpacity?: number;
+    /** An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
+    shapePolygonPoints?: string;
+    /** The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+    menuBackgroundColor?: string;
+    /** The opacity of the background of the component menu. */
+    menuBackgroundOpacity?: number;
+    /** The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+    menuForgroundColor?: string;
+  };
+  /** Connection Status */
+  status:
+    | "discovered"
+    | "registered"
+    | "connected"
+    | "ignored"
+    | "maintenance"
+    | "disconnected"
+    | "deleted"
+    | "not found";
+  /** Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
+  transitionMap?: {
+    [key: string]: {
+      /** Connection Status Value */
+      nextState:
+        | "discovered"
+        | "registered"
+        | "connected"
+        | "ignored"
+        | "maintenance"
+        | "disconnected"
+        | "deleted"
+        | "not found";
+      /** Human-readable explanation of when or why this transition occurs. */
+      description?: string;
+    }[];
+  };
+  /** User ID who owns this connection */
+  owner?: string;
+  /** Timestamp when the connection was created. */
+  createdAt?: string;
+  /** Timestamp when the connection was last updated. */
+  updatedAt?: string;
+  /** Timestamp when the connection was soft-deleted, if applicable. */
+  deletedAt?: string | null;
+  /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
+   */
+  organizationId: string;
+  /** Associated environments for this connection */
+  environments?: {
+    /** ID */
+    id: string;
+    /** Specifies the version of the schema to which the environment conforms. */
+    schemaVersion: string;
+    /** Environment name */
+    name: string;
+    /** Environment description */
+    description: string;
+    /** Environment organization ID */
+    organizationId: string;
+    /** Environment owner */
+    owner?: string;
+    /** Timestamp when the environment was created. */
+    createdAt?: string;
+    /** Additional metadata associated with the environment. */
+    metadata?: object;
+    /** Timestamp when the environment was last updated. */
+    updatedAt?: string;
+    /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
+    deletedAt?: string | null;
+    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `model-provider` designates the environment the platform provisions to hold an organization's bring-your-own model-provider connections; it is privileged, and it is not `administrative`. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+        
+        Absent means `user`. Nothing may read an unset or unrecognised value as privileged: test for the privileged value a resolver needs explicitly rather than for "not user", so the property fails closed.
+        
+        At most one live environment per organization may carry any single privileged purpose - `administrative`, `model-provider`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+        
+        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot give an environment a privileged purpose. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to give one a privileged purpose.
+        
+        The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
+    purpose?: "user" | "administrative" | "model-provider";
+  }[];
+  /** Specifies the version of the schema used for the definition. */
+  schemaVersion: string;
+};
+export type RevokeYouTubeSignInApiArg = {
+  /** Connection ID */
+  connectionId: string;
+};
 export type ListContentItemsApiResponse = /** status 200 Content item page */ {
   /** Current page number of the result set. */
   page?: number;
@@ -17910,7 +18901,7 @@ export type ListContentItemsApiResponse = /** status 200 Content item page */ {
     /** ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
      */
     createdBy?: string;
-    /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
+    /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
      */
     mediaAssetIds?: string[];
     /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -17919,13 +18910,13 @@ export type ListContentItemsApiResponse = /** status 200 Content item page */ {
     /** OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
      */
     createdByClient?: string;
-    /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+    /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile). Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
      */
     approvalPolicy?: "required" | "not_required" | "inherit";
-    /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
+    /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings. Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
      */
     approvalRequired?: boolean;
-    /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+    /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order. Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
      */
     approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
     /** When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
@@ -17955,7 +18946,7 @@ export type ListContentItemsApiArg = {
   pagesize?: number;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Get responses that match search param value */
   search?: string;
@@ -18110,7 +19101,7 @@ export type InsertContentItemApiResponse = /** status 201 Content item created *
   /** ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
    */
   createdBy?: string;
-  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
+  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
    */
   mediaAssetIds?: string[];
   /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -18119,13 +19110,13 @@ export type InsertContentItemApiResponse = /** status 201 Content item created *
   /** OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
    */
   createdByClient?: string;
-  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile). Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
    */
   approvalPolicy?: "required" | "not_required" | "inherit";
-  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
+  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings. Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
    */
   approvalRequired?: boolean;
-  /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+  /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order. Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
    */
   approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
   /** When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
@@ -18294,8 +19285,9 @@ export type InsertContentItemApiArg = {
     /** The media assets the item posts, in posting order. Omitted on
         insert means none; omitted on update keeps the stored list (old
         clients send the whole item without it); an empty array clears it.
-        Every id must name a live `ready` media asset of the session
-        organization, else 400.
+        Every id the write adds must name a live `ready` media asset of the
+        session organization, else 400; ids the item already listed are
+        not rechecked.
          */
     mediaAssetIds?: string[];
     /** The item's own approval policy. Optional: omitted on insert, the
@@ -18464,7 +19456,7 @@ export type GetContentItemApiResponse = /** status 200 Content item response */ 
   /** ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
    */
   createdBy?: string;
-  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
+  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
    */
   mediaAssetIds?: string[];
   /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -18473,13 +19465,13 @@ export type GetContentItemApiResponse = /** status 200 Content item response */ 
   /** OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
    */
   createdByClient?: string;
-  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile). Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
    */
   approvalPolicy?: "required" | "not_required" | "inherit";
-  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
+  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings. Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
    */
   approvalRequired?: boolean;
-  /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+  /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order. Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
    */
   approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
   /** When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
@@ -18645,7 +19637,7 @@ export type UpdateContentItemApiResponse = /** status 200 Content item updated *
   /** ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
    */
   createdBy?: string;
-  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
+  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
    */
   mediaAssetIds?: string[];
   /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -18654,13 +19646,13 @@ export type UpdateContentItemApiResponse = /** status 200 Content item updated *
   /** OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
    */
   createdByClient?: string;
-  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile). Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
    */
   approvalPolicy?: "required" | "not_required" | "inherit";
-  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
+  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings. Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
    */
   approvalRequired?: boolean;
-  /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+  /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order. Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
    */
   approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
   /** When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
@@ -18829,8 +19821,9 @@ export type UpdateContentItemApiArg = {
     /** The media assets the item posts, in posting order. Omitted on
         insert means none; omitted on update keeps the stored list (old
         clients send the whole item without it); an empty array clears it.
-        Every id must name a live `ready` media asset of the session
-        organization, else 400.
+        Every id the write adds must name a live `ready` media asset of the
+        session organization, else 400; ids the item already listed are
+        not rechecked.
          */
     mediaAssetIds?: string[];
     /** The item's own approval policy. Optional: omitted on insert, the
@@ -19008,7 +20001,7 @@ export type UpdateContentItemFieldsApiResponse = /** status 200 Content item upd
   /** ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
    */
   createdBy?: string;
-  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
+  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
    */
   mediaAssetIds?: string[];
   /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -19017,13 +20010,13 @@ export type UpdateContentItemFieldsApiResponse = /** status 200 Content item upd
   /** OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
    */
   createdByClient?: string;
-  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile). Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
    */
   approvalPolicy?: "required" | "not_required" | "inherit";
-  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
+  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings. Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
    */
   approvalRequired?: boolean;
-  /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+  /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order. Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
    */
   approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
   /** When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
@@ -19184,8 +20177,10 @@ export type UpdateContentItemFieldsApiArg = {
          */
     expectedFingerprint: string;
     /** Replaces the stored list when sent, in posting order; an empty
-        array clears it; omitted keeps it. Every id must name a live
-        `ready` media asset of the session organization, else 400.
+        array clears it; omitted keeps it. Every id the write
+        adds must name a live `ready` media asset of the session
+        organization, else 400; ids the item already listed are not
+        rechecked.
          */
     mediaAssetIds?: string[];
     /** As in `ContentItemPayload.approvalPolicy`: omitted keeps the
@@ -19341,7 +20336,7 @@ export type RetractContentItemApiResponse =
     /** ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
      */
     createdBy?: string;
-    /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
+    /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id a write adds must name a live `ready` media asset of the session organization, else the write answers 400 (ids the item already listed are not rechecked): an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
      */
     mediaAssetIds?: string[];
     /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -19350,13 +20345,13 @@ export type RetractContentItemApiResponse =
     /** OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
      */
     createdByClient?: string;
-    /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+    /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile). Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
      */
     approvalPolicy?: "required" | "not_required" | "inherit";
-    /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
+    /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings. Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
      */
     approvalRequired?: boolean;
-    /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+    /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order. Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
      */
     approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
     /** When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
@@ -19458,7 +20453,7 @@ export type ListContentMetricsApiArg = {
   until?: string;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
@@ -23777,7 +24772,7 @@ export type GetEventsOfWorkspaceApiResponse = /** status 200 Workspace events */
   totalCount?: number;
   /** The events returned on the current page. */
   data?: {
-    /** Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. */
+    /** Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. */
     visibility?: "private" | "public";
     /** UUID of the user associated with the event. */
     owner: string;
@@ -24081,7 +25076,7 @@ export type GetEventsApiResponse = /** status 200 Events page */ {
   totalCount?: number;
   /** The events returned on the current page. */
   data?: {
-    /** Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. */
+    /** Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. */
     visibility?: "private" | "public";
     /** UUID of the user associated with the event. */
     owner: string;
@@ -24165,13 +25160,13 @@ export type GetEventsApiArg = {
   pagesize?: number;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
   order?: string;
-  /** JSON-encoded filter string for getEvents; see EventsFilter for the shape. `createdAfter` and `createdBefore` bound `createdAt`, so a client can page one time window instead of the whole history, once the server applies them (meshery/schemas#1397). Until then the bounds are accepted and ignored. Unknown fields are ignored. */
+  /** JSON-encoded filter string for getEvents; see EventsFilter for the shape. `createdAfter` and `createdBefore` bound `createdAt`, so a client can page one time window instead of the whole history, once the server applies them. Until then the bounds are accepted and ignored. Unknown fields are ignored. */
   filter?: string;
   /** Which events are returned. `user` (default): only the caller's own events (unchanged behavior). `organization`: every member's events in the caller's session organization. Requires organization administration permission in the session organization; callers without it get 403.
    */
@@ -24773,7 +25768,7 @@ export type ListFollowerDemographicsApiArg = {
   until?: string;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
@@ -24816,7 +25811,7 @@ export type ListFollowerMetricsApiArg = {
   until?: string;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
@@ -25497,8 +26492,33 @@ export type GetSignupRequestsApiResponse = /** status 200 Signup requests page *
   /** Total number of items available. */
   totalCount?: number;
   /** Signup requests returned on the current page. */
-  data?: {
-    [key: string]: any;
+  signupData?: {
+    /** Unique identifier of the signup request. */
+    id?: string;
+    /** First name of the requester. */
+    firstName?: string;
+    /** Last name of the requester. */
+    lastName?: string;
+    /** Email address of the requester. */
+    email?: string;
+    /** Occupation stated by the requester. */
+    occupation?: string;
+    /** Organization stated by the requester. */
+    organization?: string;
+    /** Role stated by the requester within their organization. */
+    role?: string;
+    /** Product form the signup request originated from. Known values include playground, meshmap, docker-extension, epsma-book, content, contact and event; the set is open-ended. */
+    formType?: string;
+    /** Moderation status of the signup request. */
+    status?: string;
+    /** Identifier of the tracking task created for this request in the external task system. */
+    taskId?: string;
+    /** Link to the tracking task created for this request. */
+    taskLink?: string;
+    /** Timestamp when the signup request was created. */
+    createdAt?: string;
+    /** Timestamp when the signup request was last updated. */
+    updatedAt?: string;
   }[];
 };
 export type GetSignupRequestsApiArg = {
@@ -25642,7 +26662,7 @@ export type ListLedgerEntriesApiArg = {
   pageSize?: number;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Get responses that match search param value */
   search?: string;
@@ -25850,7 +26870,7 @@ export type ListMediaAssetsApiResponse = /** status 200 Media asset page */ {
     /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
      */
     connectionId?: string;
-    /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+    /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
      */
     externalId?: string;
     /** Image or video, derived by the server from `contentType`. */
@@ -25887,9 +26907,9 @@ export type ListMediaAssetsApiResponse = /** status 200 Media asset page */ {
     retainUntil?: string | null;
     /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
     completedAt?: string | null;
-    /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+    /** Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
      */
-    expiresAt: string;
+    expiresAt: string | null;
     /** Timestamp of media asset creation. */
     createdAt: string;
     /** Timestamp of last media asset modification. */
@@ -25899,6 +26919,9 @@ export type ListMediaAssetsApiResponse = /** status 200 Media asset page */ {
     /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
      */
     createdByClient?: string;
+    /** The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+     */
+    contentItemId?: string;
   }[];
 };
 export type ListMediaAssetsApiArg = {
@@ -25931,6 +26954,20 @@ export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ 
     whose retention ended, read as `expired` from `expiresAt` on: expiry is
     evaluated when the asset is read, so an asset never reads `pending` or
     `ready` past its `expiresAt`.
+    A `gdrive` asset is a copy Blowhorn owns in the Drive connection owner's
+    My Drive, in `Blowhorn/drafts/` while no content item names it, and in
+    `Blowhorn/activity/<content item id>/media/` once one does: at once when
+    the create, import or copy names it, or when a later content item write
+    does. While an unposted,
+    unretracted content item names it, the asset does not expire
+    (`expiresAt` is null). Once the item is written back as posted, the
+    organization's `removeMediaAfterPosting` setting applies. An asset that
+    no unposted, unretracted item names lapses `defaultRetentionDays` after it stopped being named; an asset no item ever named lapses at its `retainUntil` when set, otherwise `defaultRetentionDays` after `completedAt`; for an asset an item named and released, `retainUntil` can only lengthen the stay. An
+    asset dropped from an item's `mediaAssetIds` by a caller who holds Delete
+    Content Item is deleted at once: no versions are kept; for any other
+    caller it is unfiled, its copy moving back to `Blowhorn/drafts/`, and lapses on the clock above. A drop, or a post under `rightAfter`, removes an asset only when no
+    other unposted, unretracted item still names it. Deleting or expiring a `gdrive` asset moves Blowhorn's copy to Drive
+    trash; the person's original is never touched.
     No field carries a storage credential, a bucket name, an object key or a
     signed URL. The bytes live in the backend `backend` names, under a
     location only the server knows.
@@ -25948,7 +26985,7 @@ export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ 
     /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
      */
     connectionId?: string;
-    /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+    /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
      */
     externalId?: string;
     /** Image or video, derived by the server from `contentType`. */
@@ -25985,9 +27022,9 @@ export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ 
     retainUntil?: string | null;
     /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
     completedAt?: string | null;
-    /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+    /** Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
      */
-    expiresAt: string;
+    expiresAt: string | null;
     /** Timestamp of media asset creation. */
     createdAt: string;
     /** Timestamp of last media asset modification. */
@@ -25997,6 +27034,9 @@ export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ 
     /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
      */
     createdByClient?: string;
+    /** The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+     */
+    contentItemId?: string;
   };
   /** A short-lived grant to move one file's bytes: send one request with `method` to `url` carrying exactly `headers`, before `expiresAt`. The URL is the only credential, it covers this one file, and it must be treated as a secret: never store it, log it or put it in a content item.
    */
@@ -26044,7 +27084,7 @@ export type CreateMediaAssetApiArg = {
     /** The caller's own live Google Drive connection in the session organization. Optional with `backend` `gdrive`: omitted, the server uses the caller's single live Google Drive connection in the session organization (404 when there is none, 400 asking for `connectionId` when there is more than one). Refused with 400 when `backend` is `r2`.
      */
     connectionId?: string;
-    /** The content item (the post, comment or repost) the file is for. With `backend` `gdrive` the file is stored in `Blowhorn/activity/<contentItemId>/` in the person's My Drive, beside the files imported for the same item; omitted, it goes in the provider's Blowhorn folder outside any activity folder. Refused with 400 when `backend` is `r2`, and when it does not name a live content item of the session organization (the check `mediaAssetIds` gets); no folder is made for it.
+    /** The content item (the post, comment or repost) the file is for. With `backend` `gdrive` the file is stored in `Blowhorn/activity/<contentItemId>/media/` in the person's My Drive, beside the files imported for the same item; omitted, it goes in `Blowhorn/drafts/` until a content item write names it. Refused with 400 when `backend` is `r2`, and when it does not name a live content item of the session organization (the check `mediaAssetIds` gets); no folder is made for it.
      */
     contentItemId?: string;
     /** Time the asset must stay downloadable until, for example a little after the post that uses it is scheduled. Omitted, the organization's default retention applies from completion.
@@ -26065,7 +27105,7 @@ export type ImportMediaAssetApiResponse = /** status 201 Media asset imported */
   /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
    */
   connectionId?: string;
-  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
    */
   externalId?: string;
   /** Image or video, derived by the server from `contentType`. */
@@ -26102,9 +27142,9 @@ export type ImportMediaAssetApiResponse = /** status 201 Media asset imported */
   retainUntil?: string | null;
   /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
   completedAt?: string | null;
-  /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+  /** Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
    */
-  expiresAt: string;
+  expiresAt: string | null;
   /** Timestamp of media asset creation. */
   createdAt: string;
   /** Timestamp of last media asset modification. */
@@ -26114,16 +27154,24 @@ export type ImportMediaAssetApiResponse = /** status 201 Media asset imported */
   /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
    */
   createdByClient?: string;
+  /** The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+   */
+  contentItemId?: string;
 };
 export type ImportMediaAssetApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
   body: {
-    /** The Picker session in which the person picked the file. Its status must be `picked`. */
-    pickerSessionId: string;
-    /** Google Drive file ID of one of the session's `pickedFiles`. */
+    /** The Picker session in which the person picked the file. Its status must be `picked`. Omitted, the server reads the file through the caller's Google Drive connection and refuses by name (422) one it cannot read or copy.
+     */
+    pickerSessionId?: string;
+    /** Google Drive file ID: one of the session's `pickedFiles` when `pickerSessionId` is sent, otherwise any file the connection can read.
+     */
     driveFileId: string;
-    /** The content item (the post, comment or repost) the media is for. The server copies the file into `Blowhorn/activity/<contentItemId>/` in the person's My Drive; omitted, the copy goes in the provider's Blowhorn folder outside any activity folder. Refused with 400 when it does not name a live content item of the session organization (the check `mediaAssetIds` gets); no folder is made for it.
+    /** The caller's own live Google Drive connection in the session organization. With no `pickerSessionId` it selects the connection the server reads through: omitted, the server uses the caller's single live Google Drive connection (404 when there is none, 400 asking for `connectionId` when there is more than one). With a session it must be the session's connection, else 400.
+     */
+    connectionId?: string;
+    /** The content item (the post, comment or repost) the media is for. The server copies the file into `Blowhorn/activity/<contentItemId>/media/` in the person's My Drive; omitted, the copy goes in `Blowhorn/drafts/` until a content item write names it. Refused with 400 when it does not name a live content item of the session organization (the check `mediaAssetIds` gets); no folder is made for it.
      */
     contentItemId?: string;
     /** Time the asset must stay usable until, for example a little after the post that uses it is scheduled. Omitted, the organization's default retention applies from the import.
@@ -26165,6 +27213,9 @@ export type CreateMediaAssetPickerSessionApiArg = {
     connectionId?: string;
     /** Whether the person may also pick files from shared drives. `false` limits the Picker to My Drive. */
     includeSharedDrives?: boolean;
+    /** Drive files the Picker opens on (Google's `DocsView.setFileIds`), so the person finds and picks them with one click: the way to let the connection read a file `importMediaAsset` refused as `notShared`. The pick is not limited to them. Omitted or empty, the Picker opens on the person's Drive as before.
+     */
+    fileIds?: string[];
   };
 };
 export type GetMediaAssetPickerSessionApiResponse = /** status 200 Picker session */ {
@@ -26198,6 +27249,29 @@ export type GetMediaAssetPickerSessionApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
+export type GetMediaAssetSettingsApiResponse = /** status 200 Media settings */ {
+  /** When Blowhorn removes its copy of a post's media once the content item is written back as posted: `rightAfter` removes it at once, `after30Days` sets `expiresAt` to the posting time plus 30 days and `never` keeps it with no expiry. Removal moves a `gdrive` copy to Drive trash.
+   */
+  removeMediaAfterPosting: "rightAfter" | "after30Days" | "never";
+};
+export type GetMediaAssetSettingsApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpdateMediaAssetSettingsApiResponse = /** status 200 Media settings updated */ {
+  /** When Blowhorn removes its copy of a post's media once the content item is written back as posted: `rightAfter` removes it at once, `after30Days` sets `expiresAt` to the posting time plus 30 days and `never` keeps it with no expiry. Removal moves a `gdrive` copy to Drive trash.
+   */
+  removeMediaAfterPosting: "rightAfter" | "after30Days" | "never";
+};
+export type UpdateMediaAssetSettingsApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** When Blowhorn removes its copy of a post's media once the content item is written back as posted: `rightAfter` removes it at once, `after30Days` sets `expiresAt` to the posting time plus 30 days and `never` keeps it with no expiry. Removal moves a `gdrive` copy to Drive trash.
+     */
+    removeMediaAfterPosting: "rightAfter" | "after30Days" | "never";
+  };
+};
 export type GetMediaAssetQuotaApiResponse = /** status 200 Media asset quota */ {
   /** Backends this provider serves for the organization, and the only statement of what it serves. A create must name one of them in `backend` (there is no default); naming another is refused with 400.
    */
@@ -26219,7 +27293,8 @@ export type GetMediaAssetQuotaApiResponse = /** status 200 Media asset quota */ 
   maxVideoBytes: number;
   /** How long a `pending` asset waits for its upload and completion before it expires, in seconds. */
   uploadWindowSeconds: number;
-  /** Days a `ready` asset is kept after completion when no `retainUntil` was set. */
+  /** Days a `ready` asset is kept when no `retainUntil` was set, or when `retainUntil` is earlier than this clock for an asset an item named and released, and no unposted, unretracted content item names it, counted from the time it stopped being named (from `completedAt` for an asset never named, such as a drafts asset). An asset named by an unposted, unretracted content item is not on this clock.
+   */
   defaultRetentionDays: number;
   /** Furthest `retainUntil` may lie from now, in days. */
   maxRetentionDays: number;
@@ -26254,7 +27329,7 @@ export type GetMediaAssetApiResponse = /** status 200 Media asset response */ {
   /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
    */
   connectionId?: string;
-  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
    */
   externalId?: string;
   /** Image or video, derived by the server from `contentType`. */
@@ -26291,9 +27366,9 @@ export type GetMediaAssetApiResponse = /** status 200 Media asset response */ {
   retainUntil?: string | null;
   /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
   completedAt?: string | null;
-  /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+  /** Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
    */
-  expiresAt: string;
+  expiresAt: string | null;
   /** Timestamp of media asset creation. */
   createdAt: string;
   /** Timestamp of last media asset modification. */
@@ -26303,6 +27378,9 @@ export type GetMediaAssetApiResponse = /** status 200 Media asset response */ {
   /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
    */
   createdByClient?: string;
+  /** The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+   */
+  contentItemId?: string;
 };
 export type GetMediaAssetApiArg = {
   /** Media asset ID */
@@ -26323,7 +27401,7 @@ export type UpdateMediaAssetApiResponse = /** status 200 Media asset updated */ 
   /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
    */
   connectionId?: string;
-  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
    */
   externalId?: string;
   /** Image or video, derived by the server from `contentType`. */
@@ -26360,9 +27438,9 @@ export type UpdateMediaAssetApiResponse = /** status 200 Media asset updated */ 
   retainUntil?: string | null;
   /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
   completedAt?: string | null;
-  /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+  /** Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
    */
-  expiresAt: string;
+  expiresAt: string | null;
   /** Timestamp of media asset creation. */
   createdAt: string;
   /** Timestamp of last media asset modification. */
@@ -26372,6 +27450,9 @@ export type UpdateMediaAssetApiResponse = /** status 200 Media asset updated */ 
   /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
    */
   createdByClient?: string;
+  /** The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+   */
+  contentItemId?: string;
 };
 export type UpdateMediaAssetApiArg = {
   /** Media asset ID */
@@ -26403,7 +27484,7 @@ export type CompleteMediaAssetApiResponse = /** status 200 Media asset ready */ 
   /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
    */
   connectionId?: string;
-  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
    */
   externalId?: string;
   /** Image or video, derived by the server from `contentType`. */
@@ -26440,9 +27521,9 @@ export type CompleteMediaAssetApiResponse = /** status 200 Media asset ready */ 
   retainUntil?: string | null;
   /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
   completedAt?: string | null;
-  /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+  /** Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
    */
-  expiresAt: string;
+  expiresAt: string | null;
   /** Timestamp of media asset creation. */
   createdAt: string;
   /** Timestamp of last media asset modification. */
@@ -26452,12 +27533,91 @@ export type CompleteMediaAssetApiResponse = /** status 200 Media asset ready */ 
   /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
    */
   createdByClient?: string;
+  /** The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+   */
+  contentItemId?: string;
 };
 export type CompleteMediaAssetApiArg = {
   /** Media asset ID */
   mediaAssetId: string;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
+};
+export type CopyMediaAssetApiResponse = /** status 201 Media asset copied */ {
+  /** Server-generated media asset ID. Reveals nothing about the file or where it is stored. */
+  id: string;
+  /** Owning organization ID. Derived from the authenticated session, never client-settable. */
+  organizationId: string;
+  /** ID of the user whose session created the asset. Derived from the authenticated session, never client-settable. Omitted when that user was later purged.
+   */
+  createdBy?: string;
+  /** Where the bytes are stored (`r2` or `gdrive`). */
+  backend: "r2" | "gdrive";
+  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
+   */
+  connectionId?: string;
+  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive (always a copy Blowhorn owns, never the person's original); omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+   */
+  externalId?: string;
+  /** Image or video, derived by the server from `contentType`. */
+  kind: "image" | "video";
+  /** Media type of the file, from the closed allowlist; checked against the sniffed bytes on completion. */
+  contentType:
+    | "image/png"
+    | "image/jpeg"
+    | "image/gif"
+    | "image/webp"
+    | "image/heic"
+    | "video/mp4"
+    | "video/quicktime"
+    | "video/webm";
+  /** Size of the file in bytes, as declared at create or, for an import, read from the Drive file. `completeMediaAsset` refuses an upload whose stored size differs.
+   */
+  bytes: number;
+  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create or, for an import, computed over the bytes the server copied. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
+   */
+  sha256: string;
+  /** Display name of the file, typically its original file name. Shown to people only; the type is never inferred from it.
+   */
+  name?: string;
+  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. Always `false` on an imported asset, whose file is copied as it is. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
+   */
+  locationStripped: boolean;
+  /** Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
+   */
+  status: "pending" | "ready" | "rejected" | "expired";
+  /** Why the upload was rejected. Set only on a `rejected` asset. */
+  rejectionReason?: "missing" | "size" | "type" | "checksum";
+  /** Time the client asked the asset to stay downloadable until, from the create or import payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
+   */
+  retainUntil?: string | null;
+  /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
+  completedAt?: string | null;
+  /** Time the asset stops being usable, set by the server; null when it never expires. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` and no unposted, unretracted content item names it, it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`, for an asset no item ever named; for one an item named and then released it is the later of `retainUntil` (when set) and the time it stopped being named plus `defaultRetentionDays`. While an unposted, unretracted content item names it, it is null: the asset does not expire before the post. Once that item is written back as posted, the organization's `removeMediaAfterPosting` decides: `rightAfter` deletes the asset, `after30Days` sets it to the posting time plus 30 days, and `never` leaves it null; an asset another unposted, unretracted item still names is not removed or given an expiry by this one. Past it the asset reads `expired`, no download is minted, the stored bytes of an `r2` asset are removed and a `gdrive` copy moves to Drive trash.
+   */
+  expiresAt: string | null;
+  /** Timestamp of media asset creation. */
+  createdAt: string;
+  /** Timestamp of last media asset modification. */
+  updatedAt: string;
+  /** Timestamp when the media asset was deleted. A deleted asset is never returned by the API. */
+  deletedAt?: string | null;
+  /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
+   */
+  createdByClient?: string;
+  /** The content item (post, comment or repost) the asset is filed under: its `gdrive` copy is in `Blowhorn/activity/<contentItemId>/media/`. Server-set when the asset is created or imported with a `contentItemId`, when `copyMediaAsset` makes it, or when a content item write that names a drafts asset files it. Omitted while the asset is in `Blowhorn/drafts/` (where an asset dropped by a caller without Delete Content Item returns), and for `r2`. An asset filed under one item is refused by name when another item names it: `copyMediaAsset` makes the copy that item needs.
+   */
+  contentItemId?: string;
+};
+export type CopyMediaAssetApiArg = {
+  /** Media asset ID */
+  mediaAssetId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    contentItemId: string;
+  };
 };
 export type GetMediaAssetDownloadApiResponse = /** status 200 Media asset download */ {
   /** HTTP method to use. `PUT` for an upload, `GET` for a download. */
@@ -26725,7 +27885,7 @@ export type ListMetricDailyApiArg = {
   until?: string;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
@@ -26854,6 +28014,8 @@ export type ListMetricDefinitionsApiResponse = /** status 200 A page of catalog 
     description: string;
     /** What a figure's value is. Omitted means `number`, a figure kept in `values`; `topList` is a ranked list of a window, kept in `topLists`. */
     shape?: "number" | "topList";
+    /** How many days back the platform still serves the figure, so how long a day that was not collected can be filled in from the platform. `0` means the platform keeps no past value: the figure is read as it stands, and a day nobody read leaves a gap that no later read fills. `3650` (ten years) is the catalog's value for a platform that states no limit. GitHub's traffic figures are `14`; an Instagram daily figure is `30`; a figure of a post whose reading the platform withholds after a month is `30`. The value is the catalog's reading of the platform, changed by a catalog release when the platform changes. It lets a server warn an account before a profile left unread loses figures. See docs/analytics-history-contract.md. */
+    lookbackDays: number;
   }[];
   /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
   nextCursor: string | null;
@@ -26882,7 +28044,7 @@ export type ListMetricDefinitionsApiArg = {
   scope?: "account" | "activity";
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
@@ -26969,7 +28131,7 @@ export type ListMetricRollupsApiArg = {
   allRevisions?: boolean;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
@@ -27106,7 +28268,7 @@ export type ListMetricSubjectsApiArg = {
   profileId?: string;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
@@ -27256,7 +28418,7 @@ export type ListMetricTotalsApiArg = {
   until?: string;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
@@ -28581,16 +29743,16 @@ export type GetEntitlementSummaryApiResponse = /** status 200 The entitlement su
   browserAutomation: boolean;
   /** Whether the plan lets the organization run scheduled publishes. */
   scheduler: boolean;
-  /** Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy, while an explicit approvalPolicy of required still holds it. False until a plan grants publish approval. */
+  /** Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy, while an explicit approvalPolicy of required still holds it. True when the plan grants `BlowhornPublishApproval` (quantity above 0); false until a plan does. */
   publishApprovalRequired: boolean;
-  /** A cap and how much of it is in use. */
+  /** The plan's `BlowhornProfiles` quantity and how many profiles the organization holds. Not a limit on a plan that grants `BlowhornVoices`; `voices` is the count a client enforces there. */
   profiles: {
     /** The cap; null when there is no cap, 0 when nothing is granted. */
     limit: number | null;
     /** How much is in use now. It can exceed `limit` when the cap was lowered. */
     used: number;
   };
-  /** Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none. */
+  /** Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none. Not a limit on a plan that grants `BlowhornVoices`, which does not count computers. */
   devicesPerSeat: number | null;
   /** The plan's `ContentItemsPerDay` quantity, how many content items the organization created since 00:00 UTC today (deleted ones included, whoever made them) and when the count resets. */
   contentItemsPerDay: {
@@ -28607,6 +29769,15 @@ export type GetEntitlementSummaryApiResponse = /** status 200 The entitlement su
     limit: number | null;
     /** How much is in use now. It can exceed `limit` when the cap was lowered. */
     used: number;
+  };
+  /** The voices the plan includes and how many the organization uses. A voice is a v1beta3 profile. Profiles past the included count sit out, the ones added last first. */
+  voices: {
+    /** The plan's `BlowhornVoices` quantity; the unlimited sentinel quantity (999999999999) is served as null, never as the number, and 0 means none is granted. */
+    included: number | null;
+    /** How many voices the organization has, one per v1beta3 profile. */
+    counted: number;
+    /** The ids of the profiles that sit out because they are past `included`, limited to profiles the caller can see (the ones `getProfiles` returns to them), so a hidden profile's id is never listed. `counted` is still the organization's total. Empty when every voice fits. */
+    sittingOutProfileIds: string[];
   };
 };
 export type GetEntitlementSummaryApiArg = {
@@ -28708,7 +29879,7 @@ export type GetProfilesApiArg = {
   pagesize?: number;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Organization ID used to scope the listing. Defaults to the organization the session resolved to. */
   orgId?: string;
@@ -29289,7 +30460,9 @@ export type GetProviderCapabilitiesApiResponse = /** status 200 The capabilities
         | "PendingMediaUploadsPerMember"
         | "BlowhornAnalyticsHistoryDays"
         | "BlowhornAnalyticsReports"
-        | "BlowhornAnalyticsRollup";
+        | "BlowhornAnalyticsRollup"
+        | "BlowhornVoices"
+        | "BlowhornPublishApproval";
       /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
       quantity: number;
       /** Timestamp when the resource was created. */
@@ -29381,6 +30554,265 @@ export type GetCommunityGuideCandidatesApiResponse = /** status 200 Community Gu
 export type GetCommunityGuideCandidatesApiArg = {
   /** UTC calendar month to count, formatted `YYYY-MM`. Defaults to the previous month. */
   month?: string;
+};
+export type ListReportSchedulesApiResponse = /** status 200 A page of report schedules */ {
+  /** The schedules on this page. */
+  reportSchedules: {
+    /** Server-generated schedule ID. */
+    id: string;
+    /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+    organizationId: string;
+    /** How often the schedule sends, monthly or quarterly. */
+    cadence: "monthly" | "quarterly";
+    /** The day of the month the mail goes out, 1 to 28. */
+    sendDay: number;
+    /** What the mail attaches: the PDF report, the CSV report or both. */
+    format: "pdf" | "csv" | "both";
+    /** What each report covers: one profile or the whole workspace. Stored as one JSON column. */
+    scope: {
+      /** Whether the report covers one profile or the whole workspace. */
+      kind: "profile" | "workspace";
+      /** The profile reported; present when `kind` is `profile`. */
+      profileId?: string;
+      /** The profile's name when the report was made; present when `kind` is `profile`. */
+      profileName?: string;
+    };
+    /** The addresses the report is mailed to, at most 10. */
+    recipients: string[];
+    /** False while the schedule is paused; nothing is sent and `nextSendAt` is null. */
+    enabled: boolean;
+    /** The addresses that followed the unsubscribe link in a report mail. They receive nothing, and stay here for the life of the schedule even when an update drops them from `recipients`, so adding one back does not mail it again. An address is matched ignoring case. While in `recipients` they count toward the limit of 10. Server-owned and never client-settable. */
+    unsubscribed: string[];
+    /** When the next send is due; null while the schedule is paused. */
+    nextSendAt?: string | null;
+    /** The latest send and whether it succeeded; absent before the first send. */
+    lastSend?: {
+      /** When the send was tried. */
+      at: string;
+      /** First day of the period the report covered. */
+      period?: string;
+      /** Whether the mail was handed to the mail path. */
+      status: "sent" | "failed";
+      /** Why the send failed; present when `status` is `failed`. */
+      failureReason?: string;
+    };
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListReportSchedulesApiArg = {
+  /** Only schedules that are on (`true`) or paused (`false`). */
+  enabled?: boolean;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type CreateReportScheduleApiResponse = /** status 201 The created schedule */ {
+  /** Server-generated schedule ID. */
+  id: string;
+  /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+  organizationId: string;
+  /** How often the schedule sends, monthly or quarterly. */
+  cadence: "monthly" | "quarterly";
+  /** The day of the month the mail goes out, 1 to 28. */
+  sendDay: number;
+  /** What the mail attaches: the PDF report, the CSV report or both. */
+  format: "pdf" | "csv" | "both";
+  /** What each report covers: one profile or the whole workspace. Stored as one JSON column. */
+  scope: {
+    /** Whether the report covers one profile or the whole workspace. */
+    kind: "profile" | "workspace";
+    /** The profile reported; present when `kind` is `profile`. */
+    profileId?: string;
+    /** The profile's name when the report was made; present when `kind` is `profile`. */
+    profileName?: string;
+  };
+  /** The addresses the report is mailed to, at most 10. */
+  recipients: string[];
+  /** False while the schedule is paused; nothing is sent and `nextSendAt` is null. */
+  enabled: boolean;
+  /** The addresses that followed the unsubscribe link in a report mail. They receive nothing, and stay here for the life of the schedule even when an update drops them from `recipients`, so adding one back does not mail it again. An address is matched ignoring case. While in `recipients` they count toward the limit of 10. Server-owned and never client-settable. */
+  unsubscribed: string[];
+  /** When the next send is due; null while the schedule is paused. */
+  nextSendAt?: string | null;
+  /** The latest send and whether it succeeded; absent before the first send. */
+  lastSend?: {
+    /** When the send was tried. */
+    at: string;
+    /** First day of the period the report covered. */
+    period?: string;
+    /** Whether the mail was handed to the mail path. */
+    status: "sent" | "failed";
+    /** Why the send failed; present when `status` is `failed`. */
+    failureReason?: string;
+  };
+  /** Timestamp of row creation. */
+  createdAt: string;
+  /** Timestamp of the last write to the row. */
+  updatedAt: string;
+};
+export type CreateReportScheduleApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** How often a report is sent. `monthly` sends the report of the month that ended before the send day; `quarterly` sends the report of the calendar quarter that ended before it, on the send day of the quarter's following month. */
+    cadence: "monthly" | "quarterly";
+    /** Day of the month (UTC) from which the send is due. Capped at 28 so every month has it. The service sends at the first hourly check that falls on or after that day. */
+    sendDay: number;
+    /** What the mail attaches: the PDF report, the CSV report or both. */
+    format: "pdf" | "csv" | "both";
+    /** What a schedule covers, as a client sets it. It carries no profile name: the server derives that. */
+    scope: {
+      /** Whether the schedule covers one profile or the whole workspace. */
+      kind: "profile" | "workspace";
+      /** The profile covered; present when `kind` is `profile`. */
+      profileId?: string;
+    };
+    /** The addresses a report is mailed to, at most 10 and each once, compared ignoring case. */
+    recipients: string[];
+    /** Whether the schedule sends. Absent means on for a new schedule and keeps the stored value on an update. */
+    enabled?: boolean;
+  };
+};
+export type GetReportScheduleApiResponse = /** status 200 The schedule */ {
+  /** Server-generated schedule ID. */
+  id: string;
+  /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+  organizationId: string;
+  /** How often the schedule sends, monthly or quarterly. */
+  cadence: "monthly" | "quarterly";
+  /** The day of the month the mail goes out, 1 to 28. */
+  sendDay: number;
+  /** What the mail attaches: the PDF report, the CSV report or both. */
+  format: "pdf" | "csv" | "both";
+  /** What each report covers: one profile or the whole workspace. Stored as one JSON column. */
+  scope: {
+    /** Whether the report covers one profile or the whole workspace. */
+    kind: "profile" | "workspace";
+    /** The profile reported; present when `kind` is `profile`. */
+    profileId?: string;
+    /** The profile's name when the report was made; present when `kind` is `profile`. */
+    profileName?: string;
+  };
+  /** The addresses the report is mailed to, at most 10. */
+  recipients: string[];
+  /** False while the schedule is paused; nothing is sent and `nextSendAt` is null. */
+  enabled: boolean;
+  /** The addresses that followed the unsubscribe link in a report mail. They receive nothing, and stay here for the life of the schedule even when an update drops them from `recipients`, so adding one back does not mail it again. An address is matched ignoring case. While in `recipients` they count toward the limit of 10. Server-owned and never client-settable. */
+  unsubscribed: string[];
+  /** When the next send is due; null while the schedule is paused. */
+  nextSendAt?: string | null;
+  /** The latest send and whether it succeeded; absent before the first send. */
+  lastSend?: {
+    /** When the send was tried. */
+    at: string;
+    /** First day of the period the report covered. */
+    period?: string;
+    /** Whether the mail was handed to the mail path. */
+    status: "sent" | "failed";
+    /** Why the send failed; present when `status` is `failed`. */
+    failureReason?: string;
+  };
+  /** Timestamp of row creation. */
+  createdAt: string;
+  /** Timestamp of the last write to the row. */
+  updatedAt: string;
+};
+export type GetReportScheduleApiArg = {
+  /** Report schedule ID */
+  reportScheduleId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpdateReportScheduleApiResponse = /** status 200 The updated schedule */ {
+  /** Server-generated schedule ID. */
+  id: string;
+  /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+  organizationId: string;
+  /** How often the schedule sends, monthly or quarterly. */
+  cadence: "monthly" | "quarterly";
+  /** The day of the month the mail goes out, 1 to 28. */
+  sendDay: number;
+  /** What the mail attaches: the PDF report, the CSV report or both. */
+  format: "pdf" | "csv" | "both";
+  /** What each report covers: one profile or the whole workspace. Stored as one JSON column. */
+  scope: {
+    /** Whether the report covers one profile or the whole workspace. */
+    kind: "profile" | "workspace";
+    /** The profile reported; present when `kind` is `profile`. */
+    profileId?: string;
+    /** The profile's name when the report was made; present when `kind` is `profile`. */
+    profileName?: string;
+  };
+  /** The addresses the report is mailed to, at most 10. */
+  recipients: string[];
+  /** False while the schedule is paused; nothing is sent and `nextSendAt` is null. */
+  enabled: boolean;
+  /** The addresses that followed the unsubscribe link in a report mail. They receive nothing, and stay here for the life of the schedule even when an update drops them from `recipients`, so adding one back does not mail it again. An address is matched ignoring case. While in `recipients` they count toward the limit of 10. Server-owned and never client-settable. */
+  unsubscribed: string[];
+  /** When the next send is due; null while the schedule is paused. */
+  nextSendAt?: string | null;
+  /** The latest send and whether it succeeded; absent before the first send. */
+  lastSend?: {
+    /** When the send was tried. */
+    at: string;
+    /** First day of the period the report covered. */
+    period?: string;
+    /** Whether the mail was handed to the mail path. */
+    status: "sent" | "failed";
+    /** Why the send failed; present when `status` is `failed`. */
+    failureReason?: string;
+  };
+  /** Timestamp of row creation. */
+  createdAt: string;
+  /** Timestamp of the last write to the row. */
+  updatedAt: string;
+};
+export type UpdateReportScheduleApiArg = {
+  /** Report schedule ID */
+  reportScheduleId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** How often a report is sent. `monthly` sends the report of the month that ended before the send day; `quarterly` sends the report of the calendar quarter that ended before it, on the send day of the quarter's following month. */
+    cadence: "monthly" | "quarterly";
+    /** Day of the month (UTC) from which the send is due. Capped at 28 so every month has it. The service sends at the first hourly check that falls on or after that day. */
+    sendDay: number;
+    /** What the mail attaches: the PDF report, the CSV report or both. */
+    format: "pdf" | "csv" | "both";
+    /** What a schedule covers, as a client sets it. It carries no profile name: the server derives that. */
+    scope: {
+      /** Whether the schedule covers one profile or the whole workspace. */
+      kind: "profile" | "workspace";
+      /** The profile covered; present when `kind` is `profile`. */
+      profileId?: string;
+    };
+    /** The addresses a report is mailed to, at most 10 and each once, compared ignoring case. */
+    recipients: string[];
+    /** Whether the schedule sends. Absent means on for a new schedule and keeps the stored value on an update. */
+    enabled?: boolean;
+  };
+};
+export type DeleteReportScheduleApiResponse = unknown;
+export type DeleteReportScheduleApiArg = {
+  /** Report schedule ID */
+  reportScheduleId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UnsubscribeReportScheduleApiResponse = unknown;
+export type UnsubscribeReportScheduleApiArg = {
+  /** Report schedule ID */
+  reportScheduleId: string;
+  /** The secret of the unsubscribe link in a report mail, bound to one schedule and one recipient. */
+  "X-Report-Unsubscribe-Token": string;
 };
 export type ListRequestsApiResponse = /** status 200 Requests page */ {
   /** Current page number of the result set. */
@@ -29634,7 +31066,7 @@ export type ListRunsApiArg = {
   scope?: "user" | "organization";
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
@@ -30083,7 +31515,7 @@ export type ListSchedulesApiArg = {
   pageSize?: number;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
-  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
   limit?: number;
   /** Get responses that match search param value */
   search?: string;
@@ -32580,6 +34012,193 @@ export type UpdateOrgScheduleStopApiArg = {
     /** Reason given for the stop. Stored while the stop holds and cleared when it is lifted. */
     reason?: string;
   };
+};
+export type ListSnapshotSharesApiResponse = /** status 200 A page of snapshot shares */ {
+  /** The shares on this page. */
+  snapshotShares: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    snapshotId: string;
+    /** The address the link was mailed to, stored lowercased. Only a person who holds the mailed link opens the share; the address is never asked of them. */
+    recipientEmail: string;
+    /** When the share stops opening the snapshot: always 30 days after `createdAt`, set by the server. */
+    expiresAt: string;
+    /** True once an organization member revoked the share. A revoked share never opens again and cannot be un-revoked; share the snapshot again instead. */
+    revoked: boolean;
+    /** When the share was revoked; null while it is not. */
+    revokedAt?: string | null;
+    /** When the recipient last opened the snapshot; null until it was opened. */
+    lastOpenedAt?: string | null;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListSnapshotSharesApiArg = {
+  /** Only the shares of this snapshot. */
+  snapshotId?: string;
+  /** Only shares that are revoked (`true`) or not (`false`). */
+  revoked?: boolean;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type CreateSnapshotShareApiResponse = /** status 201 The created share */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  id: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  organizationId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  snapshotId: string;
+  /** The address the link was mailed to, stored lowercased. Only a person who holds the mailed link opens the share; the address is never asked of them. */
+  recipientEmail: string;
+  /** When the share stops opening the snapshot: always 30 days after `createdAt`, set by the server. */
+  expiresAt: string;
+  /** True once an organization member revoked the share. A revoked share never opens again and cannot be un-revoked; share the snapshot again instead. */
+  revoked: boolean;
+  /** When the share was revoked; null while it is not. */
+  revokedAt?: string | null;
+  /** When the recipient last opened the snapshot; null until it was opened. */
+  lastOpenedAt?: string | null;
+  /** Timestamp of row creation. */
+  createdAt: string;
+  /** Timestamp of the last write to the row. */
+  updatedAt: string;
+};
+export type CreateSnapshotShareApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    snapshotId: string;
+    /** The address to mail the link to. */
+    recipientEmail: string;
+  };
+};
+export type RevokeSnapshotShareApiResponse = /** status 200 The revoked share */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  id: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  organizationId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  snapshotId: string;
+  /** The address the link was mailed to, stored lowercased. Only a person who holds the mailed link opens the share; the address is never asked of them. */
+  recipientEmail: string;
+  /** When the share stops opening the snapshot: always 30 days after `createdAt`, set by the server. */
+  expiresAt: string;
+  /** True once an organization member revoked the share. A revoked share never opens again and cannot be un-revoked; share the snapshot again instead. */
+  revoked: boolean;
+  /** When the share was revoked; null while it is not. */
+  revokedAt?: string | null;
+  /** When the recipient last opened the snapshot; null until it was opened. */
+  lastOpenedAt?: string | null;
+  /** Timestamp of row creation. */
+  createdAt: string;
+  /** Timestamp of the last write to the row. */
+  updatedAt: string;
+};
+export type RevokeSnapshotShareApiArg = {
+  /** Snapshot share ID */
+  snapshotShareId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** Must be true; a share is never un-revoked. */
+    revoked: true;
+  };
+};
+export type OpenSharedSnapshotApiResponse = /** status 200 The shared snapshot */ {
+  /** Length of the shared period. */
+  grain: "month" | "quarter";
+  /** First day of the shared period. */
+  periodStart: string;
+  /** Last day of the shared period. */
+  periodEnd: string;
+  /** When the link stops working. */
+  expiresAt: string;
+  /** The profile's name when the snapshot covers one profile; omitted for the workspace. */
+  profileName?: string;
+  /** One row per subject, ordered by `platform`, then `displayName`. */
+  subjects: {
+    /** The platform of the subject. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
+    /** Whether the subject is a page or a profile. */
+    kind: "page" | "profile";
+    /** The subject's name when the snapshot was taken. */
+    displayName: string;
+    /** Days of the period with collected figures. */
+    daysCovered: number;
+    /** Days the period has. */
+    daysExpected: number;
+    /** The frozen figures, keyed by the catalog's `key`. A figure not reported is absent, never zero. */
+    values: {
+      [key: string]: number;
+    };
+    /** The subject's most active posts of the period, largest `value` first. */
+    topActivities?: {
+      /** The post's identifier on its platform (`activity.platformRef`). */
+      platformRef: string;
+      /** The post's title or first line, when the platform gives one. */
+      title?: string;
+      /** The post's public link, when it has one. */
+      link?: string;
+      /** The catalog `activity` key the post is ranked by. */
+      key: string;
+      /** The post's latest value of `key`. */
+      value: number;
+    }[];
+  }[];
+  /** The period's figures summed across `subjects`, by the rules of `listMetricTotals`; empty when no subject contributed. */
+  totals: {
+    /** Length of the period. A week starts on Monday; quarters and years are calendar. */
+    grain: "week" | "month" | "quarter" | "year";
+    /** First day of the period. */
+    periodStart: string;
+    /** Subjects that have a `computed` rollup for the period and so contributed to the row. */
+    subjects: number;
+    /** The figures that add, keyed by the catalog's `key`, each summed over the subjects that reported it. A figure no subject reported is absent, never zero. */
+    values: {
+      [key: string]: number;
+    };
+    /** Catalog keys of kind `window` that contributing rollups carry and the sum leaves out, because a distinct count, a rate or a platform-measured total is not the sum of its parts. Empty when none was left out. */
+    unaddable: string[];
+    /** Days with collected figures, summed over the contributing subjects. */
+    daysCovered: number;
+    /** Days the period has, summed over the contributing subjects; 0 when no subject contributed. */
+    daysExpected: number;
+    /** True when every contributing rollup revision is closed; false while any is open. A closed rollup can still receive a new revision, so a closed total can change. */
+    closed: boolean;
+  }[];
+};
+export type OpenSharedSnapshotApiArg = {
+  /** Snapshot share ID */
+  snapshotShareId: string;
+  /** The secret of the mailed link. It is a credential: send it in this header, never in a path or query, so it stays out of access logs. */
+  "X-Snapshot-Share-Token": string;
 };
 export type GetSubscriptionsApiResponse = /** status 200 Subscriptions response */ {
   /** Current page number of the result set. */
@@ -35429,6 +37048,12 @@ export const {
   useLazyGetActivityResultQuery,
   useListFollowerHistoryQuery,
   useLazyListFollowerHistoryQuery,
+  useGetAnalyticsReportQuery,
+  useLazyGetAnalyticsReportQuery,
+  useListAnalyticsSnapshotsQuery,
+  useLazyListAnalyticsSnapshotsQuery,
+  useGetAnalyticsSnapshotQuery,
+  useLazyGetAnalyticsSnapshotQuery,
   useListAnalyticsTakeOutQuery,
   useLazyListAnalyticsTakeOutQuery,
   useGetBlowhornDesktopShellQuery,
@@ -35482,6 +37107,14 @@ export const {
   useHandleLinkedInCallbackQuery,
   useLazyHandleLinkedInCallbackQuery,
   useDisconnectLinkedInMutation,
+  useStartYouTubeAuthorizationQuery,
+  useLazyStartYouTubeAuthorizationQuery,
+  useHandleYouTubeCallbackQuery,
+  useLazyHandleYouTubeCallbackQuery,
+  useGetYouTubeSignInQuery,
+  useLazyGetYouTubeSignInQuery,
+  useIssueYouTubeAccessTokenMutation,
+  useRevokeYouTubeSignInMutation,
   useListContentItemsQuery,
   useLazyListContentItemsQuery,
   useInsertContentItemMutation,
@@ -35624,6 +37257,9 @@ export const {
   useCreateMediaAssetPickerSessionMutation,
   useGetMediaAssetPickerSessionQuery,
   useLazyGetMediaAssetPickerSessionQuery,
+  useGetMediaAssetSettingsQuery,
+  useLazyGetMediaAssetSettingsQuery,
+  useUpdateMediaAssetSettingsMutation,
   useGetMediaAssetQuotaQuery,
   useLazyGetMediaAssetQuotaQuery,
   useGetMediaAssetQuery,
@@ -35631,6 +37267,7 @@ export const {
   useUpdateMediaAssetMutation,
   useDeleteMediaAssetMutation,
   useCompleteMediaAssetMutation,
+  useCopyMediaAssetMutation,
   useGetMediaAssetDownloadQuery,
   useLazyGetMediaAssetDownloadQuery,
   useGetMediaAssetContentQuery,
@@ -35715,6 +37352,14 @@ export const {
   useLazyGetProviderCapabilitiesQuery,
   useGetCommunityGuideCandidatesQuery,
   useLazyGetCommunityGuideCandidatesQuery,
+  useListReportSchedulesQuery,
+  useLazyListReportSchedulesQuery,
+  useCreateReportScheduleMutation,
+  useGetReportScheduleQuery,
+  useLazyGetReportScheduleQuery,
+  useUpdateReportScheduleMutation,
+  useDeleteReportScheduleMutation,
+  useUnsubscribeReportScheduleMutation,
   useListRequestsQuery,
   useLazyListRequestsQuery,
   useGetRequestQuery,
@@ -35744,6 +37389,12 @@ export const {
   useGetOrgScheduleStopQuery,
   useLazyGetOrgScheduleStopQuery,
   useUpdateOrgScheduleStopMutation,
+  useListSnapshotSharesQuery,
+  useLazyListSnapshotSharesQuery,
+  useCreateSnapshotShareMutation,
+  useRevokeSnapshotShareMutation,
+  useOpenSharedSnapshotQuery,
+  useLazyOpenSharedSnapshotQuery,
   useGetSubscriptionsQuery,
   useLazyGetSubscriptionsQuery,
   useUpsertSubscriptionMutation,

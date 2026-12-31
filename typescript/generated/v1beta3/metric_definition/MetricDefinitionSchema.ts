@@ -147,7 +147,7 @@ const MetricDefinitionSchema: Record<string, unknown> = {
             "name": "limit",
             "in": "query",
             "required": false,
-            "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list.",
+            "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list.",
             "schema": {
               "type": "integer",
               "minimum": 1,
@@ -200,7 +200,8 @@ const MetricDefinitionSchema: Record<string, unknown> = {
                           "kind",
                           "unit",
                           "platformName",
-                          "description"
+                          "description",
+                          "lookbackDays"
                         ],
                         "properties": {
                           "platform": {
@@ -366,6 +367,16 @@ const MetricDefinitionSchema: Record<string, unknown> = {
                               "MetricShapeNumber",
                               "MetricShapeTopList"
                             ]
+                          },
+                          "lookbackDays": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 3650,
+                            "description": "How many days back the platform still serves the figure, so how long a day that was not collected can be filled in from the platform. `0` means the platform keeps no past value: the figure is read as it stands, and a day nobody read leaves a gap that no later read fills. `3650` (ten years) is the catalog's value for a platform that states no limit. GitHub's traffic figures are `14`; an Instagram daily figure is `30`; a figure of a post whose reading the platform withholds after a month is `30`. The value is the catalog's reading of the platform, changed by a catalog release when the platform changes. It lets a server warn an account before a profile left unread loses figures. See docs/analytics-history-contract.md.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "lookback_days"
+                            },
+                            "x-order": 10
                           }
                         }
                       }
@@ -1131,7 +1142,7 @@ const MetricDefinitionSchema: Record<string, unknown> = {
         "name": "limit",
         "in": "query",
         "required": false,
-        "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list.",
+        "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list.",
         "schema": {
           "type": "integer",
           "minimum": 1,
@@ -1198,7 +1209,8 @@ const MetricDefinitionSchema: Record<string, unknown> = {
           "kind",
           "unit",
           "platformName",
-          "description"
+          "description",
+          "lookbackDays"
         ],
         "properties": {
           "platform": {
@@ -1364,6 +1376,16 @@ const MetricDefinitionSchema: Record<string, unknown> = {
               "MetricShapeNumber",
               "MetricShapeTopList"
             ]
+          },
+          "lookbackDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650,
+            "description": "How many days back the platform still serves the figure, so how long a day that was not collected can be filled in from the platform. `0` means the platform keeps no past value: the figure is read as it stands, and a day nobody read leaves a gap that no later read fills. `3650` (ten years) is the catalog's value for a platform that states no limit. GitHub's traffic figures are `14`; an Instagram daily figure is `30`; a figure of a post whose reading the platform withholds after a month is `30`. The value is the catalog's reading of the platform, changed by a catalog release when the platform changes. It lets a server warn an account before a profile left unread loses figures. See docs/analytics-history-contract.md.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "lookback_days"
+            },
+            "x-order": 10
           }
         }
       },
@@ -1394,7 +1416,8 @@ const MetricDefinitionSchema: Record<string, unknown> = {
                 "kind",
                 "unit",
                 "platformName",
-                "description"
+                "description",
+                "lookbackDays"
               ],
               "properties": {
                 "platform": {
@@ -1560,6 +1583,16 @@ const MetricDefinitionSchema: Record<string, unknown> = {
                     "MetricShapeNumber",
                     "MetricShapeTopList"
                   ]
+                },
+                "lookbackDays": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 3650,
+                  "description": "How many days back the platform still serves the figure, so how long a day that was not collected can be filled in from the platform. `0` means the platform keeps no past value: the figure is read as it stands, and a day nobody read leaves a gap that no later read fills. `3650` (ten years) is the catalog's value for a platform that states no limit. GitHub's traffic figures are `14`; an Instagram daily figure is `30`; a figure of a post whose reading the platform withholds after a month is `30`. The value is the catalog's reading of the platform, changed by a catalog release when the platform changes. It lets a server warn an account before a profile left unread loses figures. See docs/analytics-history-contract.md.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "lookback_days"
+                  },
+                  "x-order": 10
                 }
               }
             }

@@ -215,7 +215,7 @@ type Event struct {
 	SystemID  core.SystemId `db:"system_id" json:"systemId" yaml:"systemId"`
 	UpdatedAt core.Time     `db:"updated_at" json:"updatedAt" yaml:"updatedAt"`
 
-	// EventVisibility Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.
+	// EventVisibility Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.
 	EventVisibility EventVisibility `db:"visibility" json:"visibility" yaml:"visibility"`
 
 	// CorrelationKey Key of the ongoing condition the event records (see EventPayload.correlationKey and createEvent); omitted for an event that reports no condition.
@@ -323,7 +323,7 @@ type EventFeedItem struct {
 	Action    string    `json:"action" yaml:"action"`
 	CreatedAt core.Time `json:"createdAt" yaml:"createdAt"`
 
-	// EventVisibility Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.
+	// EventVisibility Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.
 	EventVisibility EventVisibility `json:"visibility" yaml:"visibility"`
 
 	// Platform Platform from ScheduleCompletedEventMetadata.
@@ -428,7 +428,7 @@ type EventPayload struct {
 	// Type CloudEvents-compatible `type`: a reverse-DNS name of the kind of occurrence, for example `io.meshery.user.signup`. It does not replace `category` and `action`, which stay two free strings; `type` is for CloudEvents-aware consumers.
 	Type *string `json:"type,omitempty" yaml:"type,omitempty"`
 
-	// EventVisibility Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.
+	// EventVisibility Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.
 	EventVisibility      *EventVisibility       `json:"visibility,omitempty" yaml:"visibility,omitempty"`
 	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
@@ -525,11 +525,11 @@ type EventResult struct {
 	// UpdatedAt Timestamp when the event was last updated (see Event.updatedAt).
 	UpdatedAt *time.Time `db:"updated_at" json:"updatedAt,omitempty" yaml:"updatedAt,omitempty"`
 
-	// Visibility Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
+	// Visibility Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
 	Visibility EventResultVisibility `db:"visibility" json:"visibility" yaml:"visibility"`
 }
 
-// EventResultVisibility Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
+// EventResultVisibility Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time.
 type EventResultVisibility string
 
 // EventSpecVersion A CloudEvents specification version a Meshery event is compatible with. Only `1.0` is defined.
@@ -562,7 +562,7 @@ type EventType struct {
 	Category *string `json:"category,omitempty" yaml:"category,omitempty"`
 }
 
-// EventVisibility Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.
+// EventVisibility Who can see the event. `private` (the default) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.
 type EventVisibility string
 
 // EventsAggregate Aggregated event counts across categories.
@@ -572,7 +572,7 @@ type EventsAggregate struct {
 	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
-// EventsFilter JSON shape of the `filter` query parameter on getEvents, sent as a JSON-encoded string. Every field is optional; an omitted field does not filter on it. Unknown fields are ignored. `createdAfter` and `createdBefore` bound `createdAt` so a client can page one time window instead of the whole history; the server applies the bounds once meshkit and Cloud add the fields (meshery/schemas#1397), and until then they are accepted and ignored. The other fields mirror meshkit `models/events.EventsFilter` as it exists today.
+// EventsFilter JSON shape of the `filter` query parameter on getEvents, sent as a JSON-encoded string. Every field is optional; an omitted field does not filter on it. Unknown fields are ignored. `createdAfter` and `createdBefore` bound `createdAt` so a client can page one time window instead of the whole history; the server applies the bounds once meshkit and Cloud add the fields, and until then they are accepted and ignored. The other fields mirror meshkit `models/events.EventsFilter` as it exists today.
 type EventsFilter struct {
 	// ActedUpon UUIDs of entities the events were performed on.
 	ActedUpon *[]uuid.UUID `json:"actedUpon,omitempty" yaml:"actedUpon,omitempty"`
@@ -583,10 +583,10 @@ type EventsFilter struct {
 	// Category Categories to include; an event matches when its category is one of these.
 	Category *[]string `json:"category,omitempty" yaml:"category,omitempty"`
 
-	// CreatedAfter Lower bound on `createdAt` (inclusive): only events recorded at or after this RFC 3339 timestamp are returned. Omit for no lower bound. Planned: the server applies this bound once meshkit and Cloud add the field (meshery/schemas#1397); until then it is accepted and ignored.
+	// CreatedAfter Lower bound on `createdAt` (inclusive): only events recorded at or after this RFC 3339 timestamp are returned. Omit for no lower bound. Planned: the server applies this bound once meshkit and Cloud add the field; until then it is accepted and ignored.
 	CreatedAfter *time.Time `json:"createdAfter,omitempty" yaml:"createdAfter,omitempty"`
 
-	// CreatedBefore Upper bound on `createdAt` (inclusive): only events recorded at or before this RFC 3339 timestamp are returned. Omit for no upper bound. Planned: the server applies this bound once meshkit and Cloud add the field (meshery/schemas#1397); until then it is accepted and ignored.
+	// CreatedBefore Upper bound on `createdAt` (inclusive): only events recorded at or before this RFC 3339 timestamp are returned. Omit for no upper bound. Planned: the server applies this bound once meshkit and Cloud add the field; until then it is accepted and ignored.
 	CreatedBefore *time.Time `json:"createdBefore,omitempty" yaml:"createdBefore,omitempty"`
 
 	// Limit Maximum number of events to return.
@@ -627,7 +627,7 @@ type EventsPage struct {
 	Data *[]EventResult `json:"data,omitempty" yaml:"data,omitempty"`
 
 	// NextCursor Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode.
-	NextCursor *string     `json:"nextCursor" yaml:"nextCursor"`
+	NextCursor *string     `json:"nextCursor,omitempty" yaml:"nextCursor,omitempty"`
 	Page       core.Number `json:"page,omitempty" yaml:"page,omitempty"`
 	PageSize   core.Number `json:"pageSize,omitempty" yaml:"pageSize,omitempty"`
 	TotalCount core.Number `json:"totalCount,omitempty" yaml:"totalCount,omitempty"`

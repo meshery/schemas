@@ -411,6 +411,35 @@ export interface components {
                  */
                 relationshipCsv: string;
             } | {
+                /** @description The model to create from the source at url. */
+                model: {
+                    /** @description Name of the model to create, in lowercase. */
+                    model: string;
+                    /** @description Name of the model as shown in the UI. */
+                    modelDisplayName?: string;
+                    /** @description Source the model is generated from, for example "github" or "artifacthub". */
+                    registrant?: string;
+                    /** @description Category the model belongs to. */
+                    category?: string;
+                    /** @description Subcategory the model belongs to. */
+                    subCategory?: string;
+                    /** @description Primary color of the model's components, as a hex value. */
+                    primaryColor?: string;
+                    /** @description Secondary color of the model's components, as a hex value. */
+                    secondaryColor?: string;
+                    /** @description Shape of the model's components on the canvas. */
+                    shape?: string;
+                    /** @description Colored SVG icon of the model, as inline SVG markup or a path to an SVG file. */
+                    svgColor?: string;
+                    /** @description White SVG icon of the model, as inline SVG markup or a path to an SVG file. */
+                    svgWhite?: string;
+                    /** @description Complete SVG icon of the model, as inline SVG markup or a path to an SVG file. */
+                    svgComplete?: string;
+                    /** @description Whether the model's components are annotations only and are never deployed. */
+                    isAnnotation?: boolean;
+                    /** @description Whether the model is published to the registry. */
+                    publishToRegistry?: boolean;
+                };
                 /**
                  * Format: uri
                  * @description URI to the source code or package of the model.
@@ -454,6 +483,35 @@ export interface components {
              */
             relationshipCsv: string;
         } | {
+            /** @description The model to create from the source at url. */
+            model: {
+                /** @description Name of the model to create, in lowercase. */
+                model: string;
+                /** @description Name of the model as shown in the UI. */
+                modelDisplayName?: string;
+                /** @description Source the model is generated from, for example "github" or "artifacthub". */
+                registrant?: string;
+                /** @description Category the model belongs to. */
+                category?: string;
+                /** @description Subcategory the model belongs to. */
+                subCategory?: string;
+                /** @description Primary color of the model's components, as a hex value. */
+                primaryColor?: string;
+                /** @description Secondary color of the model's components, as a hex value. */
+                secondaryColor?: string;
+                /** @description Shape of the model's components on the canvas. */
+                shape?: string;
+                /** @description Colored SVG icon of the model, as inline SVG markup or a path to an SVG file. */
+                svgColor?: string;
+                /** @description White SVG icon of the model, as inline SVG markup or a path to an SVG file. */
+                svgWhite?: string;
+                /** @description Complete SVG icon of the model, as inline SVG markup or a path to an SVG file. */
+                svgComplete?: string;
+                /** @description Whether the model's components are annotations only and are never deployed. */
+                isAnnotation?: boolean;
+                /** @description Whether the model is published to the registry. */
+                publishToRegistry?: boolean;
+            };
             /**
              * Format: uri
              * @description URI to the source code or package of the model.
@@ -827,6 +885,35 @@ export interface operations {
                          */
                         relationshipCsv: string;
                     } | {
+                        /** @description The model to create from the source at url. */
+                        model: {
+                            /** @description Name of the model to create, in lowercase. */
+                            model: string;
+                            /** @description Name of the model as shown in the UI. */
+                            modelDisplayName?: string;
+                            /** @description Source the model is generated from, for example "github" or "artifacthub". */
+                            registrant?: string;
+                            /** @description Category the model belongs to. */
+                            category?: string;
+                            /** @description Subcategory the model belongs to. */
+                            subCategory?: string;
+                            /** @description Primary color of the model's components, as a hex value. */
+                            primaryColor?: string;
+                            /** @description Secondary color of the model's components, as a hex value. */
+                            secondaryColor?: string;
+                            /** @description Shape of the model's components on the canvas. */
+                            shape?: string;
+                            /** @description Colored SVG icon of the model, as inline SVG markup or a path to an SVG file. */
+                            svgColor?: string;
+                            /** @description White SVG icon of the model, as inline SVG markup or a path to an SVG file. */
+                            svgWhite?: string;
+                            /** @description Complete SVG icon of the model, as inline SVG markup or a path to an SVG file. */
+                            svgComplete?: string;
+                            /** @description Whether the model's components are annotations only and are never deployed. */
+                            isAnnotation?: boolean;
+                            /** @description Whether the model is published to the registry. */
+                            publishToRegistry?: boolean;
+                        };
                         /**
                          * Format: uri
                          * @description URI to the source code or package of the model.

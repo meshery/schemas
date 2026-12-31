@@ -47,7 +47,7 @@ generate-site-index: site-data-generate
 #-----------------------------------------------------------------------------
 # OpenAPI spec
 #-----------------------------------------------------------------------------
-.PHONY: setup generate-ts test-generate-ts generate-enums-ts test-enums-ts test-generated-outputs publish-ts bundle-openapi generate-golang test-gofmt test-generate-golang generate-rtk test-rtk generate-python test-python generate-rust test-rust test-ts golangci validate-schemas validate-schemas-strict audit-schemas audit-schemas-full audit-schemas-style-full audit-schemas-debt-full audit-schemas-gate
+.PHONY: setup generate-ts test-generate-ts generate-enums-ts test-enums-ts test-generated-outputs publish-ts bundle-openapi openapi-compat-report test-openapi-compat generate-golang test-gofmt test-generate-golang generate-rtk test-rtk generate-python test-python generate-rust test-rust test-ts golangci validate-schemas validate-schemas-strict audit-schemas audit-schemas-full audit-schemas-style-full audit-schemas-debt-full audit-schemas-gate
 
 ## (Re)Initialize Golang (go.mod) and Node (package.json) manifests
 setup:
@@ -88,6 +88,15 @@ publish-ts: build-ts
 ## Bundle and merge OpenAPI specifications into _openapi_build/
 bundle-openapi: dep-check
 	node build/bundle-openapi.js
+
+## Report breaking changes in the Meshery OpenAPI bundle against a base revision (advisory; BASE_REF=origin/master, optional SUMMARY_FILE=report.md)
+openapi-compat-report: bundle-openapi
+	@test -n "$(BASE_REF)" || { echo "BASE_REF is required, for example: make openapi-compat-report BASE_REF=origin/master"; exit 1; }
+	node build/openapi-compat-report.js --base-ref "$(BASE_REF)" $(if $(SUMMARY_FILE),--summary-file "$(SUMMARY_FILE)")
+
+## Run OpenAPI compatibility report regression tests (runs the pinned oasdiff through Go)
+test-openapi-compat:
+	node --test tests/openapi-compat-report.test.js
 
 ## Generate Golang Models (requires bundle-openapi)
 generate-golang: bundle-openapi
@@ -152,7 +161,7 @@ golang-generate: generate-golang
 #-----------------------------------------------------------------------------
 # Permissions
 #-----------------------------------------------------------------------------
-.PHONY: generate-permissions generate-permissions-go generate-permissions-ts test-oauth-scopes test-oauth-verified-clients test-no-mistakes-worktree test-golang
+.PHONY: generate-permissions generate-permissions-go generate-permissions-ts test-permissions-source test-workflows test-oauth-scopes test-oauth-verified-clients test-no-mistakes-worktree test-golang
 
 ## Generate Go permission key constants from permissions.csv
 generate-permissions-go:
@@ -167,6 +176,15 @@ generate-permissions: generate-permissions-go generate-permissions-ts
 	$(MAKE) --no-print-directory test-oauth-scopes
 	$(MAKE) --no-print-directory test-oauth-verified-clients
 
+## Check that build/permissions.csv and its generated constants satisfy the Go code and tests that read them
+test-permissions-source:
+	go build ./...
+	go test ./validation/... ./models/...
+
+## Run the GitHub Actions workflow tests (job order, triggers, the refresh's check before its commit)
+test-workflows:
+	node --test tests/publish-openapi-docs.workflow.test.js tests/publish-schemas.workflow.test.js tests/refresh-permissions.workflow.test.js
+
 ## Run OAuth scope map regression tests (scope -> keychain -> permission keys)
 test-oauth-scopes:
 	node --test tests/oauth-scopes.test.js
@@ -174,6 +192,10 @@ test-oauth-scopes:
 ## Run verified-client list regression tests (entry rules, generated Go/TS equal the JSON)
 test-oauth-verified-clients:
 	node --test tests/oauth-verified-clients.test.js
+
+## Run the permission rename script tests (build/apply-permissions-updates.js)
+test-apply-permissions:
+	node --test tests/apply-permissions-updates.test.js
 
 ## Run the build/no-mistakes.js tests (a run reaches its own worktree's gate)
 test-no-mistakes-worktree:

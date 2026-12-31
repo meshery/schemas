@@ -827,6 +827,10 @@ components:
         contentId:
           type: string
           description: ID of the academy content to register for
+        user_id:
+          type: string
+          format: uuid
+          description: ID of the user registering for the content.
         contentType:
           $ref: "#/components/schemas/ContentType"
 
@@ -1096,7 +1100,6 @@ components:
       type: object
       required:
         - name
-        - url
       properties:
         name:
           type: string
@@ -1245,7 +1248,6 @@ components:
         - updated_at
         - content_id
         - certificate
-        - test_submissions
         - metadata
       properties:
         id:

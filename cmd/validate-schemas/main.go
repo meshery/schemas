@@ -9,14 +9,21 @@
 //	go run ./cmd/validate-schemas --warn-fail                        # fail on unbaselined advisories
 //	go run ./cmd/validate-schemas --warn --no-baseline               # full advisory backlog
 //	go run ./cmd/validate-schemas --warn --no-baseline --style-debt  # include legacy style debt
+//	go run ./cmd/validate-schemas --warn --no-baseline --rule 37,38  # report only these rules
 //	go run ./cmd/validate-schemas --strict-consistency --style-debt --contract-debt  # fail on all debt
+//	go run ./cmd/validate-schemas --warn --no-baseline --format=json # findings as one JSON document on stdout
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/meshery/schemas/validation"
 )
@@ -33,6 +40,20 @@ func main() {
 	flag.BoolVar(styleDebt, "legacy-style", false, "Alias for --style-debt")
 	flag.BoolVar(contractDebt, "compat-debt", false, "Alias for --contract-debt")
 	flag.BoolVar(strict, "strict-debt", false, "Alias for --strict-consistency")
+
+	var rules []int
+	flag.Func("rule", "Report only these rule numbers, comma-separated (exit status reflects only them)", func(value string) error {
+		parsed, err := parseRules(value)
+		rules = append(rules, parsed...)
+		return err
+	})
+
+	format := formatText
+	flag.Func("format", "Output format: text (default) or json. json writes one document with blocking and advisory arrays to stdout", func(value string) error {
+		parsed, err := parseFormat(value)
+		format = parsed
+		return err
+	})
 
 	flag.Parse()
 
@@ -56,7 +77,16 @@ func main() {
 		ContractDebt: *contractDebt,
 	}
 
-	result := validation.Audit(opts)
+	result := filterRules(validation.Audit(opts), rules)
+	scope := ruleScope(rules)
+
+	if format == formatJSON {
+		if err := writeJSON(os.Stdout, result, warnEnabled); err != nil {
+			fmt.Fprintf(os.Stderr, "error: could not write JSON output: %v\n", err)
+			os.Exit(1)
+		}
+		os.Exit(exitCode(*warn, *warnFail, result))
+	}
 
 	// Report blocking violations.
 	if result.HasBlocking() {
@@ -80,17 +110,125 @@ func main() {
 	if !result.HasBlocking() {
 		if warnEnabled && len(result.Advisory) == 0 {
 			if *noBaseline {
-				fmt.Println("✓ validate-schemas: no advisory issues found.")
+				fmt.Println("✓ validate-schemas: no advisory issues found" + scope + ".")
 			} else {
-				fmt.Println("✓ validate-schemas: no unbaselined advisory issues found.")
+				fmt.Println("✓ validate-schemas: no unbaselined advisory issues found" + scope + ".")
 			}
 		} else if !warnEnabled {
-			fmt.Println("✓ validate-schemas: no blocking violations found.")
+			fmt.Println("✓ validate-schemas: no blocking violations found" + scope + ".")
 		}
 	}
 
 	// Exit code.
 	os.Exit(exitCode(*warn, *warnFail, result))
+}
+
+// outputFormat selects how findings are written.
+type outputFormat string
+
+const (
+	formatText outputFormat = "text"
+	formatJSON outputFormat = "json"
+)
+
+// parseFormat reads the --format value.
+func parseFormat(value string) (outputFormat, error) {
+	switch f := outputFormat(value); f {
+	case formatText, formatJSON:
+		return f, nil
+	}
+	return formatText, fmt.Errorf("unsupported format %q (supported: text, json)", value)
+}
+
+// jsonFinding is one violation in --format=json output. The keys are part of
+// the CLI's output contract for scripts such as the baseline refresh in
+// docs/schema-tooling.md; rename them only with that recipe.
+type jsonFinding struct {
+	File     string `json:"file"`
+	Rule     int    `json:"rule"`
+	Severity string `json:"severity"`
+	Message  string `json:"message"`
+}
+
+// jsonReport is the whole --format=json document. Both arrays are always
+// present, empty rather than null, so readers need no nil checks.
+type jsonReport struct {
+	Blocking []jsonFinding `json:"blocking"`
+	Advisory []jsonFinding `json:"advisory"`
+}
+
+// writeJSON writes the findings as one JSON document. Advisory findings are
+// listed only when warnings are enabled, matching what text output prints.
+func writeJSON(w io.Writer, result validation.AuditResult, warnEnabled bool) error {
+	report := jsonReport{
+		Blocking: jsonFindings(result.Blocking),
+		Advisory: []jsonFinding{},
+	}
+	if warnEnabled {
+		report.Advisory = jsonFindings(result.Advisory)
+	}
+	enc := json.NewEncoder(w)
+	// Messages quote schema text such as "<construct>" and "&"; keep them readable.
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	return enc.Encode(report)
+}
+
+func jsonFindings(violations []validation.Violation) []jsonFinding {
+	out := make([]jsonFinding, 0, len(violations))
+	for _, v := range violations {
+		out = append(out, jsonFinding{
+			File:     v.File,
+			Rule:     v.RuleNumber,
+			Severity: v.Severity.String(),
+			Message:  v.Message,
+		})
+	}
+	return out
+}
+
+// parseRules reads a comma-separated list of rule numbers.
+func parseRules(value string) ([]int, error) {
+	var rules []int
+	for _, part := range strings.Split(value, ",") {
+		n, err := strconv.Atoi(strings.TrimSpace(part))
+		if err != nil || n < 1 {
+			return nil, fmt.Errorf("%q is not a positive rule number", part)
+		}
+		rules = append(rules, n)
+	}
+	return rules, nil
+}
+
+// filterRules keeps only the violations of the given rules. No rules means no
+// filtering.
+func filterRules(result validation.AuditResult, rules []int) validation.AuditResult {
+	if len(rules) == 0 {
+		return result
+	}
+	keep := func(violations []validation.Violation) []validation.Violation {
+		var out []validation.Violation
+		for _, v := range violations {
+			if slices.Contains(rules, v.RuleNumber) {
+				out = append(out, v)
+			}
+		}
+		return out
+	}
+	return validation.AuditResult{Blocking: keep(result.Blocking), Advisory: keep(result.Advisory)}
+}
+
+// ruleScope names the selected rules in a success message, so that a filtered
+// run does not read as a clean full run.
+func ruleScope(rules []int) string {
+	if len(rules) == 0 {
+		return ""
+	}
+	names := make([]string, len(rules))
+	for i, n := range rules {
+		names[i] = strconv.Itoa(n)
+	}
+	return " for rule(s) " + strings.Join(names, ", ")
 }
 
 // exitCode returns the process exit status for the selected mode. It is a pure
