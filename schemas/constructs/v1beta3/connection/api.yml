@@ -1481,7 +1481,8 @@ paths:
         other LinkedIn application, which names the member differently, and
         the two sign-ins carry equal verified emails (a sign-in through the
         Community Management application, which carries no email, is stored
-        on the named connection and keeps its email digest). Any other
+        only on the named connection that already holds a posting credential
+        with an email digest, and keeps that digest). Any other
         sign-in is refused with `account-identity` (see
         `handleLinkedInCallback`). A
         `connectionId` that is not the caller's own
@@ -1564,13 +1565,16 @@ paths:
         sign-ins carry a verified email (`email_verified` true) and the two
         emails are equal when lower-cased; otherwise nothing is stored and the
         reason is `account-identity`. The Community Management application
-        carries no email (see `startLinkedInAuthorization`): a sign-in through
-        it is stored only on the connection the state names, which keeps the
-        `memberEmailDigest` of the credential it replaces so the posting
-        application's next sign-in can still be compared, and a sign-in
-        through it that names no connection is refused with `account-identity`
-        when the caller already has a `linkedin` connection of sub-type `oauth`
-        in the organization. The server keeps only a keyed one-way
+        carries no email (see `startLinkedInAuthorization`), so a sign-in
+        through it proves nothing about who signed in. It is stored only on
+        the connection the state names, and only when that connection already
+        holds a posting credential with a `memberEmailDigest` (a posting
+        sign-in first); a connection with no credential (other than one disconnected from this application), or one whose
+        credential has no digest, refuses it with `account-identity`. Once a
+        Community Management credential is held, a later sign-in through it
+        must carry the same member and keeps the `memberEmailDigest` of the
+        credential it replaces. A sign-in through it that names no connection
+        is refused with `account-identity`. The server keeps only a keyed one-way
         digest of the verified email in the credential's `memberEmailDigest`,
         never the email, and no read returns it. A posting sign-in records it
         and a Community Management sign-in keeps the one it replaces, or stores
@@ -1578,7 +1582,7 @@ paths:
         application, so a connection first filled through the Community
         Management application refuses a posting sign-in with
         `account-identity` until the person removes it and connects again
-        through the posting application. A connection that never held a sign-in is filled. A connection with no credential that
+        through the posting application. A connection that never held a sign-in is filled only by a posting sign-in. A connection with no credential that
         still records `userId` and `app` (after `disconnectLinkedIn`) takes a sign-in through the
         same application only for that member and refuses a sign-in through the other
         application with `account-identity` until its own application stores a credential. When the callback replaces a

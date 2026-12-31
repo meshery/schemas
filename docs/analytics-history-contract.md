@@ -186,6 +186,8 @@ The organization always comes from the session.
   out of the take-out. A write of another source to such a row only adds the keys such a row lacks and moves none of its
   `collector`, `readAt` or `runId`, so the limited figures are deleted at their own limit and the other
   source never overwrites them.
+  Known limit: a row has one `readAt`, so a later write that adds only some figures moves it and the
+  one-year limit then keeps the figures of the earlier write longer than it should. Writers send every limited figure of a day together; a read time for each limited figure is a separate change.
 - **Activities** upsert by (`subjectId`, `platformRef`). The server maintains
   `latestValues` and `latestReadingDate` from readings. `ActivityPayload`
   takes the seven detail fields above, all optional. The six nullable detail

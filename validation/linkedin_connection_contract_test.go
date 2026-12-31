@@ -551,8 +551,9 @@ func TestLinkedInCallbackKeepsOneConnectionPerProfile(t *testing.T) {
 		"A connection that never held a sign-in is filled",
 		"refuses a sign-in through the other application with `account-identity` until its own application stores a credential",
 		"the basic profile read for the Community Management application",
-		"it is stored only on the connection the state names, which keeps the `memberEmailDigest` of the credential it replaces",
-		"that names no connection is refused with `account-identity` when the caller already has a `linkedin` connection of sub-type `oauth`",
+		"It is stored only on the connection the state names, and only when that connection already holds a posting credential with a `memberEmailDigest` (a posting sign-in first)",
+		"credential has no digest, refuses it with `account-identity`",
+		"A sign-in through it that names no connection is refused with `account-identity`",
 		"A posting sign-in records it and a Community Management sign-in keeps the one it replaces, or stores none",
 		"refuses a posting sign-in with `account-identity` until the person removes it and connects again through the posting application",
 	} {
