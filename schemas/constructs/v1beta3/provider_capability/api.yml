@@ -171,6 +171,50 @@ components:
           type: boolean
           description: True when the caller is a live member of the organization.
 
+    AnalyticsWriteWindow:
+      type: object
+      description: >
+        The days the provider's analytics history tables accept on a write
+        today, so that a collector leaves out a row the provider would refuse
+        for its date and copies no retention rule. `upsertMetricDaily`
+        refuses a row whose `day` is before `firstDay` or after `lastDay`,
+        and `upsertMetricRollups` a period that ends before `firstDay` or
+        starts after `lastDay`; either answers 400 and writes nothing of
+        the batch. Both days are inclusive UTC days worked out when the
+        document was answered, and both move as days pass, so a client reads
+        the window again on each run and does not keep it across runs. It is
+        the provider's rule, the same for every caller and organization, and
+        is not the plan's read window (`HistoryWindow`). Absent when the
+        provider does not advertise it; a client then falls back to the
+        window it was built with. Added in contract 1.4. See
+        docs/analytics-history-contract.md, "The write window".
+      additionalProperties: false
+      required:
+        - firstDay
+        - lastDay
+      properties:
+        firstDay:
+          type: string
+          format: date
+          x-go-type: core.Date
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          description: >-
+            The earliest day a write may name. A row dated before it is
+            refused, because the provider no longer keeps that day.
+        lastDay:
+          type: string
+          format: date
+          x-go-type: core.Date
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          description: >-
+            The latest day a write may name, on or after `firstDay`. A row
+            dated after it is refused; it lies ahead of today (UTC) to allow
+            for a platform's reporting day that is ahead of UTC.
+
     ClientName:
       type: string
       description: >
