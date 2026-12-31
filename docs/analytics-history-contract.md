@@ -428,6 +428,14 @@ Rules:
 - The hosted MCP tools and the CLI use the same reads, so they get the same
   window.
 
+Six reads are held to the same plan floor but carry no `historyWindow`:
+`listFollowerHistory`, `listActivityMetrics`, `listFollowerMetrics`,
+`listContentMetrics`, `listFollowerDemographics` and `getActivityResult`. Each
+returns no reading older than the plan's history days, as the five reads above
+do, and `getActivityResult` counts a reading older than that floor as not
+collected. Their responses have no `historyWindow` beside the rows, so a client
+cannot read `days` or `earliestShown` from them.
+
 ## Take-out
 
 `listAnalyticsTakeOut` (`GET /api/analytics/take-out`) returns everything kept
