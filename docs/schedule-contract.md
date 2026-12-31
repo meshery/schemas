@@ -76,9 +76,8 @@ worker gains is added here first, then served.
 through the YouTube Data API. It runs on `youtube` (or `all`, which reads as
 YouTube), as one profile, never a list. `target` is required and names channels
 by channel ID (`UC...`) or channel URL (a target of only whitespace is refused
-with `400`); a `youtube.com/@handle` URL is resolved
-to its channel by the client before it subscribes. `verbose` is its only other
-argument. It takes no `headless`, `limit` or `exclude`: a schedule runs it on
+with `400`); a `youtube.com/@handle` URL is resolved to its channel by the
+client before it subscribes. `verbose` is its only other argument. It takes no `headless`, `limit` or `exclude`: a schedule runs it on
 the API route only, so a profile whose credential cannot write waits for a run a
 person starts. The client's outreach limits (the Posture gate and the person's
 daily cap) hold each subscribe at run time; the contract does not repeat them.
