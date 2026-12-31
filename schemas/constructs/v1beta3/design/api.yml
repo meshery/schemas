@@ -464,9 +464,9 @@ paths:
       summary: Analyze design security
       operationId: analyzeDesignSecurity
       description: >-
-        Runs deterministic pre-deploy security checks (SEC-RBAC-001,
-        SEC-NET-001, and SEC-SECRET-001) over an evaluated v1beta3 Design graph
-        without persisting or deploying it.
+        Evaluates relationships with GoEngine and runs deterministic pre-deploy
+        security checks (SEC-RBAC-001, SEC-NET-001, and SEC-SECRET-001) over a
+        v1beta3 Design without persisting or deploying it.
       requestBody:
         required: true
         content:
@@ -2336,7 +2336,7 @@ components:
       properties:
         designFile:
           $ref: "#/components/schemas/PatternFile"
-          description: Evaluated v1beta3 design to analyze.
+          description: v1beta3 design to evaluate and analyze.
 
     DesignSecuritySeverity:
       type: string
