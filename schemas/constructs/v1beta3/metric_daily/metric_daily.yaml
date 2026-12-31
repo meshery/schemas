@@ -145,7 +145,7 @@ properties:
       path: github.com/meshery/schemas/models/v1beta3/metric_definition
       name: metric_definitionv1beta3
     description: >-
-      The kind of credential that read the figures; omitted when the subject's
+      The kind of credential the row's latest read used; omitted when the subject's
       platform is read with one kind of credential. Never a token. Accepted and
       stored by a provider whose capabilities `contractVersion` is 1.5 or a later
       minor of major 1.

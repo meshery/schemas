@@ -308,9 +308,9 @@ prove that its writes accept each key, and change one key to prove the 400.
 ### Which credential read a day
 
 A daily row's optional `readWith` (`MetricReadWith`) names the kind of credential
-that read its figures, for a platform that can be read with more than one:
+the row's latest read used, for a platform that can be read with more than one:
 
-| `readWith` | The figures were read with |
+| `readWith` | The latest read used |
 | --- | --- |
 | `app` | The platform's app installed on the account, such as a GitHub App installation |
 | `personal_access_token` | A person's personal access token |

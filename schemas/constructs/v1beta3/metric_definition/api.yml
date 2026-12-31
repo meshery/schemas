@@ -252,7 +252,7 @@ components:
     MetricReadWith:
       type: string
       description: >-
-        The kind of credential that read a row's figures, on a platform that can
+        The kind of credential a row's latest read used, on a platform that can
         be read with more than one: the platform's app installed on the account,
         or a personal access token. It names a kind of credential, never a token
         or any part of one.
