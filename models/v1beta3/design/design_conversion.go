@@ -52,6 +52,7 @@ func (p *PatternFile) ConvertTo(pattern conversion.Hub) error {
 	patternFile.PatternID = p.ID.String()
 	patternFile.Version = p.Version
 
+	seen := make(map[uuid.UUID]bool, len(p.Components))
 	for _, cmp := range p.Components {
 		if cmp == nil {
 			continue
@@ -74,6 +75,10 @@ func (p *PatternFile) ConvertTo(pattern conversion.Hub) error {
 			withID.ID = componentId
 			cmp = &withID
 		}
+		if seen[componentId] {
+			return errors.Errorf("more than one component has the ID %s", componentId)
+		}
+		seen[componentId] = true
 		service.Id = &componentId
 		service.IsAnnotation = cmp.Metadata.IsAnnotation
 		if cmp.Model != nil {
