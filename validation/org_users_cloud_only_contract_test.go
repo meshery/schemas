@@ -21,9 +21,17 @@ func TestGetUsersForOrgIsCloudOnlyInEveryUserSpec(t *testing.T) {
 	declaredIn := map[string]bool{}
 	for _, spec := range specs {
 		doc := loadOpenAPIDocument(t, spec)
-		paths, _ := doc["paths"].(map[string]any)
+		paths, ok := doc["paths"].(map[string]any)
+		if !ok {
+			t.Errorf("%s: no paths map found", spec)
+			continue
+		}
 		for path, item := range paths {
-			methods, _ := item.(map[string]any)
+			methods, ok := item.(map[string]any)
+			if !ok {
+				t.Errorf("%s: path %s is not a path item", spec, path)
+				continue
+			}
 			for method, raw := range methods {
 				operation, ok := raw.(map[string]any)
 				if !ok || operation["operationId"] != "getUsersForOrg" {
