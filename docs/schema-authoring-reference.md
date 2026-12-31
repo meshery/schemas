@@ -571,7 +571,9 @@ counts it and records a registry entry for a row that does not exist.
 `ComponentDefinition.Create` (v1beta1 and v1beta3) does not store a component
 whose `component.schema` is empty unless `metadata.isAnnotation` is true. For
 that case it returns `uuid.Nil` and an error wrapping `core.ErrComponentSkipped`
-that names the component. The value is shared by every schema version, so one
+that names the component. The rule matches only an exactly empty schema: a
+whitespace-only schema or `{}` does not match it and goes through `Create` as
+any other component does. The value is shared by every schema version, so one
 check covers them all:
 
 ```go
