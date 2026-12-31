@@ -12724,10 +12724,6 @@ export type ListActivitiesApiResponse = /** status 200 A page of activities */ {
     contentItemId?: string;
     /** The post's title or opening text, for display; omitted when unknown. */
     title?: string;
-    /** How the `title` was obtained, so a storage limit on post text covers a title read from an API and leaves one read from an export. Set with the title by the write that sets it; omitted when there is no title or its source was never recorded. */
-    titleSource?: "export" | "api" | "page";
-    /** When the `title` was read from its source, the instant a `title` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed. */
-    titleReadAt?: string | null;
     /** Address of the post, for display; omitted when unknown. */
     link?: string;
     /** The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
@@ -12831,10 +12827,6 @@ export type UpsertActivitiesApiResponse = /** status 200 The stored activities *
     contentItemId?: string;
     /** The post's title or opening text, for display; omitted when unknown. */
     title?: string;
-    /** How the `title` was obtained, so a storage limit on post text covers a title read from an API and leaves one read from an export. Set with the title by the write that sets it; omitted when there is no title or its source was never recorded. */
-    titleSource?: "export" | "api" | "page";
-    /** When the `title` was read from its source, the instant a `title` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed. */
-    titleReadAt?: string | null;
     /** Address of the post, for display; omitted when unknown. */
     link?: string;
     /** The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
@@ -12883,10 +12875,6 @@ export type UpsertActivitiesApiArg = {
       contentItemId?: string;
       /** The post's title or opening text, for display; omitted when unknown. */
       title?: string;
-      /** How the `title` was obtained. Required with `title`, and refused without it: a row that carries `title` without both `titleSource` and `titleReadAt`, or either of them without `title`, answers 400. The three are stored, kept and joined together, and an older `titleReadAt` never replaces a newer one. */
-      titleSource?: "export" | "api" | "page";
-      /** When the `title` was read from its source. Required with `title` and refused without it, as for `titleSource`. */
-      titleReadAt?: string;
       /** Address of the post, for display; omitted when unknown. */
       link?: string;
       /** The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value. */
@@ -13871,10 +13859,6 @@ export type ListAnalyticsTakeOutApiResponse = /** status 200 A page of one table
     contentItemId?: string;
     /** The post's title or opening text, for display; omitted when unknown. */
     title?: string;
-    /** How the `title` was obtained, so a storage limit on post text covers a title read from an API and leaves one read from an export. Set with the title by the write that sets it; omitted when there is no title or its source was never recorded. */
-    titleSource?: "export" | "api" | "page";
-    /** When the `title` was read from its source, the instant a `title` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed. */
-    titleReadAt?: string | null;
     /** Address of the post, for display; omitted when unknown. */
     link?: string;
     /** The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
@@ -18238,7 +18222,7 @@ export type StartLinkedInAuthorizationApiResponse = unknown;
 export type StartLinkedInAuthorizationApiArg = {
   /** Same-site path, with any query of its own, that the browser returns to with the outcome. When it is absent, or the server refuses it as unsafe (for example another site, a sign-in page or a static image), the browser returns to `/spaces/integrations`. */
   returnTo?: string;
-  /** The grants to request, a comma separated list of `LinkedInGrant` values, each at most once (`grants=posting,ownFigures`). The request asks LinkedIn for the union of their permissions, plus `openid`, `profile` and `email` when `posting` alone is requested, else `r_basicprofile`, and nothing else. When absent it is the grants the connection named by `connectionId` holds, else the default grant of the application the connection records (`posting`, or `ownFigures` for the Community Management application), else `posting`. An empty list, a repeated value or an unknown value is reported as `linkedinError=grants-invalid`. A request for `ownFigures` or `pages` that names no connection, or one holding no posting credential with a `memberEmailDigest` (other than a connection disconnected from the Community Management application), is refused before any redirect with `linkedinError=account-identity`. */
+  /** The grants to request, a comma separated list of `LinkedInGrant` values, each at most once (`grants=posting,ownFigures`). The request asks LinkedIn for the union of their permissions, plus `openid`, `profile` and `email` when `posting` alone is requested, else `r_basicprofile`, and nothing else. When absent it is the grants the connection named by `connectionId` holds, else its `metadata.lastGrants`, else the default grant of the application the connection records (`posting`, or `ownFigures` for the Community Management application), else `posting`. An empty list, a repeated value or an unknown value is reported as `linkedinError=grants-invalid`. A request for `ownFigures` or `pages` that names no connection, or one holding no posting credential with a `memberEmailDigest` (other than a connection disconnected from the Community Management application), is refused before any redirect with `linkedinError=account-identity`. */
   grants?: ("posting" | "ownFigures" | "pages")[];
   /** The caller's own `linkedin` connection of sub-type `oauth` this authorization is for, so the callback stores the new credential on it and the person keeps one connection. Absent for a first connection. */
   connectionId?: string;

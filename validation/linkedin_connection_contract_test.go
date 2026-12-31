@@ -223,7 +223,7 @@ func TestLinkedInCredentialShape(t *testing.T) {
 
 	// The readable projection must never carry the token.
 	metadata := mustLookup(t, schemas, "LinkedInConnectionMetadata", "properties")
-	wantMeta := []string{"app", "credentialFingerprint", "expiresAt", "grants", "memberName", "needsReconnect", "reconnectReason", "scopes", "userId"}
+	wantMeta := []string{"app", "credentialFingerprint", "expiresAt", "grants", "lastGrants", "memberName", "needsReconnect", "reconnectReason", "scopes", "userId"}
 	if got := sortedMappingKeys(metadata); !reflect.DeepEqual(got, wantMeta) {
 		t.Errorf("LinkedInConnectionMetadata properties = %v, want %v", got, wantMeta)
 	}
@@ -549,7 +549,7 @@ func TestLinkedInCallbackKeepsOneConnectionPerProfile(t *testing.T) {
 		"equal when lower-cased",
 		"`memberEmailDigest`",
 		"A connection that never held a sign-in is filled only by a posting sign-in.",
-		"Once a Community Management credential is held, a later sign-in through it must carry the same member",
+		"must carry the same member and keeps the `memberEmailDigest` of the credential it replaces",
 		"Only a connection disconnected from the Community Management application and then reconnected through it holds such a credential",
 		"is refused with `account-identity`. The server keeps only a keyed one-way digest",
 		"refuses a sign-in through the other application with `account-identity` until its own application stores a credential",
@@ -566,19 +566,53 @@ func TestLinkedInCallbackKeepsOneConnectionPerProfile(t *testing.T) {
 	}
 }
 
-// Intent (the approved plan: LinkedIn lets a person's own figures be shown only
-// inside Blowhorn, so exports leave them out): the take-out says which rows it
-// leaves out and the storage limit carries the mark a server reads.
-func TestTakeOutLeavesOutWhatAPlatformLetsBeShownOnlyInside(t *testing.T) {
-	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), "schemas/constructs/v1beta3/analytics_takeout/api.yml"))
-	desc := strings.Join(strings.Fields(fmt.Sprint(mustLookup(t, doc, "paths", "/api/analytics/take-out", "get", "description"))), " ")
-	for _, sentence := range []string{
-		"Rows the platform lets be shown only inside Blowhorn are left out",
-		"a `StorageLimit` whose `exportable` is false",
-		"a person's own LinkedIn figures from the API",
+// Intent (the captain's answers on the identity and reconnect gaps): a figures
+// sign-in about a member is compared by name with the posting sign-in's
+// memberName and a mismatch is refused with account-identity, a sign-in about
+// pages alone is compared with no member and its figures are checked against the
+// page, and a disconnect records the grants it removes in metadata.lastGrants so
+// a reconnect that names none asks for posting as well as figures.
+func TestLinkedInFiguresIdentityAndReconnectGrants(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	for name, c := range map[string]struct {
+		path   []string
+		phrase []string
+	}{
+		"callback compares a member's name and exempts pages": {
+			[]string{"paths", "/api/integrations/linkedin/callback", "get"},
+			[]string{
+				"whose grants include `posting` or `ownFigures`",
+				"the member's name from `r_basicprofile` must equal the `memberName` the posting credential recorded",
+				"Unicode-normalized (NFC) and case-folded",
+				"Two members who share a name are not told apart",
+				"A sign-in whose grants are `pages` alone is about pages and not a member, so it is compared with no member",
+			},
+		},
+		"start reconnect asks for the last grants": {
+			[]string{"paths", "/api/integrations/linkedin/authorize", "get"},
+			[]string{"requests `metadata.lastGrants`, the grants the connection held when it was disconnected"},
+		},
+		"disconnect records the grants it removes": {
+			[]string{"paths", "/api/integrations/linkedin/{connectionId}/disconnect", "post"},
+			[]string{"first writes the grants the connection held to `metadata.lastGrants`"},
+		},
+		"a page is checked against its address": {
+			[]string{"components", "schemas", "LinkedInGrant"},
+			[]string{"only when they were read for that URN", "`urn:li:organization:<id>`", "not compared with the posting member"},
+		},
 	} {
-		if !strings.Contains(desc, sentence) {
-			t.Errorf("listAnalyticsTakeOut description lacks %q", sentence)
+		got := flatDescription(mustLookup(t, doc, c.path...))
+		for _, p := range c.phrase {
+			if !strings.Contains(got, p) {
+				t.Errorf("%s: description lacks %q", name, p)
+			}
 		}
+	}
+	last := mustLookup(t, doc, "components", "schemas", "LinkedInConnectionMetadata", "properties", "lastGrants")
+	if got := mustValue(last, "type"); got != "array" {
+		t.Errorf("lastGrants type = %v, want array", got)
+	}
+	if ref := mustLookup(t, last, "items", "$ref"); ref != "#/components/schemas/LinkedInGrant" {
+		t.Errorf("lastGrants items $ref = %v, want LinkedInGrant", ref)
 	}
 }

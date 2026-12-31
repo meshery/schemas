@@ -41,7 +41,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
         ],
         "summary": "Take out the analytics history",
         "operationId": "listAnalyticsTakeOut",
-        "description": "Returns every row the organization keeps in one history table, raw and\nwhole, for taking the data away. It is never windowed: the plan's\n`BlowhornAnalyticsHistoryDays` does not apply and the answer carries no\n`historyWindow`, so a Free organization takes out the two years kept as\na Solo one does. `table` picks the table; the answer carries that\ntable's array and the others are absent. Rows come in the order of the\ntable's key, and `nextCursor` pages by that key (docs/http-api-design.md,\ncursor paging). `since` and `until` bound the table's dated column, both\ninclusive: `day` of `metricDaily`, `publishedAt` of `activities` (as UTC\ndays), `readingDate` of `activityReadings` and `periodStart` of\n`metricRollups`, which answers every revision. `metricSubjects` is not\ndated, and a range on it answers 400. Rows the platform lets be shown\nonly inside Blowhorn are left out: a `StorageLimit` whose `exportable`\nis false (a person's own LinkedIn figures from the API) names the\nplatform, subject kind and source, and the take-out returns none of\nthat subject's rows of `metricDaily`, `activities`, `activityReadings`\nand `metricRollups` read from that source. A rollup or an activity counts as read from a source when any row it is computed from carries it. The figure catalog is not\norganization data and is read with `listMetricDefinitions`. It is not an\nMCP tool. Authorization: View Ledger Entries (Workflow Management /\nLedgers) in the session organization.\n",
+        "description": "Returns every row the organization keeps in one history table, raw and\nwhole, for taking the data away. It is never windowed: the plan's\n`BlowhornAnalyticsHistoryDays` does not apply and the answer carries no\n`historyWindow`, so a Free organization takes out the two years kept as\na Solo one does. `table` picks the table; the answer carries that\ntable's array and the others are absent. Rows come in the order of the\ntable's key, and `nextCursor` pages by that key (docs/http-api-design.md,\ncursor paging). `since` and `until` bound the table's dated column, both\ninclusive: `day` of `metricDaily`, `publishedAt` of `activities` (as UTC\ndays), `readingDate` of `activityReadings` and `periodStart` of\n`metricRollups`, which answers every revision. `metricSubjects` is not\ndated, and a range on it answers 400. The figure catalog is not\norganization data and is read with `listMetricDefinitions`. It is not an\nMCP tool. Authorization: View Ledger Entries (Workflow Management /\nLedgers) in the session organization.\n",
         "parameters": [
           {
             "name": "table",
@@ -336,7 +336,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                         },
                         "$schema": "http://json-schema.org/draft-07/schema#",
                         "title": "Metric Daily Schema",
-                        "description": "A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by\n(`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure\nand by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older\nthan the row's only adds keys the row lacks. `collector`, `readAt` and `runId` are those of the latest `readAt` written. `source` is that of the latest `readAt` written, except that a row any write of which came from a source with a storage limit for the subject's platform and kind keeps that source (the one with the shortest limit when several have one), so a later export or page read of the day never frees what a limited source set from its deletion or from the take-out. A write of another source to such a row only adds the keys the row lacks and moves none of `collector`, `readAt` or `runId`, so the limited figures are deleted at their own limit and the other source never overwrites them.\n",
+                        "description": "A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by\n(`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure\nand by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older\nthan the row's only adds keys the row lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.\n",
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
@@ -760,46 +760,6 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                             },
                             "x-order": 9
                           },
-                          "titleSource": {
-                            "x-go-type": "metric_definitionv1beta3.MetricSource",
-                            "x-go-type-import": {
-                              "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
-                              "name": "metric_definitionv1beta3"
-                            },
-                            "description": "How the `title` was obtained, so a storage limit on post text covers a title read from an API and leaves one read from an export. Set with the title by the write that sets it; omitted when there is no title or its source was never recorded.",
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "title_source",
-                              "json": "titleSource,omitempty"
-                            },
-                            "x-order": 22,
-                            "type": "string",
-                            "enum": [
-                              "export",
-                              "api",
-                              "page"
-                            ],
-                            "x-enum-varnames": [
-                              "MetricSourceExport",
-                              "MetricSourceApi",
-                              "MetricSourcePage"
-                            ]
-                          },
-                          "titleReadAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "nullable": true,
-                            "x-go-type": "core.NullTime",
-                            "x-go-type-import": {
-                              "path": "github.com/meshery/schemas/models/core",
-                              "name": "core"
-                            },
-                            "description": "When the `title` was read from its source, the instant a `title` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.",
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "title_read_at",
-                              "json": "titleReadAt,omitempty"
-                            },
-                            "x-order": 23
-                          },
                           "link": {
                             "type": "string",
                             "maxLength": 2048,
@@ -949,7 +909,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                         },
                         "$schema": "http://json-schema.org/draft-07/schema#",
                         "title": "Activity Reading Schema",
-                        "description": "An activity's running figures as read on one day. Stored in `activity_readings`, keyed by\n(`organizationId`, `activityId`, `readingDate`) and partitioned by month on `readingDate`. A second\nreading of the same day merges into the first: the later `readAt` wins a key both carry. The figures\nare cumulative, so readings of one activity are never summed. `source` is that of the latest `readAt` written, except that a row any write of which came from a source with a storage limit for the subject's platform and kind keeps that source (the one with the shortest limit when several have one), so a later export or page read of the day never frees what a limited source set from its deletion or from the take-out. A write of another source to such a row only adds the keys the row lacks and moves none of `collector`, `readAt` or `runId`, so the limited figures are deleted at their own limit and the other source never overwrites them.\n",
+                        "description": "An activity's running figures as read on one day. Stored in `activity_readings`, keyed by\n(`organizationId`, `activityId`, `readingDate`) and partitioned by month on `readingDate`. A second\nreading of the same day merges into the first: the later `readAt` wins a key both carry. The figures\nare cumulative, so readings of one activity are never summed.\n",
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
@@ -2319,7 +2279,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
               },
               "$schema": "http://json-schema.org/draft-07/schema#",
               "title": "Metric Daily Schema",
-              "description": "A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by\n(`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure\nand by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older\nthan the row's only adds keys the row lacks. `collector`, `readAt` and `runId` are those of the latest `readAt` written. `source` is that of the latest `readAt` written, except that a row any write of which came from a source with a storage limit for the subject's platform and kind keeps that source (the one with the shortest limit when several have one), so a later export or page read of the day never frees what a limited source set from its deletion or from the take-out. A write of another source to such a row only adds the keys the row lacks and moves none of `collector`, `readAt` or `runId`, so the limited figures are deleted at their own limit and the other source never overwrites them.\n",
+              "description": "A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by\n(`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure\nand by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older\nthan the row's only adds keys the row lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.\n",
               "type": "object",
               "additionalProperties": false,
               "required": [
@@ -2743,46 +2703,6 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                   },
                   "x-order": 9
                 },
-                "titleSource": {
-                  "x-go-type": "metric_definitionv1beta3.MetricSource",
-                  "x-go-type-import": {
-                    "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
-                    "name": "metric_definitionv1beta3"
-                  },
-                  "description": "How the `title` was obtained, so a storage limit on post text covers a title read from an API and leaves one read from an export. Set with the title by the write that sets it; omitted when there is no title or its source was never recorded.",
-                  "x-oapi-codegen-extra-tags": {
-                    "db": "title_source",
-                    "json": "titleSource,omitempty"
-                  },
-                  "x-order": 22,
-                  "type": "string",
-                  "enum": [
-                    "export",
-                    "api",
-                    "page"
-                  ],
-                  "x-enum-varnames": [
-                    "MetricSourceExport",
-                    "MetricSourceApi",
-                    "MetricSourcePage"
-                  ]
-                },
-                "titleReadAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "nullable": true,
-                  "x-go-type": "core.NullTime",
-                  "x-go-type-import": {
-                    "path": "github.com/meshery/schemas/models/core",
-                    "name": "core"
-                  },
-                  "description": "When the `title` was read from its source, the instant a `title` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.",
-                  "x-oapi-codegen-extra-tags": {
-                    "db": "title_read_at",
-                    "json": "titleReadAt,omitempty"
-                  },
-                  "x-order": 23
-                },
                 "link": {
                   "type": "string",
                   "maxLength": 2048,
@@ -2932,7 +2852,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
               },
               "$schema": "http://json-schema.org/draft-07/schema#",
               "title": "Activity Reading Schema",
-              "description": "An activity's running figures as read on one day. Stored in `activity_readings`, keyed by\n(`organizationId`, `activityId`, `readingDate`) and partitioned by month on `readingDate`. A second\nreading of the same day merges into the first: the later `readAt` wins a key both carry. The figures\nare cumulative, so readings of one activity are never summed. `source` is that of the latest `readAt` written, except that a row any write of which came from a source with a storage limit for the subject's platform and kind keeps that source (the one with the shortest limit when several have one), so a later export or page read of the day never frees what a limited source set from its deletion or from the take-out. A write of another source to such a row only adds the keys the row lacks and moves none of `collector`, `readAt` or `runId`, so the limited figures are deleted at their own limit and the other source never overwrites them.\n",
+              "description": "An activity's running figures as read on one day. Stored in `activity_readings`, keyed by\n(`organizationId`, `activityId`, `readingDate`) and partitioned by month on `readingDate`. A second\nreading of the same day merges into the first: the later `readAt` wins a key both carry. The figures\nare cumulative, so readings of one activity are never summed.\n",
               "type": "object",
               "additionalProperties": false,
               "required": [

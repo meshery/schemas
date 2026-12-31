@@ -104,12 +104,9 @@ paths:
         existing `readAt` rule (the newer `readAt` wins); other readings and every address move onto the
         kept row, which keeps its own fields and takes the other's only where its own is empty, and the
         kept row's `latestValues` and `latestReadingDate` are recomputed from the readings it then holds.
-        A join moves `title`, `titleSource` and `titleReadAt` together, taking the three from the row
-        with the newer `titleReadAt`. The other rows are deleted. A write answers `409`
+        The other rows are deleted. A write answers `409`
         when it names a `platformRef` among its own `platformRefAliases`. An omitted optional field keeps its
-        stored value. A row that carries `title` without both `titleSource` and `titleReadAt`, or
-        either of them without `title`, answers 400 and nothing is written. A write whose `titleReadAt` is
-        older than the stored one keeps the stored `title`, `titleSource` and `titleReadAt`. A subject or content item that is not the organization's
+        stored value. A subject or content item that is not the organization's
         answers 404. All rows are written or none; a row named twice in one batch
         (two rows of one `subjectId` that share a `platformRef` or an address in `platformRefAliases`; the same address under two subjects names two activities) answers 400. Authorization: a live member of the session organization, the
         rule of the ledger writes these replace.
@@ -363,33 +360,6 @@ components:
           x-oapi-codegen-extra-tags:
             db: title
             json: "title,omitempty"
-        titleSource:
-          $ref: ../metric_definition/api.yml#/components/schemas/MetricSource
-          x-go-type: "metric_definitionv1beta3.MetricSource"
-          x-go-type-import:
-            path: github.com/meshery/schemas/models/v1beta3/metric_definition
-            name: metric_definitionv1beta3
-          description: >-
-            How the `title` was obtained. Required with `title`, and refused without it:
-            a row that carries `title` without both `titleSource` and `titleReadAt`, or
-            either of them without `title`, answers 400. The three are stored, kept and joined
-            together, and an older `titleReadAt` never replaces a newer one.
-          x-oapi-codegen-extra-tags:
-            db: title_source
-            json: "titleSource,omitempty"
-        titleReadAt:
-          type: string
-          format: date-time
-          x-go-type: core.Time
-          x-go-type-import:
-            path: github.com/meshery/schemas/models/core
-            name: core
-          description: >-
-            When the `title` was read from its source. Required with `title` and refused
-            without it, as for `titleSource`.
-          x-oapi-codegen-extra-tags:
-            db: title_read_at
-            json: "titleReadAt,omitempty"
         link:
           type: string
           maxLength: 2048

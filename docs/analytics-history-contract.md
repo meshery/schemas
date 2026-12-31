@@ -173,21 +173,13 @@ The organization always comes from the session.
 
 - **Subjects** upsert by (`platform`, `kind`, `externalRef`). Deleting a subject
   removes its history.
-- **Activities** carry the title's provenance: a row that carries `title` without both `titleSource` and `titleReadAt`, or either of them without `title`, answers `400` and writes nothing, so no title is stored that a limit cannot reach; a write whose `titleReadAt` is older than the stored one keeps the stored three; a join moves the three together, taking them from the row with the newer `titleReadAt`. A row with no `title` keeps all three.
 - **Daily figures and readings** merge by figure: a key the row carries is set
   and the others are kept, so an export and a page read of one day complete each
   other. A row whose `readAt` is older than the stored one only adds keys the
   stored row lacks. A daily row's `topLists` merge by key the same way, a carried
-  key replacing its whole list. `collector`, `readAt` and `runId` describe the
-  latest `readAt` written, not each figure. `source` does too, except that a row
-  any write of which came from a source with a storage limit for the subject's
-  platform and kind keeps that source (the shortest limit when several have one),
-  so an API day later extended by an export is still deleted at its limit and left
-  out of the take-out. A write of another source to such a row only adds the keys such a row lacks and moves none of its
-  `collector`, `readAt` or `runId`, so the limited figures are deleted at their own limit and the other
-  source never overwrites them.
-  Known limit: a row has one `readAt`, so a later write that adds only some figures moves it and the
-  one-year limit then keeps the figures of the earlier write longer than it should. Writers send every limited figure of a day together; a read time for each limited figure is a separate change.
+  key replacing its whole list. `source`, `collector`, `readAt` and `runId` describe the
+  latest `readAt` written, not each figure, so rows cannot be deleted or
+  filtered reliably by source.
 - **Activities** upsert by (`subjectId`, `platformRef`). The server maintains
   `latestValues` and `latestReadingDate` from readings. `ActivityPayload`
   takes the seven detail fields above, all optional. The six nullable detail
@@ -396,42 +388,6 @@ figure changes between two pages can be skipped or read twice. A client that
 needs a stable list reads the unranked order or takes the top rows from one
 page.
 
-## Storage limits
-
-A platform can limit how long what it reported may be kept, and that limit is
-data, not a table. `schemas/constructs/v1beta3/metric_definition/storage_limits.json`,
-embedded in the Go module and read with `metric_definition.StorageLimits()`,
-holds one `StorageLimit` per (`platform`, `subjectKind`, `source`, `data`):
-`data` is `figures` (the numbers of the subject's daily rows, activities, readings and
-rollups, so a sum computed from them goes with them) or
-`title` (the text kept in an activity's `title`), `source` is how it was
-obtained (`api`, `export` or `page`), and `amount` with `unit` (`months` or
-`years`) say how long. `exportable` is false where the platform lets the data be shown only inside
-Blowhorn (see [Take-out](#take-out)), and `basis` says whether the limit is the
-platform's term or the owner's choice. `Cutoff(now)` is the instant before
-which a deletion removes the covered data; a row is compared on its `readAt`, and
-a rollup or an activity's `latestValues` on the newest `readAt` of the rows it is
-computed from. An activity's `title` is compared on its `titleReadAt` when its `titleSource` is the limit's `source`: the writer sets both with the title, a write without a title leaves them alone, so an upsert or a recomputed `latestValues` never keeps a title past its limit, an API title with no readings is covered, and an export title is never deleted by an API limit. A title with no `titleSource` is covered by no limit; only a title stored before the field existed has none, since a write cannot omit it. The deletion clears the title, `titleSource` and `titleReadAt` together. The deletion runs at least once a day, so a row is gone no later than one
-day after `Cutoff(now)` passes it; months and years are calendar units. The deletion
-does not edit a stored report snapshot, which stays frozen; a report document, so a
-snapshot, carries none of what a limit whose `exportable` is false covers. Where no row matches, no platform limit applies and the server's own
-rule on keeping does. `metric_rollups` and `activities` have no source column, so a
-rollup, or an activity's `latestValues`, counts as read from a source when any row it
-is computed from carries it: the deletion recomputes them from the rows that
-remain, and the take-out leaves such rows out.
-
-| Platform | Subject | Source | Data | Kept | Basis |
-| --- | --- | --- | --- | --- | --- |
-| `linkedin` | `page` | `api` | `figures` | 1 year | LinkedIn's page reporting terms |
-| `linkedin` | `page` | `api` | `title` | 6 months | LinkedIn's terms for page post text |
-| `linkedin` | `profile` | `api` | `figures` | 2 years | The owner's choice, the same keeping as every other reading |
-
-A person's own LinkedIn figures from the API are kept two years, like every other reading, and are kept as history in the tables. A limit of the API does not cover a
-file the person exported, nor any day or reading no limited source wrote; a day a limited source
-wrote keeps that source when an export later extends it, so the export's figures on that day are
-deleted at the API limit and left out of the take-out with it. The plan window below governs what
-is shown, not what is kept.
-
 ## The plan window
 
 What an organization may see is its plan's `BlowhornAnalyticsHistoryDays`, a
@@ -472,12 +428,7 @@ Rules:
 ## Take-out
 
 `listAnalyticsTakeOut` (`GET /api/analytics/take-out`) returns everything kept
-for the organization, raw, on every plan, never windowed, except what a platform
-lets be shown only inside Blowhorn: a `StorageLimit` with `exportable` false
-(today a person's own LinkedIn figures from the API) names a platform, subject
-kind and source, and the take-out returns none of that subject's rows read from
-that source. A rollup or an activity counts as read from a source when any row
-it is computed from carries it. Reports leave them out too. `table` (required)
+for the organization, raw, on every plan, never windowed. `table` (required)
 picks one of `metricSubjects`, `metricDaily`, `activities`, `activityReadings`
 and `metricRollups`; the answer carries that table's array and the others are
 absent. Rows come in the order of the table's key and `nextCursor` pages by that

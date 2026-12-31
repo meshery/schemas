@@ -1022,7 +1022,7 @@ type LinkedInCallbackLandingKind string
 // LinkedInCallbackLandingLinkedinConnected Set to `1` when a LinkedIn connection was stored.
 type LinkedInCallbackLandingLinkedinConnected string
 
-// LinkedInConnectionMetadata The known keys of `metadata` on a `linkedin` connection of sub-type `oauth`, as Meshery Cloud writes them: the part of the credential a client may read without the token, so it can name the account and warn before the token lapses. `userId`, `memberName`, `expiresAt`, `scopes`, `app`, `grants`, `needsReconnect` and `reconnectReason` are server-written: `userId` is the URN of the credential's `memberId`, `memberName`, `expiresAt`, `scopes` and `app` equal the credential's, and `grants` and the reconnect state are the server's reading of it; a connection edit can neither set nor erase them (see `updateConnection`). `credentialFingerprint` is server-written too and names the sign-in the connection holds. `disconnectLinkedIn` removes `expiresAt`, `scopes`, `credentialFingerprint`, `grants`, `needsReconnect` and `reconnectReason`. Never carries the access token or the refresh token.
+// LinkedInConnectionMetadata The known keys of `metadata` on a `linkedin` connection of sub-type `oauth`, as Meshery Cloud writes them: the part of the credential a client may read without the token, so it can name the account and warn before the token lapses. `userId`, `memberName`, `expiresAt`, `scopes`, `app`, `grants`, `lastGrants`, `needsReconnect` and `reconnectReason` are server-written: `userId` is the URN of the credential's `memberId`, `memberName`, `expiresAt`, `scopes` and `app` equal the credential's, and `grants` and the reconnect state are the server's reading of it; a connection edit can neither set nor erase them (see `updateConnection`). `credentialFingerprint` is server-written too and names the sign-in the connection holds. `disconnectLinkedIn` removes `expiresAt`, `scopes`, `credentialFingerprint`, `grants`, `needsReconnect` and `reconnectReason`, and sets `lastGrants` to the grants it removed. Never carries the access token or the refresh token.
 type LinkedInConnectionMetadata struct {
 	// App The Blowhorn LinkedIn application that issued a token. LinkedIn names a member differently for each application, so the member id of a credential is only comparable with another from the same application. `posting` is the application that holds `w_member_social` alone; `community` is the Community Management application, which carries the figures and pages grants. A credential written before this field existed has none, and means `posting`.
 	App *LinkedInApp `json:"app,omitempty" yaml:"app,omitempty"`
@@ -1036,7 +1036,10 @@ type LinkedInConnectionMetadata struct {
 	// Grants The grants the stored token holds: those requested whose every permission LinkedIn granted. A figures or pages read needs its grant here, never a guess from `scopes`.
 	Grants *[]LinkedInGrant `json:"grants,omitempty" yaml:"grants,omitempty"`
 
-	// MemberName The member's name as LinkedIn gave it.
+	// LastGrants The grants the connection held when `disconnectLinkedIn` ended its sign-in, written by the server and absent otherwise: never set by a client, absent on a connection that held no grants, and removed when a sign-in stores a token (`grants` then holds them). A reconnect that names no `grants` requests these, so posting survives a disconnect and reconnect through the figures application.
+	LastGrants *[]LinkedInGrant `json:"lastGrants,omitempty" yaml:"lastGrants,omitempty"`
+
+	// MemberName The member's name as LinkedIn gave it. The posting sign-in's name is the one a later sign-in for `posting` or `ownFigures` through the Community Management application is compared with.
 	MemberName *string `json:"memberName,omitempty" yaml:"memberName,omitempty"`
 
 	// NeedsReconnect True when the person must connect again before Blowhorn can use the connection as its grants allow. The connection's `status` does not change; this is the one place the state is read.
@@ -1079,7 +1082,7 @@ type LinkedInCredential struct {
 	// RefreshTokenExpiresAt When `refreshToken` stops working, present only with it. No read returns it.
 	RefreshTokenExpiresAt *time.Time `json:"refreshTokenExpiresAt,omitempty" yaml:"refreshTokenExpiresAt,omitempty"`
 
-	// MemberEmailDigest A keyed one-way digest (HMAC-SHA-256, hex, with a server secret, of the lower-cased verified email) that LinkedIn returned with this token, never the email. A posting sign-in records it and a Community Management sign-in keeps the one it replaces, or stores none. The callback compares it with the new sign-in's digest to decide whether the other application's credential may be replaced. No read returns it. A stored credential without one is not replaced by the posting application: the callback reports `account-identity` until the person removes the connection and connects again through the posting application.
+	// MemberEmailDigest A keyed one-way digest (HMAC-SHA-256, hex, with a server secret, of the lower-cased verified email) that LinkedIn returned with this token, never the email. A posting sign-in records it and a Community Management sign-in keeps the one it replaces, or stores none. The callback compares it with the new sign-in's digest to decide whether the other application's credential may be replaced. No read returns it. A stored credential without one is not replaced by the posting application. Only a connection disconnected from the Community Management application and reconnected through it holds one: the callback reports `account-identity` until the person removes the connection and connects again through the posting application.
 	MemberEmailDigest *string `json:"memberEmailDigest,omitempty" yaml:"memberEmailDigest,omitempty"`
 }
 
@@ -1089,7 +1092,7 @@ type LinkedInDisconnectPayload struct {
 	ExpectedFingerprint *string `json:"expectedFingerprint,omitempty" yaml:"expectedFingerprint,omitempty"`
 }
 
-// LinkedInGrant What a profile turned on for its LinkedIn connection. Each grant is the set of LinkedIn permissions listed here, and `startLinkedInAuthorization` requests the union of the grants it is given and no permission outside them. `posting`: `w_member_social` (post as the member). `ownFigures`: `r_member_postAnalytics` and `r_member_profileAnalytics` (the member's own post and profile figures). `pages`: `rw_organization_admin` (the permission the Community Management API grants for page statistics; Blowhorn only reads with it), `r_organization_social` and `r_organization_followers` (the figures, posts and followers of the pages the member administers). `openid`, `profile` and `email` belong to no grant; the posting application requests them with `posting` alone.
+// LinkedInGrant What a profile turned on for its LinkedIn connection. Each grant is the set of LinkedIn permissions listed here, and `startLinkedInAuthorization` requests the union of the grants it is given and no permission outside them, apart from the identity permissions that belong to no grant (below). `posting`: `w_member_social` (post as the member). `ownFigures`: `r_member_postAnalytics` and `r_member_profileAnalytics` (the member's own post and profile figures). `pages`: `rw_organization_admin` (the permission the Community Management API grants for page statistics; Blowhorn only reads with it), `r_organization_social` and `r_organization_followers` (the figures, posts and followers of the pages the member administers). `openid`, `profile` and `email` belong to no grant; the posting application requests them with `posting` alone, and every other grant set adds `r_basicprofile` (the member's id and name). A `pages` read is checked against the page and not the member: a page's figures are written to the subject whose `externalRef` is the page's `urn:li:organization:<id>` only when they were read for that URN, and the signed-in member must administer that page, so a sign-in whose grants are `pages` alone is not compared with the posting member.
 type LinkedInGrant string
 
 // LinkedInReconnectReason Why a LinkedIn connection needs the person to connect again. `token-expired`: the access token passed `expiresAt` and no refresh token could replace it. `refresh-failed`: LinkedIn refused the refresh token or it passed `refreshTokenExpiresAt`. `token-revoked`: LinkedIn reports the token revoked, for example when the person removed the application. `grant-missing`: the credential holds fewer grants than the connection held or the sign-in requested, which is a fault when LinkedIn declined one and the person's own choice when the caller named a narrower list on purpose; a client tells them apart by comparing its request with `grants`.
@@ -1647,6 +1650,14 @@ func (a *LinkedInConnectionMetadata) UnmarshalJSON(b []byte) error {
 		delete(object, "grants")
 	}
 
+	if raw, found := object["lastGrants"]; found {
+		err = json.Unmarshal(raw, &a.LastGrants)
+		if err != nil {
+			return fmt.Errorf("error reading 'lastGrants': %w", err)
+		}
+		delete(object, "lastGrants")
+	}
+
 	if raw, found := object["memberName"]; found {
 		err = json.Unmarshal(raw, &a.MemberName)
 		if err != nil {
@@ -1731,6 +1742,13 @@ func (a LinkedInConnectionMetadata) MarshalJSON() ([]byte, error) {
 		object["grants"], err = json.Marshal(a.Grants)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'grants': %w", err)
+		}
+	}
+
+	if a.LastGrants != nil {
+		object["lastGrants"], err = json.Marshal(a.LastGrants)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'lastGrants': %w", err)
 		}
 	}
 

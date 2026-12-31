@@ -108,10 +108,6 @@ func TestFigureWriteExamplesAreRowsOfTheTypedWrites(t *testing.T) {
 				if act.SubjectID.String() != ex.SubjectID {
 					t.Errorf("activity %s names subject %s, want %s", act.PlatformRef, act.SubjectID, ex.SubjectID)
 				}
-				// Intent (upsertActivities): a title is written with its source and read time, else 400.
-				if hasTitle, hasSource, hasReadAt := act.Title != nil, act.TitleSource != nil, act.TitleReadAt != nil; hasTitle != hasSource || hasTitle != hasReadAt {
-					t.Errorf("activity %s carries title=%v titleSource=%v titleReadAt=%v: all three or none", act.PlatformRef, hasTitle, hasSource, hasReadAt)
-				}
 				form := string(subject.Platform) + "/" + string(act.Kind)
 				if re := platformRef[form]; re == nil {
 					t.Errorf("activity %s is a %s, a form this test does not know", act.PlatformRef, form)

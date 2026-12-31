@@ -24,12 +24,7 @@ export interface paths {
          *     inclusive: `day` of `metricDaily`, `publishedAt` of `activities` (as UTC
          *     days), `readingDate` of `activityReadings` and `periodStart` of
          *     `metricRollups`, which answers every revision. `metricSubjects` is not
-         *     dated, and a range on it answers 400. Rows the platform lets be shown
-         *     only inside Blowhorn are left out: a `StorageLimit` whose `exportable`
-         *     is false (a person's own LinkedIn figures from the API) names the
-         *     platform, subject kind and source, and the take-out returns none of
-         *     that subject's rows of `metricDaily`, `activities`, `activityReadings`
-         *     and `metricRollups` read from that source. A rollup or an activity counts as read from a source when any row it is computed from carries it. The figure catalog is not
+         *     dated, and a range on it answers 400. The figure catalog is not
          *     organization data and is read with `listMetricDefinitions`. It is not an
          *     MCP tool. Authorization: View Ledger Entries (Workflow Management /
          *     Ledgers) in the session organization.
@@ -224,16 +219,6 @@ export interface components {
                 contentItemId?: string;
                 /** @description The post's title or opening text, for display; omitted when unknown. */
                 title?: string;
-                /**
-                 * @description How the `title` was obtained, so a storage limit on post text covers a title read from an API and leaves one read from an export. Set with the title by the write that sets it; omitted when there is no title or its source was never recorded.
-                 * @enum {string}
-                 */
-                titleSource?: "export" | "api" | "page";
-                /**
-                 * Format: date-time
-                 * @description When the `title` was read from its source, the instant a `title` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.
-                 */
-                titleReadAt?: string | null;
                 /** @description Address of the post, for display; omitted when unknown. */
                 link?: string;
                 /** @description The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */
@@ -761,16 +746,6 @@ export interface operations {
                             contentItemId?: string;
                             /** @description The post's title or opening text, for display; omitted when unknown. */
                             title?: string;
-                            /**
-                             * @description How the `title` was obtained, so a storage limit on post text covers a title read from an API and leaves one read from an export. Set with the title by the write that sets it; omitted when there is no title or its source was never recorded.
-                             * @enum {string}
-                             */
-                            titleSource?: "export" | "api" | "page";
-                            /**
-                             * Format: date-time
-                             * @description When the `title` was read from its source, the instant a `title` storage limit compares. A write that carries an identical title still moves it; no other write does. Null only for a title stored before the field existed.
-                             */
-                            titleReadAt?: string | null;
                             /** @description Address of the post, for display; omitted when unknown. */
                             link?: string;
                             /** @description The post's type as the platform or export gives it (for example `Organic`); null until one is named, then the last one named is kept. */

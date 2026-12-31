@@ -132,7 +132,7 @@ paths:
         returns it from a read. The registration may carry
         `metadata.requestedGrants` (`LinkedInGrant` values), which the connect
         address requests exactly, or, when it carries none, the grants the connection
-        `metadata.connectionId` names holds (when it holds none, the default grant of the application it records, as
+        `metadata.connectionId` names holds (when it holds none, its `metadata.lastGrants`, else the default grant of the application it records, as
         `startLinkedInAuthorization` does, else `posting`), and
         `metadata.connectionId`, the caller's own `oauth` `linkedin`
         connection that the sign-in is for, which the connect address seals as
@@ -1455,12 +1455,14 @@ paths:
         screen), and carries no member email. A call
         with no `grants` names the grants the connection named by
         `connectionId` holds (`metadata.grants`). When it holds none, as a
-        disconnected connection or a registered placeholder, the server uses
-        the application the connection records (`metadata.app`) and requests
-        that application's grants: `posting` for the posting application,
-        `ownFigures` for the Community Management application, so the
-        reconnect is never refused with `account-identity` for crossing
-        applications. A connection that records no application, and a call
+        disconnected connection or a registered placeholder, the server
+        requests `metadata.lastGrants`, the grants the connection held when it
+        was disconnected, so a reconnect restores posting as well as figures.
+        Where it has none, the server uses the application the connection
+        records (`metadata.app`) and requests that application's grants:
+        `posting` for the posting application, `ownFigures` for the Community
+        Management application. Either way the reconnect is never refused with
+        `account-identity` for crossing applications. A connection that records no application, and a call
         naming no connection, get `posting`, what this operation requested before grants
         existed. A request for `ownFigures` or `pages` that names no
         connection, or names one that holds no posting credential with a
@@ -1575,14 +1577,24 @@ paths:
         only when both carry a verified email (`email_verified` true) and the
         two emails are equal when lower-cased; otherwise nothing is stored and
         the reason is `account-identity`. The Community Management application
-        carries no email (see `startLinkedInAuthorization`), so a sign-in
-        through it proves nothing about who signed in. It is stored only on
+        carries no email (see `startLinkedInAuthorization`), so it cannot prove
+        by email who signed in. A sign-in through it whose grants include
+        `posting` or `ownFigures`, which are about the member, is compared by
+        name: the member's name from `r_basicprofile` must equal the
+        `memberName` the posting credential recorded once both are trimmed,
+        whitespace-collapsed, Unicode-normalized (NFC) and case-folded, else
+        nothing is stored and the reason is `account-identity`. Two members who
+        share a name are not told apart. A sign-in whose grants are `pages`
+        alone is about pages and not a member, so it is compared with no member
+        and who signed in does not matter; the figures are checked against the
+        page instead (see `LinkedInGrant`). It is stored only on
         the connection the state names, and only when that connection already
         holds a posting credential with a `memberEmailDigest` (a posting
         sign-in first); a connection with no credential (other than one disconnected from this application), or one whose
         credential has no digest, refuses it with `account-identity`. Once a
         Community Management credential is held, a later sign-in through it
-        must carry the same member and keeps the `memberEmailDigest` of the
+        (other than one whose grants are `pages` alone, which may replace it
+        with another member's) must carry the same member and keeps the `memberEmailDigest` of the
         credential it replaces. A sign-in through it that names no connection
         is refused with `account-identity`. The server keeps only a keyed one-way
         digest of the verified email in the credential's `memberEmailDigest`,
@@ -1683,7 +1695,9 @@ paths:
         server asks LinkedIn to revoke the access token, deletes the stored
         `LinkedInCredential` and sets the connection's status to
         `disconnected`. The connection and its links to profiles stay, so
-        connecting again restores them. Removing the stored token does not
+        connecting again restores them. The server first writes the grants the
+        connection held to `metadata.lastGrants`, so a reconnect that names no
+        grants asks for the same ones; a connection that held none keeps none. Removing the stored token does not
         wait on LinkedIn: when LinkedIn cannot be reached or refuses the
         revocation the credential is deleted anyway and the call still
         answers `200`. Disconnecting a connection that is already
@@ -2184,7 +2198,7 @@ components:
         asks LinkedIn for the union of their permissions, plus `openid`,
         `profile` and `email` when `posting` alone is requested, else
         `r_basicprofile`, and nothing else.
-        When absent it is the grants the connection named by `connectionId` holds, else the default grant of the application the connection records (`posting`, or `ownFigures` for the Community Management application), else `posting`. An empty list, a repeated value or an
+        When absent it is the grants the connection named by `connectionId` holds, else its `metadata.lastGrants`, else the default grant of the application the connection records (`posting`, or `ownFigures` for the Community Management application), else `posting`. An empty list, a repeated value or an
         unknown value is reported as `linkedinError=grants-invalid`. A request
         for `ownFigures` or `pages` that names no connection, or one holding no
         posting credential with a `memberEmailDigest` (other than a connection
@@ -4239,6 +4253,12 @@ components:
         pages the member administers). `openid`, `profile` and `email` belong to no
         grant; the posting application requests them with `posting` alone, and
         every other grant set adds `r_basicprofile` (the member's id and name).
+        A `pages` read is checked against the page and not the member: a
+        page's figures are written to the subject whose `externalRef` is the
+        page's `urn:li:organization:<id>` only when they were read for that
+        URN, and the signed-in member must administer that page, so a
+        sign-in whose grants are `pages` alone is not compared with the
+        posting member.
       enum:
         - posting
         - ownFigures
@@ -4398,7 +4418,7 @@ components:
         `oauth`, as Meshery Cloud writes them: the part of the credential a
         client may read without the token, so it can name the account and warn
         before the token lapses. `userId`, `memberName`, `expiresAt`, `scopes`,
-        `app`, `grants`, `needsReconnect` and `reconnectReason` are
+        `app`, `grants`, `lastGrants`, `needsReconnect` and `reconnectReason` are
         server-written: `userId` is the URN of the credential's `memberId`,
         `memberName`, `expiresAt`, `scopes` and `app` equal the credential's,
         and `grants` and the reconnect state are the server's reading of it; a
@@ -4406,7 +4426,7 @@ components:
         `credentialFingerprint` is server-written too and names the sign-in the
         connection holds. `disconnectLinkedIn` removes `expiresAt`, `scopes`,
         `credentialFingerprint`, `grants`, `needsReconnect` and
-        `reconnectReason`. Never carries the access token or the refresh
+        `reconnectReason`, and sets `lastGrants` to the grants it removed. Never carries the access token or the refresh
         token.
       properties:
         userId:
@@ -4425,7 +4445,10 @@ components:
           type: string
           minLength: 1
           maxLength: 255
-          description: The member's name as LinkedIn gave it.
+          description: >-
+            The member's name as LinkedIn gave it. The posting sign-in's name
+            is the one a later sign-in for `posting` or `ownFigures` through
+            the Community Management application is compared with.
         expiresAt:
           $ref: "#/components/schemas/SignInExpiresAt"
           description: When the stored access token stops working.
@@ -4462,6 +4485,19 @@ components:
             The grants the stored token holds: those requested whose every
             permission LinkedIn granted. A figures or pages read needs its
             grant here, never a guess from `scopes`.
+          items:
+            $ref: "#/components/schemas/LinkedInGrant"
+        lastGrants:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          description: >-
+            The grants the connection held when `disconnectLinkedIn` ended its
+            sign-in, written by the server and absent otherwise: never set by a
+            client, absent on a connection that held no grants, and removed when
+            a sign-in stores a token (`grants` then holds them). A reconnect
+            that names no `grants` requests these, so posting survives a
+            disconnect and reconnect through the figures application.
           items:
             $ref: "#/components/schemas/LinkedInGrant"
         needsReconnect:

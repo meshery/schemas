@@ -1,5 +1,0 @@
-[
-  {"platform": "linkedin", "subjectKind": "page", "source": "api", "data": "figures", "exportable": true, "amount": 1, "unit": "years", "basis": "LinkedIn's Community Management API terms allow page reporting data to be kept for one year."},
-  {"platform": "linkedin", "subjectKind": "page", "source": "api", "data": "title", "exportable": true, "amount": 6, "unit": "months", "basis": "LinkedIn's Community Management API terms allow the text of page posts to be kept for six months."},
-  {"platform": "linkedin", "subjectKind": "profile", "source": "api", "data": "figures", "exportable": false, "amount": 2, "unit": "years", "basis": "The owner chose two years for people's own LinkedIn figures, the same keeping as every other reading."}
-]

@@ -224,51 +224,6 @@ export interface components {
              */
             followersAtStart: number | null;
         };
-        /**
-         * @description What a storage limit bounds: the numbers of `metric_daily`, `activities`, `activity_readings` and `metric_rollups` of the subject, so the sums computed from them go with them (`figures`), or the text of a post kept in an activity's `title`. A rollup or an activity's `latestValues` carries no source column, so it counts as read from a source when any row it is computed from carries it; the deletion recomputes it from the rows that remain.
-         * @enum {string}
-         */
-        StorageLimitData: "figures" | "title";
-        /**
-         * @description The unit of a storage limit's `amount`: calendar months or years counted back from the day a deletion runs.
-         * @enum {string}
-         */
-        StorageLimitUnit: "months" | "years";
-        /** @description How long a platform lets Blowhorn keep what it read, one row of `storage_limits.json` in this construct. The key is (`platform`, `subjectKind`, `source`, `data`). A server deletes what is older than the limit; where no row matches, no platform limit applies and the server's own rule on keeping applies. A deletion compares a row's `readAt` with `Cutoff(now)`, a rollup or an activity's `latestValues` the newest `readAt` of the rows it is computed from, and an activity's `title` its `titleReadAt`, for a title whose `titleSource` is the limit's `source` (a title with no `titleSource` is covered by no limit, and a write that does not carry the title never moves `titleReadAt`); the deletion runs at least once a day, so a row is gone no later than one day after `Cutoff(now)` passes it. The deletion does not edit a stored report snapshot, which stays frozen, and a report document carries none of what an `exportable` false limit covers. It is data, never a table: no route writes it. See docs/analytics-history-contract.md. */
-        StorageLimit: {
-            /**
-             * Platform Schema
-             * @description The platform whose terms set the limit.
-             * @enum {string}
-             */
-            platform: "linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog" | "youtube" | "tiktok" | "instagram" | "facebook" | "whatsapp" | "layer5" | "meshery";
-            /**
-             * @description Whether a subject is a page (a page, channel, workspace or repository) or a person's profile.
-             * @enum {string}
-             */
-            subjectKind: "page" | "profile";
-            /**
-             * @description How the covered data was obtained. A limit of the platform's API does not cover an export file the person downloaded.
-             * @enum {string}
-             */
-            source: "export" | "api" | "page";
-            /**
-             * @description What the limit bounds.
-             * @enum {string}
-             */
-            data: "figures" | "title";
-            /** @description How many `unit`s the data may be kept. */
-            amount: number;
-            /**
-             * @description The unit of `amount`.
-             * @enum {string}
-             */
-            unit: "months" | "years";
-            /** @description Whether `listAnalyticsTakeOut` may return the covered rows. False where the platform lets the data be shown only inside Blowhorn: the take-out leaves out the rows of a subject, platform and source the limit names, and so do reports. A rollup or an activity's `latestValues` counts as read from that source when any row it is computed from carries it, so the exclusion reaches it. See docs/analytics-history-contract.md. */
-            exportable: boolean;
-            /** @description Where the limit comes from, in the platform's words or the owner's recorded choice, so a reader can tell a term from a decision. */
-            basis: string;
-        };
     };
     responses: {
         /** @description Invalid request body or request param */
