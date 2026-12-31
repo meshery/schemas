@@ -56,6 +56,12 @@ const (
 	DesignSavePayloadVisibilityPublished DesignSavePayloadVisibility = "published"
 )
 
+// Defines values for DesignSecuritySeverity.
+const (
+	Critical DesignSecuritySeverity = "critical"
+	High     DesignSecuritySeverity = "high"
+)
+
 // Defines values for GithubImportPathType.
 const (
 	GithubImportPathTypeDir  GithubImportPathType = "dir"
@@ -292,6 +298,54 @@ type DesignSavePayload struct {
 
 // DesignSavePayloadVisibility Who may view the design - private, public (anyone with the link, view-only) or published (listed in the catalog).
 type DesignSavePayloadVisibility string
+
+// DesignSecurityAnalysisPayload Body for POST /api/pattern/security.
+type DesignSecurityAnalysisPayload struct {
+	// DesignFile Designs are your primary tool for collaborative authorship of your infrastructure, workflow, and processes.
+	DesignFile PatternFile `json:"designFile" yaml:"designFile"`
+}
+
+// DesignSecurityFinding One pre-deploy security finding for a design.
+type DesignSecurityFinding struct {
+	// BlastRadius Count of distinct affected workloads or logical apps.
+	BlastRadius int `json:"blastRadius" yaml:"blastRadius"`
+
+	// ComponentIds Sorted UUIDs of components involved in the finding (always emitted as a non-empty array).
+	ComponentIds []uuid.UUID `json:"componentIds" yaml:"componentIds"`
+
+	// Message Human-readable summary of the finding.
+	Message string `json:"message" yaml:"message"`
+
+	// Path Optional witness path showing how the finding arises; omitted when a rule has no multi-hop path.
+	Path *[]string `json:"path,omitempty" yaml:"path,omitempty"`
+
+	// Remediation Suggested action to resolve the finding.
+	Remediation string `json:"remediation" yaml:"remediation"`
+
+	// RuleId Identifier of the rule that produced this finding.
+	RuleId string `json:"ruleId" yaml:"ruleId"`
+
+	// Scope Affected scope (for example, cluster or namespace:<name>).
+	Scope string `json:"scope" yaml:"scope"`
+
+	// Severity Severity rank of a pre-deploy design security finding.
+	Severity DesignSecuritySeverity `json:"severity" yaml:"severity"`
+}
+
+// DesignSecurityReport Pre-deploy security analysis report for one design.
+type DesignSecurityReport struct {
+	// DesignId ID of the analyzed design (nil UUID 00000000-0000-0000-0000-000000000000 when the design is unsaved).
+	DesignId uuid.UUID `json:"designId" yaml:"designId"`
+
+	// DesignName Name of the analyzed design (empty string when unnamed).
+	DesignName string `json:"designName" yaml:"designName"`
+
+	// Findings Findings in deterministic order (empty array when clean).
+	Findings []DesignSecurityFinding `json:"findings" yaml:"findings"`
+}
+
+// DesignSecuritySeverity Severity rank of a pre-deploy design security finding.
+type DesignSecuritySeverity string
 
 // DesignSourceBindingPayload The GitHub file a design is bound to - what `refreshPatternFromSource` re-reads.
 type DesignSourceBindingPayload struct {
