@@ -49,7 +49,9 @@ paths:
         else 403 with `planRequirement`; `workspace` scope also needs
         `BlowhornAnalyticsRollup` above 0. A range of more than 40 periods, a
         `profileId` that names no profile of the organization, or a `profileId`
-        with `scope=workspace` answers 400. Authorization: View Ledger Entries
+        with `scope=workspace` answers 400. A `csv` answer that would be longer
+        than its `text/csv` `maxLength` also answers 400: ask for a shorter range,
+        one profile, or `json` or `pdf`. Authorization: View Ledger Entries
         (Workflow Management / Ledgers) in the session organization.
       parameters:
         - $ref: "#/components/parameters/grain"
