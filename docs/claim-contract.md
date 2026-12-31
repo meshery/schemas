@@ -31,7 +31,9 @@ It is the "in progress" set. The ledger (`v1beta3/ledger`) stays the
   not stored: an `expired` claim followed by an `active` claim on the same
   resource.
 - Renew moves `expiresAt` and sets `renewedAt`, for the holding connection
-  only. A claim that is not active answers `409`.
+  only. A claim that is not active answers `409`, and so does renewing a
+  `runner` connection's claim, which is never extended
+  ([hosted runner contract](hosted-runner-contract.md)).
 - Release takes the outcome (`ClaimReleasePayload`). The holder may release
   from any of its connections. A member holding "Release claims of other
   members" may release anyone's. An expired claim cannot be released (`409`).
@@ -64,7 +66,8 @@ A claim answers one question: is someone already acting on this resource? It
 does not answer whether the resource is ready to act on. A provider does not
 refuse a claim because of a resource's own domain state, with one exception the
 schedule contract makes: a schedule that is disabled, paused (itself or by the
-organization pause) or `cancelled` is refused with `409`, so those controls hold
+organization pause) or `cancelled`, or an `account` schedule claimed by a client
+computer before its `fallbackWaitMinutes` have passed (unless the organization's `hostedRuns` switch is off, the owner has no live runner connection, the plan does not grant the feature for the action, or a daily or at-once cap is spent, when no wait applies), is refused with `409`, so those controls hold
 even against a worker that never reads them
 ([schedule-contract.md](schedule-contract.md)). A `watch` schedule on `reddit`, `all` or
 no platform also needs the claimant's Read Reddit key and is refused with `403`

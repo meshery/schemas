@@ -140,7 +140,7 @@ paths:
         title: Create a schedule
         scope: schedule:write
         description: >-
-          Creates a schedule: one action that a signed-in desktop app of the organization runs when it is due. Send `name`, `action` (`post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`, `comment`, `analytics`, `report` or `watch`) and `params`: `profile` (required unless the action is `report`), `platform` (omit for every platform the action supports) and `args`, the action's own options; a key the action does not accept, a platform it does not run on, or `params.rowNumber` answers 400. For a one-time run leave `recurrence` empty and set `runAt`; a `runAt` of now runs as soon as a desktop app of the organization picks it up, usually within about a minute, while one is online and the organization is not paused or stopped. For a recurring run set `recurrence` (`hourly`, `daily`, `weekly`, `monthly` or `every:<minutes>`) and `timezone`. Set `dryRun` to true to rehearse the action without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. A `post` schedule posts every approved, due queue item of its profile and platform; `targetType` and `targetId` are stored but not acted on until the desktop app supports a `content_item` target. When the organization's plan has publish approval, a write that arms a live ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, a `post` with `args.amplify`; not a dry run) answers 403 without the key Decide Content Item Approvals. An `Idempotency-Key` makes a retry safe: the same request returns the first result, a different one 422. A `reddit`, `all` or platformless `watch` needs `platforms:read`, else 403. The plan's SchedulesPerDay quantity reached (every create since UTC midnight counts, deleted included) answers 429. Follow a run with `getScheduleById`: `status`, `lastOutcome`, `lastError` and `lastOutcomeEventId`. An `X-Current-Orgid` that is not a UUID answers 400.
+          Creates a schedule: one action that a client computer of the organization, or a hosted runner for an `account` schedule, runs when it is due. Send `name`, `action` (`post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`, `comment`, `analytics`, `report`, `watch` or `subscribe`) and `params`: `profile` (required unless the action is `report`), `platform` (omit for every platform the action supports) and `args`, the action's own options; a key the action does not accept, a platform it does not run on, or `params.rowNumber` answers 400. For a one-time run leave `recurrence` empty and set `runAt`; a `runAt` of now is picked up by one of them within about a minute, while it is online and the organization is not paused or stopped. For a recurring run set `recurrence` (`hourly`, `daily`, `weekly`, `monthly` or `every:<minutes>`) and `timezone`. `dryRun` true rehearses the action without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. A `post` schedule posts every approved, due queue item of its profile and platform; `targetType` and `targetId` are stored but not acted on until the desktop app supports a `content_item` target. When the organization's plan has publish approval, a write that arms a live ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, `subscribe`, a `comment` with `args.message`, a `post` with `args.amplify`; not a dry run) answers 403 without the key Decide Content Item Approvals. An `Idempotency-Key` makes a retry safe: the same request returns the first result, a different one 422. A `reddit`, `all` or platformless `watch` needs `platforms:read`, else 403. The plan's SchedulesPerDay quantity reached (creates since UTC midnight, deleted included) answers 429. Follow a run with `getScheduleById`: `status`, `lastOutcome`, `lastError` and `lastOutcomeEventId`. An `X-Current-Orgid` that is not a UUID answers 400.
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
         - $ref: "#/components/parameters/currentOrgId"
@@ -250,7 +250,15 @@ paths:
       operationId: createScheduleClaim
       description: |
         Creates a schedule and takes its claim for the caller's connection in
-        one transaction, and answers with both. It is `createSchedule`
+        one transaction, and answers with both. A schedule created here with
+        no `placement` is stored as `computer`, since a computer is claiming
+        it at creation; an explicit `account` here is a computer's claim on an
+        `account` schedule, refused with `409` and nothing is stored, as in
+        `createClaim`, until `fallbackWaitMinutes` have passed since it was due,
+        or unless no hosted runner could take it (the
+        organization's `hostedRuns` switch is off, the owner has no live
+        runner connection, the plan does not grant the feature for the
+        action, or a daily or at-once cap is spent). It is `createSchedule`
         followed by `createClaim` (`resourceType` `schedule`), and either both
         happen or neither does: a refusal at any step stores no schedule and
         no claim, so a refused start leaves no schedule row behind. It is for
@@ -384,7 +392,7 @@ paths:
         scope: schedule:write
         destructive: true
         description: >-
-          Changes the schedule with the given ID. Send `name` and `action` on every call; any other field you omit keeps its stored value. Send `expectedUpdatedAt` with the `updatedAt` of your latest read: a stale value answers 412 and changes nothing. `params`, when sent, replaces the stored params as a whole, so send `profile`, `platform` and `args` together; never send `params.rowNumber`, which the server keeps (sending it answers 400). Pause or resume the schedule with `paused` (and an optional `pauseReason`). Cancel it with `status` `cancelled`: it is never claimed again, a run already in progress finishes, and it stays readable; cancelling needs the Cancel schedule permission. Run a schedule again now with `status` `scheduled`, `nextRunAt` now and `retryCount` 0; a desktop app of the organization usually picks it up within about a minute. Set `dryRun` to rehearse runs without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. When the organization's plan has publish approval, a change that leaves an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 unless the caller holds Decide Content Item Approvals (a token's scopes narrow it) when the write adds or re-arms engagement (it changes `action`, `params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status` scheduled or pending, `paused` false or `enabled` true); a write that only cancels, pauses or disables is never refused for approval. A change that adds or re-arms a `watch` on `reddit`, `all` or no platform (the same writes) also needs the Read Reddit permission (scope `platforms:read`) and answers 403 without it. An `X-Current-Orgid` that is not a UUID answers 400.
+          Changes the schedule with the given ID. Send `name` and `action` on every call; omitted fields keep their stored values, but changing `action` or `params.platform` resolves a stored `account` `placement` again. Send `expectedUpdatedAt` with the `updatedAt` of your latest read: a stale value answers 412 and changes nothing. `params`, when sent, replaces the stored params as a whole, so send `profile`, `platform` and `args` together; never send `params.rowNumber`, which the server keeps (sending it answers 400). Pause or resume the schedule with `paused` (and an optional `pauseReason`). Cancel it with `status` `cancelled`: it is never claimed again, a run already in progress finishes, and stays readable; cancelling needs the Cancel schedule permission. Run a schedule again now with `status` `scheduled`, `nextRunAt` now and `retryCount` 0; a client computer of the organization, or a hosted runner for an `account` schedule, picks it up within about a minute. `dryRun` true rehearses runs without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. When the organization's plan has publish approval, a change that leaves an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, `subscribe`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 unless the caller holds Decide Content Item Approvals (a token's scopes narrow it) when the write adds or re-arms engagement (it changes `action`, `params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status` scheduled or pending, `paused` false or `enabled` true); a write that only cancels, pauses or disables is never refused for approval. A change that adds or re-arms a `watch` on `reddit`, `all` or no platform (the same writes) also needs the Read Reddit permission (scope `platforms:read`) and answers 403 without it. An `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Updates the client-settable fields present in the payload; an
         omitted optional field keeps its stored value, and `null` clears a
@@ -898,6 +906,46 @@ components:
         - ScheduleVisibilityOrg
         - ScheduleVisibilityPrivate
 
+    SchedulePlacement:
+      type: string
+      description: |
+        Where the schedule runs first: `account` (the default) is a hosted
+        runner of the account, `computer` is a client computer the person
+        chose. An explicit value is kept as set at creation. A defaulted one is resolved by
+        the Blowhorn routes registry, to `computer` when the registry does not
+        allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. A
+        hosted runner takes only an `account` schedule and never a `computer`
+        one, and drops without performing it a run its registry refuses (an
+        explicit `account` on a refused action, or a registry that differs from
+        the server's). The wait is one-way: a client computer may also take a
+        due, unclaimed `account` schedule once it is `fallbackWaitMinutes` past
+        due, so a stopped hosted runner never strands it. The claim enforces it
+        (a claim that placement refuses answers `409`). The wait applies only
+        while a hosted runner could take the schedule: with the organization's
+        `hostedRuns` switch off, no live runner connection of the owner, a plan
+        that does not grant the feature for the action, or a spent daily or
+        at-once cap, a computer claims an `account` schedule at its due time.
+        A hosted lease never extends, and turning `hostedRuns` off ends live
+        hosted claims, so it returns schedules to computers at once. This value
+        carries no list of platforms.
+      enum:
+        - computer
+        - account
+      default: account
+      x-enum-varnames:
+        - SchedulePlacementComputer
+        - SchedulePlacementAccount
+
+    ScheduleFallbackWaitMinutes:
+      type: integer
+      description: |
+        Minutes past an `account` schedule's due time after which a client
+        computer may claim it while it is still unclaimed. It has no effect on
+        a `computer` schedule. Default 5.
+      minimum: 0
+      maximum: 1440
+      default: 5
+
     ScheduleAction:
       type: string
       description: |
@@ -929,6 +977,7 @@ components:
         - analytics
         - report
         - watch
+        - subscribe
       x-enum-varnames:
         - ScheduleActionPost
         - ScheduleActionInvite
@@ -941,6 +990,7 @@ components:
         - ScheduleActionAnalytics
         - ScheduleActionReport
         - ScheduleActionWatch
+        - ScheduleActionSubscribe
       x-enumDescriptions:
         post: Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.
         invite: Invite connections to follow a page (`args.page`).
@@ -952,6 +1002,7 @@ components:
         comment: Comment on a post - the queued comment item, or `args.message` on `args.target`.
         analytics: Collect analytics for the profile.
         report: Build the activity report.
+        subscribe: Subscribe the profile to the YouTube channels `args.target` names, through the YouTube Data API.
         watch: Search for the keywords `args.query` as one profile and keep what each run finds; on a `reddit`, `all` or no-platform watch, creating, arming or claiming it needs the Read Reddit key (scope `platforms:read`).
       x-args-schema:
         post: ScheduleArgsPost
@@ -965,6 +1016,7 @@ components:
         analytics: ScheduleArgsAnalytics
         report: ScheduleArgsReport
         watch: ScheduleArgsWatch
+        subscribe: ScheduleArgsSubscribe
       x-platforms:
         post: [all, bluesky, github, hn, layer5, linkedin, meshery, reddit, slack, x, youtube, tiktok]
         invite: [all, linkedin]
@@ -977,6 +1029,7 @@ components:
         analytics: [all, bluesky, github, linkedin, x, youtube]
         report: [all]
         watch: [all, bluesky, github, reddit]
+        subscribe: [all, youtube]
       x-multi-profile: [post, invite, accept, follow, comment, analytics, report]
       x-ad-hoc:
         follow: []
@@ -985,6 +1038,7 @@ components:
         accept: []
         post: [amplify]
         comment: [message]
+        subscribe: []
 
     SchedulePlatform:
       type: string
@@ -1152,7 +1206,7 @@ components:
       properties:
         target:
           type: string
-          description: What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.
+          description: What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.
           minLength: 1
           maxLength: 2048
         amplify:
@@ -1325,6 +1379,23 @@ components:
         limit: {type: integer, minimum: 0, description: The most accounts one run follows; 0 follows the target alone.}
         exclude: {type: string, minLength: 1, maxLength: 2048, description: Accounts the run leaves alone.}
         headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
+        verbose: {type: boolean, description: Write a detailed run log.}
+
+    ScheduleArgsSubscribe:
+      type: object
+      additionalProperties: false
+      description: |
+        The `args` `subscribe` accepts. `target` is required: a subscribe has
+        no audience without it. It names YouTube channels by channel ID
+        (`UC...`) or by channel URL, including a `youtube.com/@handle` URL,
+        which the client resolves to a channel through the YouTube Data API
+        before it subscribes. The action has no browser arguments: a
+        schedule runs it through the API route only, and a profile whose
+        credential cannot write waits for a run a person starts.
+      required:
+        - target
+      properties:
+        target: {type: string, minLength: 1, maxLength: 2048, pattern: '\S', description: The YouTube channels to subscribe to, by channel ID or channel URL; a target of only whitespace names no channel and is refused.}
         verbose: {type: boolean, description: Write a detailed run log.}
 
     ScheduleArgsComment:
@@ -1564,6 +1635,26 @@ components:
             visibility is preserved.
           x-oapi-codegen-extra-tags:
             json: "visibility,omitempty"
+        placement:
+          $ref: "#/components/schemas/SchedulePlacement"
+          description: |
+            Where the schedule runs first: `account` or `computer`. Defaults
+            to `account` on creation, which the server resolves to `computer`
+            when the Blowhorn routes registry does not allow the account for
+            the action; an explicit value is kept as set at creation. Omitted on update,
+            the stored value is kept, except that an update changing `action`
+            or `params.platform` resolves a stored `account` again; a stored `computer` is never resolved again.
+          x-oapi-codegen-extra-tags:
+            json: "placement,omitempty"
+        fallbackWaitMinutes:
+          $ref: "#/components/schemas/ScheduleFallbackWaitMinutes"
+          description: |
+            Minutes past due after which a client computer may claim a
+            `account` schedule while it is unclaimed. Defaults to 5 on
+            creation.
+            Omitted on update, the stored value is kept.
+          x-oapi-codegen-extra-tags:
+            json: "fallbackWaitMinutes,omitempty"
 
     ScheduleClaimPayload:
       type: object

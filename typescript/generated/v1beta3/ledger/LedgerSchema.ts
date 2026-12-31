@@ -7,7 +7,7 @@ const LedgerSchema: Record<string, unknown> = {
   "openapi": "3.0.0",
   "info": {
     "title": "Ledger",
-    "description": "OpenAPI schema for organization ledgers: named idempotent sets of keyed\nentries that several workers share, so work done once (a record processed,\na contact reached) is never done twice. Recording is idempotent on\n(ledger, entryKey) and never changes an existing entry. Change a stored\nvalue with updateLedgerEntry, which replaces `value` wholesale (not a\nmerge) and advances `updatedAt`. Claim-if-absent hands a key to exactly\none claiming connection atomically. Ledgers belong to the organization of\nthe authenticated session; any client-supplied organization is ignored.\n\nAuthorization: ledgers are organization-shared bookkeeping. Any member of\nthe session organization may record, claim, list, read, update and delete\nentries in that organization's ledgers. The two reads (listLedgerEntries\nand getLedgerEntry) are to also check View Ledger Entries (Workflow\nManagement / Ledgers) in that organization, which every member role\nholds, so a token whose effective keys lack it (an OAuth token without\n`analytics:read`) receives a 403 before any entry is read. Planned: Cloud\nadds the check with the typed analytics reads; until then the two reads\ncheck membership only.\n\nAnalytics ledgers have typed reads: `analytics-history`,\n`activity-metrics`, `follower-metrics`, `content-metrics` and\n`follower-demographics` are read through listFollowerHistory,\nlistActivityMetrics, listFollowerMetrics, listContentMetrics and\nlistFollowerDemographics, which filter by subject and day and answer the\nconstruct of each ledger (docs/analytics-contract.md). The ledger reads\ncarry no `x-mcp`: their free `ledger` argument would also reach ledgers\nthat hold other people's contact details.\n\nA claim names the connection that\ntakes the key (`connectionId`), which must be the caller's own live\nconnection in the session organization; any other connection, including\none that does not exist, is `404`, the same answer as a missing ledger. A\ndelete or an update never checks who holds the key. A key is scoped to\n(organization, ledger), so an entry in another ledger is `404`.\n\nUpdating an entry replaces the stored `value` and advances `updatedAt`\n(strictly increasing, so it works as a version token). It never changes\n`entryKey`, `claimedByConnectionId`, `claimedAt`, `createdAt` or `id`,\nand it does not create entries: a key that is not in the ledger is `404`\n(use POST entries or claims to create). `expectedValue`, when present,\napplies the update only if the stored value equals it (JSON equality; key\norder and whitespace do not matter). `expectedUpdatedAt`, when present,\napplies the update only if the stored entry's `updatedAt` equals it\nexactly; clients echo the `updatedAt` they last read. Both preconditions\nmay be sent; then both must hold. With neither, the update is\nunconditional. A precondition that does not match returns `412` and\nchanges nothing.\n",
+    "description": "OpenAPI schema for organization ledgers: named idempotent sets of keyed\nentries that several workers share, so work done once (a record processed,\na contact reached) is never done twice. Recording is idempotent on\n(ledger, entryKey) and never changes an existing entry. Change a stored\nvalue with updateLedgerEntry, which replaces `value` wholesale (not a\nmerge) and advances `updatedAt`. Claim-if-absent hands a key to exactly\none claiming connection atomically. Ledgers belong to the organization of\nthe authenticated session; any client-supplied organization is ignored.\n\nAuthorization: ledgers are organization-shared bookkeeping. Any member of\nthe session organization may record, claim, list, read, update and delete\nentries in that organization's ledgers. The two reads (listLedgerEntries\nand getLedgerEntry) are to also check View Ledger Entries (Workflow\nManagement / Ledgers) in that organization, which every member role\nholds, so a token whose effective keys lack it (an OAuth token without\n`analytics:read`) receives a 403 before any entry is read. Planned: Cloud\nadds the check with the typed analytics reads; until then the two reads\ncheck membership only.\n\nAnalytics ledgers have typed reads: `analytics-history`,\n`activity-metrics`, `follower-metrics`, `content-metrics` and\n`follower-demographics` are read through listFollowerHistory,\nlistActivityMetrics, listFollowerMetrics, listContentMetrics and\nlistFollowerDemographics, which filter by subject and day and answer the\nconstruct of each ledger (docs/analytics-contract.md). The ledger reads\ncarry no `x-mcp`: their free `ledger` argument would also reach ledgers\nthat hold other people's contact details.\n\nA claim names the connection that\ntakes the key (`connectionId`), which must be the caller's own live\nconnection in the session organization; any other connection, including\none that does not exist, is `404`, the same answer as a missing ledger. A\ndelete or an update never checks who holds the key, except in the ledger\n`pending-send` (the hosted runner contract's pending entry): there an\nupdate must name the holder's connection, a delete is refused while\nthe attempt is open (both `409` otherwise), and a claim is never moved,\neven when its holder's connection is deleted. A key is scoped to\n(organization, ledger), so an entry in another ledger is `404`.\n\nUpdating an entry replaces the stored `value` and advances `updatedAt`\n(strictly increasing, so it works as a version token). It never changes\n`entryKey`, `claimedByConnectionId`, `claimedAt`, `createdAt` or `id`,\nand it does not create entries: a key that is not in the ledger is `404`\n(use POST entries or claims to create). `expectedValue`, when present,\napplies the update only if the stored value equals it (JSON equality; key\norder and whitespace do not matter). `expectedUpdatedAt`, when present,\napplies the update only if the stored entry's `updatedAt` equals it\nexactly; clients echo the `updatedAt` they last read. Both preconditions\nmay be sent; then both must hold. With neither, the update is\nunconditional. A precondition that does not match returns `412` and\nchanges nothing.\n",
     "version": "v1beta3",
     "contact": {
       "name": "Meshery Maintainers",
@@ -149,7 +149,7 @@ const LedgerSchema: Record<string, unknown> = {
                         "x-go-type": "LedgerEntry",
                         "$schema": "http://json-schema.org/draft-07/schema#",
                         "title": "Ledger Entry Schema",
-                        "description": "Server-returned ledger entry. An organization keeps any number of named ledgers, each an idempotent set keyed by entryKey: recording an existing key never creates a second entry and never changes that entry, and claim-if-absent gives a key to exactly one claiming connection, so two workers never both act on it. Change a stored value with updateLedgerEntry, which replaces the value wholesale and advances updatedAt. Any organization member may read, update and delete entries; a claim names the connection that holds it, which must be the caller's own live connection in the organization. An update does not check who holds a claim.\n",
+                        "description": "Server-returned ledger entry. An organization keeps any number of named ledgers, each an idempotent set keyed by entryKey: recording an existing key never creates a second entry and never changes that entry, and claim-if-absent gives a key to exactly one claiming connection, so two workers never both act on it. Change a stored value with updateLedgerEntry, which replaces the value wholesale and advances updatedAt. Any organization member may read, update and delete entries; a claim names the connection that holds it, which must be the caller's own live connection in the organization. An update does not check who holds a claim, except in the ledger `pending-send`, where it must name the holder's connection (`409` otherwise) and a claim is never moved.\n",
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
@@ -221,7 +221,7 @@ const LedgerSchema: Record<string, unknown> = {
                             "x-order": 5
                           },
                           "claimedByConnectionId": {
-                            "description": "ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.\n",
+                            "description": "ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.\n",
                             "x-go-name": "ClaimedByConnectionID",
                             "x-oapi-codegen-extra-tags": {
                               "db": "claimed_by_connection_id",
@@ -631,7 +631,7 @@ const LedgerSchema: Record<string, unknown> = {
                 "schema": {
                   "$schema": "http://json-schema.org/draft-07/schema#",
                   "title": "Ledger Entry Schema",
-                  "description": "Server-returned ledger entry. An organization keeps any number of named ledgers, each an idempotent set keyed by entryKey: recording an existing key never creates a second entry and never changes that entry, and claim-if-absent gives a key to exactly one claiming connection, so two workers never both act on it. Change a stored value with updateLedgerEntry, which replaces the value wholesale and advances updatedAt. Any organization member may read, update and delete entries; a claim names the connection that holds it, which must be the caller's own live connection in the organization. An update does not check who holds a claim.\n",
+                  "description": "Server-returned ledger entry. An organization keeps any number of named ledgers, each an idempotent set keyed by entryKey: recording an existing key never creates a second entry and never changes that entry, and claim-if-absent gives a key to exactly one claiming connection, so two workers never both act on it. Change a stored value with updateLedgerEntry, which replaces the value wholesale and advances updatedAt. Any organization member may read, update and delete entries; a claim names the connection that holds it, which must be the caller's own live connection in the organization. An update does not check who holds a claim, except in the ledger `pending-send`, where it must name the holder's connection (`409` otherwise) and a claim is never moved.\n",
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
@@ -703,7 +703,7 @@ const LedgerSchema: Record<string, unknown> = {
                       "x-order": 5
                     },
                     "claimedByConnectionId": {
-                      "description": "ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.\n",
+                      "description": "ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.\n",
                       "x-go-name": "ClaimedByConnectionID",
                       "x-oapi-codegen-extra-tags": {
                         "db": "claimed_by_connection_id",
@@ -764,7 +764,7 @@ const LedgerSchema: Record<string, unknown> = {
                 "schema": {
                   "$schema": "http://json-schema.org/draft-07/schema#",
                   "title": "Ledger Entry Schema",
-                  "description": "Server-returned ledger entry. An organization keeps any number of named ledgers, each an idempotent set keyed by entryKey: recording an existing key never creates a second entry and never changes that entry, and claim-if-absent gives a key to exactly one claiming connection, so two workers never both act on it. Change a stored value with updateLedgerEntry, which replaces the value wholesale and advances updatedAt. Any organization member may read, update and delete entries; a claim names the connection that holds it, which must be the caller's own live connection in the organization. An update does not check who holds a claim.\n",
+                  "description": "Server-returned ledger entry. An organization keeps any number of named ledgers, each an idempotent set keyed by entryKey: recording an existing key never creates a second entry and never changes that entry, and claim-if-absent gives a key to exactly one claiming connection, so two workers never both act on it. Change a stored value with updateLedgerEntry, which replaces the value wholesale and advances updatedAt. Any organization member may read, update and delete entries; a claim names the connection that holds it, which must be the caller's own live connection in the organization. An update does not check who holds a claim, except in the ledger `pending-send`, where it must name the holder's connection (`409` otherwise) and a claim is never moved.\n",
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
@@ -836,7 +836,7 @@ const LedgerSchema: Record<string, unknown> = {
                       "x-order": 5
                     },
                     "claimedByConnectionId": {
-                      "description": "ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.\n",
+                      "description": "ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.\n",
                       "x-go-name": "ClaimedByConnectionID",
                       "x-oapi-codegen-extra-tags": {
                         "db": "claimed_by_connection_id",
@@ -1161,7 +1161,7 @@ const LedgerSchema: Record<string, unknown> = {
         ],
         "summary": "Claim a ledger key if absent",
         "operationId": "claimLedgerEntry",
-        "description": "Atomically gives `entryKey` to the connection `connectionId`, which must be the caller's own live connection in the session organization; any other connection is `404`. When the key is not in the ledger, the entry is created already claimed and returned with `201`. When it is recorded but unclaimed, it is claimed and returned with `200`. When `connectionId` already holds it, the call is a replay and returns the entry with `200`. When another live connection holds it, the call is refused with `409` and nothing changes. A claim ends when the entry is deleted or when the holding connection is deleted; a key whose holder was deleted can be claimed again.\n",
+        "description": "Atomically gives `entryKey` to the connection `connectionId`, which must be the caller's own live connection in the session organization; any other connection is `404`. When the key is not in the ledger, the entry is created already claimed and returned with `201`. When it is recorded but unclaimed, it is claimed and returned with `200`. When `connectionId` already holds it, the call is a replay and returns the entry with `200`. When another live connection holds it, the call is refused with `409` and nothing changes. A claim ends when the entry is deleted or when the holding connection is deleted; a key whose holder was deleted can be claimed again. In the ledger `pending-send` (the hosted runner contract's pending entry) a claim is never moved: it outlives its holder's deletion, and this call answers `409` for that key for as long as the entry exists, whoever asks, so the writer recorded for the daily count never changes.\n",
         "parameters": [
           {
             "name": "ledger",
@@ -1229,7 +1229,7 @@ const LedgerSchema: Record<string, unknown> = {
                 "schema": {
                   "$schema": "http://json-schema.org/draft-07/schema#",
                   "title": "Ledger Entry Schema",
-                  "description": "Server-returned ledger entry. An organization keeps any number of named ledgers, each an idempotent set keyed by entryKey: recording an existing key never creates a second entry and never changes that entry, and claim-if-absent gives a key to exactly one claiming connection, so two workers never both act on it. Change a stored value with updateLedgerEntry, which replaces the value wholesale and advances updatedAt. Any organization member may read, update and delete entries; a claim names the connection that holds it, which must be the caller's own live connection in the organization. An update does not check who holds a claim.\n",
+                  "description": "Server-returned ledger entry. An organization keeps any number of named ledgers, each an idempotent set keyed by entryKey: recording an existing key never creates a second entry and never changes that entry, and claim-if-absent gives a key to exactly one claiming connection, so two workers never both act on it. Change a stored value with updateLedgerEntry, which replaces the value wholesale and advances updatedAt. Any organization member may read, update and delete entries; a claim names the connection that holds it, which must be the caller's own live connection in the organization. An update does not check who holds a claim, except in the ledger `pending-send`, where it must name the holder's connection (`409` otherwise) and a claim is never moved.\n",
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
@@ -1301,7 +1301,7 @@ const LedgerSchema: Record<string, unknown> = {
                       "x-order": 5
                     },
                     "claimedByConnectionId": {
-                      "description": "ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.\n",
+                      "description": "ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.\n",
                       "x-go-name": "ClaimedByConnectionID",
                       "x-oapi-codegen-extra-tags": {
                         "db": "claimed_by_connection_id",
@@ -1362,7 +1362,7 @@ const LedgerSchema: Record<string, unknown> = {
                 "schema": {
                   "$schema": "http://json-schema.org/draft-07/schema#",
                   "title": "Ledger Entry Schema",
-                  "description": "Server-returned ledger entry. An organization keeps any number of named ledgers, each an idempotent set keyed by entryKey: recording an existing key never creates a second entry and never changes that entry, and claim-if-absent gives a key to exactly one claiming connection, so two workers never both act on it. Change a stored value with updateLedgerEntry, which replaces the value wholesale and advances updatedAt. Any organization member may read, update and delete entries; a claim names the connection that holds it, which must be the caller's own live connection in the organization. An update does not check who holds a claim.\n",
+                  "description": "Server-returned ledger entry. An organization keeps any number of named ledgers, each an idempotent set keyed by entryKey: recording an existing key never creates a second entry and never changes that entry, and claim-if-absent gives a key to exactly one claiming connection, so two workers never both act on it. Change a stored value with updateLedgerEntry, which replaces the value wholesale and advances updatedAt. Any organization member may read, update and delete entries; a claim names the connection that holds it, which must be the caller's own live connection in the organization. An update does not check who holds a claim, except in the ledger `pending-send`, where it must name the holder's connection (`409` otherwise) and a claim is never moved.\n",
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
@@ -1434,7 +1434,7 @@ const LedgerSchema: Record<string, unknown> = {
                       "x-order": 5
                     },
                     "claimedByConnectionId": {
-                      "description": "ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.\n",
+                      "description": "ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.\n",
                       "x-go-name": "ClaimedByConnectionID",
                       "x-oapi-codegen-extra-tags": {
                         "db": "claimed_by_connection_id",
@@ -1623,7 +1623,7 @@ const LedgerSchema: Record<string, unknown> = {
             }
           },
           "409": {
-            "description": "Conflict - another connection holds the ledger entry",
+            "description": "Conflict - another connection holds the ledger entry, or a pending-send entry is updated by a connection that did not write it or deleted while its occurrence is open",
             "content": {
               "text/plain": {
                 "schema": {
@@ -1819,7 +1819,7 @@ const LedgerSchema: Record<string, unknown> = {
                 "schema": {
                   "$schema": "http://json-schema.org/draft-07/schema#",
                   "title": "Ledger Entry Schema",
-                  "description": "Server-returned ledger entry. An organization keeps any number of named ledgers, each an idempotent set keyed by entryKey: recording an existing key never creates a second entry and never changes that entry, and claim-if-absent gives a key to exactly one claiming connection, so two workers never both act on it. Change a stored value with updateLedgerEntry, which replaces the value wholesale and advances updatedAt. Any organization member may read, update and delete entries; a claim names the connection that holds it, which must be the caller's own live connection in the organization. An update does not check who holds a claim.\n",
+                  "description": "Server-returned ledger entry. An organization keeps any number of named ledgers, each an idempotent set keyed by entryKey: recording an existing key never creates a second entry and never changes that entry, and claim-if-absent gives a key to exactly one claiming connection, so two workers never both act on it. Change a stored value with updateLedgerEntry, which replaces the value wholesale and advances updatedAt. Any organization member may read, update and delete entries; a claim names the connection that holds it, which must be the caller's own live connection in the organization. An update does not check who holds a claim, except in the ledger `pending-send`, where it must name the holder's connection (`409` otherwise) and a claim is never moved.\n",
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
@@ -1891,7 +1891,7 @@ const LedgerSchema: Record<string, unknown> = {
                       "x-order": 5
                     },
                     "claimedByConnectionId": {
-                      "description": "ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.\n",
+                      "description": "ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.\n",
                       "x-go-name": "ClaimedByConnectionID",
                       "x-oapi-codegen-extra-tags": {
                         "db": "claimed_by_connection_id",
@@ -2224,7 +2224,7 @@ const LedgerSchema: Record<string, unknown> = {
         ],
         "summary": "Update a ledger entry",
         "operationId": "updateLedgerEntry",
-        "description": "Replaces the stored `value` wholesale (not a merge) and advances `updatedAt` (strictly increasing, so it works as a version token). Never changes `entryKey`, `claimedByConnectionId`, `claimedAt`, `createdAt` or `id`. Does not create entries: a key that is not in the ledger is `404` (use POST entries or claims to create). Does not check who holds a claim (same as delete). Any member of the session organization may update. `expectedValue`, when present, applies the update only if the stored value equals it (JSON equality; key order and whitespace do not matter). `expectedUpdatedAt`, when present, applies the update only if the stored entry's `updatedAt` equals it exactly; clients echo the `updatedAt` they last read. Both preconditions may be sent; then both must hold. With neither, the update is unconditional. A precondition that does not match returns `412` and changes nothing. A bad ledger name, key, or body (for example a missing `value` or a non-object value) is `400`.\n",
+        "description": "Replaces the stored `value` wholesale (not a merge) and advances `updatedAt` (strictly increasing, so it works as a version token). Never changes `entryKey`, `claimedByConnectionId`, `claimedAt`, `createdAt` or `id`. Does not create entries: a key that is not in the ledger is `404` (use POST entries or claims to create). Does not check who holds a claim (same as delete), except in the ledger `pending-send`. Any member of the session organization may update. `expectedValue`, when present, applies the update only if the stored value equals it (JSON equality; key order and whitespace do not matter). `expectedUpdatedAt`, when present, applies the update only if the stored entry's `updatedAt` equals it exactly; clients echo the `updatedAt` they last read. Both preconditions may be sent; then both must hold. With neither, the update is unconditional. A precondition that does not match returns `412` and changes nothing. A bad ledger name, key, or body (for example a missing `value` or a non-object value) is `400`. An entry in the ledger `pending-send` (the hosted runner contract's pending entry, written with claimLedgerEntry) is updated only with `connectionId` equal to its `claimedByConnectionId`, the connection that wrote it; a missing or different `connectionId` answers `409` and changes nothing. `connectionId` is ignored in any other ledger.\n",
         "parameters": [
           {
             "name": "ledger",
@@ -2277,6 +2277,16 @@ const LedgerSchema: Record<string, unknown> = {
                     },
                     "x-go-type-skip-optional-pointer": true
                   },
+                  "connectionId": {
+                    "description": "The caller's own live connection. Required to update an entry in the ledger `pending-send`, where it must equal the entry's `claimedByConnectionId`; ignored in any other ledger.\n",
+                    "x-go-name": "ConnectionID",
+                    "type": "string",
+                    "format": "uuid",
+                    "x-go-type": "uuid.UUID",
+                    "x-go-type-import": {
+                      "path": "github.com/gofrs/uuid"
+                    }
+                  },
                   "expectedValue": {
                     "type": "object",
                     "description": "Optional precondition. When present, including as an empty object, the update applies only if the stored value equals this object (JSON equality; key order and whitespace do not matter). Omit the property to skip this check. Absence is distinct from an empty object.\n",
@@ -2310,7 +2320,7 @@ const LedgerSchema: Record<string, unknown> = {
                 "schema": {
                   "$schema": "http://json-schema.org/draft-07/schema#",
                   "title": "Ledger Entry Schema",
-                  "description": "Server-returned ledger entry. An organization keeps any number of named ledgers, each an idempotent set keyed by entryKey: recording an existing key never creates a second entry and never changes that entry, and claim-if-absent gives a key to exactly one claiming connection, so two workers never both act on it. Change a stored value with updateLedgerEntry, which replaces the value wholesale and advances updatedAt. Any organization member may read, update and delete entries; a claim names the connection that holds it, which must be the caller's own live connection in the organization. An update does not check who holds a claim.\n",
+                  "description": "Server-returned ledger entry. An organization keeps any number of named ledgers, each an idempotent set keyed by entryKey: recording an existing key never creates a second entry and never changes that entry, and claim-if-absent gives a key to exactly one claiming connection, so two workers never both act on it. Change a stored value with updateLedgerEntry, which replaces the value wholesale and advances updatedAt. Any organization member may read, update and delete entries; a claim names the connection that holds it, which must be the caller's own live connection in the organization. An update does not check who holds a claim, except in the ledger `pending-send`, where it must name the holder's connection (`409` otherwise) and a claim is never moved.\n",
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
@@ -2382,7 +2392,7 @@ const LedgerSchema: Record<string, unknown> = {
                       "x-order": 5
                     },
                     "claimedByConnectionId": {
-                      "description": "ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.\n",
+                      "description": "ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.\n",
                       "x-go-name": "ClaimedByConnectionID",
                       "x-oapi-codegen-extra-tags": {
                         "db": "claimed_by_connection_id",
@@ -2570,6 +2580,16 @@ const LedgerSchema: Record<string, unknown> = {
               }
             }
           },
+          "409": {
+            "description": "Conflict - another connection holds the ledger entry, or a pending-send entry is updated by a connection that did not write it or deleted while its occurrence is open",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "412": {
             "description": "Precondition Failed - expectedValue or expectedUpdatedAt does not match the stored entry, so nothing was changed",
             "content": {
@@ -2725,7 +2745,7 @@ const LedgerSchema: Record<string, unknown> = {
         ],
         "summary": "Delete a ledger entry",
         "operationId": "deleteLedgerEntry",
-        "description": "Removes the entry, and with it any claim, so its key can be recorded or claimed again. Returns `404` when the key is not in this ledger.",
+        "description": "Removes the entry, and with it any claim, so its key can be recorded or claimed again. Returns `404` when the key is not in this ledger. An entry in the ledger `pending-send` (the hosted runner contract's pending entry) is never deleted while its attempt is open (the attempt stays open until the schedule's `nextRunAt` is past the due time its key records, or the schedule has ended and has no `nextRunAt`) nor before the UTC day it was written ends, so the daily count keeps it. It answers `409` and keeps the entry, so a send already begun cannot be reopened.",
         "parameters": [
           {
             "name": "ledger",
@@ -2877,6 +2897,16 @@ const LedgerSchema: Record<string, unknown> = {
           },
           "404": {
             "description": "Result not found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict - another connection holds the ledger entry, or a pending-send entry is updated by a connection that did not write it or deleted while its occurrence is open",
             "content": {
               "text/plain": {
                 "schema": {
@@ -3063,7 +3093,7 @@ const LedgerSchema: Record<string, unknown> = {
         }
       },
       "409": {
-        "description": "Conflict - another connection holds the ledger entry",
+        "description": "Conflict - another connection holds the ledger entry, or a pending-send entry is updated by a connection that did not write it or deleted while its occurrence is open",
         "content": {
           "text/plain": {
             "schema": {
@@ -3423,7 +3453,7 @@ const LedgerSchema: Record<string, unknown> = {
       "LedgerEntry": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "title": "Ledger Entry Schema",
-        "description": "Server-returned ledger entry. An organization keeps any number of named ledgers, each an idempotent set keyed by entryKey: recording an existing key never creates a second entry and never changes that entry, and claim-if-absent gives a key to exactly one claiming connection, so two workers never both act on it. Change a stored value with updateLedgerEntry, which replaces the value wholesale and advances updatedAt. Any organization member may read, update and delete entries; a claim names the connection that holds it, which must be the caller's own live connection in the organization. An update does not check who holds a claim.\n",
+        "description": "Server-returned ledger entry. An organization keeps any number of named ledgers, each an idempotent set keyed by entryKey: recording an existing key never creates a second entry and never changes that entry, and claim-if-absent gives a key to exactly one claiming connection, so two workers never both act on it. Change a stored value with updateLedgerEntry, which replaces the value wholesale and advances updatedAt. Any organization member may read, update and delete entries; a claim names the connection that holds it, which must be the caller's own live connection in the organization. An update does not check who holds a claim, except in the ledger `pending-send`, where it must name the holder's connection (`409` otherwise) and a claim is never moved.\n",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -3495,7 +3525,7 @@ const LedgerSchema: Record<string, unknown> = {
             "x-order": 5
           },
           "claimedByConnectionId": {
-            "description": "ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.\n",
+            "description": "ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.\n",
             "x-go-name": "ClaimedByConnectionID",
             "x-oapi-codegen-extra-tags": {
               "db": "claimed_by_connection_id",
@@ -3577,7 +3607,7 @@ const LedgerSchema: Record<string, unknown> = {
               "x-go-type": "LedgerEntry",
               "$schema": "http://json-schema.org/draft-07/schema#",
               "title": "Ledger Entry Schema",
-              "description": "Server-returned ledger entry. An organization keeps any number of named ledgers, each an idempotent set keyed by entryKey: recording an existing key never creates a second entry and never changes that entry, and claim-if-absent gives a key to exactly one claiming connection, so two workers never both act on it. Change a stored value with updateLedgerEntry, which replaces the value wholesale and advances updatedAt. Any organization member may read, update and delete entries; a claim names the connection that holds it, which must be the caller's own live connection in the organization. An update does not check who holds a claim.\n",
+              "description": "Server-returned ledger entry. An organization keeps any number of named ledgers, each an idempotent set keyed by entryKey: recording an existing key never creates a second entry and never changes that entry, and claim-if-absent gives a key to exactly one claiming connection, so two workers never both act on it. Change a stored value with updateLedgerEntry, which replaces the value wholesale and advances updatedAt. Any organization member may read, update and delete entries; a claim names the connection that holds it, which must be the caller's own live connection in the organization. An update does not check who holds a claim, except in the ledger `pending-send`, where it must name the holder's connection (`409` otherwise) and a claim is never moved.\n",
               "type": "object",
               "additionalProperties": false,
               "required": [
@@ -3649,7 +3679,7 @@ const LedgerSchema: Record<string, unknown> = {
                   "x-order": 5
                 },
                 "claimedByConnectionId": {
-                  "description": "ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again. Omitted when the entry is unclaimed.\n",
+                  "description": "ID of the connection that holds the entry, if any. Set only by claim-if-absent and never changed afterwards. References a connection (`connections.id`); a claim held by a connection that is later deleted is released, so the key may be claimed again, except in the ledger `pending-send`, where a claim is never released or moved. Omitted when the entry is unclaimed.\n",
                   "x-go-name": "ClaimedByConnectionID",
                   "x-oapi-codegen-extra-tags": {
                     "db": "claimed_by_connection_id",
@@ -3753,6 +3783,16 @@ const LedgerSchema: Record<string, unknown> = {
               "name": "core"
             },
             "x-go-type-skip-optional-pointer": true
+          },
+          "connectionId": {
+            "description": "The caller's own live connection. Required to update an entry in the ledger `pending-send`, where it must equal the entry's `claimedByConnectionId`; ignored in any other ledger.\n",
+            "x-go-name": "ConnectionID",
+            "type": "string",
+            "format": "uuid",
+            "x-go-type": "uuid.UUID",
+            "x-go-type-import": {
+              "path": "github.com/gofrs/uuid"
+            }
           },
           "expectedValue": {
             "type": "object",

@@ -449,6 +449,14 @@ export interface components {
                     /** @description Identity that last changed the map. Server-managed. */
                     updatedBy?: string;
                 };
+                /** @description Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+                hostedRuns?: {
+                    /**
+                     * @description Whether hosted runners may run the organization's schedules.
+                     * @default true
+                     */
+                    enabled: boolean;
+                };
             };
             /**
              * Schedule Stop Schema
@@ -1202,7 +1210,7 @@ export interface components {
                      *     and `visibility`.
                      */
                     args?: {
-                        /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                        /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                         target?: string;
                         /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                         amplify?: string;
@@ -1492,6 +1500,17 @@ export interface components {
                  * @description ID of the event that records the most recent attempt (the `outcomeEventId` its claim release reported; see the event construct), so the run's detail is one read away. Omitted when the release reported none, or when that event was later deleted. Server-managed.
                  */
                 lastOutcomeEventId?: string;
+                /**
+                 * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                 * @default account
+                 * @enum {string}
+                 */
+                placement: "computer" | "account";
+                /**
+                 * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                 * @default 5
+                 */
+                fallbackWaitMinutes: number;
             };
             /**
              * Claim Schema
@@ -1891,7 +1910,7 @@ export interface components {
                          *     and `visibility`.
                          */
                         args?: {
-                            /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                            /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                             target?: string;
                             /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                             amplify?: string;
@@ -2181,6 +2200,17 @@ export interface components {
                      * @description ID of the event that records the most recent attempt (the `outcomeEventId` its claim release reported; see the event construct), so the run's detail is one read away. Omitted when the release reported none, or when that event was later deleted. Server-managed.
                      */
                     lastOutcomeEventId?: string;
+                    /**
+                     * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                     * @default account
+                     * @enum {string}
+                     */
+                    placement: "computer" | "account";
+                    /**
+                     * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                     * @default 5
+                     */
+                    fallbackWaitMinutes: number;
                 };
                 /**
                  * Claim Schema
@@ -2436,7 +2466,7 @@ export interface components {
         };
     };
     parameters: {
-        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
         currentOrgId: string;
         /** @description Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
         cursor: string;
@@ -2455,7 +2485,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
             };
             path?: never;
@@ -2733,6 +2763,14 @@ export interface operations {
                                 updatedAt?: string;
                                 /** @description Identity that last changed the map. Server-managed. */
                                 updatedBy?: string;
+                            };
+                            /** @description Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+                            hostedRuns?: {
+                                /**
+                                 * @description Whether hosted runners may run the organization's schedules.
+                                 * @default true
+                                 */
+                                enabled: boolean;
                             };
                         };
                         /**
@@ -3115,7 +3153,7 @@ export interface operations {
                 limit?: number;
             };
             header?: {
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
             };
             path?: never;
@@ -3440,7 +3478,7 @@ export interface operations {
                                      *     and `visibility`.
                                      */
                                     args?: {
-                                        /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                                        /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                                         target?: string;
                                         /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                                         amplify?: string;
@@ -3730,6 +3768,17 @@ export interface operations {
                                  * @description ID of the event that records the most recent attempt (the `outcomeEventId` its claim release reported; see the event construct), so the run's detail is one read away. Omitted when the release reported none, or when that event was later deleted. Server-managed.
                                  */
                                 lastOutcomeEventId?: string;
+                                /**
+                                 * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                                 * @default account
+                                 * @enum {string}
+                                 */
+                                placement: "computer" | "account";
+                                /**
+                                 * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                                 * @default 5
+                                 */
+                                fallbackWaitMinutes: number;
                             };
                             /**
                              * Claim Schema
@@ -3989,7 +4038,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
             };
             path?: never;

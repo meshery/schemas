@@ -13871,7 +13871,7 @@ export type GetUserCredentialsApiResponse = /** status 200 Credentials response 
   pageSize: number;
 };
 export type GetUserCredentialsApiArg = {
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
   /** Get responses by page */
   page?: number;
@@ -14265,6 +14265,11 @@ export type GetOrgsApiResponse = /** status 200 Organizations response */ {
           /** Identity that last changed the map. Server-managed. */
           updatedBy?: string;
         };
+        /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+        hostedRuns?: {
+          /** Whether hosted runners may run the organization's schedules. */
+          enabled: boolean;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -14276,7 +14281,7 @@ export type GetOrgsApiResponse = /** status 200 Organizations response */ {
   }[];
 };
 export type GetOrgsApiArg = {
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
   /** Zero-based index of the result page to return. */
   page?: number;
@@ -14520,6 +14525,11 @@ export type CreateOrgApiResponse = /** status 201 Single-organization page respo
           /** Identity that last changed the map. Server-managed. */
           updatedBy?: string;
         };
+        /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+        hostedRuns?: {
+          /** Whether hosted runners may run the organization's schedules. */
+          enabled: boolean;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -14740,6 +14750,11 @@ export type CreateOrgApiArg = {
                      */
           github?: "cautious" | "standard" | "brisk";
         };
+      };
+      /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+      hostedRuns?: {
+        /** Whether hosted runners may run the organization's schedules. */
+        enabled: boolean;
       };
     };
   };
@@ -15003,6 +15018,11 @@ export type GetOrgApiResponse = /** status 200 Single-organization page response
           /** Identity that last changed the map. Server-managed. */
           updatedBy?: string;
         };
+        /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+        hostedRuns?: {
+          /** Whether hosted runners may run the organization's schedules. */
+          enabled: boolean;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -15253,6 +15273,11 @@ export type UpdateOrgApiResponse = /** status 200 Single-organization page respo
           /** Identity that last changed the map. Server-managed. */
           updatedBy?: string;
         };
+        /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+        hostedRuns?: {
+          /** Whether hosted runners may run the organization's schedules. */
+          enabled: boolean;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -15475,6 +15500,11 @@ export type UpdateOrgApiArg = {
                      */
           github?: "cautious" | "standard" | "brisk";
         };
+      };
+      /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+      hostedRuns?: {
+        /** Whether hosted runners may run the organization's schedules. */
+        enabled: boolean;
       };
     };
   };
@@ -15744,6 +15774,11 @@ export type CreateChildOrgApiResponse =
             /** Identity that last changed the map. Server-managed. */
             updatedBy?: string;
           };
+          /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+          hostedRuns?: {
+            /** Whether hosted runners may run the organization's schedules. */
+            enabled: boolean;
+          };
         };
       };
       /** Timestamp when the organization was created. */
@@ -15967,6 +16002,11 @@ export type CreateChildOrgApiArg = {
           github?: "cautious" | "standard" | "brisk";
         };
       };
+      /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+      hostedRuns?: {
+        /** Whether hosted runners may run the organization's schedules. */
+        enabled: boolean;
+      };
     };
   };
 };
@@ -16176,6 +16216,11 @@ export type GetOrgPreferencesApiResponse = /** status 200 Organization metadata,
       updatedAt?: string;
       /** Identity that last changed the map. Server-managed. */
       updatedBy?: string;
+    };
+    /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+    hostedRuns?: {
+      /** Whether hosted runners may run the organization's schedules. */
+      enabled: boolean;
     };
   };
 };
@@ -16390,6 +16435,11 @@ export type PatchOrgPreferencesApiResponse = /** status 200 Organization metadat
       /** Identity that last changed the map. Server-managed. */
       updatedBy?: string;
     };
+    /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled. */
+    hostedRuns?: {
+      /** Whether hosted runners may run the organization's schedules. */
+      enabled: boolean;
+    };
   };
 };
 export type PatchOrgPreferencesApiArg = {
@@ -16593,6 +16643,11 @@ export type PatchOrgPreferencesApiArg = {
                  */
         github?: "cautious" | "standard" | "brisk";
       };
+    };
+    /** Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitted keeps the current value unchanged. */
+    hostedRuns?: {
+      /** Whether hosted runners may run the organization's schedules. */
+      enabled: boolean;
     };
   };
 };
@@ -17268,7 +17323,7 @@ export type GetUserApiResponse = /** status 200 Current user profile and role co
   };
 };
 export type GetUserApiArg = {
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
 export type GetUserEmailAddressesApiResponse = /** status 200 Email addresses associated with the requested user */ {
@@ -17601,7 +17656,7 @@ export type GetConnectionsApiArg = {
   order?: string;
   /** Organization ID to scope the request. */
   orgId?: string;
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
   /** Filter connections (general filter string) */
   filter?: string;
@@ -24451,7 +24506,7 @@ export type GetWorkspacesApiResponse = /** status 200 Workspaces */ {
   }[];
 };
 export type GetWorkspacesApiArg = {
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
   /** Organization ID used to scope the workspace listing. */
   orgId?: string;
@@ -24522,7 +24577,7 @@ export type GetWorkspaceByIdApiResponse = /** status 200 Workspace */ {
 export type GetWorkspaceByIdApiArg = {
   /** Workspace ID */
   workspaceId: string;
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
 export type UpdateWorkspaceApiResponse = /** status 200 Workspace */ {

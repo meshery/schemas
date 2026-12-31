@@ -123,7 +123,7 @@ const ConnectionSchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -1570,7 +1570,7 @@ const ConnectionSchema: Record<string, unknown> = {
         ],
         "operationId": "registerConnection",
         "summary": "Register a new connection",
-        "description": "Register a new connection with credentials. Meshery Cloud reserves the GitHub App connection's identity (name `GitHub App`, sub_type `git`): only its GitHub authorization flow creates that connection, so a request naming it is refused with a `409` MeshKit error that names the reserved GitHub App connection identity.\n\nA `linkedin` connection of sub-type `oauth` gets its credential only from `handleLinkedInCallback`. A client with no browser session at Cloud, such as a desktop app that signs in with an API token, registers one with status `registered`, no credential and no `credentialId`, and the `201` connection carries `metadata.connectUrl`: a single-use Cloud address, valid for about 60 seconds and bound to the user and the organization, that it opens in the browser where the person is signed in to LinkedIn. Cloud returns it only in that answer and never stores or returns it from a read. Any other registration naming that kind and sub-type, with another status or with a credential, is refused with a `409` MeshKit error. See \"Connecting LinkedIn from a client with no browser session\" in `docs/http-api-design.md`. Registering a `linkedin` connection of any other sub-type is unchanged.\n\nA `youtube` connection of sub-type `oauth` gets its credential only from `handleYouTubeCallback`. A client with no browser session at Cloud, such as a desktop app or the command line signed in with an API token, registers one with status `registered`, no credential and no `credentialId`, and the `201` connection carries `metadata.connectUrl`: a single-use Cloud address, valid for about 60 seconds and bound to the user and the organization, that it opens in the browser where the person is signed in to Google. Cloud returns it only in that answer and never stores or returns it from a read. Any other registration naming that kind and sub-type, with another status or with a credential, is refused with a `409` MeshKit error. See \"Connecting YouTube from a client with no browser session\" in `docs/http-api-design.md`. Registering a `youtube` connection of any other sub-type is unchanged.\n\nEvery connection belongs to exactly one organization. The server assigns `organizationId` from the session (`X-Current-Orgid`, then the caller's selected organization) and does not accept it in the body. When the session names none, the server may use the caller's only organization (Meshery Cloud: the only live organization the caller belongs to, else the only one of those the caller owns); it must not guess between several, and answers 400 instead.\n\nDesktop registration uses this shared operation, but kind `desktop` is implemented by Cloud: a server that does not support it rejects a `desktop` body with `400`. The heartbeat and deregistration routes are Cloud-only. A client desktop app install registers itself on every connect to Cloud, sign-in included, with kind `desktop`, type `platform`, sub_type `management`, status `connected`, and `metadata` matching `DesktopConnectionMetadata`. Servers implementing this contract must take the organization from the `X-Current-Orgid` header, refuse a `desktop` registration without it with `400`, and refuse a caller who is not a live member of that organization with `403`. They must deduplicate on (organization, owner, `metadata.installationId`): registering the same install again updates that connection and returns `200`, while a new connection returns `201`. A repeat registration carries the stored `metadata.platformSessions`, `metadata.platformSessionsReportedAt`, `metadata.chromeProfileMappings` and `metadata.chromeProfileMappingsReportedAt` forward from the stored row: it can neither set nor erase them. A `desktop` body whose metadata lacks `installationId` is refused with `400`. Installs on one computer share `metadata.computerId`, so a server can group them by computer. The kind names the connection type, never the product that runs on the machine.\n\nA `desktop` registration whose `metadata.clientName` and `metadata.appVersion` fall below the server's minimum version for that client is refused with `426` and a `ClientUpgradeRequiredError` body; the connection, when it exists, is set to `maintenance`. Servers must link the API token that authenticated the registration to the connection (`metadata.tokenId`, server-written) and revoke that token when the connection is deregistered or deleted. When a later registration of the same connection authenticates with a different token, the server revokes the token previously linked to it. One sign-in can back one install's connections in several organizations, so a token is revoked only once no live connection of the same owner still links it: removing or superseding one organization's connection must not sign the install out of another. Registrations beyond the organization's device limit are accepted; the organization is flagged through the capabilities document's `session.deviceUsage` instead.\n",
+        "description": "Register a new connection with credentials. Meshery Cloud reserves the GitHub App connection's identity (name `GitHub App`, sub_type `git`): only its GitHub authorization flow creates that connection, so a request naming it is refused with a `409` MeshKit error that names the reserved GitHub App connection identity. The kind `runner` is reserved the same way: a client creates a hosted runner connection only with `createRunnerConnection` and deletes it only with `deleteRunnerConnection` (the runner construct; the server also makes one itself, see there), so a body whose kind is `runner` is refused with a `409` MeshKit error that names the reserved kind, and so is a generic update or delete of such a connection.\n\nA `linkedin` connection of sub-type `oauth` gets its credential only from `handleLinkedInCallback`. A client with no browser session at Cloud, such as a desktop app that signs in with an API token, registers one with status `registered`, no credential and no `credentialId`, and the `201` connection carries `metadata.connectUrl`: a single-use Cloud address, valid for about 60 seconds and bound to the user and the organization, that it opens in the browser where the person is signed in to LinkedIn. Cloud returns it only in that answer and never stores or returns it from a read. Any other registration naming that kind and sub-type, with another status or with a credential, is refused with a `409` MeshKit error. See \"Connecting LinkedIn from a client with no browser session\" in `docs/http-api-design.md`. Registering a `linkedin` connection of any other sub-type is unchanged.\n\nA `youtube` connection of sub-type `oauth` gets its credential only from `handleYouTubeCallback`. A client with no browser session at Cloud, such as a desktop app or the command line signed in with an API token, registers one with status `registered`, no credential and no `credentialId`, and the `201` connection carries `metadata.connectUrl`: a single-use Cloud address, valid for about 60 seconds and bound to the user and the organization, that it opens in the browser where the person is signed in to Google. Cloud returns it only in that answer and never stores or returns it from a read. Any other registration naming that kind and sub-type, with another status or with a credential, is refused with a `409` MeshKit error. See \"Connecting YouTube from a client with no browser session\" in `docs/http-api-design.md`. Registering a `youtube` connection of any other sub-type is unchanged.\n\nEvery connection belongs to exactly one organization. The server assigns `organizationId` from the session (`X-Current-Orgid`, then the caller's selected organization) and does not accept it in the body. When the session names none, the server may use the caller's only organization (Meshery Cloud: the only live organization the caller belongs to, else the only one of those the caller owns); it must not guess between several, and answers 400 instead.\n\nDesktop registration uses this shared operation, but kind `desktop` is implemented by Cloud: a server that does not support it rejects a `desktop` body with `400`. The heartbeat and deregistration routes are Cloud-only. A client desktop app install registers itself on every connect to Cloud, sign-in included, with kind `desktop`, type `platform`, sub_type `management`, status `connected`, and `metadata` matching `DesktopConnectionMetadata`. Servers implementing this contract must take the organization from the `X-Current-Orgid` header, refuse a `desktop` registration without it with `400`, and refuse a caller who is not a live member of that organization with `403`. They must deduplicate on (organization, owner, `metadata.installationId`): registering the same install again updates that connection and returns `200`, while a new connection returns `201`. A repeat registration carries the stored `metadata.platformSessions`, `metadata.platformSessionsReportedAt`, `metadata.chromeProfileMappings` and `metadata.chromeProfileMappingsReportedAt` forward from the stored row: it can neither set nor erase them. A `desktop` body whose metadata lacks `installationId` is refused with `400`. Installs on one computer share `metadata.computerId`, so a server can group them by computer. The kind names the connection type, never the product that runs on the machine.\n\nA `desktop` registration whose `metadata.clientName` and `metadata.appVersion` fall below the server's minimum version for that client is refused with `426` and a `ClientUpgradeRequiredError` body; the connection, when it exists, is set to `maintenance`. Servers must link the API token that authenticated the registration to the connection (`metadata.tokenId`, server-written) and revoke that token when the connection is deregistered or deleted. When a later registration of the same connection authenticates with a different token, the server revokes the token previously linked to it. One sign-in can back one install's connections in several organizations, so a token is revoked only once no live connection of the same owner still links it: removing or superseding one organization's connection must not sign the install out of another. Registrations beyond the organization's device limit are accepted; the organization is flagged through the capabilities document's `session.deviceUsage` instead.\n",
         "parameters": [
           {
             "name": "X-Current-Orgid",
@@ -6259,7 +6259,7 @@ const ConnectionSchema: Record<string, unknown> = {
         ],
         "operationId": "updateConnection",
         "summary": "Update a connection",
-        "description": "Update an existing connection. Meshery Cloud refuses, with a `409` MeshKit error naming the reserved identity, an edit that would give a connection the GitHub App connection's identity (name `GitHub App`, sub_type `git`). On the GitHub App connection itself, the server-written metadata keys `installations`, `installationId` and `installationsVerifiedAt` are carried forward from the stored row: a client edit can neither set nor erase them (other metadata keys are written as sent). Their shape is `GithubConnectionMetadata` in the v1beta3 `github` construct. On a `desktop` connection the server-written metadata keys `tokenId`, `lastSeenAt`, `platformSessions`, `platformSessionsReportedAt`, `chromeProfileMappings` and `chromeProfileMappingsReportedAt` are likewise carried forward from the stored row: an edit can neither set nor erase them, so a report can only be written through `reportDesktopPlatformSessions` or `reportDesktopChromeProfileMappings`. On a `linkedin` connection of sub-type `oauth`, the server-written metadata keys `userId`, `memberName`, `expiresAt`, `scopes` and `credentialFingerprint` (`LinkedInConnectionMetadata`) are likewise carried forward: an edit can neither set nor erase them. The connection's `status` is carried forward too, so only `handleLinkedInCallback` and `disconnectLinkedIn` change it. An edit that would give a connection kind `linkedin` with sub-type `oauth`, or change the kind, sub-type or `credentialId` of one that has them, is refused with a `409` MeshKit error: only `handleLinkedInCallback` gives it a credential or changes it, apart from the `registered` placeholder `registerConnection` accepts. The same holds for a `youtube` connection of sub-type `oauth`: its server-written metadata keys `accountId`, `accountName`, `scopes`, `consentCheckedAt` and `disconnectedReason` (`HeldSignInConnectionMetadata`) and its `status` are carried forward, and an edit that would give a connection that kind and sub-type, or change the kind, sub-type or `credentialId` of one that has them, is refused with a `409` MeshKit error. Only `handleYouTubeCallback` gives it a credential, apart from the `registered` placeholder `registerConnection` accepts, and only `handleYouTubeCallback`, `revokeYouTubeSignIn`, a consent check and a token request that finds the consent gone change its status. `organizationId` is not in the body. The server keeps the organization assigned at registration.\n",
+        "description": "Update an existing connection. Meshery Cloud refuses, with a `409` MeshKit error naming the reserved identity, an edit that would give a connection the GitHub App connection's identity (name `GitHub App`, sub_type `git`), and any edit of a hosted runner connection (kind `runner`) or to that kind. On the GitHub App connection itself, the server-written metadata keys `installations`, `installationId` and `installationsVerifiedAt` are carried forward from the stored row: a client edit can neither set nor erase them (other metadata keys are written as sent). Their shape is `GithubConnectionMetadata` in the v1beta3 `github` construct. On a `desktop` connection the server-written metadata keys `tokenId`, `lastSeenAt`, `platformSessions`, `platformSessionsReportedAt`, `chromeProfileMappings` and `chromeProfileMappingsReportedAt` are likewise carried forward from the stored row: an edit can neither set nor erase them, so a report can only be written through `reportDesktopPlatformSessions` or `reportDesktopChromeProfileMappings`. On a `linkedin` connection of sub-type `oauth`, the server-written metadata keys `userId`, `memberName`, `expiresAt`, `scopes` and `credentialFingerprint` (`LinkedInConnectionMetadata`) are likewise carried forward: an edit can neither set nor erase them. The connection's `status` is carried forward too, so only `handleLinkedInCallback` and `disconnectLinkedIn` change it. An edit that would give a connection kind `linkedin` with sub-type `oauth`, or change the kind, sub-type or `credentialId` of one that has them, is refused with a `409` MeshKit error: only `handleLinkedInCallback` gives it a credential or changes it, apart from the `registered` placeholder `registerConnection` accepts. The same holds for a `youtube` connection of sub-type `oauth`: its server-written metadata keys `accountId`, `accountName`, `scopes`, `consentCheckedAt` and `disconnectedReason` (`HeldSignInConnectionMetadata`) and its `status` are carried forward, and an edit that would give a connection that kind and sub-type, or change the kind, sub-type or `credentialId` of one that has them, is refused with a `409` MeshKit error. Only `handleYouTubeCallback` gives it a credential, apart from the `registered` placeholder `registerConnection` accepts, and only `handleYouTubeCallback`, `revokeYouTubeSignIn`, a consent check and a token request that finds the consent gone change its status. `organizationId` is not in the body. The server keeps the organization assigned at registration.\n",
         "parameters": [
           {
             "name": "connectionId",
@@ -8168,7 +8168,7 @@ const ConnectionSchema: Record<string, unknown> = {
         ],
         "operationId": "deleteConnection",
         "summary": "Delete a connection",
-        "description": "Delete a specific connection. Deleting a connection that has a `metadata.tokenId` revokes that token, unless another live connection of the same owner still links it.\n\nA connection whose sign-in flow stored its credential is never deleted from under that sign-in: the delete first ends the sign-in, then removes the connection and its credential together, so no stored token and no grant at the provider is left without a connection to end it through. This covers a connection whose `credentialId` names a managed credential (`ManagedCredentialType` in the v1beta2 `credential` construct), a `linkedin` connection of sub-type `oauth` and a `youtube` connection of sub-type `oauth`.\n\nDeleting a `gdrive` connection that holds a `gdrive-oauth` credential asks Google to revoke the grant when no other live connection holds that Google account, then deletes the connection and the credential. When Google cannot be reached, or answers anything other than success or a token it has already forgotten, the call answers a `502` MeshKit error and the connection and its credential stay, so the delete can be repeated. Meshery Server does not relay that `502` yet: through it the refusal reads as a `500` (meshery/meshery#27043).\n\nDeleting a `linkedin` connection of sub-type `oauth` whose status is `connected` does what `disconnectLinkedIn` does before the row goes: the server asks LinkedIn to revoke the access token and deletes the stored `LinkedInCredential` without waiting on LinkedIn, then deletes the connection and answers `204`. One that is `disconnected`, or the `registered` placeholder `registerConnection` accepts, holds no credential and is deleted as any other connection. Meshery Cloud does not serve the LinkedIn sign-in operations yet; this rule is part of serving them (layer5io/meshery-cloud#6862).\n\nDeleting a `youtube` connection of sub-type `oauth` whose status is `connected` does what `revokeYouTubeSignIn` does before the row goes: the server asks Google to revoke the grant when no other live `youtube` connection of sub-type `oauth`, of any person, holds that channel, and deletes the stored `youtube-oauth` credential, with its refresh token, without waiting on Google, then deletes the connection and answers `204`. Revoking at Google would end the other connection's sign-in, so while another live connection holds the channel the grant stays live. One that is `disconnected`, or the `registered` placeholder `registerConnection` accepts, holds no credential and is deleted as any other connection.\n",
+        "description": "Delete a specific connection. Deleting a connection that has a `metadata.tokenId` revokes that token, unless another live connection of the same owner still links it.\n\nA connection whose sign-in flow stored its credential is never deleted from under that sign-in: the delete first ends the sign-in, then removes the connection and its credential together, so no stored token and no grant at the provider is left without a connection to end it through. This covers a connection whose `credentialId` names a managed credential (`ManagedCredentialType` in the v1beta2 `credential` construct), a `linkedin` connection of sub-type `oauth` and a `youtube` connection of sub-type `oauth`.\n\nDeleting a `gdrive` connection that holds a `gdrive-oauth` credential asks Google to revoke the grant when no other live connection holds that Google account, then deletes the connection and the credential. When Google cannot be reached, or answers anything other than success or a token it has already forgotten, the call answers a `502` MeshKit error and the connection and its credential stay, so the delete can be repeated. Meshery Server does not relay that `502` yet: through it the refusal reads as a `500` (meshery/meshery#27043).\n\nDeleting a `linkedin` connection of sub-type `oauth` whose status is `connected` does what `disconnectLinkedIn` does before the row goes: the server asks LinkedIn to revoke the access token and deletes the stored `LinkedInCredential` without waiting on LinkedIn, then deletes the connection and answers `204`. One that is `disconnected`, or the `registered` placeholder `registerConnection` accepts, holds no credential and is deleted as any other connection. Meshery Cloud does not serve the LinkedIn sign-in operations yet; this rule is part of serving them (layer5io/meshery-cloud#6862).\n\nDeleting a `youtube` connection of sub-type `oauth` whose status is `connected` does what `revokeYouTubeSignIn` does before the row goes: the server asks Google to revoke the grant when no other live `youtube` connection of sub-type `oauth`, of any person, holds that channel, and deletes the stored `youtube-oauth` credential, with its refresh token, without waiting on Google, then deletes the connection and answers `204`. Revoking at Google would end the other connection's sign-in, so while another live connection holds the channel the grant stays live. One that is `disconnected`, or the `registered` placeholder `registerConnection` accepts, holds no credential and is deleted as any other connection. A hosted runner connection (kind `runner`) is reserved and refused with `409`; `deleteRunnerConnection` deletes it.\n",
         "parameters": [
           {
             "name": "connectionId",
@@ -8305,6 +8305,120 @@ const ConnectionSchema: Record<string, unknown> = {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -9800,7 +9914,7 @@ const ConnectionSchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -10534,7 +10648,7 @@ const ConnectionSchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -11157,7 +11271,7 @@ const ConnectionSchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -11690,7 +11804,7 @@ const ConnectionSchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -12313,7 +12427,7 @@ const ConnectionSchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -23205,7 +23319,7 @@ const ConnectionSchema: Record<string, unknown> = {
         "name": "X-Current-Orgid",
         "in": "header",
         "required": false,
-        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
         "schema": {
           "type": "string",
           "minLength": 36,
@@ -24546,14 +24660,16 @@ const ConnectionSchema: Record<string, unknown> = {
           "kubernetes",
           "prometheus",
           "grafana",
-          "github"
+          "github",
+          "runner"
         ],
         "x-enum-varnames": [
           "CoreKindMeshery",
           "CoreKindKubernetes",
           "CoreKindPrometheus",
           "CoreKindGrafana",
-          "CoreKindGithub"
+          "CoreKindGithub",
+          "CoreKindRunner"
         ]
       },
       "DestinationConnectionMetadata": {

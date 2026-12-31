@@ -30,6 +30,8 @@ components:
       $ref: "../core/api.yml#/components/responses/400"
     401:
       $ref: "../core/api.yml#/components/responses/401"
+    MeshkitError403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
     404:
       $ref: "../core/api.yml#/components/responses/404"
     500:
@@ -189,7 +191,13 @@ paths:
         - environments
       operationId: getEnvironments
       summary: Get all environments
-      description: Gets all environments
+      description: >-
+        Gets all environments for the organization named by `orgId`. Returns
+        403 (`MeshkitError403`) if the caller is not a live member of that
+        organization. Membership may be direct, through a live team, or through
+        the Provider Organization. Provider admins and the existing
+        all-organizations key path are exempt; the response is the same whether
+        the organization exists or not.
       parameters:
         - $ref: "#/components/parameters/search"
         - $ref: "#/components/parameters/order"
@@ -205,6 +213,8 @@ paths:
                 $ref: "#/components/schemas/EnvironmentPage"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
         "500":
           $ref: "#/components/responses/500"
 
@@ -215,6 +225,14 @@ paths:
         - environments
       operationId: getEnvironmentById
       summary: Get environment by ID
+      description: >-
+        Gets an environment by its ID within the organization named by `orgId`.
+        Returns 403 (`MeshkitError403`) if the caller is not a live member of
+        that organization. Membership may be direct, through a live team, or
+        through the Provider Organization. Provider admins and the existing
+        all-organizations key path are exempt; the response is the same whether
+        the organization exists or not. For a live member, an environment
+        outside that organization answers the same 404 as an unknown one.
       parameters:
         - $ref: "#/components/parameters/environmentId"
         - $ref: "#/components/parameters/orgIdQuery"
@@ -229,6 +247,8 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
         "404":
           $ref: "#/components/responses/404"
         "500":

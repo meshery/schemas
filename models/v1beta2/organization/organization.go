@@ -106,6 +106,12 @@ type FAQ struct {
 	Question string `json:"question" yaml:"question"`
 }
 
+// HostedRunsPreference Organization-wide switch for hosted runners, stored in organization.metadata.preferences under `hostedRuns`. While `enabled` is false no hosted runner takes a schedule of the organization, and a schedule whose `placement` is `account` runs on a client computer as if its fallback wait had passed. Turning it off also ends live hosted claims and refuses their run tokens at once; a refused runner stops at its next call. A computer may claim the occurrence at once, with no wait for the lease end. Unset reads as enabled. The plan still decides whether the organization may use hosted runs at all (the `HostedSending` and `HostedReadings` features); this switch only turns them off. Only organization admins may change it. Carries no server-recorded field, so the payload and the read are the same schema.
+type HostedRunsPreference struct {
+	// Enabled Whether hosted runners may run the organization's schedules.
+	Enabled bool `json:"enabled" yaml:"enabled"`
+}
+
 // Links Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults.
 type Links struct {
 	// Privacy URL of the organization's Privacy Policy page.
@@ -278,6 +284,9 @@ type Preferences struct {
 	// Dashboard Preferences specific to dashboard behavior.
 	Dashboard DashboardPrefs `json:"dashboard" yaml:"dashboard"`
 
+	// HostedRuns Organization-wide switch for hosted runners, stored in organization.metadata.preferences under `hostedRuns`. While `enabled` is false no hosted runner takes a schedule of the organization, and a schedule whose `placement` is `account` runs on a client computer as if its fallback wait had passed. Turning it off also ends live hosted claims and refuses their run tokens at once; a refused runner stops at its next call. A computer may claim the occurrence at once, with no wait for the lease end. Unset reads as enabled. The plan still decides whether the organization may use hosted runs at all (the `HostedSending` and `HostedReadings` features); this switch only turns them off. Only organization admins may change it. Carries no server-recorded field, so the payload and the read are the same schema.
+	HostedRuns *HostedRunsPreference `json:"hostedRuns,omitempty" yaml:"hostedRuns,omitempty"`
+
 	// Links Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults.
 	Links *Links `json:"links,omitempty" yaml:"links,omitempty"`
 
@@ -302,6 +311,9 @@ type PreferencesPatchPayload struct {
 	// Dashboard Preferences specific to dashboard behavior.
 	Dashboard *DashboardPrefs `json:"dashboard,omitempty" yaml:"dashboard,omitempty"`
 
+	// HostedRuns Organization-wide switch for hosted runners, stored in organization.metadata.preferences under `hostedRuns`. While `enabled` is false no hosted runner takes a schedule of the organization, and a schedule whose `placement` is `account` runs on a client computer as if its fallback wait had passed. Turning it off also ends live hosted claims and refuses their run tokens at once; a refused runner stops at its next call. A computer may claim the occurrence at once, with no wait for the lease end. Unset reads as enabled. The plan still decides whether the organization may use hosted runs at all (the `HostedSending` and `HostedReadings` features); this switch only turns them off. Only organization admins may change it. Carries no server-recorded field, so the payload and the read are the same schema.
+	HostedRuns *HostedRunsPreference `json:"hostedRuns,omitempty" yaml:"hostedRuns,omitempty"`
+
 	// Links Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults.
 	Links *Links `json:"links,omitempty" yaml:"links,omitempty"`
 
@@ -325,6 +337,9 @@ type PreferencesPayload struct {
 
 	// Dashboard Preferences specific to dashboard behavior.
 	Dashboard DashboardPrefs `json:"dashboard" yaml:"dashboard"`
+
+	// HostedRuns Organization-wide switch for hosted runners, stored in organization.metadata.preferences under `hostedRuns`. While `enabled` is false no hosted runner takes a schedule of the organization, and a schedule whose `placement` is `account` runs on a client computer as if its fallback wait had passed. Turning it off also ends live hosted claims and refuses their run tokens at once; a refused runner stops at its next call. A computer may claim the occurrence at once, with no wait for the lease end. Unset reads as enabled. The plan still decides whether the organization may use hosted runs at all (the `HostedSending` and `HostedReadings` features); this switch only turns them off. Only organization admins may change it. Carries no server-recorded field, so the payload and the read are the same schema.
+	HostedRuns *HostedRunsPreference `json:"hostedRuns,omitempty" yaml:"hostedRuns,omitempty"`
 
 	// Links Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults.
 	Links *Links `json:"links,omitempty" yaml:"links,omitempty"`

@@ -45,7 +45,7 @@ const RunRecordSchema: Record<string, unknown> = {
           "expose": true,
           "title": "Read run history",
           "scope": "events:read",
-          "description": "Read-only. Returns the posting client's run records, newest first: one row per action run and profile and platform (`kind` run) or per scheduler tick (`kind` tick), with `command` (such as post, comment or analytics), `profile`, `platform`, `source` (cli, scheduler or desktop), `scheduleRow` (the schedule that started it), `dryRun`, `status` (ok, failed, error, cancelled or noop), `counts` (attempted, confirmed, skipped, failed, unconfirmed), `error`, `note` (one plain sentence beside a clean run that did less than its counts suggest, such as a page with no invite credits left), `durationS`, `host` (the computer) and `ts` (when it ended, UTC). Filter by `profile`, `platform`, `status`, `kind`, `command`, and `since` and `until` times (RFC 3339, inclusive). Scope `user` (the default) lists the runs the signed-in person's computers recorded in the organization. Scope `organization` lists every member's runs and needs organization administration permission (Edit Organization) in the organization; no AI app scope carries that permission, so through an AI app it answers 403: read scope `user` instead. Send `nextCursor` back as `cursor`, with the same filters, until it is null. Runs appear only after the computer that ran them is online and synced. For one content item's delivery, read `getActivityResult`. An `X-Current-Orgid` that is not a UUID, a malformed time, `since` after `until` or a cursor the server did not issue answers 400."
+          "description": "Read-only. Returns the posting client's run records, newest first: one row per action run and profile and platform (`kind` run) or per scheduler tick (`kind` tick), with `command` (such as post, comment or analytics), `profile`, `platform`, `source` (cli, scheduler, desktop or hosted, a hosted runner), `scheduleRow` (the schedule that started it), `dryRun`, `status` (ok, failed, error, cancelled or noop), `counts` (attempted, confirmed, skipped, failed, unconfirmed), `error`, `note` (one plain sentence beside a clean run that did less than its counts suggest, such as a page with no invite credits left), `durationS`, `host` (the computer, or the hosted runner's name when `source` is hosted) and `ts` (when it ended, UTC). Filter by `profile`, `platform`, `status`, `kind`, `command`, and `since` and `until` times (RFC 3339, inclusive). Scope `user` (the default) lists the runs the signed-in person's computers recorded in the organization and their hosted runs (`source` hosted). Scope `organization` lists every member's runs and needs organization administration permission (Edit Organization) in the organization; no AI app scope carries that permission, so through an AI app it answers 403: read scope `user` instead. Send `nextCursor` back as `cursor`, with the same filters, until it is null. Runs a computer ran appear only after that computer is online and synced. For one content item's delivery, read `getActivityResult`. An `X-Current-Orgid` that is not a UUID, a malformed time, `since` after `until` or a cursor the server did not issue answers 400."
         },
         "description": "Returns the run records of the session organization, newest `ts`\nfirst, then by `runId`, `profile` and `platform`. Each row is the\n`metadata` of an event with category `blowhorn` and action `run`,\nmapped to camelCase. A record whose `organization_id` differs from\nits event's organization is left out, and of two records with the\nsame (runId, kind, ts, profile, platform) only the first recorded is\nanswered. The text filters match exactly; `since` and `until` bound\n`ts`, both inclusive.\n`scope` `user` (the default) answers the records of events the\ncaller owns in the session organization; `organization` answers\nevery member's, and requires organization administration permission\nin the session organization (Edit Organization), as `getEvents`\nrequires for its own `organization` scope: a caller whose effective\nkeys lack it receives a 403. An OAuth client's token never carries\nthat key, because no scope's keychain does.\nPaging is by cursor (docs/http-api-design.md, cursor paging). An\n`X-Current-Orgid` that is not a UUID, a malformed time, `since`\nafter `until`, or a cursor the server did not issue for these\nfilters answers 400.\n",
         "parameters": [
@@ -172,7 +172,7 @@ const RunRecordSchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -304,7 +304,7 @@ const RunRecordSchema: Record<string, unknown> = {
                           "source": {
                             "type": "string",
                             "maxLength": 64,
-                            "description": "What started the run (`cli`, `scheduler` or `desktop`); empty when unknown.",
+                            "description": "What started the run (`cli`, `scheduler`, `desktop` or `hosted`, a hosted runner); empty when unknown.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "source"
                             },
@@ -421,7 +421,7 @@ const RunRecordSchema: Record<string, unknown> = {
                           "host": {
                             "type": "string",
                             "maxLength": 255,
-                            "description": "Host name of the computer that ran it; empty when unknown.",
+                            "description": "Host name of the computer that ran it, or the name of the hosted runner when `source` is `hosted`; empty when unknown.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "host"
                             },
@@ -812,7 +812,7 @@ const RunRecordSchema: Record<string, unknown> = {
           "expose": true,
           "title": "Summarize run history",
           "scope": "events:read",
-          "description": "Read-only. Returns counts over the posting client's run records, computed on the server, never the records themselves: the records `listRuns` would return for the same filters, summarized. `totals` has `records` (every matching record), `dryRuns` (how many were dry runs, which publish nothing), and over the records that are not dry runs `outcomes` (ok, failed, error, cancelled, noop, and `none` for a record with no status), `counts` (attempted, confirmed, skipped, failed and unconfirmed, summed) and `earliestTs` and `latestTs`. `groups` breaks the same figures down by `groupBy`: one or two of command (the default), profile, platform, host, source and kind, at most 500 groups, most records first; `groupsTruncated` is true when more existed. Filter by `profile`, `platform`, `status`, `kind`, `command`, and `since` and `until` times (RFC 3339, inclusive). Scope `user` (the default) summarizes the runs the signed-in person's computers recorded in the organization. Scope `organization` summarizes every member's runs and needs organization administration permission (Edit Organization) in the organization; no AI app scope carries that permission, so through an AI app it answers 403: read scope `user` instead. Runs appear only after the computer that ran them is online and synced. An `X-Current-Orgid` that is not a UUID, a malformed time, `since` after `until`, an unknown value or a repeated `groupBy` value answers 400."
+          "description": "Read-only. Returns counts over the posting client's run records, computed on the server, never the records themselves: the records `listRuns` would return for the same filters, summarized. `totals` has `records` (every matching record), `dryRuns` (how many were dry runs, which publish nothing), and over the records that are not dry runs `outcomes` (ok, failed, error, cancelled, noop, and `none` for a record with no status), `counts` (attempted, confirmed, skipped, failed and unconfirmed, summed) and `earliestTs` and `latestTs`. `groups` breaks the same figures down by `groupBy`: one or two of command (the default), profile, platform, host, source and kind, at most 500 groups, most records first; `groupsTruncated` is true when more existed. Filter by `profile`, `platform`, `status`, `kind`, `command`, and `since` and `until` times (RFC 3339, inclusive). Scope `user` (the default) summarizes the runs the signed-in person's computers recorded in the organization and their hosted runs (`source` hosted). Scope `organization` summarizes every member's runs and needs organization administration permission (Edit Organization) in the organization; no AI app scope carries that permission, so through an AI app it answers 403: read scope `user` instead. Runs a computer ran appear only after that computer is online and synced. An `X-Current-Orgid` that is not a UUID, a malformed time, `since` after `until`, an unknown value or a repeated `groupBy` value answers 400."
         },
         "description": "Summarizes the run records of the session organization that\n`listRuns` answers for the same `profile`, `platform`, `status`,\n`kind`, `command`, `since`, `until` and `scope`, with the same\nmeaning, validation and 400 rules, computed on the server. It\nanswers figures only, never a record or its fields. The records\nsummarized are exactly those `listRuns` would page through: a\nrecord whose `organization_id` differs from its event's\norganization is left out, and of two records with the same (runId,\nkind, ts, profile, platform) only the first recorded is counted.\n`records` and `dryRuns` count every matching record and the dry\nruns among them. Every other figure describes the records that are\nnot dry runs, because a dry run publishes nothing: `outcomes`\ntallies them by `status` (their sum is `records` minus `dryRuns`),\n`counts` sums each of their counts, and `earliestTs` and `latestTs`\nbound their `ts`.\n`groupBy` names one or two dimensions (default `command`); each\ngroup is one distinct value, or pair of values, of them among the\nmatching records, with the same figures. `command` values are\ntrimmed of surrounding whitespace before filtering, grouping and\nsorting. Groups come most records\nfirst, then by their key values in `groupBy` order; at most 500 are\nanswered and `groupsTruncated` says whether more existed.\n`scope` `user` (the default) summarizes the records of events the\ncaller owns in the session organization; `organization` summarizes\nevery member's, and requires organization administration permission\nin the session organization (Edit Organization), as `listRuns`\ndoes: a caller whose effective keys lack it receives a 403. An\nOAuth client's token never carries that key, because no scope's\nkeychain does.\nAn `X-Current-Orgid` that is not a UUID, a malformed time, `since`\nafter `until`, a value outside an enum, or a `groupBy` that repeats\na dimension or names more than two answers 400.\n",
         "parameters": [
@@ -945,7 +945,7 @@ const RunRecordSchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -1643,7 +1643,7 @@ const RunRecordSchema: Record<string, unknown> = {
           "expose": true,
           "title": "List run kinds",
           "scope": "events:read",
-          "description": "Read-only. Returns the distinct kinds of run the posting client has recorded, never the records themselves: one row per distinct (`kind`, `command`, `platform`) among run records whose `command` is not blank, with `records` (how many, dry runs included) and `latestTs` (the newest), sorted by `command`, `platform` and `kind`, at most 500 rows; `truncated` is true when more existed. Use it to offer filters for `listRuns` and `getRunSummary`. Filter by `kind` and by `since` and `until` times (RFC 3339, inclusive). Scope `user` (the default) covers the runs the signed-in person's computers recorded in the organization; scope `organization` covers every member's and needs organization administration permission (Edit Organization), which no AI app scope carries, so through an AI app it answers 403. An `X-Current-Orgid` that is not a UUID, a malformed time, `since` after `until` or an unknown value answers 400."
+          "description": "Read-only. Returns the distinct kinds of run the posting client has recorded, never the records themselves: one row per distinct (`kind`, `command`, `platform`) among run records whose `command` is not blank, with `records` (how many, dry runs included) and `latestTs` (the newest), sorted by `command`, `platform` and `kind`, at most 500 rows; `truncated` is true when more existed. Use it to offer filters for `listRuns` and `getRunSummary`. Filter by `kind` and by `since` and `until` times (RFC 3339, inclusive). Scope `user` (the default) covers the runs the signed-in person's computers recorded in the organization and their hosted runs (`source` hosted); scope `organization` covers every member's and needs organization administration permission (Edit Organization), which no AI app scope carries, so through an AI app it answers 403. An `X-Current-Orgid` that is not a UUID, a malformed time, `since` after `until` or an unknown value answers 400."
         },
         "description": "Returns the distinct (`kind`, `command`, `platform`) triples present\namong the run records of the session organization, each with how\nmany records carry it and the newest `ts` among them. `command` values\nare trimmed of surrounding whitespace before blank-checking,\ndistinct grouping and sorting; a record whose `command` is blank\nonce trimmed (a tick that ran nothing) is no kind and is left out; a record with no platform contributes an\nempty `platform`. Dry runs count. The records considered are those\n`listRuns` answers for the same `kind`, `since`, `until` and\n`scope`, with the same meaning, validation and 400 rules: a record\nwhose `organization_id` differs from its event's organization is\nleft out, and of two records with the same (runId, kind, ts,\nprofile, platform) only the first recorded is counted. Rows come\nsorted by `command`, then `platform`, then `kind`; at most 500 are\nanswered and `truncated` says whether more existed.\n`scope` `user` (the default) covers the records of events the\ncaller owns in the session organization; `organization` covers\nevery member's, and requires organization administration permission\nin the session organization (Edit Organization), as `listRuns`\ndoes: a caller whose effective keys lack it receives a 403.\nAn `X-Current-Orgid` that is not a UUID, a malformed time, `since`\nafter `until`, or a value outside an enum answers 400.\n",
         "parameters": [
@@ -1698,7 +1698,7 @@ const RunRecordSchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -2485,7 +2485,7 @@ const RunRecordSchema: Record<string, unknown> = {
         "name": "X-Current-Orgid",
         "in": "header",
         "required": false,
-        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
         "schema": {
           "type": "string",
           "minLength": 36,
@@ -2748,7 +2748,7 @@ const RunRecordSchema: Record<string, unknown> = {
           "source": {
             "type": "string",
             "maxLength": 64,
-            "description": "What started the run (`cli`, `scheduler` or `desktop`); empty when unknown.",
+            "description": "What started the run (`cli`, `scheduler`, `desktop` or `hosted`, a hosted runner); empty when unknown.",
             "x-oapi-codegen-extra-tags": {
               "db": "source"
             },
@@ -2865,7 +2865,7 @@ const RunRecordSchema: Record<string, unknown> = {
           "host": {
             "type": "string",
             "maxLength": 255,
-            "description": "Host name of the computer that ran it; empty when unknown.",
+            "description": "Host name of the computer that ran it, or the name of the hosted runner when `source` is `hosted`; empty when unknown.",
             "x-oapi-codegen-extra-tags": {
               "db": "host"
             },
@@ -2954,7 +2954,7 @@ const RunRecordSchema: Record<string, unknown> = {
           "source": {
             "type": "string",
             "maxLength": 64,
-            "description": "What started the run (`cli`, `scheduler` or `desktop`); empty when unknown."
+            "description": "What started the run (`cli`, `scheduler`, `desktop` or `hosted`, a hosted runner); empty when unknown."
           },
           "scheduleRow": {
             "type": "integer",
@@ -3038,7 +3038,7 @@ const RunRecordSchema: Record<string, unknown> = {
           "host": {
             "type": "string",
             "maxLength": 255,
-            "description": "Host name of the computer that ran it; empty when unknown."
+            "description": "Host name of the computer that ran it, or the name of the hosted runner when `source` is `hosted`; empty when unknown."
           },
           "note": {
             "type": "string",
@@ -3198,7 +3198,7 @@ const RunRecordSchema: Record<string, unknown> = {
                 "source": {
                   "type": "string",
                   "maxLength": 64,
-                  "description": "What started the run (`cli`, `scheduler` or `desktop`); empty when unknown.",
+                  "description": "What started the run (`cli`, `scheduler`, `desktop` or `hosted`, a hosted runner); empty when unknown.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "source"
                   },
@@ -3315,7 +3315,7 @@ const RunRecordSchema: Record<string, unknown> = {
                 "host": {
                   "type": "string",
                   "maxLength": 255,
-                  "description": "Host name of the computer that ran it; empty when unknown.",
+                  "description": "Host name of the computer that ran it, or the name of the hosted runner when `source` is `hosted`; empty when unknown.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "host"
                   },

@@ -55,7 +55,7 @@ const OrganizationSchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -629,6 +629,22 @@ const OrganizationSchema: Record<string, unknown> = {
                                         "type": "string",
                                         "maxLength": 255,
                                         "description": "Identity that last changed the map. Server-managed."
+                                      }
+                                    }
+                                  },
+                                  "hostedRuns": {
+                                    "x-go-type": "HostedRunsPreference",
+                                    "description": "Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled.",
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                      "enabled"
+                                    ],
+                                    "properties": {
+                                      "enabled": {
+                                        "type": "boolean",
+                                        "default": true,
+                                        "description": "Whether hosted runners may run the organization's schedules."
                                       }
                                     }
                                   }
@@ -1360,6 +1376,22 @@ const OrganizationSchema: Record<string, unknown> = {
                             }
                           }
                         }
+                      },
+                      "hostedRuns": {
+                        "x-go-type": "HostedRunsPreference",
+                        "description": "Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled.",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "enabled"
+                        ],
+                        "properties": {
+                          "enabled": {
+                            "type": "boolean",
+                            "default": true,
+                            "description": "Whether hosted runners may run the organization's schedules."
+                          }
+                        }
                       }
                     }
                   }
@@ -1892,6 +1924,22 @@ const OrganizationSchema: Record<string, unknown> = {
                                         "type": "string",
                                         "maxLength": 255,
                                         "description": "Identity that last changed the map. Server-managed."
+                                      }
+                                    }
+                                  },
+                                  "hostedRuns": {
+                                    "x-go-type": "HostedRunsPreference",
+                                    "description": "Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled.",
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                      "enabled"
+                                    ],
+                                    "properties": {
+                                      "enabled": {
+                                        "type": "boolean",
+                                        "default": true,
+                                        "description": "Whether hosted runners may run the organization's schedules."
                                       }
                                     }
                                   }
@@ -2839,6 +2887,22 @@ const OrganizationSchema: Record<string, unknown> = {
                                         "description": "Identity that last changed the map. Server-managed."
                                       }
                                     }
+                                  },
+                                  "hostedRuns": {
+                                    "x-go-type": "HostedRunsPreference",
+                                    "description": "Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled.",
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                      "enabled"
+                                    ],
+                                    "properties": {
+                                      "enabled": {
+                                        "type": "boolean",
+                                        "default": true,
+                                        "description": "Whether hosted runners may run the organization's schedules."
+                                      }
+                                    }
                                   }
                                 }
                               }
@@ -3140,7 +3204,7 @@ const OrganizationSchema: Record<string, unknown> = {
           }
         ],
         "summary": "Update an organization",
-        "description": "Updates the organization. Changing `preferences.schedulePause` or `preferences.riskDefaults` is restricted to organization admins (otherwise 403); omitting either keeps its current value unchanged.",
+        "description": "Updates the organization. Changing `preferences.schedulePause` or `preferences.riskDefaults` or `preferences.hostedRuns` is restricted to organization admins (otherwise 403); omitting any keeps its current value unchanged.",
         "operationId": "updateOrg",
         "parameters": [
           {
@@ -3616,6 +3680,22 @@ const OrganizationSchema: Record<string, unknown> = {
                                 ]
                               }
                             }
+                          }
+                        }
+                      },
+                      "hostedRuns": {
+                        "x-go-type": "HostedRunsPreference",
+                        "description": "Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled.",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "enabled"
+                        ],
+                        "properties": {
+                          "enabled": {
+                            "type": "boolean",
+                            "default": true,
+                            "description": "Whether hosted runners may run the organization's schedules."
                           }
                         }
                       }
@@ -4150,6 +4230,22 @@ const OrganizationSchema: Record<string, unknown> = {
                                         "type": "string",
                                         "maxLength": 255,
                                         "description": "Identity that last changed the map. Server-managed."
+                                      }
+                                    }
+                                  },
+                                  "hostedRuns": {
+                                    "x-go-type": "HostedRunsPreference",
+                                    "description": "Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled.",
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                      "enabled"
+                                    ],
+                                    "properties": {
+                                      "enabled": {
+                                        "type": "boolean",
+                                        "default": true,
+                                        "description": "Whether hosted runners may run the organization's schedules."
                                       }
                                     }
                                   }
@@ -5158,6 +5254,22 @@ const OrganizationSchema: Record<string, unknown> = {
                             }
                           }
                         }
+                      },
+                      "hostedRuns": {
+                        "x-go-type": "HostedRunsPreference",
+                        "description": "Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled.",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "enabled"
+                        ],
+                        "properties": {
+                          "enabled": {
+                            "type": "boolean",
+                            "default": true,
+                            "description": "Whether hosted runners may run the organization's schedules."
+                          }
+                        }
                       }
                     }
                   }
@@ -5690,6 +5802,22 @@ const OrganizationSchema: Record<string, unknown> = {
                                         "type": "string",
                                         "maxLength": 255,
                                         "description": "Identity that last changed the map. Server-managed."
+                                      }
+                                    }
+                                  },
+                                  "hostedRuns": {
+                                    "x-go-type": "HostedRunsPreference",
+                                    "description": "Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled.",
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                      "enabled"
+                                    ],
+                                    "properties": {
+                                      "enabled": {
+                                        "type": "boolean",
+                                        "default": true,
+                                        "description": "Whether hosted runners may run the organization's schedules."
                                       }
                                     }
                                   }
@@ -6391,6 +6519,22 @@ const OrganizationSchema: Record<string, unknown> = {
                               "description": "Identity that last changed the map. Server-managed."
                             }
                           }
+                        },
+                        "hostedRuns": {
+                          "x-go-type": "HostedRunsPreference",
+                          "description": "Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled.",
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "enabled"
+                          ],
+                          "properties": {
+                            "enabled": {
+                              "type": "boolean",
+                              "default": true,
+                              "description": "Whether hosted runners may run the organization's schedules."
+                            }
+                          }
                         }
                       }
                     }
@@ -6455,7 +6599,7 @@ const OrganizationSchema: Record<string, unknown> = {
           }
         ],
         "summary": "Partially update organization preferences",
-        "description": "Merges the body into the organization's stored preferences. Every member of the body is optional: a member that is present replaces that member of the stored preferences as a whole, and a member that is omitted stays unchanged. An empty body changes nothing and returns the current preferences. Members may not be null. Authorization is the same as updating the organization (updateOrg) for every member, and changing `schedulePause` or `riskDefaults` is additionally restricted to organization admins (otherwise 403, and nothing is written). Lifting the pause clears its reason and server-recorded fields exactly as updateOrg does. The optional `If-Match` header makes the write conditional on the entity tag the preferences carried when they were read (see the `ETag` header of getOrgPreferences and of this response): when it no longer matches, the request is refused with 412 and nothing is written. Without `If-Match` the write is unconditional.",
+        "description": "Merges the body into the organization's stored preferences. Every member of the body is optional: a member that is present replaces that member of the stored preferences as a whole, and a member that is omitted stays unchanged. An empty body changes nothing and returns the current preferences. Members may not be null. Authorization is the same as updating the organization (updateOrg) for every member, and changing `schedulePause`, `riskDefaults` or `hostedRuns` is additionally restricted to organization admins (otherwise 403, and nothing is written). Lifting the pause clears its reason and server-recorded fields exactly as updateOrg does. The optional `If-Match` header makes the write conditional on the entity tag the preferences carried when they were read (see the `ETag` header of getOrgPreferences and of this response): when it no longer matches, the request is refused with 412 and nothing is written. Without `If-Match` the write is unconditional.",
         "operationId": "patchOrgPreferences",
         "parameters": [
           {
@@ -6908,6 +7052,22 @@ const OrganizationSchema: Record<string, unknown> = {
                             ]
                           }
                         }
+                      }
+                    }
+                  },
+                  "hostedRuns": {
+                    "x-go-type": "HostedRunsPreference",
+                    "description": "Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitted keeps the current value unchanged.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "enabled"
+                    ],
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Whether hosted runners may run the organization's schedules."
                       }
                     }
                   }
@@ -7375,6 +7535,22 @@ const OrganizationSchema: Record<string, unknown> = {
                               "description": "Identity that last changed the map. Server-managed."
                             }
                           }
+                        },
+                        "hostedRuns": {
+                          "x-go-type": "HostedRunsPreference",
+                          "description": "Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled.",
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "enabled"
+                          ],
+                          "properties": {
+                            "enabled": {
+                              "type": "boolean",
+                              "default": true,
+                              "description": "Whether hosted runners may run the organization's schedules."
+                            }
+                          }
                         }
                       }
                     }
@@ -7590,7 +7766,7 @@ const OrganizationSchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -7959,7 +8135,7 @@ const OrganizationSchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -9628,7 +9804,7 @@ const OrganizationSchema: Record<string, unknown> = {
         "name": "X-Current-Orgid",
         "in": "header",
         "required": false,
-        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
         "schema": {
           "type": "string",
           "minLength": 36,
@@ -10210,6 +10386,22 @@ const OrganizationSchema: Record<string, unknown> = {
                               ]
                             }
                           }
+                        }
+                      }
+                    },
+                    "hostedRuns": {
+                      "x-go-type": "HostedRunsPreference",
+                      "description": "Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "enabled"
+                      ],
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean",
+                          "default": true,
+                          "description": "Whether hosted runners may run the organization's schedules."
                         }
                       }
                     }
@@ -11161,6 +11353,37 @@ const OrganizationSchema: Record<string, unknown> = {
                 "description": "Identity that last changed the map. Server-managed."
               }
             }
+          },
+          "hostedRuns": {
+            "x-go-type": "HostedRunsPreference",
+            "description": "Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "enabled"
+            ],
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "default": true,
+                "description": "Whether hosted runners may run the organization's schedules."
+              }
+            }
+          }
+        }
+      },
+      "HostedRunsPreference": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Organization-wide switch for hosted runners, stored in organization.metadata.preferences under `hostedRuns`. While `enabled` is false no hosted runner takes a schedule of the organization, and a schedule whose `placement` is `account` runs on a client computer as if its fallback wait had passed. Turning it off also ends live hosted claims and refuses their run tokens at once; a refused runner stops at its next call. A computer may claim the occurrence at once, with no wait for the lease end. Unset reads as enabled. The plan still decides whether the organization may use hosted runs at all (the `HostedSending` and `HostedReadings` features); this switch only turns them off. Only organization admins may change it. Carries no server-recorded field, so the payload and the read are the same schema.",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "Whether hosted runners may run the organization's schedules."
           }
         }
       },
@@ -12019,6 +12242,22 @@ const OrganizationSchema: Record<string, unknown> = {
                 }
               }
             }
+          },
+          "hostedRuns": {
+            "x-go-type": "HostedRunsPreference",
+            "description": "Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "enabled"
+            ],
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "default": true,
+                "description": "Whether hosted runners may run the organization's schedules."
+              }
+            }
           }
         }
       },
@@ -12437,6 +12676,22 @@ const OrganizationSchema: Record<string, unknown> = {
                     ]
                   }
                 }
+              }
+            }
+          },
+          "hostedRuns": {
+            "x-go-type": "HostedRunsPreference",
+            "description": "Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitted keeps the current value unchanged.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "enabled"
+            ],
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "default": true,
+                "description": "Whether hosted runners may run the organization's schedules."
               }
             }
           }
@@ -12886,6 +13141,22 @@ const OrganizationSchema: Record<string, unknown> = {
                     "type": "string",
                     "maxLength": 255,
                     "description": "Identity that last changed the map. Server-managed."
+                  }
+                }
+              },
+              "hostedRuns": {
+                "x-go-type": "HostedRunsPreference",
+                "description": "Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Whether hosted runners may run the organization's schedules."
                   }
                 }
               }
@@ -13523,6 +13794,22 @@ const OrganizationSchema: Record<string, unknown> = {
                         "description": "Identity that last changed the map. Server-managed."
                       }
                     }
+                  },
+                  "hostedRuns": {
+                    "x-go-type": "HostedRunsPreference",
+                    "description": "Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "enabled"
+                    ],
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Whether hosted runners may run the organization's schedules."
+                      }
+                    }
                   }
                 }
               }
@@ -14079,6 +14366,22 @@ const OrganizationSchema: Record<string, unknown> = {
                               "type": "string",
                               "maxLength": 255,
                               "description": "Identity that last changed the map. Server-managed."
+                            }
+                          }
+                        },
+                        "hostedRuns": {
+                          "x-go-type": "HostedRunsPreference",
+                          "description": "Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled.",
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "enabled"
+                          ],
+                          "properties": {
+                            "enabled": {
+                              "type": "boolean",
+                              "default": true,
+                              "description": "Whether hosted runners may run the organization's schedules."
                             }
                           }
                         }
@@ -14722,6 +15025,22 @@ const OrganizationSchema: Record<string, unknown> = {
                               "type": "string",
                               "maxLength": 255,
                               "description": "Identity that last changed the map. Server-managed."
+                            }
+                          }
+                        },
+                        "hostedRuns": {
+                          "x-go-type": "HostedRunsPreference",
+                          "description": "Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled.",
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "enabled"
+                          ],
+                          "properties": {
+                            "enabled": {
+                              "type": "boolean",
+                              "default": true,
+                              "description": "Whether hosted runners may run the organization's schedules."
                             }
                           }
                         }
@@ -15393,6 +15712,22 @@ const OrganizationSchema: Record<string, unknown> = {
                         ]
                       }
                     }
+                  }
+                }
+              },
+              "hostedRuns": {
+                "x-go-type": "HostedRunsPreference",
+                "description": "Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Whether hosted runners may run the organization's schedules."
                   }
                 }
               }

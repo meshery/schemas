@@ -177,7 +177,7 @@ export interface components {
             profile: string;
             /** @description The platform the record is for; empty when the record covers no single platform. */
             platform: string;
-            /** @description What started the run (`cli`, `scheduler` or `desktop`); empty when unknown. */
+            /** @description What started the run (`cli`, `scheduler`, `desktop` or `hosted`, a hosted runner); empty when unknown. */
             source: string;
             /** @description The row number of the schedule that started the run; null when no schedule did. */
             scheduleRow?: number | null;
@@ -209,7 +209,7 @@ export interface components {
             error?: string | null;
             /** @description The run's log file, on the computer that ran it; null when unknown. */
             logPath?: string | null;
-            /** @description Host name of the computer that ran it; empty when unknown. */
+            /** @description Host name of the computer that ran it, or the name of the hosted runner when `source` is `hosted`; empty when unknown. */
             host: string;
             /** @description One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`. */
             note?: string | null;
@@ -249,7 +249,7 @@ export interface components {
             profile: string;
             /** @description The platform the record is for; empty when the record covers no single platform. */
             platform: string;
-            /** @description What started the run (`cli`, `scheduler` or `desktop`); empty when unknown. */
+            /** @description What started the run (`cli`, `scheduler`, `desktop` or `hosted`, a hosted runner); empty when unknown. */
             source: string;
             /** @description The row number of the schedule that started the run; null when no schedule did. */
             scheduleRow?: number | null;
@@ -281,7 +281,7 @@ export interface components {
             error?: string | null;
             /** @description The run's log file, on the computer that ran it; null when unknown. */
             logPath?: string | null;
-            /** @description Host name of the computer that ran it; empty when unknown. */
+            /** @description Host name of the computer that ran it, or the name of the hosted runner when `source` is `hosted`; empty when unknown. */
             host: string;
             /** @description One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`. */
             note?: string | null;
@@ -328,7 +328,7 @@ export interface components {
                 profile: string;
                 /** @description The platform the record is for; empty when the record covers no single platform. */
                 platform: string;
-                /** @description What started the run (`cli`, `scheduler` or `desktop`); empty when unknown. */
+                /** @description What started the run (`cli`, `scheduler`, `desktop` or `hosted`, a hosted runner); empty when unknown. */
                 source: string;
                 /** @description The row number of the schedule that started the run; null when no schedule did. */
                 scheduleRow?: number | null;
@@ -360,7 +360,7 @@ export interface components {
                 error?: string | null;
                 /** @description The run's log file, on the computer that ran it; null when unknown. */
                 logPath?: string | null;
-                /** @description Host name of the computer that ran it; empty when unknown. */
+                /** @description Host name of the computer that ran it, or the name of the hosted runner when `source` is `hosted`; empty when unknown. */
                 host: string;
                 /** @description One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`. */
                 note?: string | null;
@@ -881,7 +881,7 @@ export interface components {
         };
     };
     parameters: {
-        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
         currentOrgId: string;
         /** @description Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
         cursor: string;
@@ -937,7 +937,7 @@ export interface operations {
                 limit?: number;
             };
             header?: {
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
             };
             path?: never;
@@ -979,7 +979,7 @@ export interface operations {
                             profile: string;
                             /** @description The platform the record is for; empty when the record covers no single platform. */
                             platform: string;
-                            /** @description What started the run (`cli`, `scheduler` or `desktop`); empty when unknown. */
+                            /** @description What started the run (`cli`, `scheduler`, `desktop` or `hosted`, a hosted runner); empty when unknown. */
                             source: string;
                             /** @description The row number of the schedule that started the run; null when no schedule did. */
                             scheduleRow?: number | null;
@@ -1011,7 +1011,7 @@ export interface operations {
                             error?: string | null;
                             /** @description The run's log file, on the computer that ran it; null when unknown. */
                             logPath?: string | null;
-                            /** @description Host name of the computer that ran it; empty when unknown. */
+                            /** @description Host name of the computer that ran it, or the name of the hosted runner when `source` is `hosted`; empty when unknown. */
                             host: string;
                             /** @description One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`. */
                             note?: string | null;
@@ -1205,7 +1205,7 @@ export interface operations {
                 groupBy?: ("command" | "profile" | "platform" | "host" | "source" | "kind")[];
             };
             header?: {
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
             };
             path?: never;
@@ -1526,7 +1526,7 @@ export interface operations {
                 scope?: "user" | "organization";
             };
             header?: {
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
             };
             path?: never;

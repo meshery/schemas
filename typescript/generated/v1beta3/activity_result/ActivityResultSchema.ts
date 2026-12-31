@@ -121,7 +121,7 @@ const ActivityResultSchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -277,7 +277,7 @@ const ActivityResultSchema: Record<string, unknown> = {
                               },
                               "computer": {
                                 "type": "string",
-                                "description": "Host name of the computer whose run delivered or attempted it.",
+                                "description": "Host name of the computer whose run delivered or attempted it, or the name of the hosted runner when a hosted runner ran it.",
                                 "maxLength": 255,
                                 "nullable": true
                               },
@@ -1419,7 +1419,7 @@ const ActivityResultSchema: Record<string, unknown> = {
         "name": "X-Current-Orgid",
         "in": "header",
         "required": false,
-        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
         "schema": {
           "type": "string",
           "minLength": 36,
@@ -1639,7 +1639,7 @@ const ActivityResultSchema: Record<string, unknown> = {
                     },
                     "computer": {
                       "type": "string",
-                      "description": "Host name of the computer whose run delivered or attempted it.",
+                      "description": "Host name of the computer whose run delivered or attempted it, or the name of the hosted runner when a hosted runner ran it.",
                       "maxLength": 255,
                       "nullable": true
                     },
@@ -2145,7 +2145,7 @@ const ActivityResultSchema: Record<string, unknown> = {
               },
               "computer": {
                 "type": "string",
-                "description": "Host name of the computer whose run delivered or attempted it.",
+                "description": "Host name of the computer whose run delivered or attempted it, or the name of the hosted runner when a hosted runner ran it.",
                 "maxLength": 255,
                 "nullable": true
               },
@@ -2623,7 +2623,7 @@ const ActivityResultSchema: Record<string, unknown> = {
           },
           "computer": {
             "type": "string",
-            "description": "Host name of the computer whose run delivered or attempted it.",
+            "description": "Host name of the computer whose run delivered or attempted it, or the name of the hosted runner when a hosted runner ran it.",
             "maxLength": 255,
             "nullable": true
           },

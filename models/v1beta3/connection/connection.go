@@ -79,6 +79,7 @@ const (
 	CoreKindKubernetes CoreKind = "kubernetes"
 	CoreKindMeshery    CoreKind = "meshery"
 	CoreKindPrometheus CoreKind = "prometheus"
+	CoreKindRunner     CoreKind = "runner"
 )
 
 // Defines values for GDriveCallbackError.

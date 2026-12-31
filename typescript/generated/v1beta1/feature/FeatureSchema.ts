@@ -267,7 +267,11 @@ const FeatureSchema: Record<string, unknown> = {
                           "BlowhornAnalyticsReports",
                           "BlowhornAnalyticsRollup",
                           "BlowhornVoices",
-                          "BlowhornPublishApproval"
+                          "BlowhornPublishApproval",
+                          "HostedSending",
+                          "HostedSendsPerDay",
+                          "HostedRunsAtOnce",
+                          "HostedReadings"
                         ],
                         "x-enumDescriptions": {
                           "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -295,7 +299,11 @@ const FeatureSchema: Record<string, unknown> = {
                           "BlowhornAnalyticsReports": "The client may export analytics reports; granted when quantity is greater than 0, and quarterly snapshots, scheduled delivery and snapshot shares where quantity is 2.",
                           "BlowhornAnalyticsRollup": "The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0.",
                           "BlowhornVoices": "Maximum number of voices, meaning v1beta3 profiles, the organization may run; 999999999999 is unlimited. Profiles past the count sit out, the ones added last first.",
-                          "BlowhornPublishApproval": "The client may require approval before publishing (the Team plan); granted when quantity is greater than 0."
+                          "BlowhornPublishApproval": "The client may require approval before publishing (the Team plan); granted when quantity is greater than 0.",
+                          "HostedSending": "A hosted runner may run the organization's schedules that send (post, upload and the other actions that change a platform), instead of a client computer; granted when quantity is greater than 0. The plan grants it; `HostedSendsPerDay` limits how much.",
+                          "HostedSendsPerDay": "Maximum number of hosted sending runs an organization may start per UTC day, counting every run a hosted runner took since UTC midnight for a schedule that sends, whoever owns the schedule, except a take that ended without a recorded send attempt (no `pending-send` ledger entry for its schedule written during the take by that take's own runner connection (a claim on it never moves, so the writer stays that connection)); 999999999999 is unlimited. Granted only with `HostedSending`. A plan that has not decided an amount lists the 999999999999 sentinel; unlisted reads as 0, as for every cap. Hosted readings are never counted.",
+                          "HostedRunsAtOnce": "Maximum number of hosted runs of any kind (sending or readings) an organization may have in progress at once, counting every live hosted claim; 999999999999 is unlimited. A plan that has not decided an amount lists the 999999999999 sentinel; unlisted reads as 0, as for every cap.",
+                          "HostedReadings": "A hosted runner may collect the organization's analytics readings (the `analytics` action) instead of a client computer; granted when quantity is greater than 0. Independent of `HostedSending`, and never counted against `HostedSendsPerDay`."
                         },
                         "x-enumTitles": {
                           "ComponentsInDesign": "Components per design",
@@ -323,7 +331,11 @@ const FeatureSchema: Record<string, unknown> = {
                           "BlowhornAnalyticsReports": "Blowhorn analytics reports",
                           "BlowhornAnalyticsRollup": "Blowhorn workspace analytics",
                           "BlowhornVoices": "Blowhorn voices",
-                          "BlowhornPublishApproval": "Blowhorn approval before publishing"
+                          "BlowhornPublishApproval": "Blowhorn approval before publishing",
+                          "HostedSending": "Hosted sending",
+                          "HostedSendsPerDay": "Hosted sends per day",
+                          "HostedRunsAtOnce": "Hosted runs at once",
+                          "HostedReadings": "Hosted analytics readings"
                         }
                       },
                       "quantity": {
@@ -543,7 +555,7 @@ const FeatureSchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -760,7 +772,11 @@ const FeatureSchema: Record<string, unknown> = {
                           "BlowhornAnalyticsReports",
                           "BlowhornAnalyticsRollup",
                           "BlowhornVoices",
-                          "BlowhornPublishApproval"
+                          "BlowhornPublishApproval",
+                          "HostedSending",
+                          "HostedSendsPerDay",
+                          "HostedRunsAtOnce",
+                          "HostedReadings"
                         ],
                         "x-enumDescriptions": {
                           "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -788,7 +804,11 @@ const FeatureSchema: Record<string, unknown> = {
                           "BlowhornAnalyticsReports": "The client may export analytics reports; granted when quantity is greater than 0, and quarterly snapshots, scheduled delivery and snapshot shares where quantity is 2.",
                           "BlowhornAnalyticsRollup": "The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0.",
                           "BlowhornVoices": "Maximum number of voices, meaning v1beta3 profiles, the organization may run; 999999999999 is unlimited. Profiles past the count sit out, the ones added last first.",
-                          "BlowhornPublishApproval": "The client may require approval before publishing (the Team plan); granted when quantity is greater than 0."
+                          "BlowhornPublishApproval": "The client may require approval before publishing (the Team plan); granted when quantity is greater than 0.",
+                          "HostedSending": "A hosted runner may run the organization's schedules that send (post, upload and the other actions that change a platform), instead of a client computer; granted when quantity is greater than 0. The plan grants it; `HostedSendsPerDay` limits how much.",
+                          "HostedSendsPerDay": "Maximum number of hosted sending runs an organization may start per UTC day, counting every run a hosted runner took since UTC midnight for a schedule that sends, whoever owns the schedule, except a take that ended without a recorded send attempt (no `pending-send` ledger entry for its schedule written during the take by that take's own runner connection (a claim on it never moves, so the writer stays that connection)); 999999999999 is unlimited. Granted only with `HostedSending`. A plan that has not decided an amount lists the 999999999999 sentinel; unlisted reads as 0, as for every cap. Hosted readings are never counted.",
+                          "HostedRunsAtOnce": "Maximum number of hosted runs of any kind (sending or readings) an organization may have in progress at once, counting every live hosted claim; 999999999999 is unlimited. A plan that has not decided an amount lists the 999999999999 sentinel; unlisted reads as 0, as for every cap.",
+                          "HostedReadings": "A hosted runner may collect the organization's analytics readings (the `analytics` action) instead of a client computer; granted when quantity is greater than 0. Independent of `HostedSending`, and never counted against `HostedSendsPerDay`."
                         },
                         "x-enumTitles": {
                           "ComponentsInDesign": "Components per design",
@@ -816,7 +836,11 @@ const FeatureSchema: Record<string, unknown> = {
                           "BlowhornAnalyticsReports": "Blowhorn analytics reports",
                           "BlowhornAnalyticsRollup": "Blowhorn workspace analytics",
                           "BlowhornVoices": "Blowhorn voices",
-                          "BlowhornPublishApproval": "Blowhorn approval before publishing"
+                          "BlowhornPublishApproval": "Blowhorn approval before publishing",
+                          "HostedSending": "Hosted sending",
+                          "HostedSendsPerDay": "Hosted sends per day",
+                          "HostedRunsAtOnce": "Hosted runs at once",
+                          "HostedReadings": "Hosted analytics readings"
                         }
                       },
                       "quantity": {
@@ -1068,7 +1092,7 @@ const FeatureSchema: Record<string, unknown> = {
         "name": "X-Current-Orgid",
         "in": "header",
         "required": false,
-        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
         "schema": {
           "type": "string",
           "minLength": 36,
@@ -1315,7 +1339,11 @@ const FeatureSchema: Record<string, unknown> = {
               "BlowhornAnalyticsReports",
               "BlowhornAnalyticsRollup",
               "BlowhornVoices",
-              "BlowhornPublishApproval"
+              "BlowhornPublishApproval",
+              "HostedSending",
+              "HostedSendsPerDay",
+              "HostedRunsAtOnce",
+              "HostedReadings"
             ],
             "x-enumDescriptions": {
               "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -1343,7 +1371,11 @@ const FeatureSchema: Record<string, unknown> = {
               "BlowhornAnalyticsReports": "The client may export analytics reports; granted when quantity is greater than 0, and quarterly snapshots, scheduled delivery and snapshot shares where quantity is 2.",
               "BlowhornAnalyticsRollup": "The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0.",
               "BlowhornVoices": "Maximum number of voices, meaning v1beta3 profiles, the organization may run; 999999999999 is unlimited. Profiles past the count sit out, the ones added last first.",
-              "BlowhornPublishApproval": "The client may require approval before publishing (the Team plan); granted when quantity is greater than 0."
+              "BlowhornPublishApproval": "The client may require approval before publishing (the Team plan); granted when quantity is greater than 0.",
+              "HostedSending": "A hosted runner may run the organization's schedules that send (post, upload and the other actions that change a platform), instead of a client computer; granted when quantity is greater than 0. The plan grants it; `HostedSendsPerDay` limits how much.",
+              "HostedSendsPerDay": "Maximum number of hosted sending runs an organization may start per UTC day, counting every run a hosted runner took since UTC midnight for a schedule that sends, whoever owns the schedule, except a take that ended without a recorded send attempt (no `pending-send` ledger entry for its schedule written during the take by that take's own runner connection (a claim on it never moves, so the writer stays that connection)); 999999999999 is unlimited. Granted only with `HostedSending`. A plan that has not decided an amount lists the 999999999999 sentinel; unlisted reads as 0, as for every cap. Hosted readings are never counted.",
+              "HostedRunsAtOnce": "Maximum number of hosted runs of any kind (sending or readings) an organization may have in progress at once, counting every live hosted claim; 999999999999 is unlimited. A plan that has not decided an amount lists the 999999999999 sentinel; unlisted reads as 0, as for every cap.",
+              "HostedReadings": "A hosted runner may collect the organization's analytics readings (the `analytics` action) instead of a client computer; granted when quantity is greater than 0. Independent of `HostedSending`, and never counted against `HostedSendsPerDay`."
             },
             "x-enumTitles": {
               "ComponentsInDesign": "Components per design",
@@ -1371,7 +1403,11 @@ const FeatureSchema: Record<string, unknown> = {
               "BlowhornAnalyticsReports": "Blowhorn analytics reports",
               "BlowhornAnalyticsRollup": "Blowhorn workspace analytics",
               "BlowhornVoices": "Blowhorn voices",
-              "BlowhornPublishApproval": "Blowhorn approval before publishing"
+              "BlowhornPublishApproval": "Blowhorn approval before publishing",
+              "HostedSending": "Hosted sending",
+              "HostedSendsPerDay": "Hosted sends per day",
+              "HostedRunsAtOnce": "Hosted runs at once",
+              "HostedReadings": "Hosted analytics readings"
             }
           },
           "quantity": {
@@ -1442,7 +1478,11 @@ const FeatureSchema: Record<string, unknown> = {
           "BlowhornAnalyticsReports",
           "BlowhornAnalyticsRollup",
           "BlowhornVoices",
-          "BlowhornPublishApproval"
+          "BlowhornPublishApproval",
+          "HostedSending",
+          "HostedSendsPerDay",
+          "HostedRunsAtOnce",
+          "HostedReadings"
         ],
         "x-enumDescriptions": {
           "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -1470,7 +1510,11 @@ const FeatureSchema: Record<string, unknown> = {
           "BlowhornAnalyticsReports": "The client may export analytics reports; granted when quantity is greater than 0, and quarterly snapshots, scheduled delivery and snapshot shares where quantity is 2.",
           "BlowhornAnalyticsRollup": "The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0.",
           "BlowhornVoices": "Maximum number of voices, meaning v1beta3 profiles, the organization may run; 999999999999 is unlimited. Profiles past the count sit out, the ones added last first.",
-          "BlowhornPublishApproval": "The client may require approval before publishing (the Team plan); granted when quantity is greater than 0."
+          "BlowhornPublishApproval": "The client may require approval before publishing (the Team plan); granted when quantity is greater than 0.",
+          "HostedSending": "A hosted runner may run the organization's schedules that send (post, upload and the other actions that change a platform), instead of a client computer; granted when quantity is greater than 0. The plan grants it; `HostedSendsPerDay` limits how much.",
+          "HostedSendsPerDay": "Maximum number of hosted sending runs an organization may start per UTC day, counting every run a hosted runner took since UTC midnight for a schedule that sends, whoever owns the schedule, except a take that ended without a recorded send attempt (no `pending-send` ledger entry for its schedule written during the take by that take's own runner connection (a claim on it never moves, so the writer stays that connection)); 999999999999 is unlimited. Granted only with `HostedSending`. A plan that has not decided an amount lists the 999999999999 sentinel; unlisted reads as 0, as for every cap. Hosted readings are never counted.",
+          "HostedRunsAtOnce": "Maximum number of hosted runs of any kind (sending or readings) an organization may have in progress at once, counting every live hosted claim; 999999999999 is unlimited. A plan that has not decided an amount lists the 999999999999 sentinel; unlisted reads as 0, as for every cap.",
+          "HostedReadings": "A hosted runner may collect the organization's analytics readings (the `analytics` action) instead of a client computer; granted when quantity is greater than 0. Independent of `HostedSending`, and never counted against `HostedSendsPerDay`."
         },
         "x-enumTitles": {
           "ComponentsInDesign": "Components per design",
@@ -1498,7 +1542,11 @@ const FeatureSchema: Record<string, unknown> = {
           "BlowhornAnalyticsReports": "Blowhorn analytics reports",
           "BlowhornAnalyticsRollup": "Blowhorn workspace analytics",
           "BlowhornVoices": "Blowhorn voices",
-          "BlowhornPublishApproval": "Blowhorn approval before publishing"
+          "BlowhornPublishApproval": "Blowhorn approval before publishing",
+          "HostedSending": "Hosted sending",
+          "HostedSendsPerDay": "Hosted sends per day",
+          "HostedRunsAtOnce": "Hosted runs at once",
+          "HostedReadings": "Hosted analytics readings"
         },
         "description": "Enumeration of feature names that can be granted by a plan. A feature is either a cap, where `quantity` is the maximum and 999999999999 denotes unlimited, or a capability, where any `quantity` greater than 0 grants it. A feature a plan does not list is not granted."
       },
@@ -1705,7 +1753,11 @@ const FeatureSchema: Record<string, unknown> = {
                 "BlowhornAnalyticsReports",
                 "BlowhornAnalyticsRollup",
                 "BlowhornVoices",
-                "BlowhornPublishApproval"
+                "BlowhornPublishApproval",
+                "HostedSending",
+                "HostedSendsPerDay",
+                "HostedRunsAtOnce",
+                "HostedReadings"
               ],
               "x-enumDescriptions": {
                 "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -1733,7 +1785,11 @@ const FeatureSchema: Record<string, unknown> = {
                 "BlowhornAnalyticsReports": "The client may export analytics reports; granted when quantity is greater than 0, and quarterly snapshots, scheduled delivery and snapshot shares where quantity is 2.",
                 "BlowhornAnalyticsRollup": "The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0.",
                 "BlowhornVoices": "Maximum number of voices, meaning v1beta3 profiles, the organization may run; 999999999999 is unlimited. Profiles past the count sit out, the ones added last first.",
-                "BlowhornPublishApproval": "The client may require approval before publishing (the Team plan); granted when quantity is greater than 0."
+                "BlowhornPublishApproval": "The client may require approval before publishing (the Team plan); granted when quantity is greater than 0.",
+                "HostedSending": "A hosted runner may run the organization's schedules that send (post, upload and the other actions that change a platform), instead of a client computer; granted when quantity is greater than 0. The plan grants it; `HostedSendsPerDay` limits how much.",
+                "HostedSendsPerDay": "Maximum number of hosted sending runs an organization may start per UTC day, counting every run a hosted runner took since UTC midnight for a schedule that sends, whoever owns the schedule, except a take that ended without a recorded send attempt (no `pending-send` ledger entry for its schedule written during the take by that take's own runner connection (a claim on it never moves, so the writer stays that connection)); 999999999999 is unlimited. Granted only with `HostedSending`. A plan that has not decided an amount lists the 999999999999 sentinel; unlisted reads as 0, as for every cap. Hosted readings are never counted.",
+                "HostedRunsAtOnce": "Maximum number of hosted runs of any kind (sending or readings) an organization may have in progress at once, counting every live hosted claim; 999999999999 is unlimited. A plan that has not decided an amount lists the 999999999999 sentinel; unlisted reads as 0, as for every cap.",
+                "HostedReadings": "A hosted runner may collect the organization's analytics readings (the `analytics` action) instead of a client computer; granted when quantity is greater than 0. Independent of `HostedSending`, and never counted against `HostedSendsPerDay`."
               },
               "x-enumTitles": {
                 "ComponentsInDesign": "Components per design",
@@ -1761,7 +1817,11 @@ const FeatureSchema: Record<string, unknown> = {
                 "BlowhornAnalyticsReports": "Blowhorn analytics reports",
                 "BlowhornAnalyticsRollup": "Blowhorn workspace analytics",
                 "BlowhornVoices": "Blowhorn voices",
-                "BlowhornPublishApproval": "Blowhorn approval before publishing"
+                "BlowhornPublishApproval": "Blowhorn approval before publishing",
+                "HostedSending": "Hosted sending",
+                "HostedSendsPerDay": "Hosted sends per day",
+                "HostedRunsAtOnce": "Hosted runs at once",
+                "HostedReadings": "Hosted analytics readings"
               }
             },
             "quantity": {

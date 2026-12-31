@@ -34,6 +34,10 @@ var featureNameTitles = map[FeatureName]string{
 	BlowhornAnalyticsRollup:      "Blowhorn workspace analytics",
 	BlowhornVoices:               "Blowhorn voices",
 	BlowhornPublishApproval:      "Blowhorn approval before publishing",
+	HostedSending:                "Hosted sending",
+	HostedSendsPerDay:            "Hosted sends per day",
+	HostedRunsAtOnce:             "Hosted runs at once",
+	HostedReadings:               "Hosted analytics readings",
 }
 
 // Title is the feature's name in human terms, for a sentence a person reads

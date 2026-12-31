@@ -53,7 +53,7 @@ const ScheduleSchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -415,7 +415,7 @@ const ScheduleSchema: Record<string, unknown> = {
                                 "properties": {
                                   "target": {
                                     "type": "string",
-                                    "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                                    "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                                     "minLength": 1,
                                     "maxLength": 2048
                                   },
@@ -1114,6 +1114,36 @@ const ScheduleSchema: Record<string, unknown> = {
                               "json": "lastOutcomeEventId,omitempty"
                             },
                             "x-order": 33
+                          },
+                          "placement": {
+                            "description": "Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.\n",
+                            "default": "account",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "placement",
+                              "json": "placement,omitempty"
+                            },
+                            "x-order": 34,
+                            "type": "string",
+                            "enum": [
+                              "computer",
+                              "account"
+                            ],
+                            "x-enum-varnames": [
+                              "SchedulePlacementComputer",
+                              "SchedulePlacementAccount"
+                            ]
+                          },
+                          "fallbackWaitMinutes": {
+                            "description": "Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.\n",
+                            "default": 5,
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "fallback_wait_minutes",
+                              "json": "fallbackWaitMinutes,omitempty"
+                            },
+                            "x-order": 35,
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 1440
                           }
                         }
                       },
@@ -1480,7 +1510,7 @@ const ScheduleSchema: Record<string, unknown> = {
           "expose": true,
           "title": "Create a schedule",
           "scope": "schedule:write",
-          "description": "Creates a schedule: one action that a signed-in desktop app of the organization runs when it is due. Send `name`, `action` (`post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`, `comment`, `analytics`, `report` or `watch`) and `params`: `profile` (required unless the action is `report`), `platform` (omit for every platform the action supports) and `args`, the action's own options; a key the action does not accept, a platform it does not run on, or `params.rowNumber` answers 400. For a one-time run leave `recurrence` empty and set `runAt`; a `runAt` of now runs as soon as a desktop app of the organization picks it up, usually within about a minute, while one is online and the organization is not paused or stopped. For a recurring run set `recurrence` (`hourly`, `daily`, `weekly`, `monthly` or `every:<minutes>`) and `timezone`. Set `dryRun` to true to rehearse the action without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. A `post` schedule posts every approved, due queue item of its profile and platform; `targetType` and `targetId` are stored but not acted on until the desktop app supports a `content_item` target. When the organization's plan has publish approval, a write that arms a live ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, a `post` with `args.amplify`; not a dry run) answers 403 without the key Decide Content Item Approvals. An `Idempotency-Key` makes a retry safe: the same request returns the first result, a different one 422. A `reddit`, `all` or platformless `watch` needs `platforms:read`, else 403. The plan's SchedulesPerDay quantity reached (every create since UTC midnight counts, deleted included) answers 429. Follow a run with `getScheduleById`: `status`, `lastOutcome`, `lastError` and `lastOutcomeEventId`. An `X-Current-Orgid` that is not a UUID answers 400."
+          "description": "Creates a schedule: one action that a client computer of the organization, or a hosted runner for an `account` schedule, runs when it is due. Send `name`, `action` (`post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`, `comment`, `analytics`, `report`, `watch` or `subscribe`) and `params`: `profile` (required unless the action is `report`), `platform` (omit for every platform the action supports) and `args`, the action's own options; a key the action does not accept, a platform it does not run on, or `params.rowNumber` answers 400. For a one-time run leave `recurrence` empty and set `runAt`; a `runAt` of now is picked up by one of them within about a minute, while it is online and the organization is not paused or stopped. For a recurring run set `recurrence` (`hourly`, `daily`, `weekly`, `monthly` or `every:<minutes>`) and `timezone`. `dryRun` true rehearses the action without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. A `post` schedule posts every approved, due queue item of its profile and platform; `targetType` and `targetId` are stored but not acted on until the desktop app supports a `content_item` target. When the organization's plan has publish approval, a write that arms a live ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, `subscribe`, a `comment` with `args.message`, a `post` with `args.amplify`; not a dry run) answers 403 without the key Decide Content Item Approvals. An `Idempotency-Key` makes a retry safe: the same request returns the first result, a different one 422. A `reddit`, `all` or platformless `watch` needs `platforms:read`, else 403. The plan's SchedulesPerDay quantity reached (creates since UTC midnight, deleted included) answers 429. Follow a run with `getScheduleById`: `status`, `lastOutcome`, `lastError` and `lastOutcomeEventId`. An `X-Current-Orgid` that is not a UUID answers 400."
         },
         "parameters": [
           {
@@ -1498,7 +1528,7 @@ const ScheduleSchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -1565,7 +1595,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       "comment",
                       "analytics",
                       "report",
-                      "watch"
+                      "watch",
+                      "subscribe"
                     ],
                     "x-enum-varnames": [
                       "ScheduleActionPost",
@@ -1578,7 +1609,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       "ScheduleActionComment",
                       "ScheduleActionAnalytics",
                       "ScheduleActionReport",
-                      "ScheduleActionWatch"
+                      "ScheduleActionWatch",
+                      "ScheduleActionSubscribe"
                     ],
                     "x-enumDescriptions": {
                       "post": "Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.",
@@ -1591,6 +1623,7 @@ const ScheduleSchema: Record<string, unknown> = {
                       "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
                       "analytics": "Collect analytics for the profile.",
                       "report": "Build the activity report.",
+                      "subscribe": "Subscribe the profile to the YouTube channels `args.target` names, through the YouTube Data API.",
                       "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a `reddit`, `all` or no-platform watch, creating, arming or claiming it needs the Read Reddit key (scope `platforms:read`)."
                     },
                     "x-args-schema": {
@@ -1604,7 +1637,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       "comment": "ScheduleArgsComment",
                       "analytics": "ScheduleArgsAnalytics",
                       "report": "ScheduleArgsReport",
-                      "watch": "ScheduleArgsWatch"
+                      "watch": "ScheduleArgsWatch",
+                      "subscribe": "ScheduleArgsSubscribe"
                     },
                     "x-platforms": {
                       "post": [
@@ -1669,6 +1703,10 @@ const ScheduleSchema: Record<string, unknown> = {
                         "bluesky",
                         "github",
                         "reddit"
+                      ],
+                      "subscribe": [
+                        "all",
+                        "youtube"
                       ]
                     },
                     "x-multi-profile": [
@@ -1690,7 +1728,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       ],
                       "comment": [
                         "message"
-                      ]
+                      ],
+                      "subscribe": []
                     }
                   },
                   "targetType": {
@@ -1818,7 +1857,7 @@ const ScheduleSchema: Record<string, unknown> = {
                         "properties": {
                           "target": {
                             "type": "string",
-                            "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                            "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                             "minLength": 1,
                             "maxLength": 2048
                           },
@@ -2086,6 +2125,32 @@ const ScheduleSchema: Record<string, unknown> = {
                       "ScheduleVisibilityOrg",
                       "ScheduleVisibilityPrivate"
                     ]
+                  },
+                  "placement": {
+                    "description": "Where the schedule runs first: `account` or `computer`. Defaults\nto `account` on creation, which the server resolves to `computer`\nwhen the Blowhorn routes registry does not allow the account for\nthe action; an explicit value is kept as set at creation. Omitted on update,\nthe stored value is kept, except that an update changing `action`\nor `params.platform` resolves a stored `account` again; a stored `computer` is never resolved again.\n",
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "placement,omitempty"
+                    },
+                    "type": "string",
+                    "enum": [
+                      "computer",
+                      "account"
+                    ],
+                    "default": "account",
+                    "x-enum-varnames": [
+                      "SchedulePlacementComputer",
+                      "SchedulePlacementAccount"
+                    ]
+                  },
+                  "fallbackWaitMinutes": {
+                    "description": "Minutes past due after which a client computer may claim a\n`account` schedule while it is unclaimed. Defaults to 5 on\ncreation.\nOmitted on update, the stored value is kept.\n",
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "fallbackWaitMinutes,omitempty"
+                    },
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1440,
+                    "default": 5
                   }
                 }
               }
@@ -2321,7 +2386,7 @@ const ScheduleSchema: Record<string, unknown> = {
                           "properties": {
                             "target": {
                               "type": "string",
-                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                               "minLength": 1,
                               "maxLength": 2048
                             },
@@ -3020,6 +3085,36 @@ const ScheduleSchema: Record<string, unknown> = {
                         "json": "lastOutcomeEventId,omitempty"
                       },
                       "x-order": 33
+                    },
+                    "placement": {
+                      "description": "Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.\n",
+                      "default": "account",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "placement",
+                        "json": "placement,omitempty"
+                      },
+                      "x-order": 34,
+                      "type": "string",
+                      "enum": [
+                        "computer",
+                        "account"
+                      ],
+                      "x-enum-varnames": [
+                        "SchedulePlacementComputer",
+                        "SchedulePlacementAccount"
+                      ]
+                    },
+                    "fallbackWaitMinutes": {
+                      "description": "Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.\n",
+                      "default": 5,
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "fallback_wait_minutes",
+                        "json": "fallbackWaitMinutes,omitempty"
+                      },
+                      "x-order": 35,
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1440
                     }
                   }
                 }
@@ -3529,7 +3624,7 @@ const ScheduleSchema: Record<string, unknown> = {
         ],
         "summary": "Create a schedule and claim it",
         "operationId": "createScheduleClaim",
-        "description": "Creates a schedule and takes its claim for the caller's connection in\none transaction, and answers with both. It is `createSchedule`\nfollowed by `createClaim` (`resourceType` `schedule`), and either both\nhappen or neither does: a refusal at any step stores no schedule and\nno claim, so a refused start leaves no schedule row behind. It is for\na worker that begins an activity the moment it is asked and must also\nrecord it: the schedule is the record, the claim is the right to run\nit.\n`schedule` is the `createSchedule` body, validated and refused by the\nsame rules (`SchedulePayload`: the commands and arguments, the plan\napproval rule for live ad-hoc engagement, the Read Reddit key for a\nwatch, the `SchedulesPerDay` quantity). `connectionId` and\n`durationMinutes` are the `createClaim` body, with the same rules:\n`connectionId` must be the caller's own live connection in the\nsession organization (`404` otherwise, the same answer as an unknown\norganization), and the server applies its default duration. The claim\nis refused with `409` when the new schedule may not be taken now: it\nis created disabled, paused or `cancelled`, or the organization's\nschedule pause or stop is in force. The schedule is new, so no other\nclaimant can hold it: a held-by-another `409` and a replayed claim\ncannot occur, and success is always `201`. Taking the claim sets the\nschedule's `status` to `running`, so the answer's `schedule` carries\n`status` `running` and its live `claim`. A claim on a `watch` that\nreads Reddit needs the Read Reddit key (`403` without it).\nThe caller needs both keys, each checked in the session organization:\nCreate schedule and Take and renew claims. The optional\n`Idempotency-Key` header makes a retry safe exactly as for\n`createSchedule`: the same key and request returns the first answer\nwithout creating another schedule or claim, and a different request\nunder the same key answers 422. The replayed `201` is the stored first\nanswer, so its claim is a snapshot of that moment: it may since have\nexpired or been released. `getScheduleById` reads the live claim.\n",
+        "description": "Creates a schedule and takes its claim for the caller's connection in\none transaction, and answers with both. A schedule created here with\nno `placement` is stored as `computer`, since a computer is claiming\nit at creation; an explicit `account` here is a computer's claim on an\n`account` schedule, refused with `409` and nothing is stored, as in\n`createClaim`, until `fallbackWaitMinutes` have passed since it was due,\nor unless no hosted runner could take it (the\norganization's `hostedRuns` switch is off, the owner has no live\nrunner connection, the plan does not grant the feature for the\naction, or a daily or at-once cap is spent). It is `createSchedule`\nfollowed by `createClaim` (`resourceType` `schedule`), and either both\nhappen or neither does: a refusal at any step stores no schedule and\nno claim, so a refused start leaves no schedule row behind. It is for\na worker that begins an activity the moment it is asked and must also\nrecord it: the schedule is the record, the claim is the right to run\nit.\n`schedule` is the `createSchedule` body, validated and refused by the\nsame rules (`SchedulePayload`: the commands and arguments, the plan\napproval rule for live ad-hoc engagement, the Read Reddit key for a\nwatch, the `SchedulesPerDay` quantity). `connectionId` and\n`durationMinutes` are the `createClaim` body, with the same rules:\n`connectionId` must be the caller's own live connection in the\nsession organization (`404` otherwise, the same answer as an unknown\norganization), and the server applies its default duration. The claim\nis refused with `409` when the new schedule may not be taken now: it\nis created disabled, paused or `cancelled`, or the organization's\nschedule pause or stop is in force. The schedule is new, so no other\nclaimant can hold it: a held-by-another `409` and a replayed claim\ncannot occur, and success is always `201`. Taking the claim sets the\nschedule's `status` to `running`, so the answer's `schedule` carries\n`status` `running` and its live `claim`. A claim on a `watch` that\nreads Reddit needs the Read Reddit key (`403` without it).\nThe caller needs both keys, each checked in the session organization:\nCreate schedule and Take and renew claims. The optional\n`Idempotency-Key` header makes a retry safe exactly as for\n`createSchedule`: the same key and request returns the first answer\nwithout creating another schedule or claim, and a different request\nunder the same key answers 422. The replayed `201` is the stored first\nanswer, so its claim is a snapshot of that moment: it may since have\nexpired or been released. `getScheduleById` reads the live claim.\n",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -3546,7 +3641,7 @@ const ScheduleSchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -3621,7 +3716,8 @@ const ScheduleSchema: Record<string, unknown> = {
                           "comment",
                           "analytics",
                           "report",
-                          "watch"
+                          "watch",
+                          "subscribe"
                         ],
                         "x-enum-varnames": [
                           "ScheduleActionPost",
@@ -3634,7 +3730,8 @@ const ScheduleSchema: Record<string, unknown> = {
                           "ScheduleActionComment",
                           "ScheduleActionAnalytics",
                           "ScheduleActionReport",
-                          "ScheduleActionWatch"
+                          "ScheduleActionWatch",
+                          "ScheduleActionSubscribe"
                         ],
                         "x-enumDescriptions": {
                           "post": "Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.",
@@ -3647,6 +3744,7 @@ const ScheduleSchema: Record<string, unknown> = {
                           "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
                           "analytics": "Collect analytics for the profile.",
                           "report": "Build the activity report.",
+                          "subscribe": "Subscribe the profile to the YouTube channels `args.target` names, through the YouTube Data API.",
                           "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a `reddit`, `all` or no-platform watch, creating, arming or claiming it needs the Read Reddit key (scope `platforms:read`)."
                         },
                         "x-args-schema": {
@@ -3660,7 +3758,8 @@ const ScheduleSchema: Record<string, unknown> = {
                           "comment": "ScheduleArgsComment",
                           "analytics": "ScheduleArgsAnalytics",
                           "report": "ScheduleArgsReport",
-                          "watch": "ScheduleArgsWatch"
+                          "watch": "ScheduleArgsWatch",
+                          "subscribe": "ScheduleArgsSubscribe"
                         },
                         "x-platforms": {
                           "post": [
@@ -3725,6 +3824,10 @@ const ScheduleSchema: Record<string, unknown> = {
                             "bluesky",
                             "github",
                             "reddit"
+                          ],
+                          "subscribe": [
+                            "all",
+                            "youtube"
                           ]
                         },
                         "x-multi-profile": [
@@ -3746,7 +3849,8 @@ const ScheduleSchema: Record<string, unknown> = {
                           ],
                           "comment": [
                             "message"
-                          ]
+                          ],
+                          "subscribe": []
                         }
                       },
                       "targetType": {
@@ -3874,7 +3978,7 @@ const ScheduleSchema: Record<string, unknown> = {
                             "properties": {
                               "target": {
                                 "type": "string",
-                                "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                                "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                                 "minLength": 1,
                                 "maxLength": 2048
                               },
@@ -4142,6 +4246,32 @@ const ScheduleSchema: Record<string, unknown> = {
                           "ScheduleVisibilityOrg",
                           "ScheduleVisibilityPrivate"
                         ]
+                      },
+                      "placement": {
+                        "description": "Where the schedule runs first: `account` or `computer`. Defaults\nto `account` on creation, which the server resolves to `computer`\nwhen the Blowhorn routes registry does not allow the account for\nthe action; an explicit value is kept as set at creation. Omitted on update,\nthe stored value is kept, except that an update changing `action`\nor `params.platform` resolves a stored `account` again; a stored `computer` is never resolved again.\n",
+                        "x-oapi-codegen-extra-tags": {
+                          "json": "placement,omitempty"
+                        },
+                        "type": "string",
+                        "enum": [
+                          "computer",
+                          "account"
+                        ],
+                        "default": "account",
+                        "x-enum-varnames": [
+                          "SchedulePlacementComputer",
+                          "SchedulePlacementAccount"
+                        ]
+                      },
+                      "fallbackWaitMinutes": {
+                        "description": "Minutes past due after which a client computer may claim a\n`account` schedule while it is unclaimed. Defaults to 5 on\ncreation.\nOmitted on update, the stored value is kept.\n",
+                        "x-oapi-codegen-extra-tags": {
+                          "json": "fallbackWaitMinutes,omitempty"
+                        },
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1440,
+                        "default": 5
                       }
                     }
                   },
@@ -4405,7 +4535,7 @@ const ScheduleSchema: Record<string, unknown> = {
                               "properties": {
                                 "target": {
                                   "type": "string",
-                                  "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                                  "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                                   "minLength": 1,
                                   "maxLength": 2048
                                 },
@@ -5104,6 +5234,36 @@ const ScheduleSchema: Record<string, unknown> = {
                             "json": "lastOutcomeEventId,omitempty"
                           },
                           "x-order": 33
+                        },
+                        "placement": {
+                          "description": "Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.\n",
+                          "default": "account",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "placement",
+                            "json": "placement,omitempty"
+                          },
+                          "x-order": 34,
+                          "type": "string",
+                          "enum": [
+                            "computer",
+                            "account"
+                          ],
+                          "x-enum-varnames": [
+                            "SchedulePlacementComputer",
+                            "SchedulePlacementAccount"
+                          ]
+                        },
+                        "fallbackWaitMinutes": {
+                          "description": "Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.\n",
+                          "default": 5,
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "fallback_wait_minutes",
+                            "json": "fallbackWaitMinutes,omitempty"
+                          },
+                          "x-order": 35,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1440
                         }
                       }
                     },
@@ -5994,7 +6154,7 @@ const ScheduleSchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -6232,7 +6392,7 @@ const ScheduleSchema: Record<string, unknown> = {
                           "properties": {
                             "target": {
                               "type": "string",
-                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                               "minLength": 1,
                               "maxLength": 2048
                             },
@@ -6931,6 +7091,36 @@ const ScheduleSchema: Record<string, unknown> = {
                         "json": "lastOutcomeEventId,omitempty"
                       },
                       "x-order": 33
+                    },
+                    "placement": {
+                      "description": "Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.\n",
+                      "default": "account",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "placement",
+                        "json": "placement,omitempty"
+                      },
+                      "x-order": 34,
+                      "type": "string",
+                      "enum": [
+                        "computer",
+                        "account"
+                      ],
+                      "x-enum-varnames": [
+                        "SchedulePlacementComputer",
+                        "SchedulePlacementAccount"
+                      ]
+                    },
+                    "fallbackWaitMinutes": {
+                      "description": "Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.\n",
+                      "default": 5,
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "fallback_wait_minutes",
+                        "json": "fallbackWaitMinutes,omitempty"
+                      },
+                      "x-order": 35,
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1440
                     }
                   }
                 }
@@ -7287,7 +7477,7 @@ const ScheduleSchema: Record<string, unknown> = {
           "title": "Change, pause, cancel or re-run a schedule",
           "scope": "schedule:write",
           "destructive": true,
-          "description": "Changes the schedule with the given ID. Send `name` and `action` on every call; any other field you omit keeps its stored value. Send `expectedUpdatedAt` with the `updatedAt` of your latest read: a stale value answers 412 and changes nothing. `params`, when sent, replaces the stored params as a whole, so send `profile`, `platform` and `args` together; never send `params.rowNumber`, which the server keeps (sending it answers 400). Pause or resume the schedule with `paused` (and an optional `pauseReason`). Cancel it with `status` `cancelled`: it is never claimed again, a run already in progress finishes, and it stays readable; cancelling needs the Cancel schedule permission. Run a schedule again now with `status` `scheduled`, `nextRunAt` now and `retryCount` 0; a desktop app of the organization usually picks it up within about a minute. Set `dryRun` to rehearse runs without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. When the organization's plan has publish approval, a change that leaves an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 unless the caller holds Decide Content Item Approvals (a token's scopes narrow it) when the write adds or re-arms engagement (it changes `action`, `params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status` scheduled or pending, `paused` false or `enabled` true); a write that only cancels, pauses or disables is never refused for approval. A change that adds or re-arms a `watch` on `reddit`, `all` or no platform (the same writes) also needs the Read Reddit permission (scope `platforms:read`) and answers 403 without it. An `X-Current-Orgid` that is not a UUID answers 400."
+          "description": "Changes the schedule with the given ID. Send `name` and `action` on every call; omitted fields keep their stored values, but changing `action` or `params.platform` resolves a stored `account` `placement` again. Send `expectedUpdatedAt` with the `updatedAt` of your latest read: a stale value answers 412 and changes nothing. `params`, when sent, replaces the stored params as a whole, so send `profile`, `platform` and `args` together; never send `params.rowNumber`, which the server keeps (sending it answers 400). Pause or resume the schedule with `paused` (and an optional `pauseReason`). Cancel it with `status` `cancelled`: it is never claimed again, a run already in progress finishes, and stays readable; cancelling needs the Cancel schedule permission. Run a schedule again now with `status` `scheduled`, `nextRunAt` now and `retryCount` 0; a client computer of the organization, or a hosted runner for an `account` schedule, picks it up within about a minute. `dryRun` true rehearses runs without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. When the organization's plan has publish approval, a change that leaves an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, `subscribe`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 unless the caller holds Decide Content Item Approvals (a token's scopes narrow it) when the write adds or re-arms engagement (it changes `action`, `params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status` scheduled or pending, `paused` false or `enabled` true); a write that only cancels, pauses or disables is never refused for approval. A change that adds or re-arms a `watch` on `reddit`, `all` or no platform (the same writes) also needs the Read Reddit permission (scope `platforms:read`) and answers 403 without it. An `X-Current-Orgid` that is not a UUID answers 400."
         },
         "description": "Updates the client-settable fields present in the payload; an\nomitted optional field keeps its stored value, and `null` clears a\nnullable one (`workspaceId`, `runAt`, `nextRunAt`, and `targetType`\nwith `targetId`). `name` and `action` are sent on every update.\n`params`, when present, replaces the stored params as a whole except\n`params.rowNumber`, which the server keeps; a payload that carries\n`params.rowNumber` is refused with 400. `action`, `params` and the\naction's `args` are validated as on create. `status` accepts only\n`pending`, `scheduled` and `cancelled`. A write that moves a\nschedule into `cancelled` also requires the Cancel schedule key\n(403 otherwise, and nothing is written); it clears `nextRunAt`, the\nschedule is never claimed again while it stays cancelled, and a\nclaim already held runs to its release, which leaves the schedule\n`cancelled`. Re-arm a cancelled or finished schedule with `status`\n`scheduled` and a `nextRunAt` (and `retryCount` 0). Pause or resume\nthe schedule by setting `paused` (with an optional `pauseReason`);\nthe server then records `pausedAt` and `pausedBy`. Pausing a paused\nschedule keeps its original `pausedAt`; omitting `paused` leaves the\npause unchanged.\nA write that leaves a `watch` on `platform` `reddit`, `all` or omitted and\nadds or re-arms it also needs the Read Reddit key (scope\n`platforms:read`) of the writer, for every caller and\nfor a dry run too: it changes `action`, `params`, `dryRun`, `runAt` or\n`nextRunAt`, or sets `status` scheduled or pending, `paused` false or\n`enabled` true. Without the key it answers 403 and nothing is written.\nA write that only cancels, pauses or disables never needs it.\nApproval: when the organization's plan has publish approval, a write\nthat leaves the schedule a live ad-hoc engagement schedule with\n`dryRun` false is refused with 403 and nothing is written unless the\ncaller holds the Decide Content Item Approvals key (narrowed by a\ntoken's scopes), but\nonly when the write adds or re-arms engagement: it changes `action`,\n`params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status`\nscheduled or pending, `paused` false or `enabled` true. A write that\nonly cancels (`status` cancelled, guarded by Cancel schedule), pauses\n(`paused` true) or disables (`enabled` false) is never refused for\napproval.\nTwo preconditions make the write conditional, and either may be\nsent: the optional `If-Match` header carries the entity tag the\nschedule had when it was read, and the optional `expectedUpdatedAt`\nbody field carries its `updatedAt`. When the one sent no longer\nmatches, the request is refused with 412 and nothing is written.\nWithout either the write is unconditional. A tool sends\n`expectedUpdatedAt`; `If-Match` is for HTTP clients that read the\n`ETag` header.\n",
         "parameters": [
@@ -7320,7 +7510,7 @@ const ScheduleSchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -7386,7 +7576,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       "comment",
                       "analytics",
                       "report",
-                      "watch"
+                      "watch",
+                      "subscribe"
                     ],
                     "x-enum-varnames": [
                       "ScheduleActionPost",
@@ -7399,7 +7590,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       "ScheduleActionComment",
                       "ScheduleActionAnalytics",
                       "ScheduleActionReport",
-                      "ScheduleActionWatch"
+                      "ScheduleActionWatch",
+                      "ScheduleActionSubscribe"
                     ],
                     "x-enumDescriptions": {
                       "post": "Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.",
@@ -7412,6 +7604,7 @@ const ScheduleSchema: Record<string, unknown> = {
                       "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
                       "analytics": "Collect analytics for the profile.",
                       "report": "Build the activity report.",
+                      "subscribe": "Subscribe the profile to the YouTube channels `args.target` names, through the YouTube Data API.",
                       "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a `reddit`, `all` or no-platform watch, creating, arming or claiming it needs the Read Reddit key (scope `platforms:read`)."
                     },
                     "x-args-schema": {
@@ -7425,7 +7618,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       "comment": "ScheduleArgsComment",
                       "analytics": "ScheduleArgsAnalytics",
                       "report": "ScheduleArgsReport",
-                      "watch": "ScheduleArgsWatch"
+                      "watch": "ScheduleArgsWatch",
+                      "subscribe": "ScheduleArgsSubscribe"
                     },
                     "x-platforms": {
                       "post": [
@@ -7490,6 +7684,10 @@ const ScheduleSchema: Record<string, unknown> = {
                         "bluesky",
                         "github",
                         "reddit"
+                      ],
+                      "subscribe": [
+                        "all",
+                        "youtube"
                       ]
                     },
                     "x-multi-profile": [
@@ -7511,7 +7709,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       ],
                       "comment": [
                         "message"
-                      ]
+                      ],
+                      "subscribe": []
                     }
                   },
                   "targetType": {
@@ -7639,7 +7838,7 @@ const ScheduleSchema: Record<string, unknown> = {
                         "properties": {
                           "target": {
                             "type": "string",
-                            "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                            "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                             "minLength": 1,
                             "maxLength": 2048
                           },
@@ -7907,6 +8106,32 @@ const ScheduleSchema: Record<string, unknown> = {
                       "ScheduleVisibilityOrg",
                       "ScheduleVisibilityPrivate"
                     ]
+                  },
+                  "placement": {
+                    "description": "Where the schedule runs first: `account` or `computer`. Defaults\nto `account` on creation, which the server resolves to `computer`\nwhen the Blowhorn routes registry does not allow the account for\nthe action; an explicit value is kept as set at creation. Omitted on update,\nthe stored value is kept, except that an update changing `action`\nor `params.platform` resolves a stored `account` again; a stored `computer` is never resolved again.\n",
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "placement,omitempty"
+                    },
+                    "type": "string",
+                    "enum": [
+                      "computer",
+                      "account"
+                    ],
+                    "default": "account",
+                    "x-enum-varnames": [
+                      "SchedulePlacementComputer",
+                      "SchedulePlacementAccount"
+                    ]
+                  },
+                  "fallbackWaitMinutes": {
+                    "description": "Minutes past due after which a client computer may claim a\n`account` schedule while it is unclaimed. Defaults to 5 on\ncreation.\nOmitted on update, the stored value is kept.\n",
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "fallbackWaitMinutes,omitempty"
+                    },
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1440,
+                    "default": 5
                   }
                 }
               }
@@ -8142,7 +8367,7 @@ const ScheduleSchema: Record<string, unknown> = {
                           "properties": {
                             "target": {
                               "type": "string",
-                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                               "minLength": 1,
                               "maxLength": 2048
                             },
@@ -8841,6 +9066,36 @@ const ScheduleSchema: Record<string, unknown> = {
                         "json": "lastOutcomeEventId,omitempty"
                       },
                       "x-order": 33
+                    },
+                    "placement": {
+                      "description": "Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.\n",
+                      "default": "account",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "placement",
+                        "json": "placement,omitempty"
+                      },
+                      "x-order": 34,
+                      "type": "string",
+                      "enum": [
+                        "computer",
+                        "account"
+                      ],
+                      "x-enum-varnames": [
+                        "SchedulePlacementComputer",
+                        "SchedulePlacementAccount"
+                      ]
+                    },
+                    "fallbackWaitMinutes": {
+                      "description": "Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.\n",
+                      "default": 5,
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "fallback_wait_minutes",
+                        "json": "fallbackWaitMinutes,omitempty"
+                      },
+                      "x-order": 35,
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1440
                     }
                   }
                 }
@@ -9831,7 +10086,7 @@ const ScheduleSchema: Record<string, unknown> = {
                                 "properties": {
                                   "target": {
                                     "type": "string",
-                                    "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                                    "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                                     "minLength": 1,
                                     "maxLength": 2048
                                   },
@@ -10530,6 +10785,36 @@ const ScheduleSchema: Record<string, unknown> = {
                               "json": "lastOutcomeEventId,omitempty"
                             },
                             "x-order": 33
+                          },
+                          "placement": {
+                            "description": "Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.\n",
+                            "default": "account",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "placement",
+                              "json": "placement,omitempty"
+                            },
+                            "x-order": 34,
+                            "type": "string",
+                            "enum": [
+                              "computer",
+                              "account"
+                            ],
+                            "x-enum-varnames": [
+                              "SchedulePlacementComputer",
+                              "SchedulePlacementAccount"
+                            ]
+                          },
+                          "fallbackWaitMinutes": {
+                            "description": "Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.\n",
+                            "default": 5,
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "fallback_wait_minutes",
+                              "json": "fallbackWaitMinutes,omitempty"
+                            },
+                            "x-order": 35,
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 1440
                           }
                         }
                       },
@@ -11082,7 +11367,7 @@ const ScheduleSchema: Record<string, unknown> = {
                           "properties": {
                             "target": {
                               "type": "string",
-                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                               "minLength": 1,
                               "maxLength": 2048
                             },
@@ -11781,6 +12066,36 @@ const ScheduleSchema: Record<string, unknown> = {
                         "json": "lastOutcomeEventId,omitempty"
                       },
                       "x-order": 33
+                    },
+                    "placement": {
+                      "description": "Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.\n",
+                      "default": "account",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "placement",
+                        "json": "placement,omitempty"
+                      },
+                      "x-order": 34,
+                      "type": "string",
+                      "enum": [
+                        "computer",
+                        "account"
+                      ],
+                      "x-enum-varnames": [
+                        "SchedulePlacementComputer",
+                        "SchedulePlacementAccount"
+                      ]
+                    },
+                    "fallbackWaitMinutes": {
+                      "description": "Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.\n",
+                      "default": 5,
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "fallback_wait_minutes",
+                        "json": "fallbackWaitMinutes,omitempty"
+                      },
+                      "x-order": 35,
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1440
                     }
                   }
                 }
@@ -13406,7 +13721,7 @@ const ScheduleSchema: Record<string, unknown> = {
         "name": "X-Current-Orgid",
         "in": "header",
         "required": false,
-        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
         "schema": {
           "type": "string",
           "minLength": 36,
@@ -13787,7 +14102,7 @@ const ScheduleSchema: Record<string, unknown> = {
                 "properties": {
                   "target": {
                     "type": "string",
-                    "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                    "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                     "minLength": 1,
                     "maxLength": 2048
                   },
@@ -14486,6 +14801,36 @@ const ScheduleSchema: Record<string, unknown> = {
               "json": "lastOutcomeEventId,omitempty"
             },
             "x-order": 33
+          },
+          "placement": {
+            "description": "Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.\n",
+            "default": "account",
+            "x-oapi-codegen-extra-tags": {
+              "db": "placement",
+              "json": "placement,omitempty"
+            },
+            "x-order": 34,
+            "type": "string",
+            "enum": [
+              "computer",
+              "account"
+            ],
+            "x-enum-varnames": [
+              "SchedulePlacementComputer",
+              "SchedulePlacementAccount"
+            ]
+          },
+          "fallbackWaitMinutes": {
+            "description": "Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.\n",
+            "default": 5,
+            "x-oapi-codegen-extra-tags": {
+              "db": "fallback_wait_minutes",
+              "json": "fallbackWaitMinutes,omitempty"
+            },
+            "x-order": 35,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1440
           }
         }
       },
@@ -14565,6 +14910,26 @@ const ScheduleSchema: Record<string, unknown> = {
           "ScheduleVisibilityPrivate"
         ]
       },
+      "SchedulePlacement": {
+        "type": "string",
+        "description": "Where the schedule runs first: `account` (the default) is a hosted\nrunner of the account, `computer` is a client computer the person\nchose. An explicit value is kept as set at creation. A defaulted one is resolved by\nthe Blowhorn routes registry, to `computer` when the registry does not\nallow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. A\nhosted runner takes only an `account` schedule and never a `computer`\none, and drops without performing it a run its registry refuses (an\nexplicit `account` on a refused action, or a registry that differs from\nthe server's). The wait is one-way: a client computer may also take a\ndue, unclaimed `account` schedule once it is `fallbackWaitMinutes` past\ndue, so a stopped hosted runner never strands it. The claim enforces it\n(a claim that placement refuses answers `409`). The wait applies only\nwhile a hosted runner could take the schedule: with the organization's\n`hostedRuns` switch off, no live runner connection of the owner, a plan\nthat does not grant the feature for the action, or a spent daily or\nat-once cap, a computer claims an `account` schedule at its due time.\nA hosted lease never extends, and turning `hostedRuns` off ends live\nhosted claims, so it returns schedules to computers at once. This value\ncarries no list of platforms.\n",
+        "enum": [
+          "computer",
+          "account"
+        ],
+        "default": "account",
+        "x-enum-varnames": [
+          "SchedulePlacementComputer",
+          "SchedulePlacementAccount"
+        ]
+      },
+      "ScheduleFallbackWaitMinutes": {
+        "type": "integer",
+        "description": "Minutes past an `account` schedule's due time after which a client\ncomputer may claim it while it is still unclaimed. It has no effect on\na `computer` schedule. Default 5.\n",
+        "minimum": 0,
+        "maximum": 1440,
+        "default": 5
+      },
       "ScheduleAction": {
         "type": "string",
         "description": "The command the posting client runs when it holds the schedule's\nclaim: one of its schedulable commands. Commands that are not here\n(unfollow, find, star, send, session checks, sign-in) cannot be\nscheduled. Three maps keyed by action carry the rest of the\ncontract as data: `x-args-schema` names the component schema of the\naction's `args` (the keys it accepts, their types and the ones it\nrequires), `x-platforms` lists the platforms it may run on (`all`\namong them where it may run on every platform it supports), and\n`x-multi-profile` lists the actions whose `params.profile` may be a\ncomma-separated list or `all`; every other action acts as one\nprofile. `x-ad-hoc` marks the ad-hoc engagement schedules, the ones\nthat act on an audience the person did not queue content for: an\naction mapped to an empty list is always ad-hoc, and an action mapped\nto argument names is ad-hoc when `args` carries any of them. A server\nvalidates a write against these maps, and a live ad-hoc write (not a dry\nrun) follows the approval rule (createSchedule).\n",
@@ -14579,7 +14944,8 @@ const ScheduleSchema: Record<string, unknown> = {
           "comment",
           "analytics",
           "report",
-          "watch"
+          "watch",
+          "subscribe"
         ],
         "x-enum-varnames": [
           "ScheduleActionPost",
@@ -14592,7 +14958,8 @@ const ScheduleSchema: Record<string, unknown> = {
           "ScheduleActionComment",
           "ScheduleActionAnalytics",
           "ScheduleActionReport",
-          "ScheduleActionWatch"
+          "ScheduleActionWatch",
+          "ScheduleActionSubscribe"
         ],
         "x-enumDescriptions": {
           "post": "Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.",
@@ -14605,6 +14972,7 @@ const ScheduleSchema: Record<string, unknown> = {
           "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
           "analytics": "Collect analytics for the profile.",
           "report": "Build the activity report.",
+          "subscribe": "Subscribe the profile to the YouTube channels `args.target` names, through the YouTube Data API.",
           "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a `reddit`, `all` or no-platform watch, creating, arming or claiming it needs the Read Reddit key (scope `platforms:read`)."
         },
         "x-args-schema": {
@@ -14618,7 +14986,8 @@ const ScheduleSchema: Record<string, unknown> = {
           "comment": "ScheduleArgsComment",
           "analytics": "ScheduleArgsAnalytics",
           "report": "ScheduleArgsReport",
-          "watch": "ScheduleArgsWatch"
+          "watch": "ScheduleArgsWatch",
+          "subscribe": "ScheduleArgsSubscribe"
         },
         "x-platforms": {
           "post": [
@@ -14683,6 +15052,10 @@ const ScheduleSchema: Record<string, unknown> = {
             "bluesky",
             "github",
             "reddit"
+          ],
+          "subscribe": [
+            "all",
+            "youtube"
           ]
         },
         "x-multi-profile": [
@@ -14704,7 +15077,8 @@ const ScheduleSchema: Record<string, unknown> = {
           ],
           "comment": [
             "message"
-          ]
+          ],
+          "subscribe": []
         }
       },
       "SchedulePlatform": {
@@ -14861,7 +15235,7 @@ const ScheduleSchema: Record<string, unknown> = {
             "properties": {
               "target": {
                 "type": "string",
-                "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                 "minLength": 1,
                 "maxLength": 2048
               },
@@ -15080,7 +15454,7 @@ const ScheduleSchema: Record<string, unknown> = {
             "properties": {
               "target": {
                 "type": "string",
-                "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                 "minLength": 1,
                 "maxLength": 2048
               },
@@ -15223,7 +15597,7 @@ const ScheduleSchema: Record<string, unknown> = {
         "properties": {
           "target": {
             "type": "string",
-            "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+            "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
             "minLength": 1,
             "maxLength": 2048
           },
@@ -15600,6 +15974,28 @@ const ScheduleSchema: Record<string, unknown> = {
           }
         }
       },
+      "ScheduleArgsSubscribe": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The `args` `subscribe` accepts. `target` is required: a subscribe has\nno audience without it. It names YouTube channels by channel ID\n(`UC...`) or by channel URL, including a `youtube.com/@handle` URL,\nwhich the client resolves to a channel through the YouTube Data API\nbefore it subscribes. The action has no browser arguments: a\nschedule runs it through the API route only, and a profile whose\ncredential cannot write waits for a run a person starts.\n",
+        "required": [
+          "target"
+        ],
+        "properties": {
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "pattern": "\\S",
+            "description": "The YouTube channels to subscribe to",
+            "by channel ID or channel URL; a target of only whitespace names no channel and is refused.": null
+          },
+          "verbose": {
+            "type": "boolean",
+            "description": "Write a detailed run log."
+          }
+        }
+      },
       "ScheduleArgsComment": {
         "type": "object",
         "additionalProperties": false,
@@ -15848,7 +16244,8 @@ const ScheduleSchema: Record<string, unknown> = {
               "comment",
               "analytics",
               "report",
-              "watch"
+              "watch",
+              "subscribe"
             ],
             "x-enum-varnames": [
               "ScheduleActionPost",
@@ -15861,7 +16258,8 @@ const ScheduleSchema: Record<string, unknown> = {
               "ScheduleActionComment",
               "ScheduleActionAnalytics",
               "ScheduleActionReport",
-              "ScheduleActionWatch"
+              "ScheduleActionWatch",
+              "ScheduleActionSubscribe"
             ],
             "x-enumDescriptions": {
               "post": "Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.",
@@ -15874,6 +16272,7 @@ const ScheduleSchema: Record<string, unknown> = {
               "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
               "analytics": "Collect analytics for the profile.",
               "report": "Build the activity report.",
+              "subscribe": "Subscribe the profile to the YouTube channels `args.target` names, through the YouTube Data API.",
               "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a `reddit`, `all` or no-platform watch, creating, arming or claiming it needs the Read Reddit key (scope `platforms:read`)."
             },
             "x-args-schema": {
@@ -15887,7 +16286,8 @@ const ScheduleSchema: Record<string, unknown> = {
               "comment": "ScheduleArgsComment",
               "analytics": "ScheduleArgsAnalytics",
               "report": "ScheduleArgsReport",
-              "watch": "ScheduleArgsWatch"
+              "watch": "ScheduleArgsWatch",
+              "subscribe": "ScheduleArgsSubscribe"
             },
             "x-platforms": {
               "post": [
@@ -15952,6 +16352,10 @@ const ScheduleSchema: Record<string, unknown> = {
                 "bluesky",
                 "github",
                 "reddit"
+              ],
+              "subscribe": [
+                "all",
+                "youtube"
               ]
             },
             "x-multi-profile": [
@@ -15973,7 +16377,8 @@ const ScheduleSchema: Record<string, unknown> = {
               ],
               "comment": [
                 "message"
-              ]
+              ],
+              "subscribe": []
             }
           },
           "targetType": {
@@ -16101,7 +16506,7 @@ const ScheduleSchema: Record<string, unknown> = {
                 "properties": {
                   "target": {
                     "type": "string",
-                    "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                    "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                     "minLength": 1,
                     "maxLength": 2048
                   },
@@ -16369,6 +16774,32 @@ const ScheduleSchema: Record<string, unknown> = {
               "ScheduleVisibilityOrg",
               "ScheduleVisibilityPrivate"
             ]
+          },
+          "placement": {
+            "description": "Where the schedule runs first: `account` or `computer`. Defaults\nto `account` on creation, which the server resolves to `computer`\nwhen the Blowhorn routes registry does not allow the account for\nthe action; an explicit value is kept as set at creation. Omitted on update,\nthe stored value is kept, except that an update changing `action`\nor `params.platform` resolves a stored `account` again; a stored `computer` is never resolved again.\n",
+            "x-oapi-codegen-extra-tags": {
+              "json": "placement,omitempty"
+            },
+            "type": "string",
+            "enum": [
+              "computer",
+              "account"
+            ],
+            "default": "account",
+            "x-enum-varnames": [
+              "SchedulePlacementComputer",
+              "SchedulePlacementAccount"
+            ]
+          },
+          "fallbackWaitMinutes": {
+            "description": "Minutes past due after which a client computer may claim a\n`account` schedule while it is unclaimed. Defaults to 5 on\ncreation.\nOmitted on update, the stored value is kept.\n",
+            "x-oapi-codegen-extra-tags": {
+              "json": "fallbackWaitMinutes,omitempty"
+            },
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1440,
+            "default": 5
           }
         }
       },
@@ -16434,7 +16865,8 @@ const ScheduleSchema: Record<string, unknown> = {
                   "comment",
                   "analytics",
                   "report",
-                  "watch"
+                  "watch",
+                  "subscribe"
                 ],
                 "x-enum-varnames": [
                   "ScheduleActionPost",
@@ -16447,7 +16879,8 @@ const ScheduleSchema: Record<string, unknown> = {
                   "ScheduleActionComment",
                   "ScheduleActionAnalytics",
                   "ScheduleActionReport",
-                  "ScheduleActionWatch"
+                  "ScheduleActionWatch",
+                  "ScheduleActionSubscribe"
                 ],
                 "x-enumDescriptions": {
                   "post": "Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.",
@@ -16460,6 +16893,7 @@ const ScheduleSchema: Record<string, unknown> = {
                   "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
                   "analytics": "Collect analytics for the profile.",
                   "report": "Build the activity report.",
+                  "subscribe": "Subscribe the profile to the YouTube channels `args.target` names, through the YouTube Data API.",
                   "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a `reddit`, `all` or no-platform watch, creating, arming or claiming it needs the Read Reddit key (scope `platforms:read`)."
                 },
                 "x-args-schema": {
@@ -16473,7 +16907,8 @@ const ScheduleSchema: Record<string, unknown> = {
                   "comment": "ScheduleArgsComment",
                   "analytics": "ScheduleArgsAnalytics",
                   "report": "ScheduleArgsReport",
-                  "watch": "ScheduleArgsWatch"
+                  "watch": "ScheduleArgsWatch",
+                  "subscribe": "ScheduleArgsSubscribe"
                 },
                 "x-platforms": {
                   "post": [
@@ -16538,6 +16973,10 @@ const ScheduleSchema: Record<string, unknown> = {
                     "bluesky",
                     "github",
                     "reddit"
+                  ],
+                  "subscribe": [
+                    "all",
+                    "youtube"
                   ]
                 },
                 "x-multi-profile": [
@@ -16559,7 +16998,8 @@ const ScheduleSchema: Record<string, unknown> = {
                   ],
                   "comment": [
                     "message"
-                  ]
+                  ],
+                  "subscribe": []
                 }
               },
               "targetType": {
@@ -16687,7 +17127,7 @@ const ScheduleSchema: Record<string, unknown> = {
                     "properties": {
                       "target": {
                         "type": "string",
-                        "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                        "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                         "minLength": 1,
                         "maxLength": 2048
                       },
@@ -16955,6 +17395,32 @@ const ScheduleSchema: Record<string, unknown> = {
                   "ScheduleVisibilityOrg",
                   "ScheduleVisibilityPrivate"
                 ]
+              },
+              "placement": {
+                "description": "Where the schedule runs first: `account` or `computer`. Defaults\nto `account` on creation, which the server resolves to `computer`\nwhen the Blowhorn routes registry does not allow the account for\nthe action; an explicit value is kept as set at creation. Omitted on update,\nthe stored value is kept, except that an update changing `action`\nor `params.platform` resolves a stored `account` again; a stored `computer` is never resolved again.\n",
+                "x-oapi-codegen-extra-tags": {
+                  "json": "placement,omitempty"
+                },
+                "type": "string",
+                "enum": [
+                  "computer",
+                  "account"
+                ],
+                "default": "account",
+                "x-enum-varnames": [
+                  "SchedulePlacementComputer",
+                  "SchedulePlacementAccount"
+                ]
+              },
+              "fallbackWaitMinutes": {
+                "description": "Minutes past due after which a client computer may claim a\n`account` schedule while it is unclaimed. Defaults to 5 on\ncreation.\nOmitted on update, the stored value is kept.\n",
+                "x-oapi-codegen-extra-tags": {
+                  "json": "fallbackWaitMinutes,omitempty"
+                },
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1440,
+                "default": 5
               }
             }
           },
@@ -17202,7 +17668,7 @@ const ScheduleSchema: Record<string, unknown> = {
                     "properties": {
                       "target": {
                         "type": "string",
-                        "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                        "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                         "minLength": 1,
                         "maxLength": 2048
                       },
@@ -17901,6 +18367,36 @@ const ScheduleSchema: Record<string, unknown> = {
                   "json": "lastOutcomeEventId,omitempty"
                 },
                 "x-order": 33
+              },
+              "placement": {
+                "description": "Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.\n",
+                "default": "account",
+                "x-oapi-codegen-extra-tags": {
+                  "db": "placement",
+                  "json": "placement,omitempty"
+                },
+                "x-order": 34,
+                "type": "string",
+                "enum": [
+                  "computer",
+                  "account"
+                ],
+                "x-enum-varnames": [
+                  "SchedulePlacementComputer",
+                  "SchedulePlacementAccount"
+                ]
+              },
+              "fallbackWaitMinutes": {
+                "description": "Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.\n",
+                "default": 5,
+                "x-oapi-codegen-extra-tags": {
+                  "db": "fallback_wait_minutes",
+                  "json": "fallbackWaitMinutes,omitempty"
+                },
+                "x-order": 35,
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1440
               }
             }
           },
@@ -18390,7 +18886,7 @@ const ScheduleSchema: Record<string, unknown> = {
                       "properties": {
                         "target": {
                           "type": "string",
-                          "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                          "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                           "minLength": 1,
                           "maxLength": 2048
                         },
@@ -19089,6 +19585,36 @@ const ScheduleSchema: Record<string, unknown> = {
                     "json": "lastOutcomeEventId,omitempty"
                   },
                   "x-order": 33
+                },
+                "placement": {
+                  "description": "Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.\n",
+                  "default": "account",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "placement",
+                    "json": "placement,omitempty"
+                  },
+                  "x-order": 34,
+                  "type": "string",
+                  "enum": [
+                    "computer",
+                    "account"
+                  ],
+                  "x-enum-varnames": [
+                    "SchedulePlacementComputer",
+                    "SchedulePlacementAccount"
+                  ]
+                },
+                "fallbackWaitMinutes": {
+                  "description": "Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.\n",
+                  "default": 5,
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "fallback_wait_minutes",
+                    "json": "fallbackWaitMinutes,omitempty"
+                  },
+                  "x-order": 35,
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1440
                 }
               }
             },
