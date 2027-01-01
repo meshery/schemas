@@ -192,10 +192,17 @@ func TestYouTubeCredentialShape(t *testing.T) {
 		t.Errorf("ManagedCredentialType = %v, want it to list youtube-oauth", managed)
 	}
 
-	// The projection a client may read mirrors the credential minus the token.
-	wantMeta := []string{"accountId", "accountName", "consentCheckedAt", "disconnectedReason", "scopes"}
+	// The projection a client may read includes the grant identity, not the token.
+	wantMeta := []string{"accountId", "accountName", "consentCheckedAt", "disconnectedReason", "googleAccountKey", "scopes"}
 	if got := sortedMappingKeys(mustLookup(t, schemas, "HeldSignInConnectionMetadata", "properties")); !reflect.DeepEqual(got, wantMeta) {
 		t.Errorf("HeldSignInConnectionMetadata properties = %v, want %v", got, wantMeta)
+	}
+	key := mustLookup(t, schemas, "HeldSignInConnectionMetadata", "properties", "googleAccountKey")
+	if got := mustValue(key, "type"); got != "string" {
+		t.Errorf("googleAccountKey type = %v, want string", got)
+	}
+	if got := mustValue(key, "pattern"); got != "^[0-9a-f]{64}$" {
+		t.Errorf("googleAccountKey pattern = %v, want lowercase SHA-256 hex", got)
 	}
 }
 
@@ -309,7 +316,8 @@ func TestYouTubeProseContracts(t *testing.T) {
 		}},
 		{"revokeYouTubeSignIn", []string{"paths", "/api/integrations/youtube/{connectionId}/revoke", "post", "description"}, []string{
 			"A `registered` placeholder from a connect address holds no sign-in to revoke and answers `404`",
-			"only when no other live `youtube` connection of sub-type `oauth`, of any person, holds the channel",
+			"only when no other live `youtube` connection of sub-type `oauth`, of any person, holds the same Google account's grant",
+			"the same `metadata.googleAccountKey`, or the same channel when either connection has no `googleAccountKey`",
 			"the credential is deleted anyway and the call still answers `200`",
 		}},
 	} {
