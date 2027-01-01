@@ -36,7 +36,7 @@ Detailed reference for how the build scripts consume OpenAPI schemas and produce
 ## Go Generator
 
 **Script**: `build/generate-golang.js`
-**Dependency**: `oapi-codegen` v2.x (pinned via `tool` directive in `go.mod`)
+**Dependency**: `oapi-codegen` v2.x (pinned via `tool` directive in `build/tools/go.mod`)
 **Also requires**: `gofmt` (Go toolchain) - the generator runs it on every file it emits
 **Prerequisite**: `bundle-openapi.js` must run first (enforced by `make generate-golang` depending on `bundle-openapi`, and by `build/index.js` marking `golang` as `dependsOn: "bundle"`). The Go generator reads source `api.yml` files directly, but the standard build runs bundling first.
 

@@ -48,7 +48,7 @@ Understanding this pipeline matters because schema design decisions directly aff
 - Builds import mappings from external `$ref` targets so cross-package types resolve correctly
 - Rewrites external import aliases using explicit `x-go-type-import.name` values when provided
 - Derives repetitive Go helper methods from generated package/type structure instead of relying on a hand-maintained package manifest
-- Uses `oapi-codegen` v2.x (pinned via `tool` directive in `go.mod`) under the hood
+- Uses `oapi-codegen` v2.x (pinned via `tool` directive in `build/tools/go.mod`) under the hood
 
 **TypeScript generator** (`build/generate-typescript.js`):
 - Reads the same bundled JSON

@@ -386,8 +386,13 @@ Install via `npm install`:
 
 ### Go Tools
 
+`oapi-codegen` needs no install. It is pinned by the `tool` directive in
+`build/tools/go.mod`, and the generator invokes it through that module. It has
+its own module because v2.5.1 does not compile against the `kin-openapi` version
+the root module requires.
+
 ```bash
-go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest
+go mod download -modfile=build/tools/go.mod
 ```
 
 `openapi-compat-report.js` installs [oasdiff](https://github.com/oasdiff/oasdiff) into a temporary folder with `go install` at the version pinned as `openapiCompat` in `lib/config.js`; it needs Go on the `PATH` and no install step of your own.
@@ -426,11 +431,15 @@ go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest
 
 ## Troubleshooting
 
-### oapi-codegen not found
+### `go tool oapi-codegen` fails
 ```bash
-go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest
-export PATH="${GOPATH:-$HOME/go}/bin:$PATH"
+go mod download -modfile=build/tools/go.mod
+go tool -modfile=build/tools/go.mod oapi-codegen --version
 ```
+
+Do not `go install` a separate copy and put it on `PATH`. The version comes from
+the `tool` directive in `build/tools/go.mod`; a second binary on `PATH` is how generated
+output used to drift between contributors.
 
 ### Node dependencies missing
 ```bash
