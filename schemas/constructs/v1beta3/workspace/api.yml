@@ -213,12 +213,13 @@ paths:
         - jwt: []
       description: >-
         Transfers ownership of a workspace to another user without changing
-        its organization or existing resource assignments. The authenticated
-        caller must be the current workspace owner or have the Transfer
-        Workspace Ownership RBAC permission for this workspace. Meshery Cloud
-        must verify the caller's authority and the recipient's eligibility
-        before changing ownership or returning workspace details. This
-        operation is planned for Meshery Cloud (layer5io/meshery-cloud#5621).
+        its organization or existing resource assignments. An authenticated
+        current workspace owner may transfer ownership without the Transfer
+        Workspace Ownership RBAC permission. All other authenticated callers
+        must have that permission for the workspace. Meshery Cloud must verify
+        the caller's authority and the recipient's eligibility before changing
+        ownership or returning workspace details. This operation is planned
+        for Meshery Cloud (layer5io/meshery-cloud#5621).
       parameters:
         - $ref: "#/components/parameters/workspaceId"
       requestBody:
