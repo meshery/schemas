@@ -32,6 +32,10 @@ components:
       $ref: "../core/api.yml#/components/responses/401"
     MeshkitError403:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
+    OrganizationNotFound:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationNotFound"
+    OrganizationOrResourceNotFound:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationOrResourceNotFound"
     404:
       $ref: "../core/api.yml#/components/responses/404"
     500:
@@ -193,11 +197,12 @@ paths:
       summary: Get all environments
       description: >-
         Gets all environments for the organization named by `orgId`. Returns
-        403 (`MeshkitError403`) if the caller is not a live member of that
-        organization. Membership may be direct, through a live team, or through
-        the Provider Organization. Provider admins and the existing
-        all-organizations key path are exempt; the response is the same whether
-        the organization exists or not.
+        404 (`OrganizationNotFound`) if that organization does not exist or
+        the caller is not a live member of it. Membership may be direct,
+        through a live team, or through the Provider Organization; a holder of
+        View All Organizations (a provider admin) may read any organization. A
+        403 (`MeshkitError403`) is a permission refusal, never a membership
+        one.
       parameters:
         - $ref: "#/components/parameters/search"
         - $ref: "#/components/parameters/order"
@@ -215,6 +220,8 @@ paths:
           $ref: "#/components/responses/401"
         "403":
           $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/OrganizationNotFound"
         "500":
           $ref: "#/components/responses/500"
 
@@ -227,12 +234,13 @@ paths:
       summary: Get environment by ID
       description: >-
         Gets an environment by its ID within the organization named by `orgId`.
-        Returns 403 (`MeshkitError403`) if the caller is not a live member of
-        that organization. Membership may be direct, through a live team, or
-        through the Provider Organization. Provider admins and the existing
-        all-organizations key path are exempt; the response is the same whether
-        the organization exists or not. For a live member, an environment
-        outside that organization answers the same 404 as an unknown one.
+        Returns 404 (`OrganizationNotFoundError` body) if that organization does not
+        exist or the caller is not a live member of it. Membership may be
+        direct, through a live team, or through the Provider Organization; a
+        holder of View All Organizations (a provider admin) may read any
+        organization. For a live member, an environment outside that
+        organization answers the same plain-text 404 as an unknown one. A 403
+        (`MeshkitError403`) is a permission refusal, never a membership one.
       parameters:
         - $ref: "#/components/parameters/environmentId"
         - $ref: "#/components/parameters/orgIdQuery"
@@ -250,7 +258,7 @@ paths:
         "403":
           $ref: "#/components/responses/MeshkitError403"
         "404":
-          $ref: "#/components/responses/404"
+          $ref: "#/components/responses/OrganizationOrResourceNotFound"
         "500":
           $ref: "#/components/responses/500"
     put:

@@ -101,17 +101,17 @@ whose keychain (Profile View) carries View Profiles and View Workspace:
   query, so they follow the organization selector in
   [mcp-operation-contract.md](mcp-operation-contract.md#the-organization-selector):
   when both are sent they must name the same organization, and a mismatch
-  answers `400`. On `getWorkspaces`, a caller who is not a live member of the
-  supplied organization receives `404`, the same answer as an organization
-  that does not exist.
+  answers `400`. On `getWorkspaces`, a supplied organization that does not
+  exist, or that the caller is not a live member of, answers `404`
+  (`OrganizationNotFound`).
 - An operation that names a profile or a workspace in its path acts in the
   organization `X-Current-Orgid` names (or the selected organization). A
   profile or workspace outside it answers the same `404` as one the caller
   cannot see, never a `400`, so a mismatch does not disclose that it exists
-  elsewhere. On `getWorkspaceById`, a caller who is not a live member of the
-  organization named by `X-Current-Orgid` receives `404`, the same answer as
-  an organization that does not exist; for a live member, a workspace outside
-  it answers the same `404` as an unknown one.
+  elsewhere. On `getWorkspaceById`, an organization named by `X-Current-Orgid`
+  that does not exist, or that the caller is not a live member of, answers
+  `404` with the `OrganizationNotFoundError` body; for a live member, a
+  workspace outside it answers the same plain-text `404` as an unknown one.
 - `getProfileConnections` names `outputSchema: ProfileConnectionSummaryPage`:
   a tool sees each linked connection's `id`, `name`, `kind`, `type`, `subType`
   and `status` only. The route lists every connection linked to the profile,
