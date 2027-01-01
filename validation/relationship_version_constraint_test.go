@@ -62,6 +62,8 @@ func TestRelationshipVersionConstraintContract(t *testing.T) {
 		{name: "unsupported equals operator", value: "==v1.25.2"},
 		{name: "space after operator", value: ">= v1.25.2"},
 		{name: "non-semver text", value: ">latest"},
+		{name: "non-numeric major", value: ">=abc.2.3"},
+		{name: "trailing letters in major", value: ">=v1x.2.3"},
 		{name: "missing patch segment", value: ">=v1.25"},
 	}
 	for _, tc := range invalidCases {
@@ -78,6 +80,7 @@ func TestRelationshipVersionConstraintContract(t *testing.T) {
 	selVer, ok := selProps["version"].(map[string]any)
 	require.True(t, ok, "SelectorItem.version must be defined")
 	assert.Equal(t, "#/components/schemas/VersionConstraintString", selVer["$ref"])
+	assert.Equal(t, "VersionConstraintString", selVer["x-go-type"])
 
 	// Verify RelationshipDefinition.version remains exact SemverString
 	relEntityBytes, err := os.ReadFile(filepath.Join("..", "schemas", "constructs", "v1beta3", "relationship", "relationship.yaml"))
