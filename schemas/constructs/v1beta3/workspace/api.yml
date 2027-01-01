@@ -212,16 +212,15 @@ paths:
       security:
         - jwt: []
       description: >-
-        Transfers ownership of a workspace to another user. Before changing
-        ownership or returning workspace details, Meshery Cloud must authorize
+        Planned Meshery Cloud operation for handing off a workspace to another
+        user before account deletion. The transfer preserves the workspace's
+        organization and existing assignments. Meshery Cloud must authorize
         the authenticated caller to transfer this workspace to the specified
-        recipient. Meshery Cloud determines caller and recipient eligibility.
-        Clients cannot infer that a non-owner may transfer the workspace or that
-        a user outside the workspace's organization may receive it.
-        The transfer preserves the workspace's organization and existing
-        resource assignments. This operation is planned for Meshery Cloud.
-        Owner exceptions, organization-scoped permissions, and recipient
-        membership rules are pending maintainer confirmation in meshery/schemas#1031.
+        recipient before changing ownership or returning workspace details.
+        Whether a non-owner may transfer a workspace, which organization-scoped
+        permission authorizes the transfer, and whether the recipient must be a
+        current member of that organization are pending maintainer confirmation
+        in [meshery/schemas#1031](https://github.com/meshery/schemas/issues/1031#issuecomment-8279236728).
       parameters:
         - $ref: "#/components/parameters/workspaceId"
       requestBody:
