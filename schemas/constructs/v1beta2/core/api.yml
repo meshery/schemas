@@ -964,6 +964,25 @@ components:
           minLength: 1
           description: The sentence the caller is shown.
 
+    # The body of the 404 a Meshery Cloud workspace or environment read
+    # answers when it names an organization the caller may not act in. Echo's
+    # default error handler writes it, so the key is `message`, not the
+    # MeshkitError `error`. Mirror of v1alpha1/core (TestOrganizationNotFoundIsDeclared pins it).
+    OrganizationNotFoundError:
+      type: object
+      description: >-
+        Organization not found. The organization the request names does not
+        exist, or the caller is neither a live member of it nor a holder of
+        View All Organizations. Nothing was read.
+      required:
+        - message
+      additionalProperties: false
+      properties:
+        message:
+          type: string
+          minLength: 1
+          description: The sentence the caller is shown, "Organization not found".
+
     # The body of a call that needs an acting organization, where the caller
     # named none and more than one of the caller's live organizations qualifies.
     # Its code is a contract value, not a MeshKit code, so it is a small body of
@@ -1426,7 +1445,9 @@ components:
         session organization from it instead of the caller's selected
         organization, and runs its membership and permission checks there. A
         caller who is not a live member of the named organization receives
-        the same 404 as an unknown resource. Omitted, a path or query `orgId`
+        a 404, as for an unknown resource; on `getWorkspaces` and
+        `getWorkspaceById` that 404 carries the `OrganizationNotFoundError`
+        JSON body. Omitted, a path or query `orgId`
         the operation takes names the organization when sent; otherwise the
         caller's selected organization applies when it is not nil; otherwise
         the server defaults among the caller's live organizations, using the
@@ -1535,6 +1556,31 @@ components:
         application/json:
           schema:
             $ref: "../../v1beta2/core/api.yml#/components/schemas/OrganizationSelectionRequiredError"
+    OrganizationNotFound:
+      description: >-
+        Organization not found - the organization the request names in
+        `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a
+        live member of it (directly, through a live team, or through the
+        Provider Organization) nor a holder of View All Organizations. Both
+        cases answer this same body.
+      content:
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/OrganizationNotFoundError"
+    OrganizationOrResourceNotFound:
+      description: >-
+        Not found. An `application/json` body (`OrganizationNotFoundError`)
+        means the organization the request names in `X-Current-Orgid` or
+        `orgId` does not exist, or the caller is neither a live member of it
+        nor a holder of View All Organizations. A `text/plain` body means the
+        resource in the path is unknown or outside that organization.
+      content:
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/OrganizationNotFoundError"
+        text/plain:
+          schema:
+            type: string
     "500":
       description: Internal server error
       content:

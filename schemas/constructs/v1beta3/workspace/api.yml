@@ -42,7 +42,7 @@ paths:
         scope: profiles:read
         outputSchema: "#/components/schemas/WorkspaceSummaryPage"
         description: >-
-          Read-only. Returns a page of the workspaces the caller can see. A workspace groups an organization's work, and assigning a publishing profile to a workspace is what lets the workspace's members read that profile; `getProfilesOfWorkspace` lists them. Each workspace is a summary: `id`, `name`, `description`, `organizationId` and its timestamps; owner details and metadata never reach this tool. Name an organization with `X-Current-Orgid` (the `organizationId` argument) or the `orgId` query to list its workspaces; when both are sent they must name the same organization, and a mismatch answers 400 (the organization selector in docs/mcp-operation-contract.md). When an organization is supplied via `X-Current-Orgid` or `orgId`, a caller who is not a live member of that organization receives 404, the same answer as an organization that does not exist; direct, live-team, or Provider Organization membership satisfies it, and provider admins and the existing all-organizations key path are exempt. With neither, the listing spans every organization the caller is a member of. `search` matches the name. An `X-Current-Orgid` or `orgId` that is not a UUID answers 400.
+          Read-only. Returns a page of the workspaces the caller can see. A workspace groups an organization's work, and assigning a publishing profile to a workspace is what lets the workspace's members read that profile; `getProfilesOfWorkspace` lists them. Each workspace is a summary: `id`, `name`, `description`, `organizationId` and its timestamps; owner details and metadata never reach this tool. Name an organization with `X-Current-Orgid` (the `organizationId` argument) or the `orgId` query to list its workspaces; when both are sent they must name the same organization, and a mismatch answers 400 (the organization selector in docs/mcp-operation-contract.md). When an organization is supplied via `X-Current-Orgid` or `orgId` and it does not exist or the caller is not a live member of it, the call answers 404 (organization not found); direct, live-team, or Provider Organization membership satisfies it, and a holder of View All Organizations (a provider admin) may name any organization. With neither, the listing spans every organization the caller is a member of. `search` matches the name. An `X-Current-Orgid` or `orgId` that is not a UUID answers 400.
       summary: Get all workspaces
       description: >-
         Gets all workspaces accessible to the current user, optionally scoped
@@ -54,11 +54,12 @@ paths:
         organization as the `orgId` query; a mismatch is refused with a 400
         (the organization selector in docs/mcp-operation-contract.md). When an
         organization is supplied via `X-Current-Orgid` or `orgId`, the request
-        is answered with 404 if the caller is not a live member of that
-        organization, the same answer as an organization that does not exist.
-        Membership may be direct, through a live team, or through the Provider
-        Organization. Provider admins and the existing all-organizations key
-        path are exempt.
+        is answered with 404 (`OrganizationNotFound`) if that organization does
+        not exist or the caller is not a live member of it. Membership may be
+        direct, through a live team, or through the Provider Organization; a
+        holder of View All Organizations (a provider admin) may name any
+        organization. A 403 (`MeshkitError403`) is a permission refusal, such
+        as a keychain-scoped token whose scope lacks View Workspace.
       parameters:
         - $ref: "#/components/parameters/currentOrgId"
         - $ref: "#/components/parameters/orgIdQuery"
@@ -82,7 +83,7 @@ paths:
         "403":
           $ref: "#/components/responses/MeshkitError403"
         "404":
-          $ref: "#/components/responses/404"
+          $ref: "#/components/responses/OrganizationNotFound"
         "409":
           $ref: "#/components/responses/OrganizationSelectionRequired"
         "500":
@@ -122,17 +123,19 @@ paths:
         scope: profiles:read
         outputSchema: "#/components/schemas/WorkspaceSummary"
         description: >-
-          Read-only. Returns the workspace with the given ID as a summary: `id`, `name`, `description`, `organizationId` and its timestamps; its owner and metadata never reach this tool. `getProfilesOfWorkspace` lists the publishing profiles assigned to it. The call acts in the organization `X-Current-Orgid` (the `organizationId` argument) names, or the caller's selected organization; a caller who is not a live member of the organization named by `X-Current-Orgid` receives 404, the same answer as an organization that does not exist, and for a live member a workspace outside that organization answers the same 404 as an unknown one. When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. A `workspaceId` or `X-Current-Orgid` that is not a UUID answers 400.
+          Read-only. Returns the workspace with the given ID as a summary: `id`, `name`, `description`, `organizationId` and its timestamps; its owner and metadata never reach this tool. `getProfilesOfWorkspace` lists the publishing profiles assigned to it. The call acts in the organization `X-Current-Orgid` (the `organizationId` argument) names, or the caller's selected organization; when the organization named by `X-Current-Orgid` does not exist or the caller is not a live member of it, the call answers 404 (organization not found), and for a live member a workspace outside that organization answers the same 404 as an unknown one. When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. A `workspaceId` or `X-Current-Orgid` that is not a UUID answers 400.
       summary: Get a workspace by ID
       description: >-
         Gets a workspace by its ID. When an organization is supplied via
-        `X-Current-Orgid`, the request is answered with 404 if the caller is
-        not a live member of that organization, the same answer as an
-        organization that does not exist. Membership may be direct,
-        through a live team, or through the Provider Organization. Provider
-        admins and the existing all-organizations key path are exempt. For a
-        live member, a workspace outside the organization named by
-        `X-Current-Orgid` answers the same 404 as an unknown one.
+        `X-Current-Orgid`, the request is answered with 404
+        (`OrganizationNotFoundError` body) if that organization does not exist or
+        the caller is not a live member of it. Membership may be direct,
+        through a live team, or through the Provider Organization; a holder of
+        View All Organizations (a provider admin) may name any organization.
+        For a live member, a workspace outside the organization named by
+        `X-Current-Orgid` answers the same plain-text 404 as an unknown one. A
+        403 (`MeshkitError403`) is a permission refusal, such as a
+        keychain-scoped token whose scope lacks View Workspace.
       parameters:
         - $ref: "#/components/parameters/workspaceId"
         - $ref: "#/components/parameters/currentOrgId"
@@ -150,7 +153,7 @@ paths:
         "403":
           $ref: "#/components/responses/MeshkitError403"
         "404":
-          $ref: "#/components/responses/404"
+          $ref: "#/components/responses/OrganizationOrResourceNotFound"
         "409":
           $ref: "#/components/responses/OrganizationSelectionRequired"
         "500":
@@ -641,6 +644,10 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/403"
     MeshkitError403:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
+    OrganizationNotFound:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationNotFound"
+    OrganizationOrResourceNotFound:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationOrResourceNotFound"
     OrganizationSelectionRequired:
       $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
     404:
